@@ -3,7 +3,7 @@
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo.
 > **Status:** alvo (projeto novo: identidade a criar — nada abaixo existia antes desta sessão)
-> **Última revisão aprovada por:** Bruno Silva em 2026-12-05 (logo, tagline, accent claro e direção de telas)
+> **Última revisão aprovada por:** Bruno Silva em 2026-12-05 (logo e arquivos finais, tagline, accent claro, cores semânticas e direção de telas)
 
 > Nada aqui é herdado de um arquivo de marca pronto — o responsável confirmou que não há Figma/logo/guia existente e que tudo seria criado a partir da sugestão do PRD. Tudo abaixo é **proposta**, a confirmar na aprovação deste bloco.
 
@@ -34,7 +34,9 @@ Uma plataforma que resolve, de forma simples e direta, o problema mais chato de 
 
 - **Uso:** símbolo + wordmark lado a lado no cabeçalho; símbolo sozinho em ícone de app, favicon e avatar; wordmark sozinho quando o espaço é horizontal e estreito.
 - **Não fazer:** trocar as cores dos retângulos fora da tabela acima, distorcer a proporção, colocar o logo sobre foto sem uma faixa de fundo sólido, usar o verde-limão `#8EE04E` como cor do "1" sobre fundo claro.
-- **Referência visual:** canvas "Fecha11 — Brand (opções para aprovação)" (claude.ai), artboard "Logo". Arquivos vetoriais finais (SVG/PNG nos tamanhos de loja) ainda a exportar — ver tabela de decisões.
+- **Arquivos finais:** `.docs/assets/logo/` — SVG (letras em contorno), PNG (ícones de app 1024/512/192/180, símbolo, wordmark, horizontal) e `favicon.ico`. Lista e uso de cada arquivo em `.docs/assets/logo/README.md`.
+- **Favicon:** versão simplificada sem o selo "+", que não fica legível abaixo de 48px.
+- **Referência visual:** canvas "Fecha11 — Brand (opções para aprovação)" (claude.ai), artboard "Logo".
 
 ## Cores e tipografia de marca
 
@@ -48,6 +50,9 @@ Paleta proposta (a partir da sugestão do PRD — verde-limão, verde-escuro, gr
 | `--color-text` | Texto principal | `#15241C` (verde-grafite escuro) | `#EEF5EE` |
 | `--color-text-muted` | Texto secundário | `#51665A` | `#9FB3A6` |
 | `--color-border` | Bordas e divisores | `#D7E2DA` | `#27392D` |
+| `--color-success` / `--color-success-bg` | Status positivo (vaga confirmada) | `#2F5E0F` / `#E8F3DF` | `#A6E57A` / `#1E3A1C` |
+| `--color-warning` / `--color-warning-bg` | Status de atenção (pedido pendente) | `#8A4B00` / `#FDF0DA` | `#F5B547` / `#3A2A10` |
+| `--color-danger` / `--color-danger-bg` | Erro, cancelamento | `#B3261E` / `#FBE5E2` | `#FF8A7A` / `#3D1A17` |
 
 > **Ajuste aprovado em 2026-12-05:** o valor anterior do accent claro, `#4F8F1E`, dava 3.97:1 sobre branco e não atingia WCAG AA para texto normal. Passou a ser `#3F7A14` (mesmo matiz, 5.3:1; texto branco sobre ele também dá 5.3:1). `#4F8F1E` não é mais token; se aparecer, só em ilustração/ícone grande.
 
@@ -87,5 +92,6 @@ Tipografia proposta:
 | Tom de voz e exemplos de microcopy | sugestão aprovada neste bloco | Proposta nesta sessão | Guia todo texto de interface | — |
 | Logo | decidido | Opção C "Placar +1", escolhida por Bruno em 2026-12-05 entre 4 opções no canvas de marca | Define ícone de app, favicon e cabeçalho | — |
 | Tagline "Faltou jogador? A gente fecha o time." (vs. "A gente completa.") | decidido | Reconfirmada por Bruno em 2026-12-05 | Toda peça de marca | — |
+| Cores semânticas (sucesso/aviso/erro, com fundo de selo) | decidido | Aprovadas por Bruno em 2026-12-05 | Tokens `--color-success`, `--color-warning`, `--color-danger` (+ `-bg`) | — |
 | Accent claro `#3F7A14` (antes `#4F8F1E`) | decidido | Aprovado por Bruno em 2026-12-05 — correção de contraste WCAG AA | Token `--color-accent` no tema claro | — |
-| Arquivos finais do logo (SVG, PNG para lojas, favicon) | A DEFINIR | Não exportados ainda; o desenho está no canvas de marca | Não bloqueante; necessário na spec de fundação do front-end | Bruno |
+| Arquivos finais do logo (SVG, PNG para lojas, favicon) | decidido | Gerados e aprovados por Bruno em 2026-12-05, em `.docs/assets/logo/` | A spec de fundação do front-end copia os arquivos para `/web/public` | — |

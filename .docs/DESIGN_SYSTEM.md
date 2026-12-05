@@ -15,7 +15,7 @@
 
 ## Tokens
 
-**Cor:** ver `BRAND.md` — tokens `--color-accent`, `--color-bg`, `--color-surface`, `--color-text`, `--color-text-muted`, `--color-border`, com valores para tema claro e escuro (ambos obrigatórios desde o MVP).
+**Cor:** ver `BRAND.md` — tokens `--color-accent`, `--color-bg`, `--color-surface`, `--color-text`, `--color-text-muted`, `--color-border` e os semânticos `--color-success`, `--color-warning`, `--color-danger` (cada um com `-bg`), com valores para tema claro e escuro (ambos obrigatórios desde o MVP). Mapeamento sugerido para o status de reserva: confirmada → success; pendente e lista de espera → warning; rejeitada, cancelada e removida → danger.
 
 **Tipografia:** Barlow Condensed (display) + Work Sans (corpo) — ver `BRAND.md`. Escala de tamanho: ⚠ A DEFINIR — dono: Bruno, a propor na primeira spec de UI.
 
@@ -54,7 +54,6 @@ Nenhum — projeto do zero.
 ## Lacunas
 
 - Escala de tipografia, espaçamento, raio e sombra: A DEFINIR, a propor na primeira spec de UI do P0.
-- Cores semânticas (sucesso/aviso/erro): A DEFINIR (ver `DESIGN.md`).
 - Caminho exato dos componentes no repositório: A DEFINIR, spec de fundação do front-end.
 
 ## Decisões e premissas

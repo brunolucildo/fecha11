@@ -28,7 +28,7 @@ Ver `BRAND.md` para os tokens de cor com valores hex. Resumo de papel:
 - `--color-accent` (verde-limão): ação primária (botões, links ativos, estado selecionado), nunca usado como cor de fundo extensa — reservado para o elemento que precisa de destaque.
 - `--color-bg` / `--color-surface`: fundo e cards.
 - `--color-text` / `--color-text-muted`: hierarquia de texto.
-- Cor semântica (sucesso, aviso, erro) é **separada** do accent — ⚠ A DEFINIR: tokens exatos de sucesso/aviso/erro — impacto: baixo, resolvido em `DESIGN_SYSTEM.md` quando os primeiros componentes forem implementados — dono: Bruno.
+- Cor semântica (sucesso, aviso, erro) é **separada** do accent (decidido, 2026-12-05): tokens `--color-success`, `--color-warning`, `--color-danger`, cada um com um `-bg` para o fundo de selos e faixas de status — valores em `BRAND.md`. O verde de sucesso é mais escuro que o accent, para "status" não se confundir com "botão". Todo par texto/fundo de status atinge 4.5:1 nos dois temas.
 
 Contraste: todo par texto/fundo da tabela de `BRAND.md` atinge no mínimo 4.5:1 (WCAG AA), em ambos os temas.
 
@@ -80,6 +80,6 @@ Nada implementado — projeto do zero. Este documento é o alvo para quando as p
 | Direção de telas: mistura A + B (cabeçalho em faixa, faixa de dias, chips, card com barra de vagas, "Criar" central) | decidido | Escolhida por Bruno em 2026-12-05 no canvas de marca | Base das telas do P0 (descoberta, detalhes, criação) | — |
 | WCAG AA | decidido | Rodada de UI/marca, 2026-12-04 | Checklist de acessibilidade | — |
 | Navegação principal e conteúdo do card de partida | decidido | PRD §3.6/§6 | Estrutura das telas de descoberta | — |
-| Cores semânticas (sucesso/aviso/erro) | A DEFINIR | Proposta no canvas de marca (sucesso `#2F5E0F`/`#A6E57A`, aviso `#8A4B00`/`#F5B547`, erro `#B3261E`/`#FF8A7A`), aguardando aprovação; não bloqueante | Resolvido em DESIGN_SYSTEM.md | Bruno |
+| Cores semânticas (sucesso/aviso/erro) | decidido | Aprovadas por Bruno em 2026-12-05 (valores em `BRAND.md`) | Selos de status de reserva, faixas de feedback | — |
 | Grade de espaçamento e escala tipográfica | A DEFINIR | Não decidido, não bloqueante | Resolvido em DESIGN_SYSTEM.md | Bruno |
 | Linguagem de movimento/transição | A DEFINIR | Não decidido, não bloqueante | Baixo | Bruno |
