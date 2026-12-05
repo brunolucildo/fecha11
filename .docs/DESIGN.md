@@ -19,7 +19,16 @@ Das duas direções apresentadas no canvas de marca (A · "Noite de jogo", escur
 - **Navegação inferior** com **"Criar" central elevado** (quadrado arredondado escuro com "+" limão) — vindo de B.
 - **Detalhe da partida:** foto no topo, folha arredondada sobreposta, faixa de status ("Você tá dentro!"), resumo em 3 colunas (data/hora, preço, distância), **escalação com vagas vazias tracejadas "+"** (eco do "+" do logo), aviso de local aproximado até a confirmação.
 
-Referência: canvas "Fecha11 — Brand (opções para aprovação)" no claude.ai, linha "Aprovada — mistura A + B".
+### Referência visual (no repositório)
+
+| O quê | Onde | Papel |
+|---|---|---|
+| Imagens das telas aprovadas | `.docs/assets/screens/*.png` | Intenção visual; referência para revisar uma tela implementada |
+| HTML estático das mesmas telas | `.docs/assets/screens/html/*.html` | Medidas, espaçamentos e cores exatos. **Não é código de produção** |
+| Tokens (cor, fonte, escala proposta) | `.docs/assets/tokens.css` · `tokens.json` | Valores a usar no Tailwind/shadcn |
+| Logo | `.docs/assets/logo/` | Arquivos finais (ver `BRAND.md`) |
+
+Precedência quando divergirem: `BRAND.md` > tokens > HTML > imagens. Instruções de uso em `.docs/assets/screens/README.md`. O canvas "Fecha11 — Brand (opções para aprovação)" no claude.ai é privado e guarda só o histórico das opções. Agentes não precisam acessá-lo.
 
 ## Paleta (papéis e contraste)
 

@@ -27,6 +27,7 @@ Fecha11 é uma plataforma que conecta pessoas que querem jogar futebol amador co
 | Lidar com autenticação, PII, LGPD | `SECURITY.md` |
 | Integrar Google Maps, Resend ou Supabase Storage | `INTEGRATIONS.md` |
 | Fazer UI, saber cores/tipografia/componentes | `DESIGN.md`, `DESIGN_SYSTEM.md` |
+| Implementar uma tela e ver o design aprovado | `assets/screens/README.md` (telas), `assets/tokens.css` (valores), `assets/logo/` (logo) |
 | Escrever copy, entender tom de voz e identidade | `BRAND.md` |
 | Saber o que é P0/P1/P2 | `ROADMAP.md` |
 | Saber como o processo de desenvolvimento funciona (Git, specs, planos, ADRs, execução por IA) | `RULES.md` |
