@@ -3,7 +3,7 @@
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo.
 > **Status:** alvo (projeto novo: nada implementado)
-> **Última revisão aprovada por:** Bruno Silva em 2026-12-04
+> **Última revisão aprovada por:** Bruno Silva em 2026-12-05 (mapeamento de status de reserva para os tokens semânticos)
 
 ## Decisão e alternativas
 
@@ -62,5 +62,6 @@ Nenhum — projeto do zero.
 |---|---|---|---|---|
 | shadcn/ui sobre Tailwind | decidido | PRD §4 | Base de todos os componentes de UI | — |
 | Contrato geral de componente (foco visível, dois temas, estados documentados) | sugestão aprovada neste bloco | Elaborada a partir da exigência de acessibilidade/tema escuro já decididas | Define o padrão mínimo de qualquer componente novo | — |
+| Mapeamento status de reserva → token semântico (confirmada→success, pendente/espera→warning, rejeitada/cancelada/removida→danger) | decidido | Aprovado por Bruno em 2026-12-05, junto com os tokens semânticos de `BRAND.md` | Define a cor de todo selo/badge de status de reserva | — |
 | Tokens de espaçamento/raio/sombra, escala tipográfica | A DEFINIR | Não decidido, não bloqueante | Resolvido na primeira spec de UI | Bruno |
 | Caminho dos componentes no repositório | A DEFINIR | Não decidido | Resolvido na spec de fundação | Bruno |
