@@ -1,0 +1,97 @@
+# AGENTS.md — Fecha11
+
+> **Público:** qualquer agente de código ou pessoa que vá trabalhar neste repositório.
+> **Fonte de verdade:** este arquivo é o índice; o conteúdo detalhado vive nos demais arquivos de `.docs/`.
+> **Status:** alvo (projeto novo: nenhum código implementado ainda)
+> **Última revisão aprovada por:** Bruno Silva em 2026-12-04
+
+## O que é o projeto
+
+Fecha11 é uma plataforma que conecta pessoas que querem jogar futebol amador com partidas próximas que têm vaga. Qualquer usuário com e-mail verificado pode organizar ou participar de partidas (futsal, society, campo), com aprovação manual ou automática de reservas e controle transacional de capacidade.
+
+**Estado atual:** projeto do zero. Toda a documentação abaixo foi escrita antes de qualquer linha de código — é o **alvo**, não uma descrição do que já existe.
+
+## Leia antes de trabalhar
+
+| Se você vai... | Leia |
+|---|---|
+| Entender o produto, o público e as regras de negócio | `BUSINESS.md` |
+| Entender a arquitetura, a stack e a estrutura de módulos | `ARCHITECTURE.md` |
+| Escrever código (convenções, camadas, definição de pronto) | `DEVELOPMENT.md` |
+| Rodar gates, validar uma mudança | `QA.md` |
+| Escrever ou entender um teste | `TESTING.md` |
+| Mexer em logs/métricas, ou decidir o que não logar | `OBSERVABILITY.md` |
+| Mexer em deploy, ambientes, variáveis de ambiente | `INFRASTRUCTURE.md` |
+| Modelar dados, entender entidades e retenção | `DATA.md` |
+| Desenhar ou consumir um endpoint | `API.md` |
+| Lidar com autenticação, PII, LGPD | `SECURITY.md` |
+| Integrar Google Maps, Resend ou Supabase Storage | `INTEGRATIONS.md` |
+| Fazer UI, saber cores/tipografia/componentes | `DESIGN.md`, `DESIGN_SYSTEM.md` |
+| Escrever copy, entender tom de voz e identidade | `BRAND.md` |
+| Saber o que é P0/P1/P2 | `ROADMAP.md` |
+| Saber como o processo de desenvolvimento funciona (Git, specs, planos, ADRs, execução por IA) | `RULES.md` |
+
+## Comandos reais
+
+Nenhum ainda — o projeto não existe fisicamente. A primeira spec de fundação vai criar o repositório de código (`/web` para o front-end, `/src` para o back-end) e, a partir daí, os comandos reais (instalar, rodar, testar, build) entram aqui e em `QA.md`.
+
+## Regras não negociáveis
+
+1. **O plano manda.** Nenhum código é escrito sem um plano em `.plans/` com status `pronto para implementar`.
+2. **Pendência bloqueante para todo o desenvolvimento.** Ao encontrar uma, pare tudo, pergunte e só retome com resposta explícita (lista completa em `RULES.md`, seção 8).
+3. **Sem atribuição de IA em commits e PRs.** Nunca "Feito pelo Claude", "Generated with...", "Co-Authored-By" de IA.
+4. **Testes E2E sempre com Playwright.** Sem exceção registrada neste projeto.
+
+**Execução assistida por IA (resumo; detalhe em `RULES.md`, seção 10):** papéis por modelo habilitados — Advisor: Opus (valida plano e revisa, não edita código), Dev: Sonnet (implementa e corrige), Tester: Haiku (escreve/roda testes e gates, não altera código de produção). Iteração contínua: **desabilitada** — o agente para ao fim de cada fatia e pergunta antes de seguir.
+
+## Fluxo Spec Driven e skills instaladas
+
+```
+pedido grande ──► breakdown-specs ──► N specs
+pedido pequeno ─► create-spec ───────► 1 spec
+ideia vaga ─────► feature-concept ───► spec + plano
+spec vaga ──────► refine-spec
+spec pronta ────► plano em .plans/ (obrigatório) ─► implement-me <slug> segue as fatias do plano
+                  ► código + testes (E2E com Playwright) + gates + ADR + commit-and-push (sem atribuição de IA)
+                  ► PR (nunca merge) + relatório; pendência bloqueante para tudo
+```
+
+| Skill | O que faz |
+|---|---|
+| `create-spec` | prompt → `.specs/<slug>.md` |
+| `refine-spec` | audita e reescreve uma spec existente |
+| `feature-concept` | entrevista profunda → spec + plano |
+| `breakdown-specs` | épico → várias specs pequenas |
+| `implement-me` | spec → contexto → plano → fatias → gates → ADR → commit/push → relatório |
+| `commit-and-push` | commit Conventional Commits + push |
+
+`refactor-slices` **não foi instalada** nesta fase — projeto do zero, sem código para auditar contra uma arquitetura-alvo. Para instalá-la depois: peça para rodar a Fase 4 da skill `architect-with-me` novamente, ou peça diretamente a instalação dela, informando a pasta raiz das fatias (`src/Modules`) e as regras de dependência já decididas em `ARCHITECTURE.md`.
+
+## Mapa de `.docs/`
+
+`AGENTS.md` (este arquivo) · `BUSINESS.md` · `ARCHITECTURE.md` · `DEVELOPMENT.md` · `QA.md` · `TESTING.md` · `OBSERVABILITY.md` · `INFRASTRUCTURE.md` · `DATA.md` · `API.md` · `SECURITY.md` · `INTEGRATIONS.md` · `ROADMAP.md` · `DESIGN.md` · `DESIGN_SYSTEM.md` · `BRAND.md` · `RULES.md`.
+
+## Estrutura do repositório
+
+```
+/web                   → Next.js (front-end) — ainda não criado
+/src/Modules/...        → ASP.NET Core, monólito modular por módulo — ainda não criado
+.docs/                  → este mapa de documentação
+.specs/                 → especificações de funcionalidade
+.plans/                 → planos de implementação
+.adrs/                  → decisões arquiteturais
+.claude/skills/          → skills do fluxo Spec Driven (a instalar na Fase 4)
+```
+
+## Como pedir ajuda / confirmar antes de agir
+
+- Pendência bloqueante (seção 8 de `RULES.md`): pare, explique, apresente opções, recomende uma, espere resposta explícita.
+- Decisão de produto, dado pessoal, dinheiro, ou qualquer coisa irreversível: nunca decida sozinho.
+- Dúvida sobre qual documento é a fonte de verdade: código executável > `.docs/` > `README.md` da raiz (ordem de precedência, `RULES.md` seção 1).
+
+## Decisões e premissas
+
+| Item | Estado | Origem | Impacto | Dono (se pendente) |
+|---|---|---|---|---|
+| Mapa de documentos e estrutura de pastas | decidido | G3, 2026-12-04 | Define onde tudo mora | — |
+| `refactor-slices` não instalada | decidido | G3, 2026-12-04 — projeto do zero, sem código para auditar | Sem gate automático de arquitetura até ser instalada | Bruno, quando houver código |

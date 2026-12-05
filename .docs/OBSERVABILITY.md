@@ -1,0 +1,56 @@
+# Observabilidade — Fecha11
+
+> **Público:** agentes de código e pessoas que vão atuar no projeto.
+> **Fonte de verdade:** este arquivo.
+> **Status:** alvo (projeto novo: nada implementado)
+> **Última revisão aprovada por:** Bruno Silva em 2026-12-04
+
+## Os três sinais e o caminho de cada um
+
+| Sinal | Ferramenta | Caminho |
+|---|---|---|
+| Logs | Serilog, estruturado, saída para console/arquivo | Render e Vercel expõem logs nativos da plataforma; sem agregador externo pago no MVP |
+| Métricas | Nenhuma ferramenta de APM paga no MVP | ⚠ A DEFINIR: revisitar se o orçamento mudar ou o tráfego crescer — dono: Bruno |
+| Traces | Nenhuma ferramenta dedicada no MVP | ⚠ A DEFINIR: mesma condição acima — dono: Bruno |
+
+Decisão explícita (rodada de qualidade/operação, 2026-12-04): sem ferramenta de APM paga agora, dado o orçamento zero. Logging estruturado é o sinal prioritário no MVP.
+
+## Convenções de nomes e labels
+
+⚠ A DEFINIR: convenção exata de campos estruturados do Serilog (ex.: `UserId`, `MatchId`, `OccurrenceId`, `CorrelationId`) — impacto: baixo, não bloqueante — dono: Bruno, a confirmar na spec de fundação do projeto. Recomendação a aplicar quando a spec chegar: todo log de uma operação de domínio carrega o identificador da entidade envolvida, nunca dado pessoal (ver abaixo).
+
+## O que nunca é logado
+
+Regra fixa (decidida): **nunca logar** senha, token de sessão, endereço completo, data de nascimento completa, telefone. Logs podem referenciar um usuário pelo `UserId`, nunca pelos campos de PII acima.
+
+## Instrumentação (onde e como)
+
+- Toda operação que muda estado de reserva (criar, aprovar, rejeitar, cancelar, remover) gera um log estruturado com o evento, o `UserId` envolvido e o `OccurrenceId`.
+- Toda falha de integração externa (Google Maps, Resend, Supabase Storage) é logada com o nome da integração e o tipo de falha, nunca com a chave de API usada.
+- Jobs do Hangfire logam início, sucesso e falha de cada execução.
+
+## Falhas: observabilidade nunca derruba o produto
+
+Uma falha ao gravar log, métrica ou trace nunca pode interromper uma requisição do usuário — logging é best-effort e isolado (try/catch em volta da instrumentação, nunca dentro do caminho crítico de uma transação de reserva).
+
+## Como testar observabilidade
+
+⚠ A DEFINIR: se e como testes automatizados verificam que um log crítico foi emitido (ex.: aprovação de reserva gera o log esperado) — impacto: baixo, não bloqueante — dono: Bruno, a decidir na spec de fundação.
+
+## Como consultar
+
+⚠ A DEFINIR: sem ferramenta de agregação paga, a consulta no MVP é direta nos logs nativos de Render/Vercel — dono: Bruno, documentar o passo a passo real quando o projeto for provisionado.
+
+## Alertas e dashboards
+
+Nenhum alerta ou dashboard automatizado no MVP (decorre de "sem meta formal de SLA/SLO", `ARCHITECTURE.md`/`INFRASTRUCTURE.md`). Revisitar se e quando houver tráfego real e/ou orçamento para uma ferramenta de APM.
+
+## Decisões e premissas
+
+| Item | Estado | Origem | Impacto | Dono (se pendente) |
+|---|---|---|---|---|
+| Serilog, sem APM pago no MVP | decidido | Rodada de qualidade/operação, 2026-12-04 | Define a instrumentação disponível | — |
+| O que nunca é logado | decidido | Rodada de qualidade/operação, 2026-12-04 | Regra de todo o código que loga | — |
+| Convenção de campos estruturados | A DEFINIR | Não decidido, não bloqueante | Baixo | Bruno |
+| Teste automatizado de observabilidade | A DEFINIR | Não decidido, não bloqueante | Baixo | Bruno |
+| Alertas/dashboards | Fora do MVP (consequência de "sem SLA formal") | Rodada de qualidade/operação, 2026-12-04 | Revisitar com tráfego real | Bruno |

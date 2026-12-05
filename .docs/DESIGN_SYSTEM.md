@@ -1,0 +1,67 @@
+# Design System — Fecha11
+
+> **Público:** agentes de código e pessoas que vão atuar no projeto.
+> **Fonte de verdade:** este arquivo.
+> **Status:** alvo (projeto novo: nada implementado)
+> **Última revisão aprovada por:** Bruno Silva em 2026-12-04
+
+## Decisão e alternativas
+
+**shadcn/ui** sobre Tailwind CSS (decidido, PRD §4). shadcn/ui foi escolhido por já vir com acessibilidade razoável por padrão nos componentes (Radix UI por baixo) e por não ser uma dependência de runtime tradicional (os componentes são copiados para o projeto, não instalados como pacote fechado) — isso facilita customizar para a identidade visual do Fecha11 sem lutar contra um tema de terceiro.
+
+## Onde cada componente vive
+
+⚠ A DEFINIR: caminho exato dentro de `/web` (ex.: `components/ui` para os componentes base do shadcn, `components/fecha11` para os compostos específicos do produto) — impacto: baixo, resolvido na spec de fundação do front-end — dono: Bruno.
+
+## Tokens
+
+**Cor:** ver `BRAND.md` — tokens `--color-accent`, `--color-bg`, `--color-surface`, `--color-text`, `--color-text-muted`, `--color-border`, com valores para tema claro e escuro (ambos obrigatórios desde o MVP).
+
+**Tipografia:** Barlow Condensed (display) + Work Sans (corpo) — ver `BRAND.md`. Escala de tamanho: ⚠ A DEFINIR — dono: Bruno, a propor na primeira spec de UI.
+
+**Espaçamento:** ⚠ A DEFINIR (ex.: escala 4px/8px do Tailwind, provavelmente suficiente sem customização) — dono: Bruno.
+
+**Raio:** ⚠ A DEFINIR — dono: Bruno, a propor na primeira spec de UI (recomendação a apresentar nessa hora: raio moderado, consistente com o visual "premium mas acessível" do PRD, não totalmente quadrado nem excessivamente arredondado).
+
+**Sombra:** ⚠ A DEFINIR — dono: Bruno.
+
+## Contrato de componentes
+
+Regra geral (decidida): todo componente interativo tem estado de foco visível (acessibilidade obrigatória, `DESIGN.md`), suporta os dois temas via os tokens acima (nunca cor hardcoded), e documenta seus estados (padrão, hover, foco, desabilitado, erro quando aplicável) no próprio arquivo do componente.
+
+⚠ A DEFINIR: contrato detalhado (props, estados) de cada componente específico do produto (ex.: `MatchCard`, `ReservationStatusBadge`) — será escrito quando a spec de cada tela for implementada, não antecipado aqui sem necessidade.
+
+## Componentes atuais
+
+Nenhum — projeto do zero.
+
+## Receita para adicionar um componente
+
+1. Verificar se o shadcn/ui já tem um componente base equivalente (`npx shadcn add <componente>`).
+2. Aplicar os tokens de cor/tipografia do Fecha11 por cima do componente base, nunca hardcoded.
+3. Garantir navegação por teclado e contraste WCAG AA.
+4. Testar nos dois temas (claro e escuro).
+5. Documentar o componente composto (se específico do produto) neste arquivo.
+
+## Do / Don't
+
+| Do | Don't |
+|---|---|
+| Usar os tokens de cor/tipografia da marca | Hardcodar hex ou nome de fonte dentro do componente |
+| Partir de um componente shadcn/ui existente quando houver equivalente | Reescrever do zero um componente que o shadcn já resolve |
+| Testar em tema claro e escuro antes de considerar pronto | Entregar um componente só validado em um tema |
+
+## Lacunas
+
+- Escala de tipografia, espaçamento, raio e sombra: A DEFINIR, a propor na primeira spec de UI do P0.
+- Cores semânticas (sucesso/aviso/erro): A DEFINIR (ver `DESIGN.md`).
+- Caminho exato dos componentes no repositório: A DEFINIR, spec de fundação do front-end.
+
+## Decisões e premissas
+
+| Item | Estado | Origem | Impacto | Dono (se pendente) |
+|---|---|---|---|---|
+| shadcn/ui sobre Tailwind | decidido | PRD §4 | Base de todos os componentes de UI | — |
+| Contrato geral de componente (foco visível, dois temas, estados documentados) | sugestão aprovada neste bloco | Elaborada a partir da exigência de acessibilidade/tema escuro já decididas | Define o padrão mínimo de qualquer componente novo | — |
+| Tokens de espaçamento/raio/sombra, escala tipográfica | A DEFINIR | Não decidido, não bloqueante | Resolvido na primeira spec de UI | Bruno |
+| Caminho dos componentes no repositório | A DEFINIR | Não decidido | Resolvido na spec de fundação | Bruno |

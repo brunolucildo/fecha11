@@ -1,0 +1,68 @@
+# Segurança — Fecha11
+
+> **Público:** agentes de código e pessoas que vão atuar no projeto.
+> **Fonte de verdade:** este arquivo.
+> **Status:** alvo (projeto novo: nada implementado)
+> **Última revisão aprovada por:** Bruno Silva em 2026-12-04
+
+## Modelo de ameaças (resumido)
+
+- Dados pessoais sensíveis: endereço residencial, data de nascimento, telefone, e-mail — nunca expostos publicamente por padrão.
+- Capacidade de partida é um alvo de condição de corrida: duas aprovações simultâneas não podem consumir a mesma última vaga (ver `ARCHITECTURE.md`/`QA.md`).
+- Conta de usuário é o principal ativo a proteger (acesso indevido a reservas, dados pessoais, criação de partidas em nome de outro usuário).
+- Superfície pública (antes do login) é mínima: autenticação é exigida para ver detalhes de partida (inclusive via link compartilhado).
+
+## Autenticação e autorização
+
+- ASP.NET Core Identity, e-mail/senha, verificação de e-mail obrigatória (ADR 0002).
+- Só usuários com e-mail verificado acessam as funcionalidades principais.
+- Autorização por regra de negócio, não por papel fixo: qualquer usuário pode organizar ou participar; a autorização de uma ação (aprovar reserva, editar partida, remover participante) é sempre checada contra "este usuário é o organizador desta partida?" ou "esta reserva pertence a este usuário?".
+- Rate limiting em endpoints sensíveis: login, recuperação de senha, verificação de e-mail, criação de reserva (ver `API.md` para os limites numéricos, ainda A DEFINIR).
+
+## Gestão de segredos
+
+- Nenhum segredo (connection string, chave de API do Google Maps, chave do Resend, credenciais do Supabase) é commitado; tudo via variáveis de ambiente (ver `INFRASTRUCTURE.md`).
+- `.gitignore` cobre arquivos de ambiente reais (`.env`, `.env.local`) desde a Fase 4.
+
+## PII — dados pessoais
+
+| Dado | Onde fica | Exposição pública por padrão | Retenção |
+|---|---|---|---|
+| Nome completo | `UserProfile` | Nome de exibição, sim; demais campos, não | Anonimizado na exclusão de conta |
+| E-mail | `User`/`UserProfile` | Não | Anonimizado na exclusão de conta |
+| Data de nascimento completa | `UserProfile` | Não (idade pode ser derivada para filtros, não a data completa) | Anonimizado na exclusão de conta |
+| Telefone/WhatsApp | `UserProfile` | Não | Anonimizado na exclusão de conta |
+| Endereço residencial | `UserProfile` | Não, nunca | Anonimizado na exclusão de conta |
+| Endereço da partida | `MatchLocation` | Aproximado (bairro/cidade/distância) antes da aprovação; completo só ao participante confirmado | Mantido (não é dado pessoal do organizador, é local do evento) — endereço residencial do organizador nunca é usado como endereço da partida sem ele confirmar que pode ser exibido |
+
+**Nunca logar:** senha, token de sessão, endereço completo, data de nascimento completa, telefone (decidido, ver `OBSERVABILITY.md`).
+
+## Isolamento entre tenants
+
+Não aplicável — o Fecha11 é single-tenant (ADR 0004). Não há isolamento por organização a garantir.
+
+## Dependências e atualização
+
+- Nenhuma dependência nova sem justificar problema, alternativa e custo (ver `DEVELOPMENT.md`).
+- ⚠ A DEFINIR: processo de atualização de dependências (ex.: Dependabot/Renovate) — impacto: baixo, não bloqueante — dono: Bruno, a decidir na Fase 4/instalação do fluxo.
+
+## Resposta a incidentes
+
+- ⚠ A DEFINIR: processo formal de resposta a incidente (ex.: vazamento de dados) — impacto: relevante para LGPD, mas sem volume de usuários reais ainda — dono: Bruno, a revisitar antes do lançamento em produção com usuários reais.
+- Denúncias de usuário/partida (`UserReport`) alimentam a moderação administrativa (P0, ver `BUSINESS.md`/`ROADMAP.md`).
+
+## LGPD — exclusão de conta
+
+Ao usuário solicitar exclusão de conta: dados pessoais são **anonimizados** (nome, e-mail, telefone, endereço substituídos por um placeholder como "Usuário removido"), mas o histórico de partidas e reservas permanece, para não quebrar o histórico de outros participantes (decidido, rodada de fechamento R8, 2026-12-04).
+
+## Decisões e premissas
+
+| Item | Estado | Origem | Impacto | Dono (se pendente) |
+|---|---|---|---|---|
+| Autenticação e verificação de e-mail obrigatória | decidido | PRD + ADR 0002 | Toda a autorização do produto | — |
+| O que nunca pode ser logado | decidido | Rodada de qualidade/operação, 2026-12-04 | Regra de observabilidade em todo o código | — |
+| LGPD: anonimizar em vez de excluir fisicamente | decidido | Rodada de fechamento (R8), 2026-12-04 | Define o fluxo de exclusão de conta | — |
+| Single-tenant (sem isolamento a garantir) | decidido | ADR 0004 | Simplifica o modelo de segurança | — |
+| Processo de atualização de dependências | A DEFINIR | Não decidido, não bloqueante | Baixo | Bruno |
+| Processo formal de resposta a incidentes | A DEFINIR | Não decidido | Relevante para LGPD antes do lançamento real | Bruno |
+| Limites numéricos de rate limit | A DEFINIR | Não decidido (ver também API.md) | Baixo | Bruno |

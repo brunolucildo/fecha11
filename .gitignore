@@ -1,0 +1,16 @@
+# Dependências e ambiente
+node_modules/
+.env
+.env.local
+.env.*.local
+
+# Build (frameworks já escolhidos, ainda não instalados)
+.next/
+bin/
+obj/
+
+# Artefatos do Playwright (E2E)
+test-results/
+playwright-report/
+/blob-report/
+/playwright/.cache/

@@ -1,0 +1,86 @@
+# Dados — Fecha11
+
+> **Público:** agentes de código e pessoas que vão atuar no projeto.
+> **Fonte de verdade:** este arquivo (modelo lógico); o schema real, quando existir, é a fonte de verdade técnica.
+> **Status:** alvo (projeto novo: nada implementado)
+> **Última revisão aprovada por:** Bruno Silva em 2026-12-04
+
+## Entidades e relacionamentos
+
+```
+User (Identity) 1─1 UserProfile
+User            1─1 UserPreference
+User            1─N Match                 (organizador)
+User            1─N MatchReservation      (participante)
+User            1─N Notification
+User            1─N UserReport            (autor da denúncia)
+
+Match           N─1 SportCategory
+Match           N─1 CompetitionLevel
+Match           1─1 MatchLocation
+Match           1─N MatchOccurrence
+Match           1─N MatchImage
+
+MatchOccurrence 1─N MatchReservation
+MatchOccurrence 1─N MatchWaitlist
+```
+
+Descrição resumida de cada entidade (PRD §5, lista avaliada e aprovada):
+
+| Entidade | Papel |
+|---|---|
+| `User` | Identidade do usuário (ASP.NET Core Identity): e-mail, hash de senha, status de verificação. |
+| `UserProfile` | Nome completo, foto, data de nascimento, telefone, endereço, cidade/estado/CEP. |
+| `UserPreference` | Categorias e níveis preferidos, faixa etária preferida, distância máxima, dias/horários disponíveis. |
+| `SportCategory` | Futsal, Society, Campo (extensível). |
+| `CompetitionLevel` | Recreativo, Rachão, Campeonato. |
+| `Match` | Série de partida: nome, descrição, categoria, nível, faixa etária, preço, capacidade, instruções do organizador, modo de aprovação, recorrência. |
+| `MatchOccurrence` | Uma data/horário específico: capacidade e vagas próprias, participantes, status próprio. |
+| `MatchLocation` | Endereço, lat/long, bairro/cidade (visível antes da aprovação) vs. endereço completo (só após aprovação). |
+| `MatchReservation` | Reserva de um usuário numa ocorrência: estado (pendente/confirmada/rejeitada/cancelada/removida/em espera). |
+| `MatchWaitlist` | Fila de espera de uma ocorrência lotada. |
+| `MatchImage` | Imagem de capa da partida: upload próprio ou referência a imagem do Google Places. |
+| `Notification` | Notificação in-app/e-mail: tipo de evento, lida/não lida. |
+| `UserReport` | Denúncia de usuário ou partida, para moderação. |
+
+**Não criadas (sem necessidade confirmada ainda):** `MatchParticipant` como entidade separada — o PRD listava como "se necessário"; por ora, participante confirmado é simplesmente uma `MatchReservation` com estado `Confirmada`, sem entidade própria. Criar só se surgir uma necessidade concreta que `MatchReservation` não resolva.
+
+## Fonte de verdade
+
+O banco de produção (PostgreSQL, via Supabase) é a fonte de verdade dos dados. O modelo lógico acima é o alvo; o schema real (migrations do EF Core) é o que vale quando o projeto existir.
+
+## Migrations
+
+- EF Core Migrations, aplicadas pelo próprio pipeline de deploy (ambiente de produção) ou localmente (ambiente local).
+- ⚠ A DEFINIR: processo exato de aplicar migration em produção (automático no deploy vs. passo manual) — impacto: afeta o pipeline de CI/CD descrito em `INFRASTRUCTURE.md` — dono: Bruno, a decidir na spec de fundação do projeto.
+
+## Políticas de acesso
+
+- Nenhuma entidade tem coluna de isolamento por organização (single-tenant, ver `ARCHITECTURE.md`).
+- `UserProfile` (endereço, data de nascimento completa, telefone) nunca é exposto publicamente por padrão — só ao próprio usuário (ver `SECURITY.md`).
+- `MatchLocation` expõe só bairro/cidade/distância antes da aprovação; endereço completo só ao participante confirmado.
+
+## Retenção
+
+- Ao usuário solicitar exclusão de conta: dados pessoais (`UserProfile`) são **anonimizados** (nome, e-mail, telefone, endereço substituídos por um placeholder), mas o histórico de `Match`/`MatchReservation` permanece, para não quebrar o histórico de outros participantes (decidido, ver `BUSINESS.md` e `SECURITY.md`).
+- ⚠ A DEFINIR: prazo de retenção de notificações antigas e de reservas canceladas/rejeitadas (ex.: expurgo após N meses) — impacto: baixo, não bloqueante — dono: Bruno, a decidir quando a feature de exclusão de conta for especificada (P1/P2).
+
+## Volumes
+
+Escala inicial esperada: **pequena** (premissa documentada, decidida pelo responsável) — sem necessidade de índices ou particionamento além do básico no MVP. Revisitar se o tráfego real crescer.
+
+## Índices críticos (alvo, a confirmar na spec de fundação)
+
+- `MatchOccurrence`: índice geográfico (GiST, via PostGIS) sobre a localização herdada de `Match`, para a busca por proximidade.
+- `MatchOccurrence`: índice por data/hora, para ordenação "mais próximas"/"em breve".
+- `MatchReservation`: índice único (usuário, ocorrência) para impedir reserva duplicada — é a trava que, junto com a transação de capacidade, garante a regra "usuário não reserva a mesma ocorrência duas vezes".
+
+## Decisões e premissas
+
+| Item | Estado | Origem | Impacto | Dono (se pendente) |
+|---|---|---|---|---|
+| Lista de entidades (PRD §5, avaliada) | decidido | PRD + confirmação implícita na síntese do G3 | Base do schema | — |
+| Sem entidade `MatchParticipant` separada | decidido (não criar sem necessidade) | Regra do catálogo: não criar entidade sem razão clara | Participante confirmado = reserva com estado Confirmada | — |
+| Retenção: anonimizar em vez de excluir fisicamente | decidido | Rodada de fechamento (R8), 2026-12-04 | Define o fluxo de exclusão de conta | — |
+| Processo de aplicar migration em produção | A DEFINIR | Não decidido | Afeta pipeline de CI/CD | Bruno |
+| Prazo de retenção de notificações/reservas antigas | A DEFINIR | Não decidido, não bloqueante | Baixo | Bruno |

@@ -1,0 +1,72 @@
+# Testes — Fecha11
+
+> **Público:** agentes de código e pessoas que vão atuar no projeto.
+> **Fonte de verdade:** este arquivo.
+> **Status:** alvo (projeto novo: nada implementado)
+> **Última revisão aprovada por:** Bruno Silva em 2026-12-04
+
+## Princípio
+
+Quanto mais alto o teste (unitário → integração → E2E), mais componentes reais ele exercita e mais caro/lento ele é. Por isso: regras de negócio puras (cálculo, validação) em teste unitário; interação com banco/transação em teste de integração; jornada completa do usuário em E2E — só nas jornadas críticas, não em cada tela (decidido).
+
+## Pirâmide e o que cada nível prova
+
+| Nível | Ferramenta | O que prova | Obrigatoriedade |
+|---|---|---|---|
+| Unitário (back) | xUnit | Regras de domínio isoladas: cálculo de vagas, validação de idade, transição de estado de reserva | Obrigatório para toda regra de negócio crítica |
+| Integração (back) | xUnit + banco real/containerizado | Concorrência de capacidade (duas aprovações simultâneas não consomem a mesma última vaga), persistência correta, contrato entre módulos | Obrigatório para reservas, capacidade, waitlist, aprovação |
+| Unitário (front) | Vitest | Componentes e lógica de UI isolados | Recomendado, sem meta de cobertura rígida |
+| E2E | Playwright | Jornadas críticas de ponta a ponta (cadastro → login → descoberta → reserva → aprovação) | Obrigatório nas jornadas críticas; não é exigido cobrir cada tela |
+| Verificação de arquitetura | NetArchTest | Regra de dependência entre módulos (só contratos públicos) | Obrigatório, roda junto com os testes de back-end |
+
+**Sem meta percentual de cobertura** (decidido) — o critério é "toda regra de negócio crítica tem teste", não um número.
+
+**TDD não é obrigatório** (decidido) — testes acompanham a implementação, sem exigir que sejam escritos antes do código.
+
+## Como o ambiente de teste é montado
+
+- **Banco:** testes de integração usam um banco PostgreSQL real (local ou containerizado), nunca mock do EF Core — a regra mais crítica do sistema (capacidade/concorrência) só é provada contra o banco real.
+- **Rede (integrações externas):** Google Maps, Resend e Supabase Storage são substituídos por fakes/stubs em teste automatizado — nenhum teste deve depender de rede real ou consumir cota de free tier.
+- **Relógio:** testes que dependem de data/hora (ex.: "partida já começou", "lembrete X horas antes") usam um relógio controlável (injeção de `TimeProvider`/equivalente), nunca `DateTime.Now` direto no teste.
+- **E2E:** roda contra uma instância real da aplicação (ambiente local ou de preview), com banco de teste próprio.
+
+## Anatomia de um teste de cada nível
+
+**Unitário (exemplo conceitual):** dado um `MatchOccurrence` com capacidade 10 e 9 confirmadas, ao confirmar a 10ª reserva, a ocorrência fica com 0 vagas — sem acessar banco ou rede.
+
+**Integração (exemplo conceitual):** dado um `MatchOccurrence` com 1 vaga, disparar duas aprovações concorrentes para reservas diferentes — exatamente uma deve ser confirmada e a outra deve falhar com erro de capacidade, nunca as duas confirmadas.
+
+**E2E (exemplo conceitual):** usuário se cadastra, verifica e-mail (via fake/test inbox), faz login, encontra uma partida, solicita reserva, organizador aprova, usuário vê a partida em "Minhas participações".
+
+## Testes de contrato
+
+Entre módulos: o teste de integração de um módulo que consome o contrato público de outro (ex.: `Reservations` lendo a capacidade de `Matches`) deve testar contra a interface pública, nunca contra a implementação interna — garante que o contrato não quebra silenciosamente.
+
+## Como testar partes não determinísticas
+
+- **Tempo:** relógio controlável (acima).
+- **Rede/integrações externas:** fakes/stubs (acima); nenhum teste real deve depender de Google Maps, Resend ou Supabase Storage estarem no ar.
+- **Concorrência:** testes de integração disparam chamadas concorrentes de propósito para provar a trava transacional de capacidade.
+
+Não há componente de IA no Fecha11; esta seção não se aplica.
+
+## Como escrever um teste novo (checklist)
+
+- [ ] O nível (unitário/integração/E2E) é o mais baixo que ainda prova a regra?
+- [ ] Se envolve banco: roda contra banco real, não mock do EF Core.
+- [ ] Se envolve integração externa: usa fake/stub, nunca rede real.
+- [ ] Se envolve data/hora: usa relógio controlável.
+- [ ] Se é regra de negócio crítica (reserva, capacidade, waitlist, aprovação): tem teste obrigatório.
+- [ ] O teste falha quando a regra está errada e passa quando está certa (não é um teste que sempre passa).
+
+## Gates e CI
+
+Ver `QA.md` para a lista e a ordem exata dos gates obrigatórios. Resumo: todo PR roda lint/build/testes unitários/integração/verificação de arquitetura; Playwright roda nas jornadas críticas antes do deploy em produção.
+
+## Decisões e premissas
+
+| Item | Estado | Origem | Impacto | Dono (se pendente) |
+|---|---|---|---|---|
+| Pirâmide (unitário/integração/E2E) e obrigatoriedade por tipo de regra | decidido | Rodada de qualidade/operação, 2026-12-04 | Define o que cada spec precisa testar | — |
+| TDD não obrigatório | decidido | Rodada de qualidade/operação, 2026-12-04 | Testes acompanham a implementação | — |
+| Banco real em teste de integração (nunca mock) | decidido (derivado da criticidade da regra de capacidade) | Regra de negócio mais crítica do produto | Define a infraestrutura de teste | — |

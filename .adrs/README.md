@@ -1,0 +1,18 @@
+# ADRs (Architecture Decision Records)
+
+Registro de decisões arquiteturais estruturais: o que foi decidido, as alternativas consideradas e as consequências.
+
+**Padrão de nome:** `NNNN-titulo.md` (numeração sequencial, `kebab-case`), ex.: `0001-banco-postgres-postgis.md`.
+
+Crie um ADR quando a decisão muda estrutura de pastas, adiciona dependência relevante, define contrato entre partes, escolhe tecnologia, altera modelo de dados, autenticação, multi-tenancy ou estratégia de testes/observabilidade. Template completo em `.docs/RULES.md`, seção 5.
+
+## ADRs existentes
+
+| # | Título | Status |
+|---|---|---|
+| 0001 | Banco de dados: PostgreSQL com PostGIS | aceito |
+| 0002 | Autenticação: ASP.NET Core Identity, só e-mail/senha | aceito |
+| 0003 | Estilo arquitetural: Monólito Modular, organizado por módulo | aceito |
+| 0004 | Single-tenant (sem isolamento por organização) | aceito |
+| 0005 | Hospedagem 100% free tier: Vercel + Render + Supabase | aceito |
+| 0006 | Padrão de testes: pirâmide pragmática, Playwright no E2E, sem TDD obrigatório | aceito |
