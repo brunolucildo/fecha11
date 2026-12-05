@@ -3,7 +3,7 @@
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo.
 > **Status:** alvo (projeto novo: identidade a criar — nada abaixo existia antes desta sessão)
-> **Última revisão aprovada por:** Bruno Silva em 2026-12-04
+> **Última revisão aprovada por:** Bruno Silva em 2026-12-05 (logo, tagline, accent claro e direção de telas)
 
 > Nada aqui é herdado de um arquivo de marca pronto — o responsável confirmou que não há Figma/logo/guia existente e que tudo seria criado a partir da sugestão do PRD. Tudo abaixo é **proposta**, a confirmar na aprovação deste bloco.
 
@@ -19,7 +19,22 @@ Uma plataforma que resolve, de forma simples e direta, o problema mais chato de 
 
 ## Logo e uso
 
-⚠ A DEFINIR: não há logo desenhado nesta sessão — fica como item a produzir (fora do escopo de texto desta skill). Proposta de direção: um símbolo simples que remeta a "times se completando" (ex.: um "+" integrado a uma bola ou a um placar), com a tipografia condensada da marca ao lado. Dono: Bruno, a produzir com um designer ou ferramenta visual quando o projeto entrar na fase de implementação de UI.
+**Logo escolhido (2026-12-05): opção C — "Placar +1".** Dois dígitos de placar lado a lado formam o **11**; um selo circular com **"+"** no canto superior direito representa a vaga que entra e "fecha o time". Remete a placar de várzea e ao gesto de completar.
+
+- **Símbolo:** dois retângulos verticais arredondados (proporção ~30×48, raio ~7) com um "1" em Barlow Condensed 800 em cada um; selo "+" sobreposto no canto superior direito do retângulo da direita.
+- **Wordmark:** `FECHA11` em Barlow Condensed 800, caixa alta, com o `11` no accent (`#3F7A14` no claro, `#8EE04E` no escuro).
+- **Versões:**
+
+| Versão | Retângulo esq. / "1" | Retângulo dir. / "1" | Selo "+" | Fundo de uso |
+|---|---|---|---|---|
+| Clara | `#15241C` / `#8EE04E` | `#8EE04E` / `#15241C` | `#15241C` com "+" `#8EE04E` | branco, `#F3F6F2` |
+| Escura | `#EEF5EE` / `#15241C` | `#8EE04E` / `#15241C` | `#EEF5EE` com "+" `#15241C` | `#0F1A13`, `#182519`, `#15241C` |
+| Ícone de app (limão) | `#0F1A13` / `#FFFFFF` | `#FFFFFF` / `#0F1A13` | `#0F1A13` com "+" `#FFFFFF` | quadrado arredondado `#8EE04E` |
+| Ícone de app (escuro) | versão escura | — | — | quadrado arredondado `#0F1A13` |
+
+- **Uso:** símbolo + wordmark lado a lado no cabeçalho; símbolo sozinho em ícone de app, favicon e avatar; wordmark sozinho quando o espaço é horizontal e estreito.
+- **Não fazer:** trocar as cores dos retângulos fora da tabela acima, distorcer a proporção, colocar o logo sobre foto sem uma faixa de fundo sólido, usar o verde-limão `#8EE04E` como cor do "1" sobre fundo claro.
+- **Referência visual:** canvas "Fecha11 — Brand (opções para aprovação)" (claude.ai), artboard "Logo". Arquivos vetoriais finais (SVG/PNG nos tamanhos de loja) ainda a exportar — ver tabela de decisões.
 
 ## Cores e tipografia de marca
 
@@ -27,12 +42,14 @@ Paleta proposta (a partir da sugestão do PRD — verde-limão, verde-escuro, gr
 
 | Token | Papel | Tema claro | Tema escuro |
 |---|---|---|---|
-| `--color-accent` | Ação primária, destaque, estado ativo | `#4F8F1E` (verde-limão, contraste ≥ 4.5:1 sobre branco) | `#8EE04E` (verde-limão mais claro, contraste ≥ 4.5:1 sobre o fundo escuro) |
+| `--color-accent` | Ação primária, destaque, estado ativo | `#3F7A14` (verde-limão escurecido, 5.3:1 sobre branco — ver nota abaixo) | `#8EE04E` (verde-limão mais claro, contraste ≥ 4.5:1 sobre o fundo escuro) |
 | `--color-bg` | Fundo da aplicação | `#FFFFFF` | `#0F1A13` (verde-grafite quase preto) |
 | `--color-surface` | Cards, superfícies elevadas | `#F3F6F2` | `#182519` |
 | `--color-text` | Texto principal | `#15241C` (verde-grafite escuro) | `#EEF5EE` |
 | `--color-text-muted` | Texto secundário | `#51665A` | `#9FB3A6` |
 | `--color-border` | Bordas e divisores | `#D7E2DA` | `#27392D` |
+
+> **Ajuste aprovado em 2026-12-05:** o valor anterior do accent claro, `#4F8F1E`, dava 3.97:1 sobre branco e não atingia WCAG AA para texto normal. Passou a ser `#3F7A14` (mesmo matiz, 5.3:1; texto branco sobre ele também dá 5.3:1). `#4F8F1E` não é mais token; se aparecer, só em ilustração/ícone grande.
 
 Tipografia proposta:
 
@@ -68,4 +85,7 @@ Tipografia proposta:
 | Paleta (tokens de cor, claro/escuro) | sugestão aprovada neste bloco | Elaborada a partir da sugestão do PRD (lime/verde-escuro/grafite/branco) | Base de `DESIGN.md`/`DESIGN_SYSTEM.md` | — |
 | Tipografia (Barlow Condensed + Work Sans) | sugestão aprovada neste bloco | Proposta nesta sessão | Base de `DESIGN_SYSTEM.md` | — |
 | Tom de voz e exemplos de microcopy | sugestão aprovada neste bloco | Proposta nesta sessão | Guia todo texto de interface | — |
-| Logo | A DEFINIR | Não produzido nesta sessão (fora do escopo de texto) | Visual, não bloqueia o desenvolvimento do backend/estrutura | Bruno |
+| Logo | decidido | Opção C "Placar +1", escolhida por Bruno em 2026-12-05 entre 4 opções no canvas de marca | Define ícone de app, favicon e cabeçalho | — |
+| Tagline "Faltou jogador? A gente fecha o time." (vs. "A gente completa.") | decidido | Reconfirmada por Bruno em 2026-12-05 | Toda peça de marca | — |
+| Accent claro `#3F7A14` (antes `#4F8F1E`) | decidido | Aprovado por Bruno em 2026-12-05 — correção de contraste WCAG AA | Token `--color-accent` no tema claro | — |
+| Arquivos finais do logo (SVG, PNG para lojas, favicon) | A DEFINIR | Não exportados ainda; o desenho está no canvas de marca | Não bloqueante; necessário na spec de fundação do front-end | Bruno |

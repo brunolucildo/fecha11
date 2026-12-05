@@ -3,11 +3,23 @@
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo.
 > **Status:** alvo (projeto novo: nada implementado)
-> **Última revisão aprovada por:** Bruno Silva em 2026-12-04
+> **Última revisão aprovada por:** Bruno Silva em 2026-12-05 (direção de telas)
 
 ## Direção visual
 
 Moderno, esportivo, jovem, premium mas acessível, mobile-first (decidido, PRD §6). Fotografia real de campos/quadras e partidas — nunca ilustração genérica de "pessoas sorrindo em call" ou ícones de SaaS corporativo. Evitar templates de dashboard genérico.
+
+### Direção de telas aprovada (2026-12-05): mistura A + B
+
+Das duas direções apresentadas no canvas de marca (A · "Noite de jogo", escura; B · "Gramado", clara), foi aprovada uma **mistura**, aplicada igual nos dois temas obrigatórios:
+
+- **Cabeçalho em faixa** verde-grafite (`#15241C` no claro, `#182519` no escuro) com cantos inferiores arredondados, contendo logo, seletor de local e **faixa de dias** (dia selecionado em verde-limão) — vindo de B.
+- **Chips de filtro** logo abaixo do cabeçalho (botão de filtros no accent + chips de categoria/distância) — vindo de A.
+- **Card de partida:** foto de capa com selo de categoria/nível e selo "FALTAM N" em destaque; horário no accent; preço em Barlow Condensed; **barra de preenchimento do time** (ex.: 12/14); bairro + distância; botão "Entrar" — mistura de A e B.
+- **Navegação inferior** com **"Criar" central elevado** (quadrado arredondado escuro com "+" limão) — vindo de B.
+- **Detalhe da partida:** foto no topo, folha arredondada sobreposta, faixa de status ("Você tá dentro!"), resumo em 3 colunas (data/hora, preço, distância), **escalação com vagas vazias tracejadas "+"** (eco do "+" do logo), aviso de local aproximado até a confirmação.
+
+Referência: canvas "Fecha11 — Brand (opções para aprovação)" no claude.ai, linha "Aprovada — mistura A + B".
 
 ## Paleta (papéis e contraste)
 
@@ -65,8 +77,9 @@ Nada implementado — projeto do zero. Este documento é o alvo para quando as p
 | Item | Estado | Origem | Impacto | Dono (se pendente) |
 |---|---|---|---|---|
 | Direção visual (esportivo, jovem, mobile-first) | decidido | PRD §6 | Guia toda decisão visual | — |
+| Direção de telas: mistura A + B (cabeçalho em faixa, faixa de dias, chips, card com barra de vagas, "Criar" central) | decidido | Escolhida por Bruno em 2026-12-05 no canvas de marca | Base das telas do P0 (descoberta, detalhes, criação) | — |
 | WCAG AA | decidido | Rodada de UI/marca, 2026-12-04 | Checklist de acessibilidade | — |
 | Navegação principal e conteúdo do card de partida | decidido | PRD §3.6/§6 | Estrutura das telas de descoberta | — |
-| Cores semânticas (sucesso/aviso/erro) | A DEFINIR | Não decidido, não bloqueante | Resolvido em DESIGN_SYSTEM.md | Bruno |
+| Cores semânticas (sucesso/aviso/erro) | A DEFINIR | Proposta no canvas de marca (sucesso `#2F5E0F`/`#A6E57A`, aviso `#8A4B00`/`#F5B547`, erro `#B3261E`/`#FF8A7A`), aguardando aprovação; não bloqueante | Resolvido em DESIGN_SYSTEM.md | Bruno |
 | Grade de espaçamento e escala tipográfica | A DEFINIR | Não decidido, não bloqueante | Resolvido em DESIGN_SYSTEM.md | Bruno |
 | Linguagem de movimento/transição | A DEFINIR | Não decidido, não bloqueante | Baixo | Bruno |
