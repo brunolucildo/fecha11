@@ -96,5 +96,5 @@ Tipografia proposta:
 | Tagline "Faltou jogador? A gente fecha o time." (vs. "A gente completa.") | decidido | Reconfirmada por Bruno em 2026-12-05 | Toda peça de marca | — |
 | Cores semânticas (sucesso/aviso/erro, com fundo de selo) | decidido | Aprovadas por Bruno em 2026-12-05 | Tokens `--color-success`, `--color-warning`, `--color-danger` (+ `-bg`) | — |
 | Accent claro `#3F7A14` (antes `#4F8F1E`) | decidido | Aprovado por Bruno em 2026-12-05 — correção de contraste WCAG AA | Token `--color-accent` no tema claro | — |
-| Logo horizontal FECHA + 11+ (variação 2, símbolo maior que as letras); nome segue "Fecha11" | decidido | Sugerido e escolhido por Bruno em 2026-12-05 (substitui "símbolo + FECHA11") | Cabeçalho, site, materiais; wordmark só-texto removido | — |
+| Logo horizontal FECHA + 11+ (variação 2, símbolo maior que as letras); nome segue "Fecha11" | decidido | Sugerido e escolhido por Bruno em 2026-12-05 (substitui "símbolo + FECHA11"; nome "Fecha11" (sem "+") confirmado por Bruno em 2026-12-05) | Cabeçalho, site, materiais; wordmark só-texto removido | — |
 | Arquivos finais do logo (SVG, PNG para lojas, favicon) | decidido | Gerados e aprovados por Bruno em 2026-12-05, em `.docs/assets/logo/` | A spec de fundação do front-end copia os arquivos para `/web/public` | — |
