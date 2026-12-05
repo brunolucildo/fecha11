@@ -3,7 +3,7 @@
 > **Público:** qualquer agente de código ou pessoa que vá trabalhar neste repositório.
 > **Fonte de verdade:** este arquivo é o índice; o conteúdo detalhado vive nos demais arquivos de `.docs/`.
 > **Status:** alvo (projeto novo: nenhum código implementado ainda)
-> **Última revisão aprovada por:** Bruno Silva em 2026-12-04
+> **Última revisão aprovada por:** Bruno Silva em 2026-12-05 (linha de telas/tokens/logo na tabela "Leia antes de trabalhar")
 
 ## O que é o projeto
 
@@ -96,3 +96,4 @@ spec pronta ────► plano em .plans/ (obrigatório) ─► implement-me 
 |---|---|---|---|---|
 | Mapa de documentos e estrutura de pastas | decidido | G3, 2026-12-04 | Define onde tudo mora | — |
 | `refactor-slices` não instalada | decidido | G3, 2026-12-04 — projeto do zero, sem código para auditar | Sem gate automático de arquitetura até ser instalada | Bruno, quando houver código |
+| Referência de telas/tokens/logo em `assets/` citada na tabela "Leia antes de trabalhar" | decidido | Adicionada em 2026-12-05, após `BRAND.md`/`DESIGN.md`/`DESIGN_SYSTEM.md` ganharem telas e tokens reais | Agente implementando UI sabe onde conferir o design aprovado antes de inventar valor | — |

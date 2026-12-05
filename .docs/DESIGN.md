@@ -3,7 +3,7 @@
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo.
 > **Status:** alvo (projeto novo: nada implementado)
-> **Última revisão aprovada por:** Bruno Silva em 2026-12-05 (direção de telas)
+> **Última revisão aprovada por:** Bruno Silva em 2026-12-05 (direção de telas; telas de referência e tokens adicionados ao repositório)
 
 ## Direção visual
 
@@ -48,7 +48,7 @@ Ver `BRAND.md`: Barlow Condensed (display) + Work Sans (corpo). Escala de tipo e
 ## Layout e espaçamento
 
 - Mobile-first: layout funciona a partir de ~360–400px de largura, sem scroll horizontal.
-- Grade de espaçamento: ⚠ A DEFINIR (ex.: escala de 4px/8px) — impacto: baixo, resolvido em `DESIGN_SYSTEM.md` — dono: Bruno.
+- Grade de espaçamento: ⚠ A DEFINIR em escala completa (ex.: 4px/8px); já existe uma **proposta parcial** extraída das telas aprovadas (`--space-page-x: 20px`, margem lateral mobile) em `.docs/assets/tokens.css` — impacto: baixo, confirmar a escala completa em `DESIGN_SYSTEM.md` na primeira spec de UI — dono: Bruno.
 - Navegação principal (decidida, PRD §6): Explorar, Mapa, Criar Partida, Minhas Partidas, Perfil.
 - Cards de partida exibem, de forma destacada (decidido, PRD §3.6): imagem de capa, nome, categoria esportiva, nível de competição, data e horário, vagas disponíveis, preço, distância.
 
@@ -90,5 +90,6 @@ Nada implementado — projeto do zero. Este documento é o alvo para quando as p
 | WCAG AA | decidido | Rodada de UI/marca, 2026-12-04 | Checklist de acessibilidade | — |
 | Navegação principal e conteúdo do card de partida | decidido | PRD §3.6/§6 | Estrutura das telas de descoberta | — |
 | Cores semânticas (sucesso/aviso/erro) | decidido | Aprovadas por Bruno em 2026-12-05 (valores em `BRAND.md`) | Selos de status de reserva, faixas de feedback | — |
-| Grade de espaçamento e escala tipográfica | A DEFINIR | Não decidido, não bloqueante | Resolvido em DESIGN_SYSTEM.md | Bruno |
+| Grade de espaçamento e escala tipográfica | A DEFINIR (proposta parcial já existe) | `tokens.css` traz uma proposta extraída das telas aprovadas; confirmação formal pendente | Resolvido em DESIGN_SYSTEM.md | Bruno |
 | Linguagem de movimento/transição | A DEFINIR | Não decidido, não bloqueante | Baixo | Bruno |
+| Telas de referência e tokens no repositório (`assets/screens/`, `assets/tokens.css`/`tokens.json`) | decidido | Adicionados por Bruno em 2026-12-05, a partir do canvas de marca | Referência obrigatória para qualquer spec/implementação de tela do P0 | — |

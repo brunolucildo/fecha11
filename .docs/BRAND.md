@@ -3,7 +3,7 @@
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo.
 > **Status:** alvo (projeto novo: identidade a criar — nada abaixo existia antes desta sessão)
-> **Última revisão aprovada por:** Bruno Silva em 2026-12-05 (logo e arquivos finais, tagline, accent claro, cores semânticas e direção de telas)
+> **Última revisão aprovada por:** Bruno Silva em 2026-12-05 (logo e arquivos finais, tagline, accent claro, cores semânticas, direção de telas, tokens de marca extras e microcopy validada em telas reais)
 
 > Nada aqui foi herdado de um arquivo de marca pronto — nasceu da sugestão do PRD e foi refinado e aprovado nesta e na sessão seguinte (logo, cores semânticas, ajuste de contraste e direção de telas). O que ainda estiver marcado A DEFINIR continua em aberto; o resto já é decisão.
 
@@ -55,8 +55,13 @@ Paleta proposta (a partir da sugestão do PRD — verde-limão, verde-escuro, gr
 | `--color-success` / `--color-success-bg` | Status positivo (vaga confirmada) | `#2F5E0F` / `#E8F3DF` | `#A6E57A` / `#1E3A1C` |
 | `--color-warning` / `--color-warning-bg` | Status de atenção (pedido pendente) | `#8A4B00` / `#FDF0DA` | `#F5B547` / `#3A2A10` |
 | `--color-danger` / `--color-danger-bg` | Erro, cancelamento | `#B3261E` / `#FBE5E2` | `#FF8A7A` / `#3D1A17` |
+| `--color-accent-foreground` | Texto/ícone sobre um fundo `--color-accent` (ex.: texto do botão primário) | `#FFFFFF` | `#0F1A13` |
+| `--color-brand-band` | Faixa do cabeçalho (fixa, não muda com a ação do usuário) | `#15241C` | `#182519` |
+| `--color-brand-lime` | Verde-limão "de marca": dia selecionado, selo "+" do logo, botão "Criar" — mesmo valor nos dois temas | `#8EE04E` | `#8EE04E` |
 
 > **Ajuste aprovado em 2026-12-05:** o valor anterior do accent claro, `#4F8F1E`, dava 3.97:1 sobre branco e não atingia WCAG AA para texto normal. Passou a ser `#3F7A14` (mesmo matiz, 5.3:1; texto branco sobre ele também dá 5.3:1). `#4F8F1E` não é mais token; se aparecer, só em ilustração/ícone grande.
+>
+> Todos os tokens acima vivem, com os mesmos nomes e valores, em `.docs/assets/tokens.css` (e `tokens.json`) — esse arquivo é o que a spec de fundação do front-end lê; este documento é a fonte de verdade se os dois divergirem.
 
 Tipografia proposta:
 
@@ -69,14 +74,21 @@ Tipografia proposta:
 - Vocabulário do próprio futebol amador: "fechar o time", "vaga", "time completo", "rachão", em vez de termos genéricos de SaaS ("reserva confirmada" é aceitável, "reserva processada com sucesso" não).
 - Erros explicam o que houve e o que fazer: "Essa partida já fechou o time — entre na lista de espera" em vez de "Erro 409: capacidade excedida".
 
-**Exemplos reais de microcopy (propostos):**
+**Exemplos reais de microcopy:**
 
-| Situação | Texto proposto |
-|---|---|
-| Vaga confirmada | "Você tá dentro! Te vemos na quadra." |
-| Lista de espera | "Time completo por enquanto — você entrou na lista de espera." |
-| Reserva pendente | "Pedido enviado. O organizador vai confirmar sua vaga." |
-| Partida cancelada | "Essa partida foi cancelada pelo organizador." |
+| Situação | Texto | Estado |
+|---|---|---|
+| Vaga confirmada | "Você tá dentro! Te vemos na quadra." | validado nas telas aprovadas (`assets/screens/detalhe-vaga-confirmada-claro.png`) |
+| Lista de espera | "Time completo por enquanto — você entrou na lista de espera." | proposto, ainda sem tela de referência |
+| Reserva pendente | "Pedido enviado. O organizador vai confirmar sua vaga." | proposto, ainda sem tela de referência |
+| Partida cancelada | "Essa partida foi cancelada pelo organizador." | proposto, ainda sem tela de referência |
+| CTA de reserva (card da lista) | "Entrar" | validado (`explorar-claro.png`/`-escuro.png`) |
+| CTA de reserva (tela de detalhe) | "Quero jogar" | validado (`detalhe-escuro.png`) |
+| CTA de compartilhar | "Chamar a galera" | validado (`detalhe-vaga-confirmada-claro.png`) |
+| Cancelar participação | "Cancelar vaga" | validado (`detalhe-vaga-confirmada-claro.png`) |
+| Local antes da aprovação (regra de `BUSINESS.md`/`SECURITY.md`, em copy real) | "Local aproximado: Pinheiros, São Paulo. O endereço completo aparece quando sua vaga for confirmada." | validado (`detalhe-escuro.png`) |
+| Contador de vagas na escalação | "12 de 14 · faltam 2" | validado (`detalhe-escuro.png`) |
+| Selo de vagas restantes no card | "FALTAM N" | validado (`explorar-claro.png`/`-escuro.png`) |
 
 ## O que a marca nunca diz ou faz
 
@@ -98,3 +110,5 @@ Tipografia proposta:
 | Accent claro `#3F7A14` (antes `#4F8F1E`) | decidido | Aprovado por Bruno em 2026-12-05 — correção de contraste WCAG AA | Token `--color-accent` no tema claro | — |
 | Logo horizontal FECHA + 11+ (variação 2, símbolo maior que as letras); nome segue "Fecha11" | decidido | Sugerido e escolhido por Bruno em 2026-12-05 (substitui "símbolo + FECHA11"; nome "Fecha11" (sem "+") confirmado por Bruno em 2026-12-05) | Cabeçalho, site, materiais; wordmark só-texto removido | — |
 | Arquivos finais do logo (SVG, PNG para lojas, favicon) | decidido | Gerados e aprovados por Bruno em 2026-12-05, em `.docs/assets/logo/` | A spec de fundação do front-end copia os arquivos para `/web/public` | — |
+| Tokens `--color-accent-foreground`, `--color-brand-band`, `--color-brand-lime` | decidido | Extraídos das telas aprovadas e codificados em `.docs/assets/tokens.css`/`tokens.json`, 2026-12-05 | Completa a lista de tokens de cor ao lado dos já existentes | — |
+| Microcopy adicional validada em tela real ("Entrar", "Quero jogar", "Chamar a galera", "Cancelar vaga", aviso de local aproximado, contador de vagas) | decidido | Visto nas telas aprovadas em `.docs/assets/screens/`, 2026-12-05 | Vocabulário de referência para toda nova tela do P0 | — |

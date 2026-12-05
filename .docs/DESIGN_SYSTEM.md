@@ -3,7 +3,7 @@
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo.
 > **Status:** alvo (projeto novo: nada implementado)
-> **Última revisão aprovada por:** Bruno Silva em 2026-12-05 (mapeamento de status de reserva para os tokens semânticos)
+> **Última revisão aprovada por:** Bruno Silva em 2026-12-05 (mapeamento de status de reserva para os tokens semânticos; tokens de marca extras e arquivo `tokens.css`/`tokens.json` adicionados)
 
 ## Decisão e alternativas
 
@@ -15,7 +15,7 @@
 
 ## Tokens
 
-**Cor:** ver `BRAND.md` — tokens `--color-accent`, `--color-bg`, `--color-surface`, `--color-text`, `--color-text-muted`, `--color-border` e os semânticos `--color-success`, `--color-warning`, `--color-danger` (cada um com `-bg`), com valores para tema claro e escuro (ambos obrigatórios desde o MVP). Mapeamento sugerido para o status de reserva: confirmada → success; pendente e lista de espera → warning; rejeitada, cancelada e removida → danger.
+**Cor:** ver `BRAND.md` — tokens `--color-accent` (+ `--color-accent-foreground`), `--color-bg`, `--color-surface`, `--color-text`, `--color-text-muted`, `--color-border`, os semânticos `--color-success`, `--color-warning`, `--color-danger` (cada um com `-bg`), e os de marca `--color-brand-band` (faixa do cabeçalho) e `--color-brand-lime` (verde-limão fixo nos dois temas: dia selecionado, selo "+", botão Criar), com valores para tema claro e escuro (ambos obrigatórios desde o MVP). Mapeamento sugerido para o status de reserva: confirmada → success; pendente e lista de espera → warning; rejeitada, cancelada e removida → danger.
 
 **Arquivo de tokens:** `.docs/assets/tokens.css` (e `tokens.json`), com as cores dos dois temas e as fontes. A spec de fundação do front-end leva esses valores para o tema do Tailwind/shadcn.
 
@@ -55,7 +55,8 @@ Nenhum — projeto do zero.
 
 ## Lacunas
 
-- Escala de tipografia, espaçamento, raio e sombra: A DEFINIR, a propor na primeira spec de UI do P0.
+- Escala de tipografia e de raio: já têm **proposta** em `tokens.css`/`tokens.json` (extraída das telas aprovadas); falta confirmar formalmente na primeira spec de UI do P0.
+- Escala de espaçamento (além da margem lateral `--space-page-x: 20px`) e sombra: ainda **sem nenhuma proposta**, A DEFINIR por completo.
 - Caminho exato dos componentes no repositório: A DEFINIR, spec de fundação do front-end.
 
 ## Decisões e premissas
@@ -65,5 +66,6 @@ Nenhum — projeto do zero.
 | shadcn/ui sobre Tailwind | decidido | PRD §4 | Base de todos os componentes de UI | — |
 | Contrato geral de componente (foco visível, dois temas, estados documentados) | sugestão aprovada neste bloco | Elaborada a partir da exigência de acessibilidade/tema escuro já decididas | Define o padrão mínimo de qualquer componente novo | — |
 | Mapeamento status de reserva → token semântico (confirmada→success, pendente/espera→warning, rejeitada/cancelada/removida→danger) | decidido | Aprovado por Bruno em 2026-12-05, junto com os tokens semânticos de `BRAND.md` | Define a cor de todo selo/badge de status de reserva | — |
+| Tokens `--color-accent-foreground`, `--color-brand-band`, `--color-brand-lime` + arquivo `tokens.css`/`tokens.json` | decidido | Adicionados por Bruno em 2026-12-05, extraídos das telas aprovadas | A spec de fundação do front-end lê este arquivo para configurar o tema do Tailwind/shadcn | — |
 | Tokens de espaçamento/raio/sombra, escala tipográfica | A DEFINIR | Não decidido, não bloqueante | Resolvido na primeira spec de UI | Bruno |
 | Caminho dos componentes no repositório | A DEFINIR | Não decidido | Resolvido na spec de fundação | Bruno |
