@@ -22,7 +22,9 @@ Uma plataforma que resolve, de forma simples e direta, o problema mais chato de 
 **Logo escolhido (2026-12-05): opção C — "Placar +1".** Dois dígitos de placar lado a lado formam o **11**; um selo circular com **"+"** no canto superior direito representa a vaga que entra e "fecha o time". Remete a placar de várzea e ao gesto de completar.
 
 - **Símbolo:** dois retângulos verticais arredondados (proporção ~30×48, raio ~7) com um "1" em Barlow Condensed 800 em cada um; selo "+" sobreposto no canto superior direito do retângulo da direita.
-- **Wordmark:** `FECHA11` em Barlow Condensed 800, caixa alta, com o `11` no accent (`#3F7A14` no claro, `#8EE04E` no escuro).
+- **Logo horizontal (lockup aprovado em 2026-12-05, variação 2):** `FECHA` em Barlow Condensed 800, caixa alta, seguido do símbolo — o símbolo **é** o "11" do nome, e o conjunto lê-se **FECHA 11+**. O símbolo é maior que as letras: a base dos retângulos fica na linha de base do texto e o topo passa a altura das maiúsculas (retângulo ≈ 1,2× a altura da maiúscula), com o selo "+" acima. Espaço entre o "A" e o símbolo ≈ 9% do corpo da fonte. `FECHA` em `#15241C` no claro e `#EEF5EE` no escuro.
+- **Nome do produto:** continua **Fecha11** em todo texto (loja, copy, documentação, `aria-label`). O "+" é só parte do desenho, não do nome — evita confusão com um plano pago "+" (assinaturas de organizador, P2).
+- **Nunca** escrever `FECHA11` ao lado do símbolo (repete o 11). Não há wordmark só em texto: onde o símbolo não couber, use o nome em texto corrido, "Fecha11".
 - **Versões:**
 
 | Versão | Retângulo esq. / "1" | Retângulo dir. / "1" | Selo "+" | Fundo de uso |
@@ -32,9 +34,9 @@ Uma plataforma que resolve, de forma simples e direta, o problema mais chato de 
 | Ícone de app (limão) | `#0F1A13` / `#FFFFFF` | `#FFFFFF` / `#0F1A13` | `#0F1A13` com "+" `#FFFFFF` | quadrado arredondado `#8EE04E` |
 | Ícone de app (escuro) | versão escura | — | — | quadrado arredondado `#0F1A13` |
 
-- **Uso:** símbolo + wordmark lado a lado no cabeçalho; símbolo sozinho em ícone de app, favicon e avatar; wordmark sozinho quando o espaço é horizontal e estreito.
+- **Uso:** logo horizontal (FECHA + símbolo) no cabeçalho, site e materiais; símbolo sozinho em ícone de app, favicon e avatar.
 - **Não fazer:** trocar as cores dos retângulos fora da tabela acima, distorcer a proporção, colocar o logo sobre foto sem uma faixa de fundo sólido, usar o verde-limão `#8EE04E` como cor do "1" sobre fundo claro.
-- **Arquivos finais:** `.docs/assets/logo/` — SVG (letras em contorno), PNG (ícones de app 1024/512/192/180, símbolo, wordmark, horizontal) e `favicon.ico`. Lista e uso de cada arquivo em `.docs/assets/logo/README.md`.
+- **Arquivos finais:** `.docs/assets/logo/` — SVG (letras em contorno), PNG (ícones de app 1024/512/192/180, símbolo, logo horizontal) e `favicon.ico`. Lista e uso de cada arquivo em `.docs/assets/logo/README.md`.
 - **Favicon:** versão simplificada sem o selo "+", que não fica legível abaixo de 48px.
 - **Referência visual:** canvas "Fecha11 — Brand (opções para aprovação)" (claude.ai), artboard "Logo".
 
@@ -94,4 +96,5 @@ Tipografia proposta:
 | Tagline "Faltou jogador? A gente fecha o time." (vs. "A gente completa.") | decidido | Reconfirmada por Bruno em 2026-12-05 | Toda peça de marca | — |
 | Cores semânticas (sucesso/aviso/erro, com fundo de selo) | decidido | Aprovadas por Bruno em 2026-12-05 | Tokens `--color-success`, `--color-warning`, `--color-danger` (+ `-bg`) | — |
 | Accent claro `#3F7A14` (antes `#4F8F1E`) | decidido | Aprovado por Bruno em 2026-12-05 — correção de contraste WCAG AA | Token `--color-accent` no tema claro | — |
+| Logo horizontal FECHA + 11+ (variação 2, símbolo maior que as letras); nome segue "Fecha11" | decidido | Sugerido e escolhido por Bruno em 2026-12-05 (substitui "símbolo + FECHA11") | Cabeçalho, site, materiais; wordmark só-texto removido | — |
 | Arquivos finais do logo (SVG, PNG para lojas, favicon) | decidido | Gerados e aprovados por Bruno em 2026-12-05, em `.docs/assets/logo/` | A spec de fundação do front-end copia os arquivos para `/web/public` | — |
