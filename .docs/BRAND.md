@@ -5,7 +5,7 @@
 > **Status:** alvo (projeto novo: identidade a criar — nada abaixo existia antes desta sessão)
 > **Última revisão aprovada por:** Bruno Silva em 2026-12-05 (logo e arquivos finais, tagline, accent claro, cores semânticas e direção de telas)
 
-> Nada aqui é herdado de um arquivo de marca pronto — o responsável confirmou que não há Figma/logo/guia existente e que tudo seria criado a partir da sugestão do PRD. Tudo abaixo é **proposta**, a confirmar na aprovação deste bloco.
+> Nada aqui foi herdado de um arquivo de marca pronto — nasceu da sugestão do PRD e foi refinado e aprovado nesta e na sessão seguinte (logo, cores semânticas, ajuste de contraste e direção de telas). O que ainda estiver marcado A DEFINIR continua em aberto; o resto já é decisão.
 
 ## Nome e significado
 
