@@ -1,0 +1,77 @@
+# Breakdown — P1 MVP Completion
+
+- **Épico:** p1-mvp-completion
+- **Data:** 2026-12-05
+- **Status:** specs criadas
+- **Prompt original:** "Quebrar o P1 (MVP Completion) do Fecha11", escopo listado em `.docs/ROADMAP.md`: partidas recorrentes, ocorrências individuais, mapa interativo, upload de imagens, lista de espera, notificações in-app, notificações por e-mail, compartilhamento de partida.
+
+## 1. Objetivo
+
+Completar o MVP com o que o P0 deliberadamente deixou para depois: recorrência de partidas, mapa, imagens reais, lista de espera e notificações — sobre a base de fundação, autenticação, partidas e reservas já entregue pelo épico `p0-core-mvp`.
+
+## 2. Decisões compartilhadas
+
+Herdadas de `p0-core-mvp-breakdown.md` (stack, organização por módulo, convenções de API, testes, design, idioma) — não repetidas aqui. Específicas deste épico:
+
+| Decisão | Valor | Origem |
+|---|---|---|
+| "Compartilhamento de partida" | Já entregue por `0009-match-details` (P0), patch nesta sessão (Web Share API/WhatsApp + Open Graph) | Achado durante esta quebra; não vira spec nova |
+| Promoção automática da lista de espera | Fora do escopo — o próprio PRD (§3.9) já adia isso para "uma iteração futura" | `BUSINESS.md`/PRD §3.9 |
+| Upload de imagem | Supabase Storage (já decidido em `INTEGRATIONS.md`) | `INTEGRATIONS.md` |
+
+## 3. Specs (ordem de implementação)
+
+| Ordem | Spec | Capacidade | Depende de | Paralelo com | Tamanho | Status |
+|---|---|---|---|---|---|---|
+| 0013 | `0013-match-recurrence-creation` | Configurar recorrência ao criar partida (diária/semanal/quinzenal/mensal), gerando N ocorrências independentes | 0006, 0010 | 0015, 0016, 0017 | G | pronta |
+| 0014 | `0014-match-occurrence-independent-editing` | Editar uma ocorrência individual ou a série inteira, sem afetar as demais sem querer | 0013 | — | G | pronta |
+| 0015 | `0015-match-image-upload` | Upload de imagem própria + seleção de imagem do Google Places, substituindo o fallback | 0006 | 0013, 0014, 0016, 0017 | M | pronta |
+| 0016 | `0016-interactive-map` | Mapa com pins das partidas descobertas, reaproveitando filtros de `0008` | 0008 | 0013, 0014, 0015, 0017 | M | pronta |
+| 0017 | `0017-match-waitlist` | Entrar na lista de espera quando a partida está lotada; organizador convida manualmente quando libera vaga | 0010, 0011 | 0013, 0014, 0015, 0016 | G | pronta |
+| 0018 | `0018-in-app-notifications` | Feed de notificações in-app para os 8 eventos de `BUSINESS.md`/PRD §3.14 | 0006, 0010, 0011, 0014, 0017 | — | G | pronta |
+| 0019 | `0019-email-notifications` | Mesmos eventos de `0018`, entregues por e-mail (Resend) | 0018 | — | M | pronta |
+
+## 4. Dependências
+
+```mermaid
+graph TD
+  S0006 --> S0013
+  S0010 --> S0013
+  S0013 --> S0014
+  S0006 --> S0015
+  S0008 --> S0016
+  S0010 --> S0017
+  S0011 --> S0017
+  S0006 --> S0018
+  S0010 --> S0018
+  S0011 --> S0018
+  S0014 --> S0018
+  S0017 --> S0018
+  S0018 --> S0019
+```
+
+## 5. Rastreabilidade do prompt
+
+| Item do ROADMAP (P1) | Spec |
+|---|---|
+| Partidas recorrentes | 0013 |
+| Ocorrências individuais (editar uma vs. a série) | 0014 |
+| Mapa interativo | 0016 |
+| Upload de imagens | 0015 |
+| Lista de espera | 0017 |
+| Notificações in-app | 0018 |
+| Notificações por e-mail | 0019 |
+| Compartilhamento de partida | **Já entregue em `0009-match-details` (P0)**, patch nesta sessão — não gerou spec nova neste épico |
+
+## 6. Backlog (candidatas não criadas)
+
+| Candidata | Por que ficou de fora | Quem decide |
+|---|---|---|
+| Promoção automática da lista de espera | O próprio PRD (§3.9) adia isso para depois; não é P1 | Bruno — quando/se quiser puxar para um épico futuro |
+| Preferência do usuário de desativar notificações por canal | Não pedido no ROADMAP; entra como melhoria futura, não como parte do P1 | Bruno |
+
+## 7. Perguntas abertas
+
+| Pergunta | Impacto | Bloqueante? | Quem decide |
+|---|---|---|---|
+| Nenhuma pergunta nova bloqueante nesta quebra | — | — | — |
