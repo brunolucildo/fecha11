@@ -17,11 +17,13 @@
 
 **Cor:** ver `BRAND.md` — tokens `--color-accent`, `--color-bg`, `--color-surface`, `--color-text`, `--color-text-muted`, `--color-border` e os semânticos `--color-success`, `--color-warning`, `--color-danger` (cada um com `-bg`), com valores para tema claro e escuro (ambos obrigatórios desde o MVP). Mapeamento sugerido para o status de reserva: confirmada → success; pendente e lista de espera → warning; rejeitada, cancelada e removida → danger.
 
-**Tipografia:** Barlow Condensed (display) + Work Sans (corpo) — ver `BRAND.md`. Escala de tamanho: ⚠ A DEFINIR — dono: Bruno, a propor na primeira spec de UI.
+**Arquivo de tokens:** `.docs/assets/tokens.css` (e `tokens.json`), com as cores dos dois temas e as fontes. A spec de fundação do front-end leva esses valores para o tema do Tailwind/shadcn.
+
+**Tipografia:** Barlow Condensed (display) + Work Sans (corpo) — ver `BRAND.md`. Escala de tamanho: ⚠ A DEFINIR — há uma **proposta** extraída das telas aprovadas em `tokens.css` (12/14/16/20/24/32/38 px), a confirmar na primeira spec de UI — dono: Bruno.
 
 **Espaçamento:** ⚠ A DEFINIR (ex.: escala 4px/8px do Tailwind, provavelmente suficiente sem customização) — dono: Bruno.
 
-**Raio:** ⚠ A DEFINIR — dono: Bruno, a propor na primeira spec de UI (recomendação a apresentar nessa hora: raio moderado, consistente com o visual "premium mas acessível" do PRD, não totalmente quadrado nem excessivamente arredondado).
+**Raio:** ⚠ A DEFINIR — **proposta** extraída das telas aprovadas em `tokens.css` (6/12/16/20/22 px e 999 para chips/botões), a confirmar na primeira spec de UI — dono: Bruno.
 
 **Sombra:** ⚠ A DEFINIR — dono: Bruno.
 
