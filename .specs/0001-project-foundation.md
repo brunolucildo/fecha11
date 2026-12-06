@@ -3,7 +3,7 @@
 > Spec executável. Preencha todas as seções; `TODO` é lacuna, não requisito.
 > Use `create-spec` para criar, `refine-spec` para auditar e `implement-me` para executar.
 
-- **Status:** pronta
+- **Status:** concluída
 - **Slug:** project-foundation
 - **Data:** 2026-12-05
 - **Atualizado em:** 2026-12-05
@@ -111,7 +111,7 @@ Como validar que a spec foi atendida:
 - **Comando/verificação:** comandos reais de build/dev/test de front e back, documentados em `AGENTS.md`/`QA.md` ao final desta spec, todos executando com sucesso.
 - **Evidência esperada:** saída real dos comandos (não simulada) + captura de tela ou texto da página de health-check mostrando "banco conectado".
 - **Comportamento observável:** um PR de teste passa pelo CI com todos os gates verdes.
-- **Passo manual do responsável (fora do CI):** criar o projeto Supabase (Postgres+PostGIS+Storage), o site Vercel e o serviço Render, e configurar as variáveis de ambiente correspondentes — documentar aqui os nomes exatos usados.
+- **Passo manual do responsável (fora do CI):** criar o projeto Supabase (Postgres+PostGIS+Storage), o site Vercel e o serviço Render, e configurar as variáveis de ambiente correspondentes — provisionamento real em nuvem ainda pendente (passo manual do responsável); os nomes exatos das variáveis já são conhecidos: `ConnectionStrings__Fecha11Db` (back-end) e `NEXT_PUBLIC_API_URL` (front-end).
 
 ## 11. Perguntas abertas e premissas
 

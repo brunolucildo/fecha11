@@ -1,0 +1,6 @@
+# Normaliza finais de linha no repositório inteiro, independente de
+# core.autocrlf local — evita que um clone com core.autocrlf=true quebre
+# scripts shell (ex.: .husky/pre-commit) ao convertê-los para CRLF.
+* text=auto eol=lf
+
+.husky/pre-commit text eol=lf

@@ -1,0 +1,54 @@
+import { defineConfig, devices } from "@playwright/test";
+
+/**
+ * Playwright — Fatia 3 (`.plans/0001-project-foundation-plan.md`).
+ *
+ * Regra fixa do projeto: E2E sempre com Playwright (`.docs/AGENTS.md`).
+ * Primeiro E2E do projeto: caminho feliz da página de health-check
+ * (`web/e2e/health.spec.ts`).
+ *
+ * `webServer` sobe os dois processos necessários — front (`next dev`) e
+ * back (`dotnet run` do `Fecha11.Api`) — pensando na Fatia 4 (CI com service
+ * container Postgres): lá, o Postgres já estará no ar antes do job rodar
+ * este comando, então só falta subir front e back, que é o que este array
+ * faz.
+ *
+ * O que este config NÃO sobe: o Postgres local. Pré-requisito obrigatório
+ * para rodar localmente: `docker compose up -d` (raiz do repositório) antes
+ * de `npx playwright test` — ver `web/e2e/README.md`.
+ */
+export default defineConfig({
+  testDir: "./e2e",
+  fullyParallel: true,
+  forbidOnly: !!process.env.CI,
+  retries: process.env.CI ? 2 : 0,
+  reporter: "html",
+  use: {
+    baseURL: "http://localhost:3000",
+    trace: "on-first-retry",
+  },
+  projects: [
+    {
+      name: "chromium",
+      use: { ...devices["Desktop Chrome"] },
+    },
+  ],
+  webServer: [
+    {
+      command: "npm run dev",
+      url: "http://localhost:3000",
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
+    },
+    {
+      // Precisa do Postgres local já no ar (`docker compose up -d` na raiz
+      // do repositório) — este comando só sobe o processo do back-end, não
+      // o banco.
+      command:
+        "dotnet run --project ../src/Api/Fecha11.Api.csproj --urls http://localhost:5047",
+      url: "http://localhost:5047/api/v1/health",
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
+    },
+  ],
+});

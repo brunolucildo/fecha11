@@ -1,0 +1,98 @@
+# CI — Fecha11
+#
+# Fatia 4 (`.plans/0001-project-foundation-plan.md`, R9 da spec
+# `.specs/0001-project-foundation.md`). Cobre os gates 1–6 de `.docs/QA.md`.
+#
+# Gate 7 (verificação de arquitetura via NetArchTest) ainda não existe no
+# projeto — não entra aqui de propósito (ver `.docs/QA.md`, "A DEFINIR").
+# Gate 8 (Playwright) roda nas jornadas críticas antes do deploy em produção,
+# não em todo PR (decisão já registrada em `.docs/QA.md`) — não entra aqui.
+#
+# Dois jobs separados (`front`, `back`) em vez de um único job: front e back
+# têm toolchains independentes (Node vs. .NET) e nenhuma etapa de um depende
+# do resultado do outro — rodar em paralelo é mais rápido e a falha de um
+# não esconde a do outro no log.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  front:
+    name: Front-end (web)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint (gate 1)
+        run: npm run lint
+
+      - name: Build (gate 3)
+        run: npm run build
+
+      - name: Unit tests — Vitest (gate 6)
+        run: npm run test
+
+  back:
+    name: Back-end (src)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src
+    env:
+      # Mesmas credenciais de desenvolvimento do `docker-compose.yml` da raiz
+      # (documentadas, não são segredo real — `.docs/RULES.md`, seção 3).
+      # `ConnectionStrings__Fecha11Db` é lida automaticamente pela
+      # configuração padrão do ASP.NET Core (`builder.Configuration`), sem
+      # precisar de `dotnet user-secrets` (que não existe em CI).
+      # `FECHA11_TEST_DB_CONNECTION` é o override explícito já suportado por
+      # `PostgisConnectionTests.cs` desde a Fatia 2.
+      ConnectionStrings__Fecha11Db: "Host=localhost;Port=5432;Database=fecha11_dev;Username=fecha11;Password=fecha11_dev_only"
+      FECHA11_TEST_DB_CONNECTION: "Host=localhost;Port=5432;Database=fecha11_dev;Username=fecha11;Password=fecha11_dev_only"
+    services:
+      postgres:
+        image: postgis/postgis:17-3.5
+        env:
+          POSTGRES_DB: fecha11_dev
+          POSTGRES_USER: fecha11
+          POSTGRES_PASSWORD: fecha11_dev_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fecha11 -d fecha11_dev"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.404"
+
+      - name: Restore
+        run: dotnet restore Fecha11.slnx
+
+      - name: Analisadores — dotnet format (gate 2)
+        run: dotnet format Fecha11.slnx --verify-no-changes
+
+      - name: Build (gate 4)
+        run: dotnet build Fecha11.slnx --no-restore
+
+      - name: Tests — xUnit, incluindo integração com Postgres (gate 5)
+        run: dotnet test Fecha11.slnx --no-build

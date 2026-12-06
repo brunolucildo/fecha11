@@ -1,0 +1,50 @@
+#!/usr/bin/env sh
+# Hook de pre-commit único, na raiz do repositório (.git fica na raiz, não em /web).
+# Instalado via `core.hooksPath=.husky` (ver `web/package.json`, script "prepare").
+#
+# - Arquivos staged em web/**  -> lint-staged (ESLint --fix + Prettier --write).
+# - Arquivos staged em src/**/*.cs -> dotnet format, restrito aos arquivos staged,
+#   re-adicionados ao stage se corrigidos.
+# - Qualquer outro arquivo (.docs/, .specs/, .plans/, .adrs/ etc.) não dispara nada.
+#
+# `.docs/RULES.md` seção 7: hooks de pre-commit bloqueiam o commit em caso de
+# falha — nunca pular com `--no-verify`.
+
+set -e
+
+repo_root="$(git rev-parse --show-toplevel)"
+cd "$repo_root"
+
+staged_files="$(git diff --cached --name-only --diff-filter=ACMR)"
+
+# --- Front-end: web/** ---
+web_files="$(printf '%s\n' "$staged_files" | grep -E '^web/' || true)"
+if [ -n "$web_files" ]; then
+  echo "pre-commit: rodando lint-staged em web/**"
+  (cd web && npx lint-staged)
+fi
+
+# --- Back-end: src/**/*.cs ---
+cs_files="$(printf '%s\n' "$staged_files" | grep -E '^src/.*\.cs$' || true)"
+if [ -n "$cs_files" ]; then
+  echo "pre-commit: rodando dotnet format em src/**/*.cs staged"
+
+  rel_files="$(printf '%s\n' "$cs_files" | sed 's|^src/||')"
+
+  set -- --include
+  while IFS= read -r f; do
+    [ -n "$f" ] && set -- "$@" "$f"
+  done <<EOF
+$rel_files
+EOF
+
+  (cd src && dotnet format Fecha11.slnx "$@")
+
+  while IFS= read -r f; do
+    [ -n "$f" ] && git add "$f"
+  done <<EOF
+$cs_files
+EOF
+fi
+
+exit 0

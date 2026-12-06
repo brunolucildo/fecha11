@@ -34,7 +34,7 @@ Sair de "zero código" para um produto onde um usuário se cadastra, verifica o 
 
 | Ordem | Spec | Capacidade | Depende de | Paralelo com | Tamanho | Status |
 |---|---|---|---|---|---|---|
-| 0001 | `0001-project-foundation` | Front-end + back-end rodando, banco conectado, CI com os gates básicos, tokens/logo copiados | — | — | G | pronta |
+| 0001 | `0001-project-foundation` | Front-end + back-end rodando, banco conectado, CI com os gates básicos, tokens/logo copiados | — | — | G | concluída |
 | 0002 | `0002-user-registration-email-verification` | Cadastro + verificação de e-mail obrigatória | 0001 | — | M | pronta |
 | 0003 | `0003-login-session-protected-routes` | Login, logout, sessão, rotas protegidas | 0002 | — | M | pronta |
 | 0004 | `0004-password-recovery-change` | Recuperação e troca de senha | 0002 | 0003 | P | pronta |
