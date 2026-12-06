@@ -1,6 +1,6 @@
 # 0007 — Estrutura física de projetos por módulo (.csproj) e versão do .NET
 
-- **Status:** proposto (decisão de conteúdo já aprovada pelo Advisor e registrada no plano antes da Fatia 2; aguarda aceite explícito de Bruno Silva para virar "aceito", conforme `.docs/RULES.md` seção 5)
+- **Status:** aceito (por Bruno Silva em 2026-12-06)
 - **Data:** 2026-12-05
 
 ## Contexto
