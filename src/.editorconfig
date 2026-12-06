@@ -1,0 +1,25 @@
+# Formatação do back-end (.NET) — Fatia 4 (`.plans/0001-project-foundation-plan.md`).
+#
+# Mínimo necessário para o gate 2 de `.docs/QA.md` (`dotnet format --verify-no-changes`)
+# fazer sentido. Reaproveitado e expandido na Fatia 5 (hook de pre-commit),
+# não é retrabalho.
+#
+# Propositalmente não fixa `end_of_line`: os arquivos existentes já usam CRLF
+# (ambiente de desenvolvimento Windows) e fixar a regra aqui arriscaria
+# divergência com o checkout do GitHub Actions (runner Linux) sem necessidade,
+# já que `dotnet format --verify-no-changes` passa sem essa regra.
+#
+# Também não fixa `charset` globalmente: as migrations geradas pelo
+# `dotnet ef migrations add` saem em UTF-8 com BOM (padrão do codegen do EF
+# Core), enquanto o código escrito à mão está em UTF-8 sem BOM — forçar um
+# valor único quebraria um dos dois sem nenhum ganho real.
+root = true
+
+[*]
+indent_style = space
+indent_size = 4
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.{json,yml,yaml}]
+indent_size = 2

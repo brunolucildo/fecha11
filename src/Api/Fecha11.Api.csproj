@@ -1,0 +1,32 @@
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>62cdf017-2b33-4f0b-b7cd-c4fa0fd14363</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.15" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.0">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.0" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL.NetTopologySuite" Version="10.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Shared\Fecha11.Shared.csproj" />
+    <ProjectReference Include="..\Modules\Identity\Fecha11.Modules.Identity.csproj" />
+    <ProjectReference Include="..\Modules\Users\Fecha11.Modules.Users.csproj" />
+    <ProjectReference Include="..\Modules\Matches\Fecha11.Modules.Matches.csproj" />
+    <ProjectReference Include="..\Modules\Reservations\Fecha11.Modules.Reservations.csproj" />
+    <ProjectReference Include="..\Modules\Discovery\Fecha11.Modules.Discovery.csproj" />
+    <ProjectReference Include="..\Modules\Notifications\Fecha11.Modules.Notifications.csproj" />
+    <ProjectReference Include="..\Modules\Media\Fecha11.Modules.Media.csproj" />
+    <ProjectReference Include="..\Modules\Administration\Fecha11.Modules.Administration.csproj" />
+  </ItemGroup>
+
+</Project>

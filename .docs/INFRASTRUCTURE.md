@@ -11,7 +11,7 @@ Dois ambientes (decidido, dado o orçamento zero): **Local** e **Produção** �
 
 | Ambiente | Front-end | Back-end | Banco/Storage |
 |---|---|---|---|
-| Local | `next dev` | `dotnet run` | Postgres local ou projeto Supabase de desenvolvimento (⚠ A DEFINIR qual — dono: Bruno, spec de fundação) |
+| Local | `next dev` (porta `3000`) | `dotnet run --project src/Api` (perfil `http`, porta `5047`) | Postgres + PostGIS local via Docker (`docker-compose.yml` na raiz do repositório), resolvido na spec de fundação |
 | Produção | Vercel | Render (free tier) | Supabase (Postgres + PostGIS + Storage) |
 
 ## Pipeline de CI/CD
@@ -19,7 +19,7 @@ Dois ambientes (decidido, dado o orçamento zero): **Local** e **Produção** �
 - Todo PR roda os gates obrigatórios de `QA.md` (lint, build, testes unitários/integração, verificação de arquitetura) antes de poder ser mesclado.
 - Playwright roda nas jornadas críticas antes do deploy em produção.
 - **Deploy automático** a cada merge na branch padrão (`main`); **rollback** por revert do commit, deixando o CI reimplantar (decidido, rodada de qualidade/operação).
-- ⚠ A DEFINIR: ferramenta de CI exata (GitHub Actions é o caminho natural, dado GitHub como host — a confirmar na spec de fundação) — dono: Bruno.
+- Ferramenta de CI: **GitHub Actions** (decidido, resolvido na spec de fundação — workflow real em `.github/workflows/ci.yml`, ver `QA.md`).
 
 ## Infra como código
 
@@ -29,7 +29,8 @@ Dois ambientes (decidido, dado o orçamento zero): **Local** e **Produção** �
 
 | Variável | Propósito |
 |---|---|
-| `DATABASE_URL` (ou equivalente do Supabase) | Connection string do PostgreSQL |
+| `ConnectionStrings__Fecha11Db` (back-end; localmente via `dotnet user-secrets set "ConnectionStrings:Fecha11Db" "..."`, ver `QA.md`) | Connection string do PostgreSQL |
+| `NEXT_PUBLIC_API_URL` (front-end) | URL base da API (back-end) consumida pelo front-end |
 | `SUPABASE_STORAGE_KEY` | Chave de serviço do Supabase Storage |
 | `GOOGLE_MAPS_API_KEY` | Chave da Google Maps Platform |
 | `RESEND_API_KEY` | Chave de API do Resend |
@@ -39,7 +40,11 @@ Nenhum valor real aparece neste documento nem é commitado (ver `SECURITY.md`).
 
 ## Portas e serviços
 
-⚠ A DEFINIR: portas locais de desenvolvimento (front-end/back-end) — impacto: nenhum agora — dono: Bruno, spec de fundação.
+Resolvido na spec de fundação:
+
+- Front-end: `3000` (`next dev`).
+- Back-end: `5047` (`dotnet run --project src/Api`, perfil `http` de `launchSettings.json`; perfil `https` também disponível, em `7071`).
+- Banco: `5432` (Postgres+PostGIS local via Docker, `docker-compose.yml` na raiz).
 
 ## Backup e rollback
 
@@ -57,6 +62,8 @@ Todos os serviços (Vercel, Render, Supabase, Resend) operam em **free tier** no
 | Dois ambientes (Local + Produção, sem staging) | decidido | Rodada de qualidade/operação, 2026-12-04 | Define o pipeline de CI/CD | — |
 | Deploy automático + rollback por revert | decidido | Rodada de qualidade/operação, 2026-12-04 | Define a operação do dia a dia | — |
 | Tudo em free tier (Vercel + Render + Supabase + Resend) | decidido | ADR 0005 | Custos zero no MVP, com a limitação de hibernação do Render | — |
-| Ferramenta de CI exata | A DEFINIR | Não decidido | Resolvido na spec de fundação | Bruno |
+| Ferramenta de CI exata (GitHub Actions) | decidido | Spec de fundação, Fatia 4 (CI), 2026-12-05 | Gates 1–6 rodando em `.github/workflows/ci.yml` (ver `QA.md`) | — |
+| Banco local de desenvolvimento (Postgres+PostGIS via Docker) | decidido | Spec de fundação, Fatia 2, 2026-12-05 | `docker-compose.yml` na raiz; porta `5432` | — |
+| Portas locais (front `3000`, back `5047`) | decidido | Spec de fundação, Fatia 1/2, 2026-12-05 | Confirmado em `package.json`/`launchSettings.json` | — |
 | Infra como código (arquivos versionados) | A DEFINIR | Não decidido, não bloqueante | Baixo | Bruno |
 | Política de backup do banco | A DEFINIR | Depende do plano Supabase | Médio, revisitar antes de usuários reais | Bruno |

@@ -1,0 +1,29 @@
+# Banco de desenvolvimento local (Postgres + PostGIS), premissa registrada em
+# `.plans/0001-project-foundation-plan.md` (seção "Decisões e premissas").
+# Em produção o banco é o Supabase (ADR 0001); este compose só serve ao
+# ambiente de desenvolvimento de cada máquina.
+#
+# Credenciais abaixo são de desenvolvimento local, não reais/produtivas
+# (`.docs/RULES.md`, seção 3: credencial de dev documentada não é segredo).
+# Porta 5432 escolhida por não conflitar com outros containers já em uso
+# nesta máquina (5433/5434).
+services:
+  postgres:
+    image: postgis/postgis:17-3.5
+    container_name: fecha11-postgres
+    environment:
+      POSTGRES_DB: fecha11_dev
+      POSTGRES_USER: fecha11
+      POSTGRES_PASSWORD: fecha11_dev_only
+    ports:
+      - "5432:5432"
+    volumes:
+      - fecha11_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fecha11 -d fecha11_dev"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  fecha11_postgres_data:

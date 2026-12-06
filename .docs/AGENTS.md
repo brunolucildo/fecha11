@@ -34,7 +34,25 @@ Fecha11 é uma plataforma que conecta pessoas que querem jogar futebol amador co
 
 ## Comandos reais
 
-Nenhum ainda — o projeto não existe fisicamente. A primeira spec de fundação vai criar o repositório de código (`/web` para o front-end, `/src` para o back-end) e, a partir daí, os comandos reais (instalar, rodar, testar, build) entram aqui e em `QA.md`.
+**Front-end (`/web`, Next.js):**
+- Instalar: `npm install`
+- Rodar em dev: `npm run dev` (`http://localhost:3000`)
+- Build de produção: `npm run build`
+- Lint: `npm run lint`
+- Testes unitários (Vitest): `npm run test`
+- Testes E2E (Playwright): `npm run test:e2e`
+
+**Back-end (`/src`, ASP.NET Core):**
+- Restaurar: `dotnet restore Fecha11.slnx`
+- Build: `dotnet build Fecha11.slnx`
+- Rodar: `dotnet run --project Api` (`http://localhost:5047`)
+- Testes (xUnit, inclui integração com Postgres): `dotnet test Fecha11.slnx`
+- Analisadores/formatação: `dotnet format Fecha11.slnx --verify-no-changes`
+- Aplicar migrations: `dotnet ef database update --project Api`
+
+**Banco local:** `docker compose up -d` (raiz do repositório) — Postgres+PostGIS via `docker-compose.yml`.
+
+Detalhe completo (pré-requisitos, passo a passo de ambiente, gates de CI) em `QA.md`.
 
 ## Regras não negociáveis
 

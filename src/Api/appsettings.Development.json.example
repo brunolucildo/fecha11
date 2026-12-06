@@ -1,0 +1,6 @@
+{
+  "_comment": "Copie o valor real para dotnet user-secrets (não para appsettings.Development.json). Ver docker-compose.yml na raiz do repo para as credenciais de dev local.",
+  "ConnectionStrings": {
+    "Fecha11Db": "Host=localhost;Port=5432;Database=fecha11_dev;Username=fecha11;Password=<senha-de-dev-local>"
+  }
+}

@@ -2,13 +2,14 @@
 
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo.
-> **Status:** alvo (projeto novo: nada implementado)
+> **Status:** parcialmente implementado — fundação do projeto (spec `0001-project-foundation`); demais convenções ainda são alvo
 > **Última revisão aprovada por:** Bruno Silva em 2026-12-04
 
 ## Princípios
 
 - Regras de negócio vivem em Domain/Application; controllers são finos.
 - Nenhum módulo acessa diretamente o `DbContext` ou entidades internas de outro módulo (ver `ARCHITECTURE.md`).
+- Endpoints transversais do host, como o health-check, ficam em `Fecha11.Api`, não em um módulo (ver `ARCHITECTURE.md`).
 - Capacidade de partida nunca é validada só no front-end — toda regra de concorrência (reservas, capacidade, lista de espera) é garantida transacionalmente no banco.
 - Sem abstração especulativa: não criar interface, camada ou configuração para um cenário hipotético que ninguém pediu.
 
@@ -98,4 +99,4 @@ Uma fatia de implementação está pronta quando:
 | Convenções de API (REST/v1, Problem Details, kebab-case) | sugestão aprovada | Rodada de fechamento de arquitetura, 2026-12-04 | Contrato de toda a API | — |
 | WCAG AA | decidido | Rodada de UI/marca, 2026-12-04 | Define checklist de acessibilidade em QA.md | — |
 | Tema escuro obrigatório no MVP | decidido (divergiu da sugestão de tema único) | Rodada de UI/marca, 2026-12-04 | Dobra o escopo de tokens de design desde o início | — |
-| Local onde a camada Presentation/API mora (centralizada vs. por módulo) | A DEFINIR | Não decidido | Pequeno, resolve-se na spec de fundação | Bruno |
+| Local onde a camada Presentation/API mora (por módulo, `Fecha11.Api` como host fino) | decidido | Fatia 2 da spec `0001-project-foundation`, ADR 0007 | Estrutura física de todo o back-end | — |

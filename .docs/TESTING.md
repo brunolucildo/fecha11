@@ -2,7 +2,7 @@
 
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo.
-> **Status:** alvo (projeto novo: nada implementado)
+> **Status:** parcialmente implementado — fundação do projeto (spec `0001-project-foundation`, testes ainda mínimos); pirâmide completa ainda é alvo
 > **Última revisão aprovada por:** Bruno Silva em 2026-12-04
 
 ## Princípio

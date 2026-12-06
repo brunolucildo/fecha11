@@ -1,0 +1,36 @@
+<Solution>
+  <Folder Name="/Api/">
+    <Project Path="Api/Fecha11.Api.csproj" />
+  </Folder>
+  <Folder Name="/Modules/" />
+  <Folder Name="/Modules/Administration/">
+    <Project Path="Modules/Administration/Fecha11.Modules.Administration.csproj" />
+  </Folder>
+  <Folder Name="/Modules/Discovery/">
+    <Project Path="Modules/Discovery/Fecha11.Modules.Discovery.csproj" />
+  </Folder>
+  <Folder Name="/Modules/Identity/">
+    <Project Path="Modules/Identity/Fecha11.Modules.Identity.csproj" />
+  </Folder>
+  <Folder Name="/Modules/Matches/">
+    <Project Path="Modules/Matches/Fecha11.Modules.Matches.csproj" />
+  </Folder>
+  <Folder Name="/Modules/Media/">
+    <Project Path="Modules/Media/Fecha11.Modules.Media.csproj" />
+  </Folder>
+  <Folder Name="/Modules/Notifications/">
+    <Project Path="Modules/Notifications/Fecha11.Modules.Notifications.csproj" />
+  </Folder>
+  <Folder Name="/Modules/Reservations/">
+    <Project Path="Modules/Reservations/Fecha11.Modules.Reservations.csproj" />
+  </Folder>
+  <Folder Name="/Modules/Users/">
+    <Project Path="Modules/Users/Fecha11.Modules.Users.csproj" />
+  </Folder>
+  <Folder Name="/Shared/">
+    <Project Path="Shared/Fecha11.Shared.csproj" />
+  </Folder>
+  <Folder Name="/Tests/">
+    <Project Path="Tests/Fecha11.Api.Tests/Fecha11.Api.Tests.csproj" />
+  </Folder>
+</Solution>
