@@ -2,14 +2,14 @@
 
 > **Público:** qualquer agente de código ou pessoa que vá trabalhar neste repositório.
 > **Fonte de verdade:** este arquivo é o índice; o conteúdo detalhado vive nos demais arquivos de `.docs/`.
-> **Status:** alvo (projeto novo: nenhum código implementado ainda)
-> **Última revisão aprovada por:** Bruno Silva em 2026-12-05 (linha de telas/tokens/logo na tabela "Leia antes de trabalhar")
+> **Status:** parcialmente implementado — fundação do projeto (spec `0001-project-foundation`) já existe em `/web` e `/src`; o restante do produto ainda é alvo.
+> **Última revisão aprovada por:** Bruno Silva em 2026-12-06 (sincronização de status após a implementação da spec 0001)
 
 ## O que é o projeto
 
 Fecha11 é uma plataforma que conecta pessoas que querem jogar futebol amador com partidas próximas que têm vaga. Qualquer usuário com e-mail verificado pode organizar ou participar de partidas (futsal, society, campo), com aprovação manual ou automática de reservas e controle transacional de capacidade.
 
-**Estado atual:** projeto do zero. Toda a documentação abaixo foi escrita antes de qualquer linha de código — é o **alvo**, não uma descrição do que já existe.
+**Estado atual:** a fundação do projeto (spec `0001-project-foundation`) está implementada — `/web` (front-end) e `/src` (back-end) existem de verdade, com CI e hooks de pre-commit rodando. O restante da documentação abaixo continua sendo o **alvo** para as specs seguintes, ainda não implementado.
 
 ## Leia antes de trabalhar
 
@@ -93,13 +93,13 @@ spec pronta ────► plano em .plans/ (obrigatório) ─► implement-me 
 ## Estrutura do repositório
 
 ```
-/web                   → Next.js (front-end) — ainda não criado
-/src/Modules/...        → ASP.NET Core, monólito modular por módulo — ainda não criado
+/web                   → Next.js (front-end) — criado (spec 0001)
+/src/Modules/...        → ASP.NET Core, monólito modular por módulo — criado (spec 0001)
 .docs/                  → este mapa de documentação
 .specs/                 → especificações de funcionalidade
 .plans/                 → planos de implementação
 .adrs/                  → decisões arquiteturais
-.claude/skills/          → skills do fluxo Spec Driven (a instalar na Fase 4)
+.claude/skills/          → skills do fluxo Spec Driven (instaladas)
 ```
 
 ## Como pedir ajuda / confirmar antes de agir
@@ -115,3 +115,4 @@ spec pronta ────► plano em .plans/ (obrigatório) ─► implement-me 
 | Mapa de documentos e estrutura de pastas | decidido | G3, 2026-12-04 | Define onde tudo mora | — |
 | `refactor-slices` não instalada | decidido | G3, 2026-12-04 — projeto do zero, sem código para auditar | Sem gate automático de arquitetura até ser instalada | Bruno, quando houver código |
 | Referência de telas/tokens/logo em `assets/` citada na tabela "Leia antes de trabalhar" | decidido | Adicionada em 2026-12-05, após `BRAND.md`/`DESIGN.md`/`DESIGN_SYSTEM.md` ganharem telas e tokens reais | Agente implementando UI sabe onde conferir o design aprovado antes de inventar valor | — |
+| Status/estrutura do repositório atualizados para refletir a spec 0001 implementada | decidido | Sincronização pós-merge da PR #7, 2026-12-06 | Evita doc dizendo "nada implementado" com `/web`/`/src` já reais | — |
