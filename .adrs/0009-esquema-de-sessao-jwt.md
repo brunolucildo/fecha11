@@ -1,6 +1,6 @@
 # 0009 — Esquema de sessão: JWT de acesso + refresh token rotativo
 
-- **Status:** proposto
+- **Status:** aceito
 - **Data:** 2026-12-06
 
 ## Contexto
@@ -45,4 +45,4 @@
 
 ## Confirmação
 
-Este ADR nasce como `proposto`. Segue o mesmo processo das ADRs 0007/0008: só passa a `aceito` com a confirmação explícita do responsável do projeto (Bruno Silva).
+Confirmado por Bruno Silva em 2026-12-06, depois do merge da PR da spec 0003 (`main`).
