@@ -1,0 +1,31 @@
+using Fecha11.Modules.Identity.Domain;
+using Fecha11.Modules.Users.Domain;
+using Microsoft.EntityFrameworkCore;
+
+namespace Fecha11.Api.Infrastructure;
+
+/// <summary>
+/// Centraliza, só no host, a integridade referencial (FK) entre entidades de
+/// módulos diferentes (ADR 0008). Nenhum módulo referencia o assembly de
+/// outro módulo (ADR 0003/0007); só o host conhece os dois lados e pode usar
+/// o tipo concreto de ambas as entidades na Fluent API.
+///
+/// Regra para qualquer relação cross-módulo futura adicionada aqui (ex.:
+/// <c>Match.OrganizerId</c> → <c>AspNetUsers.Id</c>): usar
+/// <see cref="DeleteBehavior.Restrict"/> por padrão — usuários são
+/// anonimizados, nunca apagados fisicamente (`.docs/SECURITY.md`/`DATA.md`),
+/// então "apagar usuário" nunca deve cascatear para dado de negócio de outro
+/// módulo. A relação com <see cref="UserProfile"/> abaixo é a única exceção
+/// justificada: o perfil não tem existência própria sem o usuário.
+/// </summary>
+internal static class CrossModuleRelationships
+{
+    public static void Configure(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<UserProfile>()
+            .HasOne<ApplicationUser>()
+            .WithOne()
+            .HasForeignKey<UserProfile>(profile => profile.Id)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+}

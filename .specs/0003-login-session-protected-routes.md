@@ -72,7 +72,7 @@ Front-end (Next.js, Vercel) e back-end (ASP.NET Core, Render) são aplicações 
 ## 7. O que fazer
 
 1. **Decisão de esquema de sessão (resolvida nesta spec):** JWT — access token de vida curta (ex.: 15 min) guardado em memória no front (nunca em `localStorage`), e refresh token de vida mais longa num cookie `httpOnly`, `Secure`, `SameSite=None`, escopado ao domínio da API. Motivo: front e back ficam em domínios diferentes (Vercel/Render); cookie de sessão clássico sofreria com restrições de cookie de terceiro do navegador, enquanto este esquema isola o risco de XSS (token de acesso não persistido) do risco de CSRF (mitigado por `SameSite`+ o refresh ser de uso único/rotativo).
-2. Registrar essa decisão como ADR (`.adrs/0007-esquema-de-sessao-jwt.md`) ao implementar — altera estratégia de autenticação (critério de ADR, `RULES.md` §5).
+2. Registrar essa decisão como ADR (`.adrs/0009-esquema-de-sessao-jwt.md`) ao implementar — altera estratégia de autenticação (critério de ADR, `RULES.md` §5). (Numeração: 0007 já é a ADR de estrutura por módulo, e 0008 é a ADR de identidade/persistência entre módulos criada pela spec 0002.)
 3. Endpoint de login (`POST /api/v1/auth/login`), refresh (`POST /api/v1/auth/refresh`), logout (`POST /api/v1/auth/logout`).
 4. Middleware de autenticação JWT no back; filtro/guard de rota protegida no front (Next.js middleware ou equivalente).
 5. Rate limiting no endpoint de login (reaproveitar o mecanismo decidido para endpoints sensíveis em `SECURITY.md`).

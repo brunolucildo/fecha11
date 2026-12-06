@@ -45,6 +45,8 @@ Todo PR roda os gates 1–7 antes de poder ser mesclado — na prática hoje só
 
 A connection string de desenvolvimento usa as mesmas credenciais do `docker-compose.yml` (`fecha11`/`fecha11_dev_only` — documentadas, não são segredo real, `.docs/RULES.md` seção 3) e é lida de `dotnet user-secrets` localmente ou da variável de ambiente `ConnectionStrings__Fecha11Db` (usada em CI, onde não há user-secrets).
 
+**Desde a spec `0002-user-registration-email-verification`:** em `Development` (padrão local e dos testes), `RESEND_API_KEY`/`FRONTEND_URL` não precisam ser configuradas — o host usa um sender de e-mail fake em memória e `FRONTEND_URL` cai no default `http://localhost:3000` (`appsettings.Development.json`). Fora de `Development`, `RESEND_API_KEY` é obrigatória: sua ausência faz o host falhar ao subir (fail-fast, de propósito — ver `.adrs/0008-identity-e-persistencia-entre-modulos.md` e `.docs/INTEGRATIONS.md`). `Hangfire:StartServer` (bool, default `true`) controla se o servidor de polling do Hangfire sobe junto do host; os testes de integração do back sobrescrevem para `false` para não deixar o polling rodando durante a suíte.
+
 ## Checklist manual
 
 Adaptado ao tipo de projeto (app web responsivo + PWA — todos os itens abaixo se aplicam):

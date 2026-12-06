@@ -19,10 +19,11 @@
 ## Resend
 
 - **Propósito:** e-mail transacional — verificação de e-mail, recuperação de senha, notificações (reserva recebida/aprovada/rejeitada/cancelada, partida atualizada/cancelada, lembrete de partida, vaga de lista de espera disponível).
-- **Autenticação:** chave de API (variável de ambiente).
+- **Autenticação:** chave de API (variável de ambiente `RESEND_API_KEY`, sem seção aninhada).
 - **Limites:** free tier do Resend — ⚠ A DEFINIR: limite exato de envios/mês — impacto: pode exigir upgrade se o volume de notificações crescer — dono: Bruno, a confirmar ao provisionar a conta.
-- **Timeout/retry:** envio de e-mail é assíncrono via Hangfire; falha de envio é reenfileirada com retry (política exata ⚠ A DEFINIR — dono: Bruno, spec de notificações, P1).
+- **Timeout/retry:** envio de e-mail é assíncrono via Hangfire (storage Postgres, `Hangfire.PostgreSql`); falha de envio é reenfileirada automaticamente, `[AutomaticRetry(Attempts = 3)]` (decidido na spec `0002-user-registration-email-verification`, aplicado primeiro ao e-mail de verificação — vale como padrão para as demais notificações transacionais, salvo exceção registrada por spec futura).
 - **Idempotência:** cada job de notificação é identificado pelo evento que o originou, para não duplicar e-mail em caso de retry.
+- **Ambiente de desenvolvimento/testes (`Development`):** sem `RESEND_API_KEY` provisionada, um sender fake em memória substitui o `ResendVerificationEmailSender` (`IVerificationEmailSender`, módulo Identity) — guarda o último "e-mail enviado" por destinatário e o expõe via `GET /api/v1/dev/last-email?to=` (minimal API mapeada só em `Development`, nunca em produção). **Fora de `Development`, a ausência de `RESEND_API_KEY` faz o host falhar ao subir** (fail-fast) — nunca degrada silenciosamente para um envio que não funciona. Ver `.adrs/0008-identity-e-persistencia-entre-modulos.md`.
 - **Falha e fallback:** notificação in-app não depende do e-mail — se o e-mail falhar, a notificação in-app ainda existe (dois canais independentes, PRD §3.14).
 - **Dados trocados e PII:** e-mail do destinatário, nome de exibição, conteúdo da notificação (nunca dados sensíveis como endereço completo).
 - **Dono:** Bruno.
@@ -44,4 +45,4 @@
 |---|---|---|---|---|
 | As 3 integrações (Google Maps, Resend, Supabase Storage) | decidido | PRD + rodadas de stack, 2026-12-04 | Define as specs de descoberta, notificações e upload de imagens | — |
 | Cotas/limites exatos de cada provedor free tier | A DEFINIR | Dependem do provisionamento real | Pode afetar volume suportado antes de upgrade | Bruno |
-| Política de timeout/retry por integração | A DEFINIR | Não decidido | Detalhar nas specs de cada integração (P1) | Bruno |
+| Política de timeout/retry por integração | parcialmente decidido | Resend: `[AutomaticRetry(Attempts = 3)]` via Hangfire, decidido na spec `0002-user-registration-email-verification`. Google Maps e Supabase Storage: A DEFINIR | Detalhar Maps/Supabase nas specs de cada integração (P1) | Bruno |
