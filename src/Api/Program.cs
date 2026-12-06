@@ -1,9 +1,12 @@
 using System.Net.Http.Headers;
+using System.Text;
 using System.Threading.RateLimiting;
 using Fecha11.Api.Infrastructure;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.DataProtection;
 using Fecha11.Modules.Administration.Presentation;
 using Fecha11.Modules.Discovery.Presentation;
+using Fecha11.Modules.Identity.Infrastructure.Authentication;
 using Fecha11.Modules.Identity.Infrastructure.EmailSending;
 using Fecha11.Modules.Identity.Infrastructure;
 using Fecha11.Modules.Identity.Presentation;
@@ -18,6 +21,8 @@ using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
+using Microsoft.Net.Http.Headers;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -63,12 +68,96 @@ builder.Services.AddScoped<DbContext>(sp => sp.GetRequiredService<Fecha11DbConte
 // `IdentityBuilder` (não `IServiceCollection`) — ver `IdentityModuleExtensions`.
 builder.Services.AddIdentityModule().AddEntityFrameworkStores<Fecha11DbContext>();
 
-// Infraestrutura de autenticação (R7, spec 0002): sem nenhum esquema real
-// ainda — a spec 0003 adiciona JWT. Por ora toda requisição continua
-// anônima; isto só habilita `app.UseAuthentication()` no pipeline, exigido
-// pelo gate de acesso (`Policies.EmailVerified`) para que `HttpContext.User`
-// seja populado quando um esquema de autenticação existir.
-builder.Services.AddAuthentication();
+// Autenticação JWT (R1, R7, spec 0003 — ADR 0009). Chave de assinatura via
+// `JWT_SIGNING_KEY` (variável simples, mesmo padrão do `RESEND_API_KEY`
+// acima): fail-closed fora de Development quando ausente ou com menos de 256
+// bits (medidos em bytes UTF-8, não em caracteres). Em Development, ausente
+// vira uma chave fixa de desenvolvimento (não é segredo real — `.docs/RULES.md`
+// §3), só para não exigir a variável localmente.
+const string DevelopmentJwtSigningKey =
+    "fecha11-dev-only-jwt-signing-key-not-a-secret-32-bytes-minimum";
+
+var jwtSigningKey = builder.Configuration["JWT_SIGNING_KEY"];
+if (string.IsNullOrWhiteSpace(jwtSigningKey))
+{
+    if (!builder.Environment.IsDevelopment())
+    {
+        throw new InvalidOperationException(
+            "JWT_SIGNING_KEY ausente. Fora de Development, o host não pode subir sem uma chave de " +
+            "assinatura de JWT válida (fail-closed, ver .adrs/0009-esquema-de-sessao-jwt.md).");
+    }
+
+    jwtSigningKey = DevelopmentJwtSigningKey;
+}
+else if (!builder.Environment.IsDevelopment() && Encoding.UTF8.GetByteCount(jwtSigningKey) < 32)
+{
+    throw new InvalidOperationException(
+        "JWT_SIGNING_KEY precisa ter pelo menos 256 bits (32 bytes UTF-8) fora de Development " +
+        "(fail-closed, ver .adrs/0009-esquema-de-sessao-jwt.md).");
+}
+
+builder.Services.Configure<JwtOptions>(options => options.SigningKey = jwtSigningKey);
+
+builder.Services
+    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidIssuer = JwtTokenGenerator.Issuer,
+            ValidateAudience = true,
+            ValidAudience = JwtTokenGenerator.Audience,
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSigningKey)),
+            ValidateLifetime = true,
+            // Default de 5 min tornaria "access token expirado" um teste
+            // lento e R4 (renovação) difícil de provar de verdade (plano).
+            ClockSkew = TimeSpan.Zero,
+        };
+
+        // R7/ADR 0009: sem isto, uma chamada autenticada sem token válido
+        // devolveria um 401 de corpo vazio, não o Problem Details que R7
+        // exige. Complementa, sem alterar,
+        // `ProblemDetailsAuthorizationMiddlewareResultHandler` (spec 0002),
+        // que trata só o caso Forbidden/403 da policy EmailVerified — esta é
+        // a falha de autenticação (401), um caso diferente.
+        options.Events = new JwtBearerEvents
+        {
+            OnChallenge = async context =>
+            {
+                // O handler default só escreve WWW-Authenticate depois de
+                // `Events.Challenge` rodar, e só se o evento não tiver
+                // marcado a resposta como tratada — `HandleResponse()` abaixo
+                // o impediria de rodar. Escrito aqui manualmente (mesmo valor
+                // que o handler default usaria, `options.Challenge`) para
+                // preservar o cabeçalho, não removê-lo.
+                if (!context.Response.Headers.ContainsKey(HeaderNames.WWWAuthenticate))
+                {
+                    context.Response.Headers.Append(HeaderNames.WWWAuthenticate, context.Options.Challenge);
+                }
+
+                context.HandleResponse();
+
+                context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+
+                var problemDetailsService = context.HttpContext.RequestServices
+                    .GetRequiredService<IProblemDetailsService>();
+
+                await problemDetailsService.WriteAsync(new ProblemDetailsContext
+                {
+                    HttpContext = context.HttpContext,
+                    ProblemDetails = new ProblemDetails
+                    {
+                        Type = "https://fecha11.app/errors/unauthenticated",
+                        Title = "Não autenticado",
+                        Detail = "Token de acesso ausente, inválido ou expirado.",
+                        Status = StatusCodes.Status401Unauthorized,
+                    },
+                });
+            },
+        };
+    });
 
 // Chaves de Data Protection persistidas no Postgres, não no filesystem
 // efêmero do Render — sem isso, todo link de verificação pendente seria
@@ -127,11 +216,20 @@ else
 }
 
 // Rate limiting nativo (`Microsoft.AspNetCore.RateLimiting`, sem pacote
-// novo): janela fixa, 5 requisições/minuto por IP, aplicada aos 3 endpoints
-// sensíveis de autenticação (`register`, `confirm-email`,
-// `resend-verification` — ver `[EnableRateLimiting]` em `AuthController`).
+// novo): janela fixa por IP, com dois orçamentos separados (spec 0003, ADR
+// 0009) — `AuthEndpoints` (mais restrito, força bruta: `register`,
+// `confirm-email`, `resend-verification`, `login`) e `SessionMaintenance`
+// (mais generoso: `me`, `refresh` e `logout`, chamados toda vez que o usuário
+// legítimo recarrega a página ou navega — ver `[EnableRateLimiting]` em
+// `AuthController`).
+// `PermitLimit` configurável por `appsettings` (não mais uma constante) para
+// que `appsettings.Development.json` possa afrouxar os dois sem exigir
+// redeploy de código — produção continua nos defaults restritivos abaixo.
 // `RemoteIpAddress == null` acontece no `TestServer` dos testes de
 // integração — tratado com uma chave de fallback fixa, nunca lançando.
+var authEndpointsPermitLimit = builder.Configuration.GetValue("RateLimiting:AuthEndpoints:PermitLimit", 5);
+var sessionMaintenancePermitLimit = builder.Configuration.GetValue("RateLimiting:SessionMaintenance:PermitLimit", 30);
+
 builder.Services.AddRateLimiter(options =>
 {
     options.AddPolicy(RateLimiterPolicyNames.AuthEndpoints, httpContext =>
@@ -139,7 +237,17 @@ builder.Services.AddRateLimiter(options =>
             httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
             _ => new FixedWindowRateLimiterOptions
             {
-                PermitLimit = 5,
+                PermitLimit = authEndpointsPermitLimit,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+            }));
+
+    options.AddPolicy(RateLimiterPolicyNames.SessionMaintenance, httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = sessionMaintenancePermitLimit,
                 Window = TimeSpan.FromMinutes(1),
                 QueueLimit = 0,
             }));
@@ -193,24 +301,33 @@ var app = builder.Build();
 // `KnownNetworks`/`KnownProxies` vazios e sem `ForwardLimit`, o middleware
 // confiava em qualquer `X-Forwarded-For` recebido, inclusive forjado por um
 // cliente externo direto — bypass total do rate limit (12 requisições com
-// IPs forjados diferentes passaram sem limite). `ForwardLimit = 1` processa
-// só o hop mais à direita da cadeia recebida, descartando qualquer IP à
-// esquerda que o cliente tenha forjado.
+// IPs forjados diferentes passaram sem limite). `ForwardLimit` processa só os
+// hops mais à direita da cadeia recebida, descartando qualquer IP à esquerda
+// que o cliente tenha forjado.
 //
-// Isso só protege de verdade se o Render for o ÚNICO hop que anexa
-// `X-Forwarded-For` antes do Kestrel — ou seja, se não houver outro
-// proxy/CDN na frente do Render adicionando mais um hop à cadeia. Um cliente
-// que fale direto com o Kestrel (sem passar pelo Render) e mande um único IP
+// Com o rewrite do Next.js para `/api/v1/auth/*` (spec 0003, ADR 0009), o
+// Render passa a ver mais um hop na frente (o próprio Vercel), além de si
+// mesmo — por isso o default subiu de `1` para `2`. `ForwardedHeaders:ForwardLimit`
+// é configurável (não uma constante) porque o número exato só pode ser
+// confirmado contra o comportamento real do Render/Vercel em produção, ainda
+// não provisionados — mesma categoria de risco já aceita pelo projeto (ver
+// plano da spec 0003, "Riscos e rollback").
+//
+// Isso só protege de verdade se os hops conhecidos (Vercel + Render) forem os
+// ÚNICOS que anexam `X-Forwarded-For` antes do Kestrel — ou seja, se não
+// houver outro proxy/CDN adicionando mais um hop à cadeia. Um cliente que
+// fale direto com o Kestrel (sem passar pelo Render) e mande um único IP
 // forjado em `X-Forwarded-For` ainda escolhe livremente a própria partição do
-// rate limit — `ForwardLimit = 1` não distingue "hop forjado pelo cliente"
-// de "hop legítimo anexado pelo proxy". Esta premissa (um hop só, sempre
-// anexado pelo Render) não foi validada contra o comportamento real do Render
-// em produção; até essa validação, não tratar isto como proteção completa
-// contra bypass do rate limit.
+// rate limit — `ForwardLimit` não distingue "hop forjado pelo cliente" de
+// "hop legítimo anexado pelo proxy". Esta premissa (hops sempre anexados por
+// Vercel/Render, nunca mais que isso) não foi validada contra o comportamento
+// real deles em produção; até essa validação, não tratar isto como proteção
+// completa contra bypass do rate limit.
+var forwardedHeadersForwardLimit = builder.Configuration.GetValue("ForwardedHeaders:ForwardLimit", 2);
 var forwardedHeadersOptions = new ForwardedHeadersOptions
 {
     ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto,
-    ForwardLimit = 1,
+    ForwardLimit = forwardedHeadersForwardLimit,
 };
 forwardedHeadersOptions.KnownIPNetworks.Clear();
 forwardedHeadersOptions.KnownProxies.Clear();

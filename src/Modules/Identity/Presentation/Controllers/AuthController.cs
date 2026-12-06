@@ -1,22 +1,27 @@
 using System.ComponentModel.DataAnnotations;
 using Fecha11.Modules.Identity.Application;
 using Fecha11.Modules.Identity.Infrastructure;
+using Fecha11.Shared.Authorization;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Hosting;
 
 namespace Fecha11.Modules.Identity.Presentation.Controllers;
 
 /// <summary>
-/// Endpoints de autenticação (módulo Identity). Esta fatia cobre o cadastro
-/// (R1, R2, R3, R8) e a verificação de e-mail — envio assíncrono, confirmação
-/// e reenvio (R4, R5, R6, R9). O gate de acesso para conta não verificada é
-/// da fatia 3 (`.plans/0002-user-registration-email-verification-plan.md`).
+/// Endpoints de autenticação (módulo Identity). Cobre o cadastro (R1, R2, R3,
+/// R8 — spec 0002), a verificação de e-mail (R4, R5, R6, R9 — spec 0002) e,
+/// da spec 0003/ADR 0009: login + <c>/me</c> protegido (R1, R2, R3, R7) e
+/// renovação/logout (R4, R5).
 ///
 /// Controller fino (`.docs/DEVELOPMENT.md`/`.docs/ARCHITECTURE.md`): só
 /// valida o request (model binding), chama o caso de uso de
 /// <c>Application/</c> e traduz o resultado em <c>IActionResult</c>/Problem
-/// Details — nenhuma orquestração mora aqui.
+/// Details (+ <c>Set-Cookie</c> do refresh token, no login) — nenhuma
+/// orquestração mora aqui.
 /// </summary>
 [ApiController]
 [Route("api/v1/auth")]
@@ -24,10 +29,23 @@ namespace Fecha11.Modules.Identity.Presentation.Controllers;
 public sealed class AuthController(
     RegisterUserUseCase registerUserUseCase,
     ConfirmEmailUseCase confirmEmailUseCase,
-    ResendVerificationUseCase resendVerificationUseCase) : ControllerBase
+    ResendVerificationUseCase resendVerificationUseCase,
+    LoginUseCase loginUseCase,
+    GetCurrentUserUseCase getCurrentUserUseCase,
+    RefreshSessionUseCase refreshSessionUseCase,
+    LogoutUseCase logoutUseCase,
+    IWebHostEnvironment environment) : ControllerBase
 {
+    /// <summary>
+    /// Nome do cookie do refresh token (ADR 0009). <c>httpOnly</c>,
+    /// <c>SameSite=Lax</c> em todos os ambientes (o rewrite do front elimina
+    /// o cross-site — ver ADR 0009), <c>Secure</c> fora de Development.
+    /// </summary>
+    private const string RefreshTokenCookieName = "fecha11_refresh";
+
     /// <summary>Cadastro (R1, R2, R3) — orquestração em <see cref="RegisterUserUseCase"/>.</summary>
     [HttpPost("register")]
+    [AllowAnonymous]
     [ProducesResponseType(typeof(RegisterResponse), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
@@ -75,6 +93,7 @@ public sealed class AuthController(
 
     /// <summary>Confirmação de e-mail (R5, R9) — orquestração em <see cref="ConfirmEmailUseCase"/>.</summary>
     [HttpPost("confirm-email")]
+    [AllowAnonymous]
     [ProducesResponseType(typeof(ConfirmEmailResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> ConfirmEmail(ConfirmEmailRequest request)
@@ -92,6 +111,7 @@ public sealed class AuthController(
 
     /// <summary>Reenvio do e-mail de verificação (R6) — orquestração em <see cref="ResendVerificationUseCase"/>.</summary>
     [HttpPost("resend-verification")]
+    [AllowAnonymous]
     [ProducesResponseType(StatusCodes.Status202Accepted)]
     public async Task<IActionResult> ResendVerification(ResendVerificationRequest request)
     {
@@ -103,11 +123,175 @@ public sealed class AuthController(
         return Accepted();
     }
 
+    /// <summary>Login (R1, R2, R3 — spec 0003) — orquestração em <see cref="LoginUseCase"/>.</summary>
+    [HttpPost("login")]
+    [AllowAnonymous]
+    [ProducesResponseType(typeof(LoginResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> Login(LoginRequest request, CancellationToken cancellationToken)
+    {
+        var result = await loginUseCase.ExecuteAsync(request.Email, request.Password, cancellationToken);
+
+        switch (result.Outcome)
+        {
+            case LoginOutcome.Success:
+                AppendRefreshTokenCookie(result.RefreshToken!, result.RefreshTokenExpiresAt!.Value);
+
+                return Ok(new LoginResponse(
+                    result.AccessToken!,
+                    result.AccessTokenExpiresAt!.Value,
+                    new UserSummary(result.UserId, result.Email!)));
+
+            case LoginOutcome.EmailNotVerified:
+                // R2 da spec 0003: só alcançável depois de a senha já ter
+                // sido validada — mesmo type/title/detail reaproveitados do
+                // gate de acesso da spec 0002 (ProblemDetailsAuthorizationMiddlewareResultHandler).
+                return EmailNotVerifiedProblem();
+
+            default:
+                // R3: credenciais erradas, conta inexistente e conta
+                // bloqueada por lockout usam o mesmo 401 genérico — nenhuma
+                // das três é diferenciável externamente.
+                return InvalidCredentialsProblem();
+        }
+    }
+
+    /// <summary>
+    /// <c>/me</c> (R7 — primeiro endpoint de negócio protegido de verdade do
+    /// projeto, ADR 0009). Esquema de autenticação é o default (JWT, ver
+    /// <c>Program.cs</c>); a policy <c>EmailVerified</c> é defesa em
+    /// profundidade (reaproveitada sem alteração — spec 0002). Rate limit
+    /// mais generoso que os demais endpoints de auth (R8 não se aplica aqui:
+    /// não é um endpoint sensível a força bruta).
+    /// </summary>
+    [HttpGet("me")]
+    [Authorize(Policy = Policies.EmailVerified)]
+    [EnableRateLimiting(RateLimiterPolicyNames.SessionMaintenance)]
+    [ProducesResponseType(typeof(UserSummary), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> Me()
+    {
+        var currentUser = await getCurrentUserUseCase.ExecuteAsync(User);
+
+        // Não deveria acontecer (o [Authorize] já exige um ClaimsPrincipal
+        // autenticado e com EmailConfirmed == true) — defesa em profundidade,
+        // não um caminho esperado.
+        return currentUser is null
+            ? InvalidCredentialsProblem()
+            : Ok(new UserSummary(currentUser.Id, currentUser.Email));
+    }
+
+    /// <summary>
+    /// Renovação de sessão (R4 — spec 0003, ADR 0009) — orquestração em
+    /// <see cref="RefreshSessionUseCase"/>. Sem corpo de request: lê o cookie
+    /// do refresh token. Mesma policy de rate limit generosa de <c>/me</c>
+    /// (<see cref="RateLimiterPolicyNames.SessionMaintenance"/>) — chamado a
+    /// cada renovação silenciosa do front, não é um endpoint sensível a
+    /// força bruta como <c>/login</c>.
+    /// </summary>
+    [HttpPost("refresh")]
+    [AllowAnonymous]
+    [EnableRateLimiting(RateLimiterPolicyNames.SessionMaintenance)]
+    [ProducesResponseType(typeof(LoginResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> Refresh(CancellationToken cancellationToken)
+    {
+        var presentedToken = Request.Cookies[RefreshTokenCookieName];
+
+        if (string.IsNullOrEmpty(presentedToken))
+        {
+            Response.Cookies.Delete(RefreshTokenCookieName);
+            return InvalidSessionProblem();
+        }
+
+        var result = await refreshSessionUseCase.ExecuteAsync(presentedToken, cancellationToken);
+
+        if (result.Outcome != RefreshSessionOutcome.Success)
+        {
+            Response.Cookies.Delete(RefreshTokenCookieName);
+            return InvalidSessionProblem();
+        }
+
+        var rotation = result.Rotation!;
+        AppendRefreshTokenCookie(rotation.RefreshToken, rotation.RefreshTokenExpiresAt);
+
+        return Ok(new LoginResponse(
+            rotation.AccessToken,
+            rotation.AccessTokenExpiresAt,
+            new UserSummary(rotation.UserId, rotation.Email)));
+    }
+
+    /// <summary>
+    /// Logout (R5 — spec 0003) — orquestração em <see cref="LogoutUseCase"/>.
+    /// Sempre <c>200</c>, sempre limpa o cookie, independente do resultado
+    /// interno (idempotente, mesmo princípio de R9 da spec 0002).
+    /// </summary>
+    [HttpPost("logout")]
+    [AllowAnonymous]
+    [EnableRateLimiting(RateLimiterPolicyNames.SessionMaintenance)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Logout(CancellationToken cancellationToken)
+    {
+        var presentedToken = Request.Cookies[RefreshTokenCookieName];
+
+        await logoutUseCase.ExecuteAsync(presentedToken, cancellationToken);
+
+        Response.Cookies.Delete(RefreshTokenCookieName);
+
+        return Ok();
+    }
+
+    private void AppendRefreshTokenCookie(string refreshTokenPlainText, DateTimeOffset expiresAt) =>
+        Response.Cookies.Append(RefreshTokenCookieName, refreshTokenPlainText, new CookieOptions
+        {
+            HttpOnly = true,
+            SameSite = SameSiteMode.Lax,
+            Secure = !environment.IsDevelopment(),
+            // Recebido de quem gerou o token (login/rotação), nunca
+            // recalculado aqui — validade absoluta por família (ADR 0009):
+            // recalcular +30 dias a cada renovação estenderia a validade do
+            // cookie além da validade real da família no banco.
+            Expires = expiresAt,
+        });
+
     private ObjectResult InvalidOrExpiredLinkProblem() => Problem(
         type: "https://fecha11.app/errors/invalid-or-expired-verification-link",
         title: "Link inválido ou expirado",
         detail: "O link de verificação é inválido ou expirou.",
         statusCode: StatusCodes.Status400BadRequest);
+
+    /// <summary>401 genérico de login (R3) — nunca diferencia credenciais erradas, conta inexistente ou bloqueada.</summary>
+    private ObjectResult InvalidCredentialsProblem() => Problem(
+        type: "https://fecha11.app/errors/invalid-credentials",
+        title: "E-mail ou senha incorretos",
+        detail: "Não foi possível autenticar com as credenciais informadas.",
+        statusCode: StatusCodes.Status401Unauthorized);
+
+    /// <summary>
+    /// 403 "email-not-verified" — mesmo <c>type</c>/<c>title</c>/<c>detail</c>
+    /// já usados por <c>ProblemDetailsAuthorizationMiddlewareResultHandler</c>
+    /// (spec 0002), reaproveitado aqui para o login (R2 da spec 0003) em vez
+    /// de inventar um texto novo.
+    /// </summary>
+    private ObjectResult EmailNotVerifiedProblem() => Problem(
+        type: "https://fecha11.app/errors/email-not-verified",
+        title: "E-mail não verificado",
+        detail: "Confirme seu e-mail para acessar este recurso.",
+        statusCode: StatusCodes.Status403Forbidden);
+
+    /// <summary>
+    /// 401 genérico de <c>/refresh</c> (R4) — conceito diferente do 401 de
+    /// <c>/login</c> (<see cref="InvalidCredentialsProblem"/>): aqui não há
+    /// credencial nenhuma sendo verificada, só uma sessão (cookie ausente,
+    /// token inexistente/expirado, ou reuso fora da janela de graça — ADR
+    /// 0009). Nunca diferencia esses casos entre si.
+    /// </summary>
+    private ObjectResult InvalidSessionProblem() => Problem(
+        type: "https://fecha11.app/errors/invalid-session",
+        title: "Sessão inválida ou expirada",
+        detail: "Faça login novamente para continuar.",
+        statusCode: StatusCodes.Status401Unauthorized);
 }
 
 public sealed record RegisterRequest(
@@ -144,3 +328,22 @@ public sealed record ConfirmEmailResponse(bool AlreadyVerified);
 /// <c>[ApiController]</c> geraria um 400 diferente e vazaria informação.
 /// </summary>
 public sealed record ResendVerificationRequest(string? Email);
+
+/// <summary>
+/// Corpo de <c>login</c>. Sem <c>[EmailAddress]</c> de propósito, mesmo
+/// motivo de <see cref="ResendVerificationRequest"/>: um e-mail malformado
+/// deve cair no mesmo 401 genérico de "credenciais inválidas" (via
+/// <c>UserManager.FindByEmailAsync</c> não encontrando ninguém), não num 400
+/// de validação automática que diferenciaria o motivo da recusa (R3).
+/// </summary>
+public sealed record LoginRequest(
+    [param: Required(ErrorMessage = "E-mail é obrigatório.")]
+    string Email,
+    [param: Required(ErrorMessage = "Senha é obrigatória.")]
+    string Password);
+
+/// <summary>Resumo do usuário autenticado — só <c>{ id, email }</c> (ADR 0009, perfil completo é a spec 0005).</summary>
+public sealed record UserSummary(Guid Id, string Email);
+
+/// <summary>Corpo de sucesso do login — o refresh token vai só no cookie <c>Set-Cookie</c>, nunca no corpo.</summary>
+public sealed record LoginResponse(string AccessToken, DateTimeOffset AccessTokenExpiresAt, UserSummary User);

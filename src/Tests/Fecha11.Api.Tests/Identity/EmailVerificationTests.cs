@@ -351,11 +351,15 @@ public sealed class EmailVerificationTests
     // ---------------------------------------------------------------------
     // Caso 10 — rate limit por IP: 5 requisições por minuto somadas nos 3
     // endpoints de auth; a 6ª é rejeitada pelo limiter.
+    // Ajuste (spec 0003, Fatia 1): o PermitLimit de AuthEndpoints agora é
+    // configurável e appsettings.Development.json o sobe para 100; este teste
+    // fixa explicitamente 5 (o valor original) para continuar provando o
+    // comportamento de "acima do limite configurado é rejeitado".
     // ---------------------------------------------------------------------
     [Fact]
     public async Task Sixth_request_within_a_minute_across_auth_endpoints_is_rate_limited()
     {
-        await using var factory = new VerificationTestFactory("Development", resendApiKey: null);
+        await using var factory = new VerificationTestFactory("Development", resendApiKey: null, authEndpointsPermitLimit: 5);
         using var client = factory.CreateClient();
 
         // 5 requisições aceitas (qualquer status não-limitado): mistura dos 3 endpoints.

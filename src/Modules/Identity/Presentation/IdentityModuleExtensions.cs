@@ -1,6 +1,7 @@
 using Fecha11.Modules.Identity.Application;
 using Fecha11.Modules.Identity.Domain;
 using Fecha11.Modules.Identity.Infrastructure;
+using Fecha11.Modules.Identity.Infrastructure.Authentication;
 using Fecha11.Modules.Identity.Infrastructure.Authorization;
 using Fecha11.Modules.Identity.Infrastructure.EmailSending;
 using Fecha11.Shared.Authorization;
@@ -59,6 +60,21 @@ public static class IdentityModuleExtensions
         services.AddScoped<RegisterUserUseCase>();
         services.AddScoped<ConfirmEmailUseCase>();
         services.AddScoped<ResendVerificationUseCase>();
+        services.AddScoped<LoginUseCase>();
+        services.AddScoped<GetCurrentUserUseCase>();
+        services.AddScoped<RefreshSessionUseCase>();
+        services.AddScoped<LogoutUseCase>();
+
+        // Emissão de JWT (ADR 0009, spec 0003): sem estado próprio além da
+        // IOptions<JwtOptions> injetada — Singleton, não Scoped (não há
+        // dependência Scoped nem captive dependency aqui).
+        services.AddSingleton<JwtTokenGenerator>();
+
+        // Cache de graça da rotação do refresh token (ADR 0009, item 5,
+        // Fatia 2): IMemoryCache nativo, sem pacote novo. Singleton — o
+        // IMemoryCache por trás já é thread-safe, sem dependência Scoped.
+        services.AddMemoryCache();
+        services.AddSingleton<RefreshTokenRotationCache>();
 
         // Gate de acesso para conta não verificada (R7): policy com nome
         // compartilhado em `Fecha11.Shared` (a spec 0003 reaproveita a mesma

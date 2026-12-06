@@ -2,8 +2,8 @@
 
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo.
-> **Status:** parcialmente implementado — fundação do projeto (spec `0001-project-foundation`); demais módulos ainda são alvo
-> **Última revisão aprovada por:** Bruno Silva em 2026-12-04
+> **Status:** parcialmente implementado — fundação (spec `0001`), módulo Identity com cadastro/verificação de e-mail (spec `0002`) e sessão (login/renovação/logout, JWT + refresh rotativo, spec `0003`); demais módulos ainda são alvo
+> **Última revisão aprovada por:** Bruno Silva em 2026-12-04 (seção de autenticação atualizada em 2026-12-06 após a implementação da spec 0003)
 
 ## Visão em uma frase
 
@@ -11,7 +11,7 @@ Monólito modular (ASP.NET Core + Next.js) organizado por módulo de negócio, c
 
 ## Escopo do alvo
 
-A fundação do projeto (spec `0001-project-foundation`: scaffold de `/web` e `/src`, health-check, CI, hooks de pre-commit) já está implementada. **Nada além disso está implementado ainda** — o restante deste documento é o alvo que as specs e planos seguintes devem seguir.
+A fundação do projeto (spec `0001-project-foundation`: scaffold de `/web` e `/src`, health-check, CI, hooks de pre-commit) já está implementada, assim como o módulo Identity (cadastro e verificação de e-mail, spec `0002`; login, sessão JWT + refresh rotativo e rotas protegidas, spec `0003`). **O restante deste documento — demais módulos (Users, Matches, Reservations, Discovery, Notifications, Media, Administration) — continua sendo o alvo** que as specs e planos seguintes devem seguir.
 
 ## Stack
 
@@ -20,7 +20,7 @@ A fundação do projeto (spec `0001-project-foundation`: scaffold de `/web` e `/
 | Front-end | Next.js + React + TypeScript + Tailwind CSS + shadcn/ui | Next.js 16.5.0, React 19.3.1, TypeScript ^5, Tailwind CSS 4.3.3 — confirmado em `web/package.json` (Fatia 1) | UI web responsiva + PWA |
 | Back-end | ASP.NET Core + C# + Entity Framework Core | .NET 10 LTS, SDK `10.0.404` (fixado em `global.json`, Fatia 2); EF Core/Npgsql 10.0.0 (`Npgsql.EntityFrameworkCore.PostgreSQL`, confirmado em `src/Api/Fecha11.Api.csproj`) | API REST, regras de negócio, acesso a dados |
 | Banco | PostgreSQL + PostGIS | `postgis/postgis:17-3.5` (Postgres 17 + PostGIS 3.5) em desenvolvimento local via Docker (Fatia 2); versão gerenciada pelo Supabase em produção ainda A DEFINIR no provisionamento — dono: Bruno | Fonte de verdade; PostGIS para busca geográfica (ADR 0001) |
-| Autenticação | ASP.NET Core Identity | — | E-mail/senha com verificação obrigatória (ADR 0002); sem login social no MVP |
+| Autenticação | ASP.NET Core Identity + JWT Bearer (access token) + refresh token rotativo | — | E-mail/senha com verificação obrigatória (ADR 0002); sessão via JWT de 15 min em memória + refresh opaco de 30 dias em cookie `httpOnly`/`SameSite=Lax`, atravessando front/back como mesma origem via rewrite do Next.js (spec 0003, ADR 0009); sem login social no MVP |
 | Jobs em background | Hangfire, com PostgreSQL como storage | — | Lembretes de partida, e-mails assíncronos, futura promoção de lista de espera |
 | Hospedagem | Vercel (front) + Render free tier (back) + Supabase (Postgres + Storage) | — | Escolhido por restrição de orçamento zero (ADR 0005) |
 | E-mail transacional | Resend | — | Verificação de e-mail, recuperação de senha, notificações |
@@ -88,6 +88,7 @@ Detalhamento completo em `INTEGRATIONS.md`. Resumo:
 | Single-tenant | `.adrs/0004-single-tenant.md` |
 | Hospedagem 100% free tier (Vercel + Render + Supabase) | `.adrs/0005-hospedagem-free-tier.md` |
 | Padrão de testes (pirâmide pragmática, Playwright, sem TDD obrigatório) | `.adrs/0006-padrao-de-testes.md` |
+| Esquema de sessão: JWT de acesso + refresh rotativo, mesma origem front/back via rewrite do Next.js | `.adrs/0009-esquema-de-sessao-jwt.md` |
 
 ## Dívidas e lacunas conhecidas
 
