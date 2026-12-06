@@ -2,8 +2,8 @@
 
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo (convenções); o `OpenAPI`/Swagger publicado pelo back-end, quando existir, é a fonte de verdade do contrato real.
-> **Status:** parcialmente implementado — autenticação (spec `0003-login-session-protected-routes`) já existe de verdade; o restante das rotas abaixo continua sendo o alvo.
-> **Última revisão aprovada por:** Bruno Silva em 2026-12-04 (seção de autenticação atualizada em 2026-12-06 após a implementação da spec 0003)
+> **Status:** parcialmente implementado — autenticação e recuperação/troca de senha (specs `0003-login-session-protected-routes`, `0004-password-recovery-change`) já existem de verdade; o restante das rotas abaixo continua sendo o alvo.
+> **Última revisão aprovada por:** Bruno Silva em 2026-12-04 (seção de autenticação atualizada em 2026-12-06 após a implementação das specs 0003 e 0004)
 
 ## Espaço de URLs e versionamento
 
@@ -18,9 +18,9 @@
 
 ## Autenticação
 
-**Decidido e implementado (spec 0003, ADR 0009):** JWT Bearer de acesso (HS256, 15 min, guardado só em memória no front, nunca em `localStorage`/cookie legível por JavaScript) + refresh token opaco rotativo (30 dias absolutos por família) entregue via cookie `httpOnly`, `SameSite=Lax`, `Secure` fora de `Development`, nome `fecha11_refresh`. Toda rota, exceto registro/login/confirmação de e-mail/reenvio de verificação/`refresh`, exige usuário autenticado e com e-mail verificado (policy `EmailVerified`).
+**Decidido e implementado (spec 0003, ADR 0009):** JWT Bearer de acesso (HS256, 15 min, guardado só em memória no front, nunca em `localStorage`/cookie legível por JavaScript) + refresh token opaco rotativo (30 dias absolutos por família) entregue via cookie `httpOnly`, `SameSite=Lax`, `Secure` fora de `Development`, nome `fecha11_refresh`. Toda rota, exceto registro/login/confirmação de e-mail/reenvio de verificação/`refresh`/recuperação de senha, exige usuário autenticado e com e-mail verificado (policy `EmailVerified`).
 
-**Front-end e back-end como mesma origem para as rotas de sessão:** o front (Next.js) reescreve `/api/v1/auth/:path*` para o back via `rewrites()` (`next.config.ts`, variável server-only `API_ORIGIN`) — o navegador nunca vê essas 4 chamadas como cross-site, o que evita a restrição de cookie de terceiro do Safari/iOS e dispensa CORS/CSRF dedicados para elas. `register`/`confirm-email`/`resend-verification` (spec 0002) continuam chamando o back diretamente (`NEXT_PUBLIC_API_URL`), sem cookie envolvido.
+**Front-end e back-end como mesma origem para as rotas de sessão:** o front (Next.js) reescreve `/api/v1/auth/:path*` para o back via `rewrites()` (`next.config.ts`, variável server-only `API_ORIGIN`) — o navegador nunca vê essas chamadas como cross-site, o que evita a restrição de cookie de terceiro do Safari/iOS e dispensa CORS/CSRF dedicados para elas. Isso cobre `login`/`refresh`/`logout`/`me`/`change-password` (todas dependem do cookie ou do Bearer de uma sessão já aberta). `register`/`confirm-email`/`resend-verification`/`forgot-password`/`reset-password` (specs 0002/0004) continuam chamando o back diretamente (`NEXT_PUBLIC_API_URL`), sem cookie envolvido — são anônimos por natureza (quem usa não tem sessão ainda).
 
 ### Endpoints de sessão
 
@@ -32,6 +32,18 @@ Todos sob `/api/v1/auth/`, Problem Details no erro.
 | `POST /api/v1/auth/refresh` | (lê o cookie) | `200` igual ao login + `Set-Cookie` rotacionado | `401` genérico (cookie ausente/inválido/expirado, ou reuso de token já revogado fora da janela de 30s — revoga a família inteira) |
 | `POST /api/v1/auth/logout` | (lê o cookie, se existir) | `200` sempre (idempotente), revoga só o token apresentado, limpa o cookie | — |
 | `GET /api/v1/auth/me` | `Authorization: Bearer <access token>` | `200` `{ id, email }` | `401` Problem Details real (`application/problem+json`), sem token ou token inválido/expirado |
+
+### Endpoints de recuperação/troca de senha (spec 0004, ADR 0009 item 8)
+
+Anônimos (`forgot-password`/`reset-password`) ou autenticados (`change-password`), mesma `AuthController`, Problem Details no erro.
+
+| Endpoint | Request | Sucesso | Erros |
+|---|---|---|---|
+| `POST /api/v1/auth/forgot-password` | `{ email }` | `202 Accepted` sempre, independente de o e-mail existir ou de a conta estar verificada (resposta e tempo de resposta idênticos — nunca revela o estado da conta) | — |
+| `POST /api/v1/auth/reset-password` | `{ userId, token, newPassword, newPasswordConfirmation }` | `200 OK` sem corpo — também confirma o e-mail e limpa o lockout da conta; revoga **todas** as famílias de refresh token do usuário | `400` Problem Details `invalid-or-expired-reset-link` (token inválido/expirado/já usado, ou `userId` que não corresponde a ninguém — mesmo branch, nunca diferenciado); `400` `ValidationProblemDetails` (nova senha não atende à política, ou confirmação não bate — o token **não** é consumido nesse caso, continua válido para nova tentativa) |
+| `POST /api/v1/auth/change-password` | `{ currentPassword, newPassword, newPasswordConfirmation }` (autenticado, `Authorization: Bearer` + cookie `fecha11_refresh`) | `200 OK` sem corpo — revoga todas as famílias de refresh token do usuário **exceto** a da sessão que fez a troca (resolvida pelo cookie apresentado) | `400` Problem Details `incorrect-current-password` (senha atual errada, inclusive se a conta já estiver bloqueada por tentativas anteriores — mesmo lockout de `login`); `400` `ValidationProblemDetails` (nova senha não atende à política); `401` se não autenticado |
+
+A revogação em massa de `reset-password`/`change-password` reaproveita o mecanismo de rotação de refresh token do ADR 0009 (item 5) em vez de duplicá-lo — ver ADR 0009, item 8, para o desenho completo (inclusive a condição de corrida que o desenho precisa evitar).
 
 ## Formato de erro
 
@@ -58,7 +70,7 @@ Todos sob `/api/v1/auth/`, Problem Details no erro.
 ## Rate limit
 
 - **Decidido e implementado (spec 0003):** duas policies de rate limit (`RateLimiterPolicyNames`), configuráveis via `appsettings` (`RateLimiting:AuthEndpoints:PermitLimit`, `RateLimiting:SessionMaintenance:PermitLimit`), com `appsettings.Development.json` sobrescrevendo para valores mais altos (ajustáveis sem redeploy de código):
-  - `AuthEndpoints` (sensível a força bruta): `register`, `login`, `confirm-email`, `resend-verification`.
+  - `AuthEndpoints` (sensível a força bruta): `register`, `login`, `confirm-email`, `resend-verification`, `forgot-password`, `reset-password`, `change-password` (spec 0004 — os 3 novos ficam nessa policy, não na `SessionMaintenance`, porque todos verificam ou trocam uma credencial).
   - `SessionMaintenance` (mais generosa, para não penalizar um recarregamento legítimo da página): `refresh`, `logout`, `me`.
 - Criação de reserva (fora do escopo das specs 0002/0003) ainda não tem rate limit implementado; ⚠ A DEFINIR quando a spec de reservas for escrita.
 

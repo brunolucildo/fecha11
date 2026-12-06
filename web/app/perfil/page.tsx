@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { useAuth } from "@/lib/auth-context";
 import { Button } from "@/components/ui/button";
 
@@ -71,6 +72,14 @@ export default function PerfilPage() {
             {auth.user?.id}
           </p>
         </div>
+
+        <Link
+          href="/perfil/senha"
+          data-testid="trocar-senha-link"
+          className="text-sm font-medium text-foreground underline underline-offset-4"
+        >
+          Trocar senha
+        </Link>
 
         <Button
           type="button"

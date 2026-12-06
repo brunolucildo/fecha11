@@ -215,6 +215,33 @@ else
     });
 }
 
+// Envio do e-mail de redefinição de senha (R1 — spec 0004): mesmo padrão
+// exato do bloco acima (fake só em Development, Resend real fora disso,
+// fail-closed se `RESEND_API_KEY` ausente/vazia) — mesma chave do Resend,
+// classe própria (`IPasswordResetEmailSender`), não uma generalização.
+if (builder.Environment.IsDevelopment())
+{
+    builder.Services.AddSingleton<FakePasswordResetEmailSender>();
+    builder.Services.AddSingleton<IPasswordResetEmailSender>(
+        sp => sp.GetRequiredService<FakePasswordResetEmailSender>());
+}
+else
+{
+    var resendApiKeyForPasswordReset = builder.Configuration["RESEND_API_KEY"];
+    if (string.IsNullOrWhiteSpace(resendApiKeyForPasswordReset))
+    {
+        throw new InvalidOperationException(
+            "RESEND_API_KEY ausente. Fora de Development, o host não pode subir sem um " +
+            "remetente de e-mail de redefinição de senha funcional (fail-closed, ver .docs/INTEGRATIONS.md).");
+    }
+
+    builder.Services.AddHttpClient<IPasswordResetEmailSender, ResendPasswordResetEmailSender>(client =>
+    {
+        client.BaseAddress = new Uri("https://api.resend.com/");
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", resendApiKeyForPasswordReset);
+    });
+}
+
 // Rate limiting nativo (`Microsoft.AspNetCore.RateLimiting`, sem pacote
 // novo): janela fixa por IP, com dois orçamentos separados (spec 0003, ADR
 // 0009) — `AuthEndpoints` (mais restrito, força bruta: `register`,
@@ -365,6 +392,17 @@ if (app.Environment.IsDevelopment())
     app.MapGet("/api/v1/dev/last-email", (string to, FakeVerificationEmailSender sender) =>
         sender.TryGetLastLink(to, out var confirmationLink)
             ? Results.Ok(new { to, confirmationLink })
+            : Results.NotFound());
+
+    // Endpoint de desenvolvimento (R1 — spec 0004): expõe o último link
+    // capturado pelo `FakePasswordResetEmailSender`, mesmo padrão exato de
+    // `GET /api/v1/dev/last-email` acima.
+    app.Logger.LogWarning(
+        "Endpoint de desenvolvimento mapeado: GET /api/v1/dev/last-password-reset-email (só disponível em Development).");
+
+    app.MapGet("/api/v1/dev/last-password-reset-email", (string to, FakePasswordResetEmailSender sender) =>
+        sender.TryGetLastLink(to, out var resetLink)
+            ? Results.Ok(new { to, resetLink })
             : Results.NotFound());
 }
 

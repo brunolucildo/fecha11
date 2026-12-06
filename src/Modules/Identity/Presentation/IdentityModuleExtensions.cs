@@ -41,6 +41,21 @@ public static class IdentityModuleExtensions
         // complementar ao rate limit por IP de `Program.cs`.
         services.AddSingleton<ResendVerificationThrottle>();
 
+        // Token de redefinição de senha (R1/R3 — spec 0004) válido por 1h,
+        // mais curto que as 24h da confirmação de e-mail por ser mais
+        // sensível (plano, "Decisões"). Configura o provider "Default" do
+        // Identity (usado por `GeneratePasswordResetTokenAsync`/
+        // `ResetPasswordAsync` sem nome explícito) — não cria um provider
+        // nomeado próprio, diferente do de confirmação de e-mail acima: o
+        // "Default" não é usado por mais nada no projeto.
+        services.Configure<DataProtectionTokenProviderOptions>(options =>
+            options.TokenLifespan = TimeSpan.FromHours(1));
+
+        // Limite de 1 pedido de redefinição a cada 60s por e-mail
+        // normalizado (R2 — spec 0004) — complementar ao rate limit por IP
+        // de `Program.cs`, mesmo padrão de `ResendVerificationThrottle`.
+        services.AddSingleton<ForgotPasswordThrottle>();
+
         // Registro explícito no container de DI (bug crítico do ciclo 1 de
         // correção): o servidor real do Hangfire (`AddHangfireServer`)
         // resolve o job pelo `JobActivator`/DI, não via `ActivatorUtilities`
@@ -51,6 +66,10 @@ public static class IdentityModuleExtensions
         // dependências do job (`UserManager<ApplicationUser>`) já são
         // `Scoped` pelo próprio Identity.
         services.AddScoped<SendVerificationEmailJob>();
+
+        // Mesmo motivo acima (registro explícito para o DI do Hangfire
+        // real), agora para o job de redefinição de senha (R1 — spec 0004).
+        services.AddScoped<SendPasswordResetEmailJob>();
 
         // Casos de uso (Application) consumidos pelo AuthController, fino por
         // design — controller gordo era item do ciclo de revisão do Advisor
@@ -64,6 +83,18 @@ public static class IdentityModuleExtensions
         services.AddScoped<GetCurrentUserUseCase>();
         services.AddScoped<RefreshSessionUseCase>();
         services.AddScoped<LogoutUseCase>();
+        services.AddScoped<RequestPasswordResetUseCase>();
+
+        // Revogação em massa de refresh tokens por usuário (R7 — spec 0004,
+        // Fatia 2), compartilhada por ResetPasswordUseCase e
+        // ChangePasswordUseCase. Scoped: depende de DbContext (Scoped).
+        services.AddScoped<RefreshTokenRevoker>();
+        services.AddScoped<ResetPasswordUseCase>();
+
+        // Troca de senha autenticada (R5, R6, R7 caminho de troca — spec
+        // 0004, Fatia 3). Scoped: depende de UserManager<ApplicationUser> e
+        // DbContext (ambos Scoped).
+        services.AddScoped<ChangePasswordUseCase>();
 
         // Emissão de JWT (ADR 0009, spec 0003): sem estado próprio além da
         // IOptions<JwtOptions> injetada — Singleton, não Scoped (não há

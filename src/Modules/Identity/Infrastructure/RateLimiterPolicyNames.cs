@@ -10,9 +10,13 @@ public static class RateLimiterPolicyNames
 {
     /// <summary>
     /// Janela fixa, limite configurável (<c>RateLimiting:AuthEndpoints:PermitLimit</c>,
-    /// default 5/min) por IP — aplicada aos 4 endpoints sensíveis a força
-    /// bruta (<c>register</c>, <c>confirm-email</c>, <c>resend-verification</c>,
-    /// <c>login</c>).
+    /// default 5/min) por IP — aplicada aos 7 endpoints sensíveis a força
+    /// bruta/verificação ou troca de credencial (<c>register</c>,
+    /// <c>confirm-email</c>, <c>resend-verification</c>, <c>login</c>,
+    /// <c>forgot-password</c>, <c>reset-password</c>, <c>change-password</c> —
+    /// spec 0004). Nenhum deles usa <see cref="SessionMaintenance"/>, que é
+    /// reservada a manutenção de sessão (<c>me</c>/<c>refresh</c>/<c>logout</c>),
+    /// não verificação/troca de senha.
     /// </summary>
     public const string AuthEndpoints = "AuthEndpoints";
 
