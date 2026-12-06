@@ -3,7 +3,7 @@
 > Spec executável. Preencha todas as seções; `TODO` é lacuna, não requisito.
 > Use `create-spec` para criar, `refine-spec` para auditar e `implement-me` para executar.
 
-- **Status:** pronta
+- **Status:** concluída
 - **Slug:** user-registration-email-verification
 - **Data:** 2026-12-05
 - **Atualizado em:** 2026-12-05

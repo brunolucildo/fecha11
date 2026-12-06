@@ -1,9 +1,105 @@
+using Fecha11.Modules.Identity.Application;
+using Fecha11.Modules.Identity.Domain;
+using Fecha11.Modules.Identity.Infrastructure;
+using Fecha11.Modules.Identity.Infrastructure.Authorization;
+using Fecha11.Modules.Identity.Infrastructure.EmailSending;
+using Fecha11.Shared.Authorization;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization.Policy;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Fecha11.Modules.Identity.Presentation;
 
 public static class IdentityModuleExtensions
 {
-    /// <summary>Registra os serviços e controllers do módulo Identity no host.</summary>
-    public static IServiceCollection AddIdentityModule(this IServiceCollection services) => services;
+    /// <summary>
+    /// Nome do provider de token nomeado para confirmação de e-mail (R4/R5/R6
+    /// — <see cref="EmailConfirmationTokenProvider{TUser}"/>), separado dos
+    /// providers padrão do Identity para não se confundir com o futuro
+    /// provider de recuperação de senha (spec 0004).
+    /// </summary>
+    private const string EmailConfirmationTokenProviderName = "EmailConfirmation";
+
+    /// <summary>
+    /// Registra o Identity do módulo. Retorna <see cref="IdentityBuilder"/>
+    /// (não <see cref="IServiceCollection"/>) porque quem chama ainda precisa
+    /// encadear <c>.AddEntityFrameworkStores&lt;Fecha11DbContext&gt;()</c> —
+    /// só o host conhece o <c>DbContext</c> concreto (ADR 0007/0008). Por
+    /// isso, em <c>Program.cs</c>, esta chamada é uma instrução própria,
+    /// separada da cadeia fluente dos demais módulos.
+    /// </summary>
+    public static IdentityBuilder AddIdentityModule(this IServiceCollection services)
+    {
+        // Token de confirmação de e-mail válido por 24h (R4/R5, plano da spec
+        // 0002) — provider nomeado próprio, configurado abaixo.
+        services.Configure<EmailConfirmationTokenProviderOptions>(options =>
+            options.TokenLifespan = TimeSpan.FromHours(24));
+
+        // Limite de 1 reenvio a cada 60s por e-mail normalizado (R6) —
+        // complementar ao rate limit por IP de `Program.cs`.
+        services.AddSingleton<ResendVerificationThrottle>();
+
+        // Registro explícito no container de DI (bug crítico do ciclo 1 de
+        // correção): o servidor real do Hangfire (`AddHangfireServer`)
+        // resolve o job pelo `JobActivator`/DI, não via `ActivatorUtilities`
+        // (que os testes usam, contornando o DI e mascarando a ausência
+        // deste registro) — sem isso, falha em produção com
+        // `MissingMethodException` por não achar construtor sem parâmetros.
+        // `Scoped`: o Hangfire cria um escopo por execução de job, e as
+        // dependências do job (`UserManager<ApplicationUser>`) já são
+        // `Scoped` pelo próprio Identity.
+        services.AddScoped<SendVerificationEmailJob>();
+
+        // Casos de uso (Application) consumidos pelo AuthController, fino por
+        // design — controller gordo era item do ciclo de revisão do Advisor
+        // (`.docs/DEVELOPMENT.md`, "controllers são finos"). Scoped: todos
+        // dependem de UserManager<ApplicationUser> e/ou DbContext, ambos
+        // Scoped.
+        services.AddScoped<RegisterUserUseCase>();
+        services.AddScoped<ConfirmEmailUseCase>();
+        services.AddScoped<ResendVerificationUseCase>();
+
+        // Gate de acesso para conta não verificada (R7): policy com nome
+        // compartilhado em `Fecha11.Shared` (a spec 0003 reaproveita a mesma
+        // constante), handler que checa `EmailConfirmed` via `UserManager`, e
+        // o `IAuthorizationMiddlewareResultHandler` default substituído por
+        // um que devolve Problem Details na falha desta policy.
+        services.AddAuthorizationBuilder()
+            .AddPolicy(Policies.EmailVerified, policy => policy.Requirements.Add(new EmailVerifiedRequirement()));
+        // Scoped (não Singleton): depende de `UserManager<ApplicationUser>`,
+        // que é Scoped — um handler Singleton capturaria o `UserManager` da
+        // primeira requisição para sempre (captive dependency).
+        services.AddScoped<IAuthorizationHandler, EmailVerifiedHandler>();
+        services.AddSingleton<IAuthorizationMiddlewareResultHandler, ProblemDetailsAuthorizationMiddlewareResultHandler>();
+
+        return services
+            .AddIdentityCore<ApplicationUser>(options =>
+            {
+                // `RequireUniqueEmail` + `UserName == Email` (ver
+                // RegisterUserUseCase) é o que torna a unicidade de e-mail
+                // real no índice único de `NormalizedUserName` —
+                // `NormalizedEmail` não é único por padrão no Identity
+                // (ADR 0008).
+                options.User.RequireUniqueEmail = true;
+
+                // `AllowedUserNameCharacters` padrão do Identity
+                // (`a-zA-Z0-9-._@+`) recusa e-mails válidos (apóstrofo,
+                // acentos e outros caracteres não-ASCII) — como `UserName`
+                // é sempre igual a `Email`, a validação de formato de e-mail
+                // já é feita pelo `[EmailAddress]` do `RegisterRequest`
+                // (bug do ciclo de revisão do Advisor). `null` (não
+                // `string.Empty`) é intencional: `UserValidator` só pula a
+                // checagem de caracteres quando a propriedade é `!= null` —
+                // uma string vazia reprovaria todo e qualquer `UserName`.
+                options.User.AllowedUserNameCharacters = null!;
+
+                options.Password.RequiredLength = 8;
+
+                options.Tokens.EmailConfirmationTokenProvider = EmailConfirmationTokenProviderName;
+            })
+            .AddDefaultTokenProviders()
+            .AddErrorDescriber<ErrorDescriberPtBr>()
+            .AddTokenProvider<EmailConfirmationTokenProvider<ApplicationUser>>(EmailConfirmationTokenProviderName);
+    }
 }

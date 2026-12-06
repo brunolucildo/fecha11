@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { getApiUrl } from "@/lib/api";
 
 /**
  * Página de health-check (Fatia 3, `.plans/0001-project-foundation-plan.md`,
@@ -14,14 +15,6 @@ type HealthState =
   | { kind: "loading" }
   | { kind: "success"; database: string }
   | { kind: "error"; message: string };
-
-// Porta real do `Fecha11.Api` em desenvolvimento local (`src/Api/Properties/launchSettings.json`,
-// perfil "http"). Sobrescrita em produção via `NEXT_PUBLIC_API_URL` (ver `.env.local.example`).
-const DEFAULT_API_URL = "http://localhost:5047";
-
-function getApiUrl() {
-  return process.env.NEXT_PUBLIC_API_URL ?? DEFAULT_API_URL;
-}
 
 async function fetchHealth(signal: AbortSignal): Promise<HealthState> {
   try {

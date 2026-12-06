@@ -33,7 +33,9 @@ Dois ambientes (decidido, dado o orçamento zero): **Local** e **Produção** �
 | `NEXT_PUBLIC_API_URL` (front-end) | URL base da API (back-end) consumida pelo front-end |
 | `SUPABASE_STORAGE_KEY` | Chave de serviço do Supabase Storage |
 | `GOOGLE_MAPS_API_KEY` | Chave da Google Maps Platform |
-| `RESEND_API_KEY` | Chave de API do Resend |
+| `RESEND_API_KEY` | Chave de API do Resend — usada pelo `ResendVerificationEmailSender` (módulo Identity). Fail-closed: fora de `Development`, ausente/vazia impede o host de subir (spec 0002, Fatia 2) |
+| `FRONTEND_URL` (back-end; default `http://localhost:3000` em dev) | URL do front-end usada para montar o link de confirmação de e-mail enviado pelo `SendVerificationEmailJob` (ex.: `{FRONTEND_URL}/confirmar-email?...`) |
+| `Hangfire:StartServer` (back-end; bool, default `true`) | Liga/desliga o servidor de polling do Hangfire no processo da API — `false` só nos testes de integração (`WebApplicationFactory`), para não deixar o servidor fazendo polling no Postgres durante a suíte |
 | `IDENTITY_*` (⚠ A DEFINIR nomes exatos) | Configuração do ASP.NET Core Identity (ex.: chave de assinatura de cookie/token) |
 
 Nenhum valor real aparece neste documento nem é commitado (ver `SECURITY.md`).

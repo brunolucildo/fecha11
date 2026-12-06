@@ -1,17 +1,40 @@
+using Fecha11.Modules.Identity.Domain;
+using Fecha11.Modules.Users.Domain;
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace Fecha11.Api.Infrastructure;
 
 /// <summary>
-/// DbContext mínimo desta fatia: prova a conexão real com o Postgres e habilita
-/// a extensão PostGIS (ADR 0001). Não contém nenhum <see cref="DbSet{TEntity}"/>
-/// porque nenhuma entidade de domínio foi criada ainda — isso é fora de escopo
-/// desta fatia (ver `.specs/0001-project-foundation.md`, seção 8).
+/// Único <see cref="DbContext"/>/única migration history do projeto (ADR
+/// 0008). Herda <see cref="IdentityUserContext{TUser, TKey}"/> (tabelas do
+/// Identity, sem Roles — <c>.docs/BUSINESS.md</c> não usa papel fixo) e
+/// implementa <see cref="IDataProtectionKeyContext"/> (chaves de Data
+/// Protection persistidas no Postgres, não no filesystem efêmero do Render).
+///
+/// Cada módulo define suas próprias entidades e
+/// <c>IEntityTypeConfiguration&lt;T&gt;</c> na sua própria pasta
+/// <c>Infrastructure/</c>; só o host conhece todos os módulos e aplica as
+/// configurações de cada um via <c>ApplyConfigurationsFromAssembly</c>.
+/// Integridade referencial entre entidades de módulos diferentes é declarada
+/// só aqui, pelo host, nunca dentro de um módulo (ver
+/// <see cref="CrossModuleRelationships"/>).
 /// </summary>
-public sealed class Fecha11DbContext(DbContextOptions<Fecha11DbContext> options) : DbContext(options)
+public sealed class Fecha11DbContext(DbContextOptions<Fecha11DbContext> options)
+    : IdentityUserContext<ApplicationUser, Guid>(options), IDataProtectionKeyContext
 {
+    public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        base.OnModelCreating(modelBuilder);
+
         modelBuilder.HasPostgresExtension("postgis");
+
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(ApplicationUser).Assembly);
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(UserProfile).Assembly);
+
+        CrossModuleRelationships.Configure(modelBuilder);
     }
 }

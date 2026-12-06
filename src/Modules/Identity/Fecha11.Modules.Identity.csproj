@@ -5,7 +5,25 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.0" />
+    <!-- ControllerBase/[ApiController] (Presentation) e a API de Identity Core
+         (ApplicationUser, UserManager, IdentityBuilder) vêm do shared
+         framework do ASP.NET Core, não de um pacote NuGet separado. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Hangfire.Core" Version="1.8.25" />
+    <!-- Necessário para o `DbContext` abstrato (transação do caso de uso de
+         registro) — o módulo nunca referencia o `Fecha11DbContext` concreto,
+         só conhecido pelo host (ADR 0007/0008). -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.0" />
+    <!-- Só para inspecionar `PostgresException.SqlState` em
+         `RegisterUserUseCase` (distinguir unique_violation de qualquer outro
+         `DbUpdateException` — bug do ciclo de revisão do Advisor). Mesma
+         versão do driver usado pelo provider Npgsql.EntityFrameworkCore.PostgreSQL
+         referenciado pelo host. -->
+    <PackageReference Include="Npgsql" Version="10.0.0" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
   </ItemGroup>
 
   <PropertyGroup>
