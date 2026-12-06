@@ -5,7 +5,13 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.0" />
+    <!-- `ControllerBase`/`[ApiController]` (spec 0005, fatia 1 — primeiro
+         controller deste módulo: `MeController`). Sem isso o módulo não
+         compila com um controller próprio. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- IEntityTypeConfiguration<UserProfile> e o `DbContext` abstrato usado
          por `UserProfileInitializer` — o módulo nunca referencia o
          `Fecha11DbContext` concreto, só conhecido pelo host (ADR 0007/0008). -->

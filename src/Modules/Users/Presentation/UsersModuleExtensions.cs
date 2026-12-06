@@ -11,6 +11,14 @@ public static class UsersModuleExtensions
     {
         services.AddScoped<IUserProfileInitializer, UserProfileInitializer>();
 
+        // Casos de uso da spec 0005 (fatia 1 — "Perfil").
+        services.AddScoped<GetUserProfileUseCase>();
+        services.AddScoped<UpdateUserProfileUseCase>();
+
+        // Casos de uso da spec 0005 (fatia 2 — "Preferências esportivas").
+        services.AddScoped<GetUserPreferencesUseCase>();
+        services.AddScoped<UpdateUserPreferencesUseCase>();
+
         return services;
     }
 }
