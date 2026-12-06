@@ -94,5 +94,17 @@ jobs:
       - name: Build (gate 4)
         run: dotnet build Fecha11.slnx --no-restore
 
+      - name: Apply migrations
+        # O service container do Postgres acima sobe sempre vazio — sem este
+        # passo, o gate 5 falha em toda PR com "relation ... does not exist"
+        # (nenhum código do projeto chama Database.Migrate()/EnsureCreated()
+        # em tempo de execução, de propósito; migrations são aplicadas via EF
+        # tooling, mesmo comando documentado em `.docs/QA.md`/`AGENTS.md` para
+        # o ambiente local). `dotnet tool restore` primeiro: `dotnet-ef` é
+        # ferramenta local (`src/dotnet-tools.json`), não vem com o SDK.
+        run: |
+          dotnet tool restore
+          dotnet ef database update --project Api
+
       - name: Tests — xUnit, incluindo integração com Postgres (gate 5)
         run: dotnet test Fecha11.slnx --no-build
