@@ -34,6 +34,9 @@ public sealed class AuthController(
     GetCurrentUserUseCase getCurrentUserUseCase,
     RefreshSessionUseCase refreshSessionUseCase,
     LogoutUseCase logoutUseCase,
+    RequestPasswordResetUseCase requestPasswordResetUseCase,
+    ResetPasswordUseCase resetPasswordUseCase,
+    ChangePasswordUseCase changePasswordUseCase,
     IWebHostEnvironment environment) : ControllerBase
 {
     /// <summary>
@@ -242,6 +245,132 @@ public sealed class AuthController(
         return Ok();
     }
 
+    /// <summary>
+    /// Esqueci minha senha (R1, R2 — spec 0004) — orquestração em
+    /// <see cref="RequestPasswordResetUseCase"/>. Fica na policy de classe
+    /// (<see cref="RateLimiterPolicyNames.AuthEndpoints"/>, sem override —
+    /// mesma categoria de risco de força bruta de <c>login</c>/<c>register</c>,
+    /// não manutenção de sessão como <c>me</c>/<c>refresh</c>/<c>logout</c>).
+    /// </summary>
+    [HttpPost("forgot-password")]
+    [AllowAnonymous]
+    [ProducesResponseType(StatusCodes.Status202Accepted)]
+    public async Task<IActionResult> ForgotPassword(ForgotPasswordRequest request, CancellationToken cancellationToken)
+    {
+        // Sempre responde 202, independente de a conta existir, de
+        // EmailConfirmed, ou de o e-mail ser inválido (R2 — nenhuma branch
+        // pode vazar informação diferente, inclusive quanto ao tempo de
+        // resposta — garantido dentro do caso de uso, não aqui).
+        await requestPasswordResetUseCase.ExecuteAsync(request.Email, cancellationToken);
+
+        return Accepted();
+    }
+
+    /// <summary>
+    /// Redefinir senha a partir do link de "esqueci minha senha" (R3, R4, R7
+    /// — spec 0004) — orquestração em <see cref="ResetPasswordUseCase"/>.
+    /// Fica na policy de classe (<see cref="RateLimiterPolicyNames.AuthEndpoints"/>,
+    /// sem override — mesma categoria de risco de <c>forgot-password</c>).
+    /// </summary>
+    [HttpPost("reset-password")]
+    [AllowAnonymous]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> ResetPassword(ResetPasswordRequest request, CancellationToken cancellationToken)
+    {
+        // Validado manualmente (não só no front) antes de qualquer chamada ao
+        // Identity — mesmo padrão de Register (plano, "Decisões e premissas",
+        // "Front-end").
+        if (!string.Equals(request.NewPassword, request.NewPasswordConfirmation, StringComparison.Ordinal))
+        {
+            ModelState.AddModelError(
+                nameof(request.NewPasswordConfirmation),
+                "A confirmação de senha não corresponde à senha informada.");
+            return ValidationProblem(ModelState);
+        }
+
+        var result = await resetPasswordUseCase.ExecuteAsync(
+            request.UserId,
+            request.Token,
+            request.NewPassword,
+            cancellationToken);
+
+        switch (result.Outcome)
+        {
+            case ResetPasswordOutcome.Success:
+                return Ok();
+
+            case ResetPasswordOutcome.PasswordPolicyFailed:
+                foreach (var error in result.Errors)
+                {
+                    ModelState.AddModelError(error.Code, error.Description);
+                }
+
+                return ValidationProblem(ModelState);
+
+            default:
+                return InvalidOrExpiredResetLinkProblem();
+        }
+    }
+
+    /// <summary>
+    /// Trocar senha autenticada (R5, R6, R7 caminho de troca — spec 0004) —
+    /// orquestração em <see cref="ChangePasswordUseCase"/>. Mesma policy de
+    /// autorização de <c>/me</c> (<see cref="Policies.EmailVerified"/>). Fica
+    /// na policy de rate limit de classe (<see cref="RateLimiterPolicyNames.AuthEndpoints"/>,
+    /// sem override — mesma categoria de risco de verificação/troca de
+    /// credencial de <c>login</c>/<c>forgot-password</c>/<c>reset-password</c>,
+    /// não manutenção de sessão como <c>me</c>/<c>refresh</c>/<c>logout</c>).
+    /// Lê o cookie <c>fecha11_refresh</c> da mesma forma que <c>refresh</c>/
+    /// <c>logout</c> já fazem — não o reescreve nem o limpa, a troca de senha
+    /// não desloga a sessão atual.
+    /// </summary>
+    [HttpPost("change-password")]
+    [Authorize(Policy = Policies.EmailVerified)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> ChangePassword(ChangePasswordRequest request, CancellationToken cancellationToken)
+    {
+        // Validado manualmente (não só no front) antes de qualquer chamada ao
+        // Identity — mesmo padrão de Register/ResetPassword.
+        if (!string.Equals(request.NewPassword, request.NewPasswordConfirmation, StringComparison.Ordinal))
+        {
+            ModelState.AddModelError(
+                nameof(request.NewPasswordConfirmation),
+                "A confirmação de senha não corresponde à senha informada.");
+            return ValidationProblem(ModelState);
+        }
+
+        var presentedRefreshToken = Request.Cookies[RefreshTokenCookieName];
+
+        var result = await changePasswordUseCase.ExecuteAsync(
+            User,
+            request.CurrentPassword,
+            request.NewPassword,
+            presentedRefreshToken,
+            cancellationToken);
+
+        switch (result.Outcome)
+        {
+            case ChangePasswordOutcome.Success:
+                return Ok();
+
+            case ChangePasswordOutcome.PasswordPolicyFailed:
+                foreach (var error in result.Errors)
+                {
+                    ModelState.AddModelError(error.Code, error.Description);
+                }
+
+                return ValidationProblem(ModelState);
+
+            default:
+                return IncorrectCurrentPasswordProblem();
+        }
+    }
+
     private void AppendRefreshTokenCookie(string refreshTokenPlainText, DateTimeOffset expiresAt) =>
         Response.Cookies.Append(RefreshTokenCookieName, refreshTokenPlainText, new CookieOptions
         {
@@ -259,6 +388,30 @@ public sealed class AuthController(
         type: "https://fecha11.app/errors/invalid-or-expired-verification-link",
         title: "Link inválido ou expirado",
         detail: "O link de verificação é inválido ou expirou.",
+        statusCode: StatusCodes.Status400BadRequest);
+
+    /// <summary>
+    /// 400 "invalid-or-expired-reset-link" (R4) — nunca diferencia token
+    /// errado, expirado, já usado, ou um <c>userId</c> que não corresponde a
+    /// ninguém (mesmo princípio de <see cref="InvalidOrExpiredLinkProblem"/>,
+    /// para o link de redefinição de senha em vez do de verificação de
+    /// e-mail).
+    /// </summary>
+    private ObjectResult InvalidOrExpiredResetLinkProblem() => Problem(
+        type: "https://fecha11.app/errors/invalid-or-expired-reset-link",
+        title: "Link inválido ou expirado",
+        detail: "O link de redefinição de senha é inválido ou expirou.",
+        statusCode: StatusCodes.Status400BadRequest);
+
+    /// <summary>
+    /// 400 "incorrect-current-password" (R6) — nunca diferencia senha atual
+    /// errada de conta temporariamente bloqueada por lockout (mesmo princípio
+    /// genérico de <see cref="InvalidCredentialsProblem"/> para o login).
+    /// </summary>
+    private ObjectResult IncorrectCurrentPasswordProblem() => Problem(
+        type: "https://fecha11.app/errors/incorrect-current-password",
+        title: "Senha atual incorreta",
+        detail: "A senha atual informada não confere.",
         statusCode: StatusCodes.Status400BadRequest);
 
     /// <summary>401 genérico de login (R3) — nunca diferencia credenciais erradas, conta inexistente ou bloqueada.</summary>
@@ -347,3 +500,41 @@ public sealed record UserSummary(Guid Id, string Email);
 
 /// <summary>Corpo de sucesso do login — o refresh token vai só no cookie <c>Set-Cookie</c>, nunca no corpo.</summary>
 public sealed record LoginResponse(string AccessToken, DateTimeOffset AccessTokenExpiresAt, UserSummary User);
+
+/// <summary>
+/// Corpo de <c>forgot-password</c>. Sem anotações de validação (ex.
+/// <c>[EmailAddress]</c>) de propósito, mesmo motivo de
+/// <see cref="ResendVerificationRequest"/> (plano da spec 0004, "Contratos
+/// HTTP" — achado M6 do Advisor): o endpoint sempre responde 202 mesmo para
+/// um e-mail malformado (R2) — uma validação automática do
+/// <c>[ApiController]</c> geraria um 400 diferente e vazaria informação.
+/// </summary>
+public sealed record ForgotPasswordRequest(string? Email);
+
+/// <summary>
+/// Corpo de <c>reset-password</c>. <c>UserId</c> é <c>string?</c>, não
+/// <c>Guid</c> (mesma convenção de <see cref="ConfirmEmailRequest.UserId"/>)
+/// — o parse para <c>Guid</c> acontece no caso de uso, e um valor malformado
+/// cai no mesmo branch de "não corresponde a ninguém"
+/// (<c>invalid-or-expired-reset-link</c>), sem expor a diferença.
+/// </summary>
+public sealed record ResetPasswordRequest(
+    string? UserId,
+    string? Token,
+    [param: Required(ErrorMessage = "Nova senha é obrigatória.")]
+    string NewPassword,
+    [param: Required(ErrorMessage = "Confirmação de senha é obrigatória.")]
+    string NewPasswordConfirmation);
+
+/// <summary>
+/// Corpo de <c>change-password</c> (autenticado, <c>Authorization: Bearer</c>).
+/// Checagem manual de confirmação de senha antes do caso de uso — mesmo
+/// padrão de <see cref="RegisterRequest"/>/<see cref="ResetPasswordRequest"/>.
+/// </summary>
+public sealed record ChangePasswordRequest(
+    [param: Required(ErrorMessage = "Senha atual é obrigatória.")]
+    string CurrentPassword,
+    [param: Required(ErrorMessage = "Nova senha é obrigatória.")]
+    string NewPassword,
+    [param: Required(ErrorMessage = "Confirmação de senha é obrigatória.")]
+    string NewPasswordConfirmation);

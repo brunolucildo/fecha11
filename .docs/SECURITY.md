@@ -2,8 +2,8 @@
 
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo.
-> **Status:** alvo (projeto novo: nada implementado)
-> **Última revisão aprovada por:** Bruno Silva em 2026-12-04
+> **Status:** parcialmente implementado — autenticação, sessão e recuperação/troca de senha (specs 0002/0003/0004) já existem de verdade; o restante continua sendo o alvo.
+> **Última revisão aprovada por:** Bruno Silva em 2026-12-04 (seção de autenticação atualizada em 2026-12-06 após a implementação das specs 0003 e 0004)
 
 ## Modelo de ameaças (resumido)
 
@@ -18,7 +18,8 @@
 - Só usuários com e-mail verificado acessam as funcionalidades principais.
 - Autorização por regra de negócio, não por papel fixo: qualquer usuário pode organizar ou participar; a autorização de uma ação (aprovar reserva, editar partida, remover participante) é sempre checada contra "este usuário é o organizador desta partida?" ou "esta reserva pertence a este usuário?".
 - **Sessão (decidido e implementado, spec 0003, ADR 0009):** JWT de acesso (HS256, 15 min, só em memória no front) + refresh token opaco rotativo (30 dias absolutos por família, hash SHA-256 no banco, nunca o valor em texto puro). Reuso de um refresh token já revogado fora de uma janela de tolerância de 30s revoga a família inteira — mitiga roubo de refresh token. Login nunca diferencia externamente "conta inexistente", "senha errada" e "conta bloqueada" (sempre `401` genérico) e roda uma verificação de hash contra um valor fixo mesmo quando a conta não existe/está bloqueada, para não abrir um oráculo de tempo. `JWT_SIGNING_KEY` é fail-closed fora de `Development` (host não sobe sem uma chave de ao menos 256 bits).
-- Rate limiting em endpoints sensíveis: `register`/`login`/`confirm-email`/`resend-verification` (policy `AuthEndpoints`, mais restrita) e `refresh`/`logout`/`me` (policy `SessionMaintenance`, mais generosa) — limites configuráveis via `appsettings` (ver `API.md`). Criação de reserva ainda não tem rate limit (fora do escopo das specs 0002/0003).
+- Rate limiting em endpoints sensíveis: `register`/`login`/`confirm-email`/`resend-verification`/`forgot-password`/`reset-password`/`change-password` (policy `AuthEndpoints`, mais restrita) e `refresh`/`logout`/`me` (policy `SessionMaintenance`, mais generosa) — limites configuráveis via `appsettings` (ver `API.md`). Criação de reserva ainda não tem rate limit (fora do escopo das specs 0002/0003/0004).
+- **Recuperação e troca de senha (decidido e implementado, spec 0004, ADR 0009 item 8):** `forgot-password` sempre responde `202` com um piso fixo de tempo de resposta (200ms em todos os branches, inclusive o do throttle por e-mail de 60s) — nunca revela se um e-mail existe ou se a conta já confirmou o e-mail. O link de redefinição (token do Identity, provider "Default", 1h de vida) nunca é consumido numa tentativa rejeitada por política de senha (só por sucesso), e uma redefinição bem-sucedida também confirma o e-mail e limpa o lockout da conta (receber e usar o link prova posse do e-mail tanto quanto o link de verificação). Troca de senha autenticada roda a mesma sequência de lockout do login (`IsLockedOutAsync`/`AccessFailedAsync`/`ResetAccessFailedCountAsync`) em volta da checagem da senha atual — sem isso, um access token roubado (válido por até 15 min) permitiria adivinhar a senha atual sem nenhum lockout. Os dois fluxos revogam refresh tokens em massa (redefinição: todas as famílias; troca autenticada: todas exceto a da sessão que fez a troca) via `RefreshTokenRevoker`, que reaproveita o lock por família e o cache de graça do esquema de sessão (ADR 0009) para não abrir uma condição de corrida com uma rotação em andamento. O access token (JWT) da sessão atual continua válido até expirar naturalmente (até 15 min) mesmo após troca/redefinição de senha — mesma limitação já aceita para o logout, porque o JWT é stateless e não carrega `SecurityStamp`.
 
 ## Gestão de segredos
 
@@ -36,7 +37,7 @@
 | Endereço residencial | `UserProfile` | Não, nunca | Anonimizado na exclusão de conta |
 | Endereço da partida | `MatchLocation` | Aproximado (bairro/cidade/distância) antes da aprovação; completo só ao participante confirmado | Mantido (não é dado pessoal do organizador, é local do evento) — endereço residencial do organizador nunca é usado como endereço da partida sem ele confirmar que pode ser exibido |
 
-**Nunca logar:** senha, token de sessão (access token JWT e refresh token em texto puro, nas duas direções — nem no corpo da requisição/resposta nem no cookie), endereço completo, data de nascimento completa, telefone (decidido, ver `OBSERVABILITY.md`).
+**Nunca logar:** senha (atual ou nova, em nenhum dos 3 fluxos de autenticação — login, redefinição, troca), token de sessão (access token JWT e refresh token em texto puro, nas duas direções — nem no corpo da requisição/resposta nem no cookie), token de redefinição de senha (e o link de redefinição que o contém), endereço completo, data de nascimento completa, telefone (decidido, ver `OBSERVABILITY.md`).
 
 ## Isolamento entre tenants
 
@@ -67,3 +68,4 @@ Ao usuário solicitar exclusão de conta: dados pessoais são **anonimizados** (
 | Processo de atualização de dependências | A DEFINIR | Não decidido, não bloqueante | Baixo | Bruno |
 | Processo formal de resposta a incidentes | A DEFINIR | Não decidido | Relevante para LGPD antes do lançamento real | Bruno |
 | Esquema de sessão (JWT + refresh rotativo) e limites de rate limit de login/sessão | decidido e implementado | Spec 0003, ADR 0009, 2026-12-06 | Define autenticação e proteção contra força bruta/roubo de sessão | — |
+| Recuperação/troca de senha: redefinição também confirma e-mail e limpa lockout; revogação em massa de refresh tokens reaproveitando o esquema de sessão | decidido e implementado | Spec 0004, ADR 0009 item 8, 2026-12-06 | Define o que acontece com sessões/estado da conta ao trocar a senha | — |
