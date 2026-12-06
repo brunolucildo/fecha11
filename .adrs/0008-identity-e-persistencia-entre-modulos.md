@@ -1,6 +1,6 @@
 # 0008 — Identity, DbContext único e integridade entre módulos
 
-- **Status:** proposto
+- **Status:** aceito (por Bruno Silva em 2026-12-06)
 - **Data:** 2026-12-06
 
 ## Contexto
@@ -33,6 +33,6 @@ Decidir isso durante a implementação, sem registro, esconderia uma decisão es
 - **Negativas:** `Fecha11.Api` concentra conhecimento sobre todos os módulos (migrations, relações cross-módulo) — aceito, é o papel do host fino por design (ADR 0007). Qualquer nova relação cross-módulo exige tocar `CrossModuleRelationships.cs` no host, não só no módulo "dono" da entidade nova.
 - **Impacto em código, operação e time:** toda entidade de domínio nova mora no seu módulo; toda FK que cruza módulos é revisada centralmente em um único arquivo pequeno, o que facilita auditar as regras de cascata (`Cascade` vs. `Restrict`) num só lugar.
 
-## Decisão pendente de confirmação
+## Confirmação
 
-Este ADR nasce como `proposto`. Segue o mesmo processo do ADR 0007: só passa a `aceito` com a confirmação explícita do responsável do projeto (Bruno Silva).
+Confirmado por Bruno Silva em 2026-12-06.

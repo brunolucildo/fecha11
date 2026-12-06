@@ -17,4 +17,4 @@ Crie um ADR quando a decisão muda estrutura de pastas, adiciona dependência re
 | 0005 | Hospedagem 100% free tier: Vercel + Render + Supabase | aceito |
 | 0006 | Padrão de testes: pirâmide pragmática, Playwright no E2E, sem TDD obrigatório | aceito |
 | 0007 | Estrutura física de projetos por módulo (.csproj) e versão do .NET | aceito |
-| 0008 | Identity, DbContext único e integridade entre módulos | proposto |
+| 0008 | Identity, DbContext único e integridade entre módulos | aceito |

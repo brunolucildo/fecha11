@@ -130,7 +130,7 @@ Todos sob `/api/v1/auth/`, Problem Details (RFC 7807) para erro, conforme `API.m
 - [x] Nenhuma senha ou token em log (prova automatizada, não só revisão visual — back: `RegistrationTests.cs` (senha) + `EmailVerificationTokenTests.cs` (token, em todas as codificações e via o link completo); front: `logs-sem-segredo.test.tsx` + asserção de console no E2E).
 - [x] Chaves de Data Protection persistidas no Postgres (sobrevivem a um restart do processo).
 - [x] Fora de `Development`, ausência de `RESEND_API_KEY` impede o host de subir.
-- [x] ADR 0008 registrado (Identity/persistência entre módulos) — status `proposto`, pendente de confirmação explícita do Bruno (mesmo fluxo do ADR 0007).
+- [x] ADR 0008 registrado (Identity/persistência entre módulos) — status `aceito` (confirmado por Bruno em 2026-12-06).
 - [x] `QA.md`/`INFRASTRUCTURE.md` atualizados com os novos comandos/variáveis reais (`RESEND_API_KEY`, `FRONTEND_URL`, `Hangfire:StartServer`). `AGENTS.md` não precisa de edição própria — já aponta para `INFRASTRUCTURE.md` como fonte de variáveis de ambiente.
 - [x] **Fora do escopo desta spec, registrado como desvio aceito:** recebimento real de e-mail via Resend (sem chave provisionada) e CORS de produção entre domínios reais (ambos dependem de infraestrutura que a spec 0001 já registrou como pendência não bloqueante).
 - [x] **Desvio aceito, registrado pelo Tester (Fatia 4):** reenvio/clique-duplicado/link-inválido não têm E2E real (orçamento do rate limit de 5/min por IP esgotaria na mesma execução) — cobertos em Vitest com fetch mockado em vez disso. Número do rate limit já era premissa ajustável, não contrato (ver "Decisões e premissas").
