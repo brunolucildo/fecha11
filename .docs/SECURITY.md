@@ -17,7 +17,8 @@
 - ASP.NET Core Identity, e-mail/senha, verificação de e-mail obrigatória (ADR 0002).
 - Só usuários com e-mail verificado acessam as funcionalidades principais.
 - Autorização por regra de negócio, não por papel fixo: qualquer usuário pode organizar ou participar; a autorização de uma ação (aprovar reserva, editar partida, remover participante) é sempre checada contra "este usuário é o organizador desta partida?" ou "esta reserva pertence a este usuário?".
-- Rate limiting em endpoints sensíveis: login, recuperação de senha, verificação de e-mail, criação de reserva (ver `API.md` para os limites numéricos, ainda A DEFINIR).
+- **Sessão (decidido e implementado, spec 0003, ADR 0009):** JWT de acesso (HS256, 15 min, só em memória no front) + refresh token opaco rotativo (30 dias absolutos por família, hash SHA-256 no banco, nunca o valor em texto puro). Reuso de um refresh token já revogado fora de uma janela de tolerância de 30s revoga a família inteira — mitiga roubo de refresh token. Login nunca diferencia externamente "conta inexistente", "senha errada" e "conta bloqueada" (sempre `401` genérico) e roda uma verificação de hash contra um valor fixo mesmo quando a conta não existe/está bloqueada, para não abrir um oráculo de tempo. `JWT_SIGNING_KEY` é fail-closed fora de `Development` (host não sobe sem uma chave de ao menos 256 bits).
+- Rate limiting em endpoints sensíveis: `register`/`login`/`confirm-email`/`resend-verification` (policy `AuthEndpoints`, mais restrita) e `refresh`/`logout`/`me` (policy `SessionMaintenance`, mais generosa) — limites configuráveis via `appsettings` (ver `API.md`). Criação de reserva ainda não tem rate limit (fora do escopo das specs 0002/0003).
 
 ## Gestão de segredos
 
@@ -35,7 +36,7 @@
 | Endereço residencial | `UserProfile` | Não, nunca | Anonimizado na exclusão de conta |
 | Endereço da partida | `MatchLocation` | Aproximado (bairro/cidade/distância) antes da aprovação; completo só ao participante confirmado | Mantido (não é dado pessoal do organizador, é local do evento) — endereço residencial do organizador nunca é usado como endereço da partida sem ele confirmar que pode ser exibido |
 
-**Nunca logar:** senha, token de sessão, endereço completo, data de nascimento completa, telefone (decidido, ver `OBSERVABILITY.md`).
+**Nunca logar:** senha, token de sessão (access token JWT e refresh token em texto puro, nas duas direções — nem no corpo da requisição/resposta nem no cookie), endereço completo, data de nascimento completa, telefone (decidido, ver `OBSERVABILITY.md`).
 
 ## Isolamento entre tenants
 
@@ -65,4 +66,4 @@ Ao usuário solicitar exclusão de conta: dados pessoais são **anonimizados** (
 | Single-tenant (sem isolamento a garantir) | decidido | ADR 0004 | Simplifica o modelo de segurança | — |
 | Processo de atualização de dependências | A DEFINIR | Não decidido, não bloqueante | Baixo | Bruno |
 | Processo formal de resposta a incidentes | A DEFINIR | Não decidido | Relevante para LGPD antes do lançamento real | Bruno |
-| Limites numéricos de rate limit | A DEFINIR | Não decidido (ver também API.md) | Baixo | Bruno |
+| Esquema de sessão (JWT + refresh rotativo) e limites de rate limit de login/sessão | decidido e implementado | Spec 0003, ADR 0009, 2026-12-06 | Define autenticação e proteção contra força bruta/roubo de sessão | — |

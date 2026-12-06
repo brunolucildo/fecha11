@@ -14,6 +14,7 @@ User            1─N Match                 (organizador)
 User            1─N MatchReservation      (participante)
 User            1─N Notification
 User            1─N UserReport            (autor da denúncia)
+User            1─N RefreshToken
 
 Match           N─1 SportCategory
 Match           N─1 CompetitionLevel
@@ -42,6 +43,7 @@ Descrição resumida de cada entidade (PRD §5, lista avaliada e aprovada):
 | `MatchImage` | Imagem de capa da partida: upload próprio ou referência a imagem do Google Places. |
 | `Notification` | Notificação in-app/e-mail: tipo de evento, lida/não lida. |
 | `UserReport` | Denúncia de usuário ou partida, para moderação. |
+| `RefreshToken` | Sessão de refresh (spec 0003, implementada): `Id`, `UserId`, `FamilyId` (agrupa a cadeia de rotação nascida do mesmo login), `TokenHash` (SHA-256 do token opaco, nunca o valor em texto puro), `CreatedAt`, `ExpiresAt` (absoluto por família, 30 dias desde o login, não estende a cada rotação), `RevokedAt`, `ReplacedByTokenHash` (só auditoria). Índice único em `TokenHash`, índice em `FamilyId`. |
 
 **Não criadas (sem necessidade confirmada ainda):** `MatchParticipant` como entidade separada — o PRD listava como "se necessário"; por ora, participante confirmado é simplesmente uma `MatchReservation` com estado `Confirmada`, sem entidade própria. Criar só se surgir uma necessidade concreta que `MatchReservation` não resolva.
 
@@ -64,6 +66,7 @@ O banco de produção (PostgreSQL, via Supabase) é a fonte de verdade dos dados
 
 - Ao usuário solicitar exclusão de conta: dados pessoais (`UserProfile`) são **anonimizados** (nome, e-mail, telefone, endereço substituídos por um placeholder), mas o histórico de `Match`/`MatchReservation` permanece, para não quebrar o histórico de outros participantes (decidido, ver `BUSINESS.md` e `SECURITY.md`).
 - ⚠ A DEFINIR: prazo de retenção de notificações antigas e de reservas canceladas/rejeitadas (ex.: expurgo após N meses) — impacto: baixo, não bloqueante — dono: Bruno, a decidir quando a feature de exclusão de conta for especificada (P1/P2).
+- **Dívida aceita (spec 0003, ADR 0009):** linhas de `RefreshToken` expiradas/revogadas não são apagadas automaticamente ainda — fora de escopo, revisitar junto com o item acima.
 
 ## Volumes
 

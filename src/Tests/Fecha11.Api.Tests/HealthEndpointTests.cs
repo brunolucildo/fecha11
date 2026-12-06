@@ -24,7 +24,11 @@ public sealed class HealthEndpointTests
         // Banco real do Docker local (ver `docker-compose.yml`), connection
         // string via `dotnet user-secrets` do projeto Api (Fatia 2) — mesmo
         // caminho de configuração que o app usa fora de teste.
-        await using var factory = new WebApplicationFactory<Program>();
+        // Servidor do Hangfire desligado (mesmo padrão das demais fábricas de
+        // teste): sem isso ele sobe de verdade e, no shutdown do processo de
+        // teste, derruba a execução com exceção do provedor EventLog.
+        await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+            builder.UseSetting("Hangfire:StartServer", "false"));
         using var client = factory.CreateClient();
 
         var response = await client.GetAsync("/api/v1/health");
@@ -45,6 +49,7 @@ public sealed class HealthEndpointTests
         // real do Docker, conforme orientação desta fatia.
         await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
+            builder.UseSetting("Hangfire:StartServer", "false");
             builder.ConfigureServices(services =>
             {
                 var dbContextOptionsDescriptor = services.SingleOrDefault(

@@ -1,5 +1,13 @@
 import type { NextConfig } from "next";
 
+// Porta real do `Fecha11.Api` em desenvolvimento local (mesmo default de
+// `NEXT_PUBLIC_API_URL`, ver `lib/api.ts`/`.env.local.example`), mas uma
+// variável distinta: `API_ORIGIN` é só server-side (nunca `NEXT_PUBLIC_*`,
+// nunca exposta ao bundle do navegador) — usada só aqui, pelo próprio
+// Next.js, para saber para onde encaminhar o rewrite abaixo (ADR 0009, item
+// 2; `.plans/0003-login-session-protected-routes-plan.md`).
+const API_ORIGIN = process.env.API_ORIGIN ?? "http://localhost:5047";
+
 const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
@@ -11,6 +19,19 @@ const nextConfig: NextConfig = {
         as: "*.css",
       },
     },
+  },
+  async rewrites() {
+    // Reescreve só as rotas de sessão (`login`/`refresh`/`logout`/`me`) para
+    // o back, fazendo o navegador enxergar tudo como mesma origem — elimina
+    // o cookie cross-site (ADR 0009, item 2). `register`/`confirm-email`/
+    // `resend-verification` continuam chamando o back direto via
+    // `getApiUrl()`/`NEXT_PUBLIC_API_URL`, sem passar por este rewrite.
+    return [
+      {
+        source: "/api/v1/auth/:path*",
+        destination: `${API_ORIGIN}/api/v1/auth/:path*`,
+      },
+    ];
   },
 };
 

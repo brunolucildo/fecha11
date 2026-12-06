@@ -17,8 +17,32 @@ namespace Fecha11.Api.Tests.Identity;
 /// <paramref name="resendApiKey"/> é informado, <c>RESEND_API_KEY</c> em
 /// memória (sobrescreve variável de ambiente da máquina, deixando o teste
 /// determinístico).
+///
+/// <paramref name="jwtSigningKey"/> (spec 0003/ADR 0009): o fail-closed de
+/// <c>JWT_SIGNING_KEY</c> em <c>Program.cs</c> (mesmo padrão do
+/// <c>RESEND_API_KEY</c>) passou a exigir essa variável fora de Development —
+/// sem este parâmetro, os testes desta fábrica que sobem o host como
+/// <c>"Production"</c> (ex. <c>Host_fails_to_start_outside_development_without_resend_api_key</c>,
+/// <c>Dev_last_email_route_is_not_mapped_outside_development</c>) quebrariam
+/// pelo motivo errado (chave de JWT ausente), não pelo que de fato testam
+/// (Resend). Quando não informado pelo chamador, usa
+/// <see cref="VerificationTestHelpers.DefaultTestJwtSigningKey"/> (32+ bytes,
+/// valor fixo de teste, não um segredo real) — o comportamento dos testes
+/// existentes (que não passam este parâmetro) não muda.
 /// </summary>
-public sealed class VerificationTestFactory(string environment, string? resendApiKey) : WebApplicationFactory<Program>
+/// <paramref name="authEndpointsPermitLimit"/> (spec 0003, Fatia 1): o
+/// <c>PermitLimit</c> de <c>RateLimiting:AuthEndpoints</c> virou configurável
+/// (<c>appsettings.Development.json</c> sobe para 100). Testes que dependem de
+/// um limite específico (ex. "a 6ª requisição é rejeitada") informam o valor
+/// explicitamente aqui, em vez de depender do default de Development. Quando
+/// não informado, o <c>appsettings</c> do ambiente continua valendo.
+/// </summary>
+public sealed class VerificationTestFactory(
+    string environment,
+    string? resendApiKey,
+    string? jwtSigningKey = null,
+    int? authEndpointsPermitLimit = null)
+    : WebApplicationFactory<Program>
 {
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -27,9 +51,15 @@ public sealed class VerificationTestFactory(string environment, string? resendAp
         // em hosts minimalistas — confirmado pelo teste de fail-closed.
         builder.UseEnvironment(environment);
         builder.UseSetting("Hangfire:StartServer", "false");
+        builder.UseSetting("JWT_SIGNING_KEY", jwtSigningKey ?? VerificationTestHelpers.DefaultTestJwtSigningKey);
         if (resendApiKey is not null)
         {
             builder.UseSetting("RESEND_API_KEY", resendApiKey);
+        }
+
+        if (authEndpointsPermitLimit is not null)
+        {
+            builder.UseSetting("RateLimiting:AuthEndpoints:PermitLimit", authEndpointsPermitLimit.Value.ToString());
         }
     }
 }
@@ -37,6 +67,15 @@ public sealed class VerificationTestFactory(string environment, string? resendAp
 public static class VerificationTestHelpers
 {
     public const string ValidPassword = "Senha-Forte#2026-A1";
+
+    /// <summary>
+    /// Chave de teste fixa (32+ bytes UTF-8, não um segredo real) usada por
+    /// <see cref="VerificationTestFactory"/> quando o chamador não informa
+    /// <c>jwtSigningKey</c> — só para satisfazer o fail-closed de
+    /// <c>JWT_SIGNING_KEY</c> (spec 0003/ADR 0009) sem afetar o que cada
+    /// teste de fato verifica.
+    /// </summary>
+    public const string DefaultTestJwtSigningKey = "fecha11-test-only-jwt-signing-key-32-bytes-minimum";
 
     public static string UniqueEmail(string prefix = "verif") =>
         $"{prefix}.{Guid.NewGuid():N}@exemplo.com";

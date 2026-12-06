@@ -9,7 +9,7 @@ namespace Fecha11.Api.Tests.Identity;
 
 /// <summary>
 /// Reverificação das correções da Fatia 2 (spec 0002) apontadas no ciclo de
-/// teste: job resolvível pelo DI do host (bug 1), <c>ForwardLimit = 1</c>
+/// teste: job resolvível pelo DI do host (bug 1), <c>ForwardLimit = 2</c>
 /// contra cadeia forjada de <c>X-Forwarded-For</c> (bug 2) e <c>userId</c>
 /// malformado caindo na mesma mensagem genérica (bug 3).
 /// </summary>
@@ -61,18 +61,24 @@ public sealed class EmailVerificationFixesTests
     }
 
     // ---------------------------------------------------------------------
-    // Bug 2 — ForwardLimit = 1: a cadeia X-Forwarded-For é processada só no
-    // hop mais à direita. O IP à esquerda (forjado e variável a cada
-    // requisição) NÃO vira a chave do rate limit. Se a cadeia inteira fosse
-    // processada, cada requisição cairia numa partição diferente e a 6ª não
-    // seria limitada.
+    // Bug 2 — ForwardLimit = 2 (default atual, ver Program.cs): só os DOIS
+    // hops mais à direita da cadeia X-Forwarded-For são processados. O IP
+    // mais à esquerda (forjado e variável a cada requisição) NÃO vira a chave
+    // do rate limit. Cadeia de 3 hops: [forjado variável, meio fixo, direita
+    // fixa]; como ForwardLimit = 2, só os dois fixos contam para a partição.
+    // Se o forjado fosse processado, cada requisição cairia numa partição
+    // diferente e a 6ª não seria limitada.
+    // Ajuste (spec 0003, Fatia 1): PermitLimit de AuthEndpoints agora é
+    // configurável (appsettings.Development.json = 100); fixado em 5 aqui para
+    // o teste continuar provando que a 6ª requisição é rejeitada.
     // ---------------------------------------------------------------------
     [Fact]
-    public async Task Forwarded_chain_is_limited_to_one_hop_so_forged_left_ips_do_not_bypass_rate_limit()
+    public async Task Forwarded_chain_only_uses_the_two_rightmost_fixed_hops_so_forged_left_ips_do_not_bypass_rate_limit()
     {
-        await using var factory = new VerificationTestFactory("Development", resendApiKey: null);
+        await using var factory = new VerificationTestFactory("Development", resendApiKey: null, authEndpointsPermitLimit: 5);
         using var client = factory.CreateClient();
 
+        const string middleHop = "203.0.113.40";
         const string rightmostHop = "203.0.113.50";
         var statuses = new List<HttpStatusCode>();
 
@@ -82,7 +88,7 @@ public sealed class EmailVerificationFixesTests
             {
                 Content = JsonContent.Create(new { email = UniqueEmail("xff") }),
             };
-            request.Headers.TryAddWithoutValidation("X-Forwarded-For", $"198.51.100.{i + 1}, {rightmostHop}");
+            request.Headers.TryAddWithoutValidation("X-Forwarded-For", $"198.51.100.{i + 1}, {middleHop}, {rightmostHop}");
             statuses.Add((await client.SendAsync(request)).StatusCode);
         }
 
@@ -92,7 +98,7 @@ public sealed class EmailVerificationFixesTests
         {
             Content = JsonContent.Create(new { email = UniqueEmail("xff") }),
         };
-        sixthRequest.Headers.TryAddWithoutValidation("X-Forwarded-For", $"192.0.2.99, {rightmostHop}");
+        sixthRequest.Headers.TryAddWithoutValidation("X-Forwarded-For", $"192.0.2.99, {middleHop}, {rightmostHop}");
         var sixth = await client.SendAsync(sixthRequest);
 
         Assert.Equal(HttpStatusCode.TooManyRequests, sixth.StatusCode);
