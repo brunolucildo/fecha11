@@ -659,6 +659,9 @@ public sealed class MatchesController(
             details.AvailableSlots,
             details.ConfirmedCount,
             details.MyReservationStatus?.ToString(),
+            details.MyReservationId,
+            details.IsOrganizer,
+            details.MyLastOutcome?.ToString(),
             details.OrganizerDisplayName,
             details.Neighborhood,
             details.City,
@@ -857,6 +860,9 @@ public sealed record ListMatchesResponse(
 /// <param name="AvailableSlots">Vagas reais: <c>TotalCapacity - ConfirmedCount</c> (reservas pendentes não consomem vaga).</param>
 /// <param name="ConfirmedCount">Reservas confirmadas na ocorrência (só a contagem; sem nomes).</param>
 /// <param name="MyReservationStatus"><c>Pending</c> ou <c>Confirmed</c> da reserva ativa do usuário autenticado; <c>null</c> sem reserva ativa.</param>
+/// <param name="MyReservationId">Id da reserva ativa do usuário autenticado; <c>null</c> sem reserva ativa.</param>
+/// <param name="IsOrganizer">O usuário autenticado é o organizador (só o booleano; o id nunca é serializado).</param>
+/// <param name="MyLastOutcome"><c>Rejected</c> ou <c>Removed</c> quando a reserva mais recente do usuário terminou assim e não há reserva ativa; <c>null</c> caso contrário (inclui <c>Cancelled</c>).</param>
 /// <param name="Address">Rua e CEP só para o dono de reserva <c>Confirmed</c> (organizador sempre); <c>null</c> para os demais.</param>
 /// <param name="OrganizerDisplayName">Nome de exibição do organizador (ex. "Rafa M."), ou "Organizador" quando não resolvido.</param>
 /// <param name="DistanceKm">Distância em km, 1 casa decimal — <c>null</c> sem localização de referência válida.</param>
@@ -880,6 +886,9 @@ public sealed record MatchDetailsResponse(
     int AvailableSlots,
     int ConfirmedCount,
     string? MyReservationStatus,
+    Guid? MyReservationId,
+    bool IsOrganizer,
+    string? MyLastOutcome,
     string OrganizerDisplayName,
     string Neighborhood,
     string City,

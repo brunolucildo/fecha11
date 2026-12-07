@@ -91,6 +91,11 @@ function detailsBody(overrides: Partial<Record<string, unknown>> = {}) {
     // `address.street` de `undefined`.
     confirmedCount: 0,
     myReservationStatus: null,
+    // Spec 0011 (Fatia 3): id da reserva ativa do usuário, flag de organizador
+    // e último desfecho (Rejected/Removed) quando não há reserva ativa.
+    myReservationId: null,
+    isOrganizer: false,
+    myLastOutcome: null,
     address: null,
     organizerDisplayName: "Rafael M.",
     neighborhood: "Centro",

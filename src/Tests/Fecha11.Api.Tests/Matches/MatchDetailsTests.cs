@@ -51,7 +51,8 @@ public sealed class MatchDetailsTests
         "matchId", "occurrenceId", "name", "description", "sportCategoryId", "competitionLevelId",
         "minAge", "maxAge", "isFree", "pricePerParticipant", "approvalMode", "additionalInstructions",
         "startsAt", "endsAt", "totalCapacity", "minimumPlayers", "availableSlots", "confirmedCount",
-        "myReservationStatus", "organizerDisplayName", "neighborhood", "city", "state", "address", "distanceKm",
+        "myReservationStatus", "myReservationId", "isOrganizer", "myLastOutcome",
+        "organizerDisplayName", "neighborhood", "city", "state", "address", "distanceKm",
         "coverImageUrl",
     ];
 
@@ -121,6 +122,10 @@ public sealed class MatchDetailsTests
             Assert.Equal(12, root.GetProperty("availableSlots").GetInt32());
             Assert.Equal(0, root.GetProperty("confirmedCount").GetInt32());
             Assert.Equal(JsonValueKind.Null, root.GetProperty("myReservationStatus").ValueKind);
+            // Organizador sem reserva própria na fixture (spec 0011, 1c): isOrganizer true, sem id nem desfecho.
+            Assert.True(root.GetProperty("isOrganizer").GetBoolean());
+            Assert.Equal(JsonValueKind.Null, root.GetProperty("myReservationId").ValueKind);
+            Assert.Equal(JsonValueKind.Null, root.GetProperty("myLastOutcome").ValueKind);
             Assert.Equal("Consolação", root.GetProperty("neighborhood").GetString());
             Assert.Equal("São Paulo", root.GetProperty("city").GetString());
             Assert.Equal("SP", root.GetProperty("state").GetString());

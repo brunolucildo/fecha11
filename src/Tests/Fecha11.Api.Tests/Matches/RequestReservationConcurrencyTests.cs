@@ -585,11 +585,11 @@ public sealed class RequestReservationConcurrencyTests
         long waiting = 0;
         while (DateTime.UtcNow < deadline)
         {
+            // Conta as esperas que vêm da conexão que segura a trava OU de outra
+            // espera "FOR NO KEY UPDATE" (a 2ª requisição fica na fila de tuplas
+            // atrás da 1ª, e não diretamente atrás da conexão segurando a trava).
             var sql = holderPid is null
                 ? "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query LIKE '%FOR NO KEY UPDATE%'"
-                // Conta as esperas que vêm da conexão que segura a trava OU de outra
-                // espera "FOR NO KEY UPDATE" (a 2ª requisição fica na fila de tuplas
-                // atrás da 1ª, e não diretamente atrás da conexão segurando a trava).
                 : @"SELECT count(*) FROM pg_stat_activity w
                     WHERE w.wait_event_type = 'Lock' AND w.query LIKE '%FOR NO KEY UPDATE%'
                       AND (@holder = ANY(pg_blocking_pids(w.pid))

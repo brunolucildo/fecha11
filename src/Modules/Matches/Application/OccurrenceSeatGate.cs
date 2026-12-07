@@ -45,6 +45,21 @@ public sealed class OccurrenceSeatGate(
         return await occurrenceInfoProvider.GetAsync(matchId, occurrenceId, cancellationToken);
     }
 
+    public async Task<bool> ReleaseAsync(Guid occurrenceId, CancellationToken cancellationToken)
+    {
+        // Sem condições de abertura: cancelar/remover é decidido pelo caso de
+        // uso sob o lock. O `> 0` evita violar o CHECK; 0 linhas = divergência.
+        var affected = await dbContext.Database.ExecuteSqlInterpolatedAsync(
+            $"""
+            UPDATE "MatchOccurrences"
+            SET "ConfirmedCount" = "ConfirmedCount" - 1
+            WHERE "Id" = {occurrenceId} AND "ConfirmedCount" > 0
+            """,
+            cancellationToken);
+
+        return affected == 1;
+    }
+
     public async Task<SeatGateResult> TryConsumeAsync(Guid occurrenceId, CancellationToken cancellationToken)
     {
         // Status de Match/MatchOccurrence é gravado como int (sem conversão):

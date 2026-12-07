@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Fecha11.Modules.Reservations.Application;
+using Fecha11.Modules.Reservations.Domain;
 using Fecha11.Shared.Authorization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
@@ -18,8 +19,215 @@ namespace Fecha11.Modules.Reservations.Presentation.Controllers;
 [ApiController]
 [Route("api/v1/matches/{id:guid}/occurrences/{occurrenceId:guid}/reservations")]
 [Authorize(Policy = Policies.EmailVerified)]
-public sealed class ReservationsController(RequestReservationUseCase requestReservationUseCase) : ControllerBase
+public sealed class ReservationsController(
+    RequestReservationUseCase requestReservationUseCase,
+    ReviewReservationUseCase reviewReservationUseCase,
+    ListReservationsUseCase listReservationsUseCase) : ControllerBase
 {
+    /// <summary>
+    /// Organizador lista solicitações (<c>status=Pending</c>, padrão) ou
+    /// participantes (<c>status=Confirmed</c>) da ocorrência (spec 0011, R1),
+    /// paginado (<c>page</c>/<c>pageSize</c>, padrão 20, máx 50). <c>status</c> fora de
+    /// <c>Pending</c>/<c>Confirmed</c> é <c>400</c>; <c>page</c>/<c>pageSize</c>
+    /// inválidos são normalizados como na listagem de partidas. Só o
+    /// <c>displayName</c> do solicitante é exposto.
+    /// </summary>
+    [HttpGet]
+    [ProducesResponseType(typeof(ListReservationsResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> List(
+        Guid id,
+        Guid occurrenceId,
+        [FromQuery] string? status = null,
+        [FromQuery] string? page = null,
+        [FromQuery] string? pageSize = null,
+        CancellationToken cancellationToken = default)
+    {
+        MatchReservationStatus parsedStatus;
+        if (status is null || status == nameof(MatchReservationStatus.Pending))
+        {
+            parsedStatus = MatchReservationStatus.Pending;
+        }
+        else if (status == nameof(MatchReservationStatus.Confirmed))
+        {
+            parsedStatus = MatchReservationStatus.Confirmed;
+        }
+        else
+        {
+            ModelState.AddModelError(nameof(status), "O status deve ser Pending ou Confirmed.");
+            return ValidationProblem(ModelState);
+        }
+
+        var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var parsedPage = int.TryParse(page, out var pageValue) ? pageValue : 1;
+        var parsedPageSize = int.TryParse(pageSize, out var pageSizeValue) ? pageSizeValue : 0;
+
+        var result = await listReservationsUseCase.ExecuteAsync(
+            new ListReservationsInput(id, occurrenceId, userId, parsedStatus, parsedPage, parsedPageSize),
+            cancellationToken);
+
+        return result.Outcome switch
+        {
+            ListReservationsOutcome.Found => Ok(new ListReservationsResponse(
+                result.Items
+                    .Select(item => new ReservationListItemResponse(
+                        item.ReservationId,
+                        item.DisplayName,
+                        item.Status.ToString(),
+                        item.CreatedAt,
+                        item.IsOrganizer))
+                    .ToList(),
+                result.Page,
+                result.PageSize,
+                result.HasNextPage)),
+            ListReservationsOutcome.NotOrganizer => NotOrganizerListProblem(),
+            _ => MatchNotFoundProblem(),
+        };
+    }
+
+    /// <summary>403 "not-organizer" (R8) ao listar — mesmo tipo do módulo Matches.</summary>
+    private ObjectResult NotOrganizerListProblem() => Problem(
+        type: "https://fecha11.app/errors/not-organizer",
+        title: "Acesso negado",
+        detail: "Só o organizador da partida pode ver as reservas.",
+        statusCode: StatusCodes.Status403Forbidden);
+
+    /// <summary>
+    /// Organizador aprova uma reserva <c>Pending</c> (spec 0011, R2/R3/R5).
+    /// <c>200</c> com o novo status; <c>404</c>/<c>403</c>/<c>409</c>/<c>422</c>
+    /// conforme a ordem de checagens do plano.
+    /// </summary>
+    [HttpPost("{reservationId:guid}/approve")]
+    [ProducesResponseType(typeof(ReservationResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status422UnprocessableEntity)]
+    public Task<IActionResult> Approve(Guid id, Guid occurrenceId, Guid reservationId, CancellationToken cancellationToken) =>
+        Review(ReviewReservationAction.Approve, id, occurrenceId, reservationId, cancellationToken);
+
+    /// <summary>Organizador rejeita uma reserva <c>Pending</c> (spec 0011, R4/R5); não altera vagas.</summary>
+    [HttpPost("{reservationId:guid}/reject")]
+    [ProducesResponseType(typeof(ReservationResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public Task<IActionResult> Reject(Guid id, Guid occurrenceId, Guid reservationId, CancellationToken cancellationToken) =>
+        Review(ReviewReservationAction.Reject, id, occurrenceId, reservationId, cancellationToken);
+
+    /// <summary>
+    /// Dono da reserva cancela a própria reserva (spec 0011, R6/R11); repetir é
+    /// idempotente (<c>200</c>). Libera a vaga quando estava <c>Confirmed</c>.
+    /// </summary>
+    [HttpPost("{reservationId:guid}/cancel")]
+    [ProducesResponseType(typeof(ReservationResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public Task<IActionResult> Cancel(Guid id, Guid occurrenceId, Guid reservationId, CancellationToken cancellationToken) =>
+        Review(ReviewReservationAction.Cancel, id, occurrenceId, reservationId, cancellationToken);
+
+    /// <summary>Organizador remove uma reserva <c>Confirmed</c> de outro usuário (spec 0011, R7/R11); libera a vaga.</summary>
+    [HttpPost("{reservationId:guid}/remove")]
+    [ProducesResponseType(typeof(ReservationResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public Task<IActionResult> Remove(Guid id, Guid occurrenceId, Guid reservationId, CancellationToken cancellationToken) =>
+        Review(ReviewReservationAction.Remove, id, occurrenceId, reservationId, cancellationToken);
+
+    private async Task<IActionResult> Review(
+        ReviewReservationAction action,
+        Guid matchId,
+        Guid occurrenceId,
+        Guid reservationId,
+        CancellationToken cancellationToken)
+    {
+        var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+
+        var result = await reviewReservationUseCase.ExecuteAsync(
+            new ReviewReservationInput(action, matchId, occurrenceId, reservationId, userId),
+            cancellationToken);
+
+        return result.Outcome switch
+        {
+            ReviewReservationOutcome.Completed => Ok(new ReservationResponse(reservationId, result.Status!.Value.ToString())),
+            ReviewReservationOutcome.NotOrganizer => NotOrganizerProblem(action),
+            ReviewReservationOutcome.NotReservationOwner => NotReservationOwnerProblem(),
+            ReviewReservationOutcome.CannotRemoveOrganizer => CannotRemoveOrganizerProblem(),
+            ReviewReservationOutcome.ReservationNotPending => ReservationNotPendingProblem(),
+            ReviewReservationOutcome.ReservationNotActive => ReservationNotActiveProblem(),
+            ReviewReservationOutcome.ReservationNotConfirmed => ReservationNotConfirmedProblem(),
+            ReviewReservationOutcome.OccurrenceClosed => ReviewOccurrenceClosedProblem(action),
+            ReviewReservationOutcome.OccurrenceFull => OccurrenceFullProblem(),
+            ReviewReservationOutcome.AgeNotAllowed => AgeNotAllowedProblem(),
+            ReviewReservationOutcome.BirthDateRequired => BirthDateRequiredProblem(),
+            _ => ReservationNotFoundProblem(),
+        };
+    }
+
+    /// <summary>404 "reservation-not-found" — reserva inexistente ou de outra ocorrência/partida.</summary>
+    private ObjectResult ReservationNotFoundProblem() => Problem(
+        type: "https://fecha11.app/errors/reservation-not-found",
+        title: "Reserva não encontrada",
+        detail: "A reserva informada não existe.",
+        statusCode: StatusCodes.Status404NotFound);
+
+    /// <summary>403 "not-organizer" (R8) — mesmo tipo do módulo Matches.</summary>
+    private ObjectResult NotOrganizerProblem(ReviewReservationAction action) => Problem(
+        type: "https://fecha11.app/errors/not-organizer",
+        title: "Acesso negado",
+        detail: action == ReviewReservationAction.Remove
+            ? "Só o organizador da partida pode remover participantes."
+            : "Só o organizador da partida pode aprovar ou rejeitar reservas.",
+        statusCode: StatusCodes.Status403Forbidden);
+
+    /// <summary>403 "not-reservation-owner" (R8) — só o dono cancela a própria reserva.</summary>
+    private ObjectResult NotReservationOwnerProblem() => Problem(
+        type: "https://fecha11.app/errors/not-reservation-owner",
+        title: "Acesso negado",
+        detail: "Só quem fez a reserva pode cancelá-la.",
+        statusCode: StatusCodes.Status403Forbidden);
+
+    /// <summary>409 "cannot-remove-organizer" (R7) — o organizador não é removido da própria partida.</summary>
+    private ObjectResult CannotRemoveOrganizerProblem() => Problem(
+        type: "https://fecha11.app/errors/cannot-remove-organizer",
+        title: "Organizador não pode ser removido",
+        detail: "O organizador não pode ser removido da própria partida. Cancele a reserva dele no lugar.",
+        statusCode: StatusCodes.Status409Conflict);
+
+    /// <summary>409 "reservation-not-active" (R10) — rejeitada ou removida não pode ser cancelada.</summary>
+    private ObjectResult ReservationNotActiveProblem() => Problem(
+        type: "https://fecha11.app/errors/reservation-not-active",
+        title: "Reserva não está ativa",
+        detail: "Essa reserva já foi rejeitada ou removida, então não dá pra cancelar.",
+        statusCode: StatusCodes.Status409Conflict);
+
+    /// <summary>409 "reservation-not-confirmed" (R7/R10) — só reserva confirmada pode ser removida.</summary>
+    private ObjectResult ReservationNotConfirmedProblem() => Problem(
+        type: "https://fecha11.app/errors/reservation-not-confirmed",
+        title: "Reserva não confirmada",
+        detail: "Só dá pra remover uma reserva confirmada. Para um pedido pendente, use rejeitar.",
+        statusCode: StatusCodes.Status409Conflict);
+
+    /// <summary>409 "reservation-not-pending" (R10) — a reserva já foi decidida.</summary>
+    private ObjectResult ReservationNotPendingProblem() => Problem(
+        type: "https://fecha11.app/errors/reservation-not-pending",
+        title: "Reserva já decidida",
+        detail: "Essa reserva não está mais pendente.",
+        statusCode: StatusCodes.Status409Conflict);
+
+    /// <summary>409 "occurrence-closed" (R5/R11) das ações de revisão, cancelamento e remoção.</summary>
+    private ObjectResult ReviewOccurrenceClosedProblem(ReviewReservationAction action) => Problem(
+        type: "https://fecha11.app/errors/occurrence-closed",
+        title: "Partida encerrada",
+        detail: action is ReviewReservationAction.Cancel or ReviewReservationAction.Remove
+            ? "Essa partida foi cancelada ou já começou, então não dá mais pra cancelar ou remover reservas."
+            : "Essa partida foi cancelada ou já começou, então não dá mais pra aprovar ou rejeitar reservas.",
+        statusCode: StatusCodes.Status409Conflict);
+
     /// <summary>
     /// <c>201</c> com o status da reserva (<c>Confirmed</c> no modo
     /// automático, <c>Pending</c> no manual). <c>404</c> para ids inexistentes
@@ -98,3 +306,18 @@ public sealed class ReservationsController(RequestReservationUseCase requestRese
 
 /// <summary>Corpo do <c>201</c> de solicitação de reserva.</summary>
 public sealed record ReservationResponse(Guid ReservationId, string Status);
+
+/// <summary>Item de <c>GET .../reservations</c>; nunca contém <c>userId</c>, e-mail, telefone nem data de nascimento.</summary>
+public sealed record ReservationListItemResponse(
+    Guid ReservationId,
+    string DisplayName,
+    string Status,
+    DateTimeOffset CreatedAt,
+    bool IsOrganizer);
+
+/// <summary>Corpo do <c>200</c> de <c>GET .../reservations</c> (paginação <c>page</c>/<c>pageSize</c>, padrão 20, máx 50).</summary>
+public sealed record ListReservationsResponse(
+    IReadOnlyList<ReservationListItemResponse> Items,
+    int Page,
+    int PageSize,
+    bool HasNextPage);

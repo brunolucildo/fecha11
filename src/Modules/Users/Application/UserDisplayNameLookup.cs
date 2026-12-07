@@ -25,4 +25,25 @@ public sealed class UserDisplayNameLookup(DbContext dbContext) : IUserDisplayNam
             ? null
             : DisplayNameFormatter.Format(fullName);
     }
+
+    public async Task<IReadOnlyDictionary<Guid, string?>> GetDisplayNamesAsync(
+        IReadOnlyCollection<Guid> userIds,
+        CancellationToken cancellationToken)
+    {
+        var distinctIds = userIds.Distinct().ToList();
+
+        var profiles = await dbContext.Set<UserProfile>()
+            .AsNoTracking()
+            .Where(profile => distinctIds.Contains(profile.Id))
+            .Select(profile => new { profile.Id, profile.FullName })
+            .ToListAsync(cancellationToken);
+
+        var fullNames = profiles.ToDictionary(profile => profile.Id, profile => profile.FullName);
+
+        return distinctIds.ToDictionary(
+            userId => userId,
+            userId => fullNames.TryGetValue(userId, out var fullName) && !string.IsNullOrWhiteSpace(fullName)
+                ? DisplayNameFormatter.Format(fullName)
+                : null);
+    }
 }

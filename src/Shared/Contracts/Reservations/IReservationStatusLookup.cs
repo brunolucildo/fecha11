@@ -7,6 +7,25 @@ public enum ActiveReservationStatus
     Confirmed,
 }
 
+/// <summary>Desfecho terminal, não iniciado pelo próprio usuário, da última reserva dele na ocorrência.</summary>
+public enum ReservationOutcome
+{
+    Rejected,
+    Removed,
+}
+
+/// <summary>
+/// Situação do usuário numa ocorrência: reserva ativa (id + status) ou, sem
+/// ativa, o desfecho da reserva mais recente quando foi <c>Rejected</c>/<c>Removed</c>.
+/// </summary>
+/// <param name="ActiveReservationId">Id da reserva ativa; <c>null</c> sem reserva ativa.</param>
+/// <param name="ActiveStatus">Status da reserva ativa; <c>null</c> sem reserva ativa.</param>
+/// <param name="LastOutcome">Só preenchido sem reserva ativa e com a mais recente (por <c>UpdatedAt</c>) em <c>Rejected</c>/<c>Removed</c>; <c>Cancelled</c> e sem reserva dão <c>null</c>.</param>
+public sealed record MyReservationInfo(
+    Guid? ActiveReservationId,
+    ActiveReservationStatus? ActiveStatus,
+    ReservationOutcome? LastOutcome);
+
 /// <summary>
 /// Contrato público (ADR 0003/0008) usado pelo módulo Matches para consultar
 /// reservas sem referenciar a entidade <c>MatchReservation</c> nem o assembly
@@ -16,10 +35,10 @@ public enum ActiveReservationStatus
 public interface IReservationStatusLookup
 {
     /// <summary>
-    /// Status da reserva ativa (<c>Pending</c> ou <c>Confirmed</c>) do usuário
-    /// na ocorrência, ou <c>null</c> quando não há reserva ativa.
+    /// Situação do usuário na ocorrência (reserva ativa e último desfecho), em
+    /// uma única consulta.
     /// </summary>
-    Task<ActiveReservationStatus?> GetStatusAsync(Guid userId, Guid occurrenceId, CancellationToken cancellationToken);
+    Task<MyReservationInfo> GetMyReservationAsync(Guid userId, Guid occurrenceId, CancellationToken cancellationToken);
 
     /// <summary>
     /// Há reserva <c>Confirmed</c> na ocorrência de alguém que não seja

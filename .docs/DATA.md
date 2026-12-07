@@ -111,7 +111,7 @@ Escala inicial esperada: **pequena** (premissa documentada, decidida pelo respon
 - **`MatchOccurrence.StartsAt`**: índice B-tree comum, **implementado** (migration `20261207134631_AddMatchOccurrenceStartsAtIndex`, spec 0008, fatia 1a — `MatchOccurrenceConfiguration.Configure`), para o filtro base `StartsAt > now`, a ordenação `Soon`/"em breve" e o filtro `startsOnDate` (spec 0008).
 - `MatchReservation`: índice **único parcial** `UX_MatchReservations_UserId_OccurrenceId_Active` em `(UserId, OccurrenceId) WHERE "Status" IN ('Pending', 'Confirmed')`, **implementado** (migration `AddMatchReservations`, spec 0010) — é a trava que, junto com a transação de capacidade, garante a regra "usuário não reserva a mesma ocorrência duas vezes" e, por ser parcial, permite nova reserva depois de `Cancelled`/`Rejected`/`Removed`. Índice comum `(OccurrenceId, Status)`.
 
-## Reservas e capacidade (spec 0010, ADR 0013)
+## Reservas e capacidade (spec 0010, ADR 0013; ciclo de vida, spec 0011, ADR 0014)
 
 **`MatchOccurrence.ConfirmedCount`** (`integer NOT NULL DEFAULT 0`, dono: módulo Matches): número de reservas `Confirmed` da ocorrência. `CHECK "CK_MatchOccurrences_ConfirmedCount" (0 <= ConfirmedCount AND ConfirmedCount <= TotalCapacity)`. Só o contrato `IOccurrenceSeatGate` altera o valor depois da criação; na criação da partida ele nasce `1` (o organizador). A propriedade é mapeada para ser gravada só no `INSERT` (nenhuma entidade rastreada a sobrescreve num `UPDATE`). Capacidade 1 nasce lotada (o organizador ocupa a vaga). O contador deve sempre ser igual ao número de reservas `Confirmed` da ocorrência (teste dedicado).
 
@@ -122,12 +122,15 @@ Escala inicial esperada: **pequena** (premissa documentada, decidida pelo respon
 | `Id` | `uuid` | gerado pela aplicação |
 | `OccurrenceId` | `uuid` | FK para `MatchOccurrences`, `Cascade` (a ocorrência nunca é apagada fisicamente; cancelar só muda status); declarada só no host (`CrossModuleRelationships`) |
 | `UserId` | `uuid` | FK para `AspNetUsers`, `Restrict`; declarada só no host |
-| `Status` | `varchar(20)` | texto: `Pending`, `Confirmed`, `Rejected`, `Cancelled`, `Removed`, `Waitlisted`; a spec 0010 só produz `Pending` e `Confirmed` |
+| `Status` | `varchar(20)` | texto: `Pending`, `Confirmed`, `Rejected`, `Cancelled`, `Removed`, `Waitlisted`; a spec 0010 produz `Pending` e `Confirmed`; a spec 0011 produz `Rejected`, `Cancelled` e `Removed`; `Waitlisted` ainda não tem produtor |
 | `CreatedAt`, `UpdatedAt` | `timestamptz` | |
 
 - **Pendente não consome vaga:** só `Confirmed` entra em `ConfirmedCount`.
+- **Transições de status (spec 0011, ADR 0014):** `Pending → Confirmed` (aprovar, consome vaga), `Pending → Rejected` (rejeitar), `Pending | Confirmed → Cancelled` (o dono cancela), `Confirmed → Removed` (o organizador remove outro usuário). `Rejected`, `Cancelled` e `Removed` são finais; quem quiser voltar faz um novo pedido (o índice único parcial só barra `Pending`/`Confirmed`). Sair de `Confirmed` (cancelar ou remover) decrementa `ConfirmedCount` na mesma transação; rejeitar não toca o contador. Cada transição é um `UPDATE` condicional (`WHERE Id = ? AND Status = esperado`) que atualiza `UpdatedAt` e exige 1 linha afetada, sob o lock da ocorrência. Invariante: toda escrita em `MatchReservations` e em `ConfirmedCount` exige o lock da ocorrência.
+- **Sem migration na spec 0011:** nenhuma tabela, coluna ou índice novo; `Status` e `UpdatedAt` já existiam.
+- **`UpdatedAt`** muda em toda transição de status; é ele que ordena o histórico do usuário na ocorrência para decidir o último desfecho exibido em `myLastOutcome` (`Rejected`/`Removed`; `Cancelled` não gera aviso). `CreatedAt` continua sendo o horário do pedido e ordena a lista do organizador.
 - **Organizador:** é uma reserva `Confirmed` da própria ocorrência desde a criação da partida (mesma `SaveChanges`), consumindo 1 vaga. A migration `AddMatchReservations` faz o backfill (idempotente, SQL em `MatchReservationBackfill.Sql`) para as ocorrências já existentes e recalcula `ConfirmedCount` pela contagem real.
-- **Cancelar a partida** não altera reservas nem o contador (a 0011/0012 dependem disso).
+- **Cancelar a partida** não altera reservas nem o contador (a 0012 depende disso). Reservas `Pending` de partida cancelada ou já realizada permanecem `Pending` (premissa P-B da 0011, vetável) e as ações de aprovar, rejeitar, cancelar e remover passam a responder `409 occurrence-closed`; a 0012 precisa tratar esse estado.
 - **Retenção:** reservas não têm expurgo definido (prazo de retenção segue A DEFINIR, abaixo). Exclusão de conta mantém o histórico (anonimização, ver acima); a FK `Restrict` em `UserId` impede apagar usuário com reserva.
 - **`Down` da migration é destrutivo depois de haver uso real:** apaga a tabela inteira (todas as reservas reais). Só com confirmação explícita do responsável.
 
@@ -155,3 +158,4 @@ Uma ocorrência às 01:00 de sábado (hora local) conta como **"sábado" + "Noit
 | Capacidade (`TotalCapacity`/`MinimumPlayers`) mora em `MatchOccurrence`, não em `Match` | decidido e implementado | ADR 0010, spec 0006, 2026-12-06 | Condiciona o desenho de reservas/waitlist | — |
 | `ConfirmedCount` na ocorrência + `CHECK` + `MatchReservation` no módulo Reservations; índice único parcial (Pending/Confirmed) | implementado, ADR proposto | ADR 0013 (proposto), spec 0010, 2026-12-07 | Trava de capacidade; `availableSlots` real | Bruno (ADR proposto) |
 | Índices GiST (`MatchLocation.Coordinates`) e B-tree (`MatchOccurrence.StartsAt`) | decidido e implementado | Spec `0008-location-discovery-filters`, 2026-12-07 — texto anterior deste documento falava em índice "sobre a localização herdada de `Match`", corrigido para a entidade real | Habilita `IsWithinDistance`/raio e o filtro/ordenação por data | — |
+| Transições de status da reserva por `UPDATE` condicional sob o lock; sem migration; `Pending` de partida encerrada permanece `Pending` | implementado, ADR 0014 proposto | Spec `0011-reservation-manual-review-cancellation`, 2026-12-07 | Completa o ciclo de vida sem mudar schema; a 0012 precisa tratar `Pending` órfão | Bruno (ADR proposto, P-A/P-B/P-E vetáveis) |

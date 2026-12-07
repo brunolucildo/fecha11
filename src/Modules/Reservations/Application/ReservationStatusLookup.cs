@@ -11,28 +11,41 @@ namespace Fecha11.Modules.Reservations.Application;
 /// </summary>
 public sealed class ReservationStatusLookup(DbContext dbContext) : IReservationStatusLookup
 {
-    public async Task<ActiveReservationStatus?> GetStatusAsync(
+    public async Task<MyReservationInfo> GetMyReservationAsync(
         Guid userId,
         Guid occurrenceId,
         CancellationToken cancellationToken)
     {
-        // O índice único parcial garante no máximo uma reserva ativa por
-        // (usuário, ocorrência).
-        var status = await dbContext.Set<MatchReservation>()
+        // Uma consulta: o histórico do usuário na ocorrência é pequeno (o índice
+        // único parcial permite no máximo uma reserva ativa; as demais são
+        // estados terminais). Mais recente primeiro, por UpdatedAt.
+        var reservations = await dbContext.Set<MatchReservation>()
             .AsNoTracking()
-            .Where(reservation => reservation.UserId == userId
-                && reservation.OccurrenceId == occurrenceId
-                && (reservation.Status == MatchReservationStatus.Pending
-                    || reservation.Status == MatchReservationStatus.Confirmed))
-            .Select(reservation => (MatchReservationStatus?)reservation.Status)
-            .FirstOrDefaultAsync(cancellationToken);
+            .Where(reservation => reservation.UserId == userId && reservation.OccurrenceId == occurrenceId)
+            .OrderByDescending(reservation => reservation.UpdatedAt)
+            .ThenByDescending(reservation => reservation.Id)
+            .Select(reservation => new { reservation.Id, reservation.Status })
+            .ToListAsync(cancellationToken);
 
-        return status switch
+        var active = reservations.FirstOrDefault(
+            reservation => reservation.Status is MatchReservationStatus.Pending or MatchReservationStatus.Confirmed);
+        if (active is not null)
         {
-            MatchReservationStatus.Confirmed => ActiveReservationStatus.Confirmed,
-            MatchReservationStatus.Pending => ActiveReservationStatus.Pending,
+            var activeStatus = active.Status == MatchReservationStatus.Confirmed
+                ? ActiveReservationStatus.Confirmed
+                : ActiveReservationStatus.Pending;
+            return new MyReservationInfo(active.Id, activeStatus, null);
+        }
+
+        // Sem reserva ativa: só interessa o desfecho da mais recente.
+        ReservationOutcome? lastOutcome = reservations.FirstOrDefault()?.Status switch
+        {
+            MatchReservationStatus.Rejected => ReservationOutcome.Rejected,
+            MatchReservationStatus.Removed => ReservationOutcome.Removed,
             _ => null,
         };
+
+        return new MyReservationInfo(null, null, lastOutcome);
     }
 
     public Task<bool> HasConfirmedOtherThanAsync(Guid occurrenceId, Guid userId, CancellationToken cancellationToken) =>

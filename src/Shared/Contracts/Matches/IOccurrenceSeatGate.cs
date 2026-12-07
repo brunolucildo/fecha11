@@ -38,4 +38,14 @@ public interface IOccurrenceSeatGate
     /// início no futuro). Exige transação aberta.
     /// </summary>
     Task<SeatGateResult> TryConsumeAsync(Guid occurrenceId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Devolve uma vaga (<c>ConfirmedCount</c> − 1, só se &gt; 0) e informa se
+    /// houve linha afetada. Exige transação aberta e o lock da ocorrência já
+    /// obtido por <see cref="LockOccurrenceAsync"/>. Não repete as condições de
+    /// abertura (partida ativa, início futuro): quem decide isso, sob o lock, é
+    /// o chamador. <c>false</c> indica divergência (contador já em 0) e deve
+    /// desfazer a transação.
+    /// </summary>
+    Task<bool> ReleaseAsync(Guid occurrenceId, CancellationToken cancellationToken);
 }
