@@ -12,6 +12,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { apiFetch } from "@/lib/session";
 import { getCurrentLocation, roundCoordinate } from "@/lib/geolocation";
+import { clearSearchLocation, setSearchLocation } from "@/lib/search-location";
 import { MatchCard, type MatchListItem } from "@/components/match-card";
 import {
   DEFAULT_MATCH_FILTERS,
@@ -435,6 +436,21 @@ export default function ExplorarPage() {
       append: false,
     });
   }
+
+  // Spec 0009 (P4): publica a localização de referência (já arredondada a 3
+  // casas) numa variável de módulo em memória para o detalhe da partida
+  // calcular a distância na navegação client-side; limpa quando deixa de
+  // haver localização conhecida. Nunca em storage nem na URL.
+  useEffect(() => {
+    if (location.kind === "known") {
+      setSearchLocation({
+        latitude: location.latitude,
+        longitude: location.longitude,
+      });
+    } else {
+      clearSearchLocation();
+    }
+  }, [location]);
 
   useEffect(() => {
     if (auth.status === "anonymous") {

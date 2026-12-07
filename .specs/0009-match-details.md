@@ -3,10 +3,10 @@
 > Spec executável. Preencha todas as seções; `TODO` é lacuna, não requisito.
 > Use `create-spec` para criar, `refine-spec` para auditar e `implement-me` para executar.
 
-- **Status:** pronta
+- **Status:** implementada (PR a abrir)
 - **Slug:** match-details
 - **Data:** 2026-12-05
-- **Atualizado em:** 2026-12-05
+- **Atualizado em:** 2026-12-07
 - **Owner:** Bruno Silva
 - **Relacionados:** `.plans/p0-core-mvp-breakdown.md`; `.specs/0007-match-listing.md`, `.specs/0008-location-discovery-filters.md`; `.docs/BUSINESS.md`, `.docs/SECURITY.md`
 
@@ -59,13 +59,13 @@ PRD exige que o endereço completo só seja revelado após a aprovação da rese
 
 ## 6. Acceptance Criteria
 
-- [ ] Given uma partida existente, When abrir os detalhes, Then todos os campos não sensíveis aparecem corretamente.
-- [ ] Given qualquer usuário, Then o endereço completo nunca aparece nesta spec (só aproximado).
-- [ ] Given um visitante não autenticado com o link direto, When acessar, Then é levado ao login/cadastro e retorna à partida depois de autenticar.
-- [ ] Given um visitante que precisa se cadastrar (não tinha conta), When completar cadastro + verificação de e-mail + login, Then ainda assim retorna à partida original, não à tela inicial.
-- [ ] Given uma partida cancelada ou inexistente, When acessar, Then a tela mostra um estado claro.
-- [ ] Given o link de uma partida colado num app de preview (ex.: WhatsApp Web, sem login), When o bot busca a URL, Then recebe as meta tags Open Graph com nome/imagem/categoria/data, sem precisar autenticar.
-- [ ] Given o mesmo link aberto por uma pessoa num navegador, Then o conteúdo da página continua exigindo login normalmente (a exceção é só para as meta tags, não para o corpo da página).
+- [x] Given uma partida existente, When abrir os detalhes, Then todos os campos não sensíveis aparecem corretamente.
+- [x] Given qualquer usuário, Then o endereço completo nunca aparece nesta spec (só aproximado).
+- [x] Given um visitante não autenticado com o link direto, When acessar, Then é levado ao login/cadastro e retorna à partida depois de autenticar.
+- [x] Given um visitante que precisa se cadastrar (não tinha conta), When completar cadastro + verificação de e-mail + login, Then ainda assim retorna à partida original, não à tela inicial.
+- [x] Given uma partida cancelada ou inexistente, When acessar, Then a tela mostra um estado claro.
+- [x] Given o link de uma partida colado num app de preview (ex.: WhatsApp Web, sem login), When o bot busca a URL, Then recebe as meta tags Open Graph com nome/imagem/categoria/data, sem precisar autenticar.
+- [x] Given o mesmo link aberto por uma pessoa num navegador, Then o conteúdo da página continua exigindo login normalmente (a exceção é só para as meta tags, não para o corpo da página).
 
 ## 7. O que fazer
 
@@ -110,3 +110,4 @@ Como validar que a spec foi atendida:
 | 2026-12-05 | Spec criada via `breakdown-specs` (modo lote) | Nona spec do épico `p0-core-mvp` |
 | 2026-12-05 | R4 detalhado para cobrir o caso de cadastro novo (não só login); adicionada dependência sobre o mecanismo de "next URL" atravessar cadastro+verificação+login | R4 original só mencionava "autenticar" de forma genérica, sem esclarecer se cobria o desvio completo de cadastro para quem ainda não tem conta |
 | 2026-12-05 | R5 upgradado para Web Share API/WhatsApp; adicionado R7 (Open Graph), com exceção explícita e limitada a R4 | Ao planejar o épico `p1-mvp-completion`, "Compartilhamento de partida" (P1 do `ROADMAP.md`) acabou quase todo coberto por esta spec (P0) desde a criação — fechado aqui por patch em vez de virar uma spec nova no P1, evitando duplicar a capacidade |
+| 2026-12-07 | Implementação (plano `.plans/0009-match-details-plan.md`, ADR 0012 proposto): **sem mapa nesta spec** (o design aprovado `detalhe-escuro.png` não tem mapa, só o texto "Local aproximado: bairro, cidade"; mapa interativo é a 0016) — **premissa a confirmar pelo Bruno no PR**, é um desvio do "mapa aproximado" citado na seção 1; botão "Quero jogar" **desabilitado com "Em breve"** (resolve a pergunta da seção 11); a imagem OG é a capa SVG de fallback até a 0015 (muitos apps de preview não renderizam SVG); o retorno pós-cadastro funciona só no mesmo navegador (destino em `localStorage`, 24 h; e-mail aberto em outro dispositivo cai em `/perfil`) | Decisões D1–D6 e premissas P1–P4 do plano; critérios de aceite da seção 6 cobertos por `MatchDetailsTests` (back), Vitest e Playwright (`match-details.spec.ts`, `match-post-auth-redirect.spec.ts`) |

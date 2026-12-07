@@ -13,6 +13,8 @@ import {
   waitForPendingRefresh,
   type SessionUser,
 } from "@/lib/session";
+import { clearSearchLocation } from "@/lib/search-location";
+import { clearPostAuthRedirect } from "@/lib/post-auth-redirect";
 
 /**
  * `AuthProvider` (Fatia 3, `.plans/0003-login-session-protected-routes-plan.md`,
@@ -124,6 +126,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // chamada de rede.
     } finally {
       setAccessToken(null);
+      // Spec 0009 (P4): a última localização de busca (em memória) não
+      // sobrevive ao logout.
+      clearSearchLocation();
+      // Spec 0009 R4: o destino pós-login guardado também não sobrevive.
+      clearPostAuthRedirect();
       setUser(null);
       setStatus("anonymous");
     }

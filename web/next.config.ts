@@ -11,6 +11,16 @@ const API_ORIGIN = process.env.API_ORIGIN ?? "http://localhost:5047";
 const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
+  // Spec 0009 (R7, `.plans/0009-match-details-plan.md`): só os user agents
+  // desta lista recebem as meta tags Open Graph bloqueantes dentro do
+  // `<head>`; os demais recebem metadados em streaming. Definir
+  // `htmlLimitedBots` SUBSTITUI a lista padrão do Next (docs,
+  // `htmlLimitedBots.md`), então o regex abaixo é a cópia de
+  // `HTML_LIMITED_BOT_UA_RE` do Next 16.5 (`shared/lib/router/utils/
+  // html-bots.js`) com `TelegramBot` acrescentado (fora da lista padrão).
+  // Revisar ao atualizar o Next.
+  htmlLimitedBots:
+    /[\w-]-Google|Google-[\w-]|Chrome-Lighthouse|Slurp|DuckDuckBot|baiduspider|yandex|sogou|bitlybot|tumblr|vkShare|quora link preview|redditbot|ia_archiver|Bingbot|BingPreview|applebot|facebookexternalhit|facebookcatalog|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|SkypeUriPreview|Yeti|googleweblight|TelegramBot/i,
   partialPrefetching: true,
   turbopack: {
     rules: {

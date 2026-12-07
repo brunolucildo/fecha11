@@ -21,3 +21,4 @@ Crie um ADR quando a decisão muda estrutura de pastas, adiciona dependência re
 | 0009 | Esquema de sessão: JWT de acesso + refresh token rotativo | aceito |
 | 0010 | Capacidade (`TotalCapacity`/`MinimumPlayers`) mora em `MatchOccurrence`, não em `Match` | aceito |
 | 0011 | Paginação por offset/limit na listagem de partidas | proposto |
+| 0012 | Detalhes da partida: preview público (Open Graph), destino pós-autenticação e contrato de nome do organizador | proposto |

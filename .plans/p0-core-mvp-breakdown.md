@@ -42,7 +42,7 @@ Sair de "zero código" para um produto onde um usuário se cadastra, verifica o 
 | 0006 | `0006-match-creation` | Criar partida (ocorrência única) | 0002 | — | G | pronta |
 | 0007 | `0007-match-listing` | Listagem paginada de partidas | 0006 | — | M | pronta |
 | 0008 | `0008-location-discovery-filters` | Descoberta por localização, filtros e ordenação | 0007 | — | G | pronta |
-| 0009 | `0009-match-details` | Página de detalhes da partida (local aproximado) | 0007, 0008 | — | M | pronta |
+| 0009 | `0009-match-details` | Página de detalhes da partida (local aproximado) | 0007, 0008 | — | M | implementada (PR a abrir) |
 
 ### Fase 2 — criada nesta execução (reservas)
 

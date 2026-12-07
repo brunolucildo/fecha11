@@ -3,7 +3,7 @@
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo.
 > **Status:** parcialmente implementado — autenticação, sessão e recuperação/troca de senha (specs 0002/0003/0004) já existem de verdade; o restante continua sendo o alvo.
-> **Última revisão aprovada por:** Bruno Silva em 2026-12-04 (seção de autenticação atualizada em 2026-12-06 após a implementação das specs 0003 e 0004; nota de PII em trânsito — localização/endereço buscado manualmente — adicionada em 2026-12-07 após a implementação da spec 0008)
+> **Última revisão aprovada por:** Bruno Silva em 2026-12-04 (seção de autenticação atualizada em 2026-12-06 após a implementação das specs 0003 e 0004; nota de PII em trânsito — localização/endereço buscado manualmente — adicionada em 2026-12-07 após a implementação da spec 0008; exceção pública do preview e destino pós-auth adicionados em 2026-12-07 após a spec 0009)
 
 ## Modelo de ameaças (resumido)
 
@@ -36,11 +36,20 @@
 | Telefone/WhatsApp | `UserProfile` | Não | Anonimizado na exclusão de conta |
 | Endereço residencial | `UserProfile` | Não, nunca | Anonimizado na exclusão de conta |
 | Endereço da partida | `MatchLocation` | Aproximado (bairro/cidade/distância) antes da aprovação; completo só ao participante confirmado | Mantido (não é dado pessoal do organizador, é local do evento) — endereço residencial do organizador nunca é usado como endereço da partida sem ele confirmar que pode ser exibido |
+| Destino pós-autenticação (`fecha11_post_auth_redirect`, spec 0009) | `localStorage` do navegador — só um caminho relativo validado (ex.: `/matches/{id}`) e `savedAt`, sem PII | Não se aplica (nunca sai do navegador) | 24 h de validade; apagado em todo login bem-sucedido e no logout |
 | Localização do dispositivo (GPS) / endereço buscado manualmente na busca de partidas (`/explorar`, spec 0008) | Nunca persistida — só no estado da sessão de busca do navegador | Não se aplica (nunca chega a existir como dado armazenado no back) | Não se aplica (descartada ao fechar/recarregar a tela) |
 
 **PII em trânsito (spec 0008):** localização do dispositivo (GPS) e endereço buscado manualmente na busca de partidas **nunca são persistidos no back** — vivem só no estado da sessão de busca do navegador. O endereço buscado manualmente pode ser PII do próprio usuário que está procurando (ao contrário do endereço de uma partida, que é do evento, linha acima) — por isso a geocodificação de busca manual é `POST /api/v1/matches/search-location` com corpo, nunca `GET`+query string (ver `API.md`/`INTEGRATIONS.md`). O front arredonda a coordenada resolvida (por GPS ou por busca manual) a **3 casas decimais** (~110 m de imprecisão, irrelevante para raios de 5–50 km) antes de reusá-la nas chamadas seguintes a `GET /api/v1/matches` — mitigação de vazamento de precisão em log de infraestrutura (Vercel/Render), mesmo que o próprio app nunca logue a linha de requisição completa (`Microsoft.AspNetCore` em `Warning`); não é um dado sensível armazenado, porque não há armazenamento.
 
 **Nunca logar:** senha (atual ou nova, em nenhum dos 3 fluxos de autenticação — login, redefinição, troca), token de sessão (access token JWT e refresh token em texto puro, nas duas direções — nem no corpo da requisição/resposta nem no cookie), token de redefinição de senha (e o link de redefinição que o contém), endereço completo, data de nascimento completa, telefone (decidido, ver `OBSERVABILITY.md`).
+
+## Detalhes da partida e preview público (spec 0009, ADR 0012)
+
+- **Exceção pública, única e limitada (R7):** `GET /api/v1/matches/{id}/preview` é anônimo e a rota `/matches/*` do front não é protegida pelo `proxy.ts`, para que bots de preview leiam o `<head>`. Campos permitidos: `name`, `sportCategoryId`, `startsAt`, `coverImageUrl` (e, derivado deles, a categoria e a data no `og:description`). **Nunca** descrição, organizador, nível, preço, localização. Inexistente e cancelada respondem `404` idêntico (sem enumeração de estado); rate limit por IP (`MatchPreview`). O conteúdo da página continua protegido: sem sessão, o `AuthProvider` redireciona para o login e o back (`GET /api/v1/matches/{id}`) exige token; o shell nunca recebe dado sem sessão. O shell leva `robots: noindex`.
+- **Endereço e coordenadas nunca expostos:** nenhuma resposta da spec 0009 contém rua, CEP, latitude/longitude, e-mail, telefone ou `OrganizerId` (testes de integração conferem o JSON bruto). Só bairro, cidade, UF e `distanceKm`. O organizador aparece só pelo nome de exibição.
+- **Risco residual de trilateração:** quem é autenticado pode chamar `GET /api/v1/matches/{id}` com pontos arbitrários e cruzar as distâncias para inferir a coordenada. Mitigação: `distanceKm` é arredondado a 1 casa decimal no back (decisão D6 da 0009), o que dificulta a inferência (ordem de 100 m) — **mitigação parcial**: o arredondamento a 0,1 km não impede trilateração adaptativa e `GET /matches/{id}` não tem rate limit próprio; o endpoint exige conta com e-mail verificado. **Achado pré-existente (não corrigido nesta spec):** a listagem `GET /api/v1/matches` (spec 0008) devolve `distanceKm` **sem arredondar**, com a mesma exposição e sem a mitigação; sugestão: aplicar o mesmo arredondamento em `ListMatchesUseCase`.
+- **Destino pós-autenticação (D3):** guardado em `localStorage` (`fecha11_post_auth_redirect`) só como caminho relativo validado por resolução contra a origem (rejeita `//evil.com`, `/	/evil` etc.; mesma regra de `resolveSafeRedirectTarget`), sem PII, com validade de 24 h revalidada na leitura, `?redirect=` com precedência, apagado em todo login e no logout. Destino inválido cai em `/perfil`. Alternativa descartada: embutir o destino no link do e-mail (vetor de open redirect).
+- **Coordenada de busca só em memória:** o detalhe reaproveita a última coordenada da `/explorar` (arredondada a 3 casas) por uma variável de módulo (`lib/search-location.ts`), nunca em URL (o compartilhar copia a URL) nem em storage; limpa no logout.
 
 ## Isolamento entre tenants
 
@@ -64,6 +73,7 @@ Ao usuário solicitar exclusão de conta: dados pessoais são **anonimizados** (
 
 | Item | Estado | Origem | Impacto | Dono (se pendente) |
 |---|---|---|---|---|
+| Exceção pública do preview OG (4 campos) e destino pós-auth em `localStorage` (24 h) | decidido e implementado (ADR 0012 proposto) | Spec `0009-match-details`, 2026-12-07 | Única exceção a "autenticação sempre exigida"; risco residual de trilateração por `distanceKm` documentado acima | Bruno (ADR proposto) |
 | Autenticação e verificação de e-mail obrigatória | decidido | PRD + ADR 0002 | Toda a autorização do produto | — |
 | O que nunca pode ser logado | decidido | Rodada de qualidade/operação, 2026-12-04 | Regra de observabilidade em todo o código | — |
 | LGPD: anonimizar em vez de excluir fisicamente | decidido | Rodada de fechamento (R8), 2026-12-04 | Define o fluxo de exclusão de conta | — |

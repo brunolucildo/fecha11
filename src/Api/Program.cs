@@ -304,6 +304,10 @@ var matchMutationsPermitLimit = builder.Configuration.GetValue("RateLimiting:Mat
 // POST /api/v1/matches/search-location também chama a Geocoding API (paga/com
 // cota) — orçamento próprio, não compartilhado com MatchMutations.
 var locationSearchPermitLimit = builder.Configuration.GetValue("RateLimiting:LocationSearch:PermitLimit", 10);
+// R7 (spec 0009, fatia 1b): GET /api/v1/matches/{id}/preview é anônimo e
+// chamado pelo servidor do Next (um IP só) — limite generoso, só contra abuso
+// direto.
+var matchPreviewPermitLimit = builder.Configuration.GetValue("RateLimiting:MatchPreview:PermitLimit", 300);
 
 builder.Services.AddRateLimiter(options =>
 {
@@ -356,6 +360,17 @@ builder.Services.AddRateLimiter(options =>
             _ => new FixedWindowRateLimiterOptions
             {
                 PermitLimit = locationSearchPermitLimit,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+            }));
+
+    // Anônimo (R7, spec 0009): sem usuário autenticado, só IP.
+    options.AddPolicy(Fecha11.Modules.Matches.Infrastructure.RateLimiterPolicyNames.MatchPreview, httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = matchPreviewPermitLimit,
                 Window = TimeSpan.FromMinutes(1),
                 QueueLimit = 0,
             }));
