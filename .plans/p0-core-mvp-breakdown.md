@@ -49,7 +49,7 @@ Sair de "zero código" para um produto onde um usuário se cadastra, verifica o 
 | Ordem | Spec | Capacidade | Depende de | Paralelo com | Tamanho | Status |
 |---|---|---|---|---|---|---|
 | 0010 | `0010-reservation-request-auto-approval-capacity` | Solicitar reserva + aprovação automática + trava de capacidade (regra mais crítica do produto) | 0005, 0006, 0009 | — | G | implementada (código e testes concluídos; em implementação até o commit/PR; ADR 0013 `proposto`) — **desbloqueia 0011** (revisão manual/cancelamento reaproveita `IOccurrenceSeatGate`) **e 0012** ("Minhas Partidas" lê `MatchReservation`); também 0013/0014 (recorrência e edição por ocorrência passam pelo `ConfirmedCount` e pelo congelamento R13) |
-| 0011 | `0011-reservation-manual-review-cancellation` | Aprovação manual, rejeição, cancelamento (participante) e remoção (organizador) | 0010 | — | G | pronta |
+| 0011 | `0011-reservation-manual-review-cancellation` | Aprovação manual, rejeição, cancelamento (participante) e remoção (organizador) | 0010 | — | G | implementada (código e testes concluídos; em implementação até o commit/PR; ADR 0014 `proposto`; E2E oficial na porta 3000 pendente, ver `QA.md`) — **desbloqueia 0012** ("Minhas Partidas" lê reservas em todos os estados finais e precisa tratar `Pending` de partida cancelada/passada, P-B); qualquer spec futura que escreva em reserva ou em `ConfirmedCount` (ex.: lista de espera) deve seguir o invariante do ADR 0014 (lock da ocorrência) |
 | 0012 | `0012-my-matches` | "Minhas Partidas": participações e partidas organizadas | 0006, 0010, 0011 | — | M | pronta |
 
 ## 4. Dependências

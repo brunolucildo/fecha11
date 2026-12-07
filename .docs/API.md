@@ -111,14 +111,14 @@ Todo parâmetro abaixo chega como `string?` no controller (`MatchesController.Ge
 
 | Endpoint | Request | Sucesso | Erros |
 |---|---|---|---|
-| `GET /api/v1/matches/{id}?latitude=&longitude=` | Autenticado (policy `EmailVerified`). `latitude`/`longitude` opcionais; só valem **os dois juntos e válidos** (lat -90..90, lng -180..180, finitos); caso contrário são ignorados, nunca `400` | `200 OK` `{ matchId, occurrenceId, name, description, sportCategoryId, competitionLevelId, minAge, maxAge, isFree, pricePerParticipant, approvalMode, additionalInstructions, startsAt, endsAt, totalCapacity, minimumPlayers, availableSlots, confirmedCount, myReservationStatus, organizerDisplayName, neighborhood, city, state, address, distanceKm, coverImageUrl }` | `401`; `403` e-mail não verificado; `404` `match-not-found` (id inexistente); `410` `match-cancelled` (partida cancelada) |
+| `GET /api/v1/matches/{id}?latitude=&longitude=` | Autenticado (policy `EmailVerified`). `latitude`/`longitude` opcionais; só valem **os dois juntos e válidos** (lat -90..90, lng -180..180, finitos); caso contrário são ignorados, nunca `400` | `200 OK` `{ matchId, occurrenceId, name, description, sportCategoryId, competitionLevelId, minAge, maxAge, isFree, pricePerParticipant, approvalMode, additionalInstructions, startsAt, endsAt, totalCapacity, minimumPlayers, availableSlots, confirmedCount, myReservationStatus, myReservationId, isOrganizer, myLastOutcome, organizerDisplayName, neighborhood, city, state, address, distanceKm, coverImageUrl }` | `401`; `403` e-mail não verificado; `404` `match-not-found` (id inexistente); `410` `match-cancelled` (partida cancelada) |
 | `GET /api/v1/matches/{id}/preview` | **Anônimo** (`[AllowAnonymous]`), sem body. Rate limit `MatchPreview` | `200 OK` `{ name, sportCategoryId, startsAt, coverImageUrl }` — só esses 4 campos | `404` para id inexistente **e** partida cancelada, com corpo idêntico (não diferencia, evita enumeração de estado); `429` rate limit |
 
 Detalhes:
 
 - `distanceKm` é `null` sem localização válida e, com ela, **arredondado a 1 casa decimal no back** (`MidpointRounding.AwayFromZero`), para dificultar trilateração por chamadas com pontos arbitrários (ver `SECURITY.md`).
 - `organizerDisplayName` é o nome de exibição (`"Rafael M."`, via contrato `IUserDisplayNameLookup`, ADR 0012); sem perfil ou sem nome vira `"Organizador"`. Nunca e-mail, telefone ou `OrganizerId`.
-- `availableSlots` = `totalCapacity - confirmedCount` (spec 0010); `confirmedCount` é só a contagem (nenhum nome/foto dos confirmados). `myReservationStatus` é `"Pending"`, `"Confirmed"` ou `null` (sem reserva ativa do usuário do token). `address` é `{ street, zipCode }` **só** quando o usuário do token é o organizador ou tem reserva `Confirmed` na ocorrência; senão é `null`. Coordenadas nunca vão na resposta. Partida já passada é exibida normalmente.
+- `availableSlots` = `totalCapacity - confirmedCount` (spec 0010); `confirmedCount` é só a contagem (nenhum nome/foto dos confirmados). `myReservationStatus` é `"Pending"`, `"Confirmed"` ou `null` (sem reserva ativa do usuário do token). **Spec 0011:** `myReservationId` é o id da reserva ativa do usuário do token (`null` sem reserva ativa; é o id que o front usa em `.../cancel`); `isOrganizer` é `true` só para o organizador (booleano; o id do organizador nunca é serializado); `myLastOutcome` é `"Rejected"` ou `"Removed"` quando não há reserva ativa e a reserva mais recente do usuário na ocorrência (por `UpdatedAt`) terminou assim, senão `null` (reserva `Cancelled` ou ausente não gera aviso). Se o usuário pedir de novo, volta a ter reserva ativa e `myLastOutcome` vira `null`. `address` é `{ street, zipCode }` **só** quando o usuário do token é o organizador ou tem reserva `Confirmed` na ocorrência; senão é `null`. Coordenadas nunca vão na resposta. Partida já passada é exibida normalmente.
 - `404` x `410` na rota autenticada: a tela precisa distinguir os dois estados. No `preview` anônimo ambos são `404`.
 - O `preview` é consumido pelo servidor do Next (`generateMetadata`), que o cacheia por minutos; por isso o limite é generoso (ver "Rate limit").
 
@@ -142,6 +142,29 @@ A coordenada devolvida não é persistida pelo back; o front a usa (arredondada 
 
 Sob a trava da ocorrência (`FOR NO KEY UPDATE`), nos dois modos de aprovação (ver ADR 0013), refazem-se a abertura (partida/ocorrência ativas, início no futuro), o `ApprovalMode` e `MinAge`/`MaxAge`; a duplicidade fica com o índice único parcial (`23505` vira `already-reserved`) e a data de nascimento é lida antes da transação. Se o mesmo usuário disputa a última vaga em paralelo, a resposta é `already-reserved`, nunca `occurrence-full`.
 
+### Revisar, cancelar, remover e listar reservas (spec 0011, ADR 0014)
+
+Base: `/api/v1/matches/{id}/occurrences/{occurrenceId}/reservations`. Todas autenticadas (policy `EmailVerified`; `401` sem token, `403 email-not-verified` sem e-mail verificado), **sem corpo** nas ações; `userId` sempre do claim. Sem rate limit dedicado. As ações respondem `200 OK` `{ reservationId, status }` com o novo status; erros como Problem Details (`https://fecha11.app/errors/<code>`).
+
+| Rota | Quem | Sucesso | Efeito |
+|---|---|---|---|
+| `POST .../{reservationId}/approve` | organizador | `200` `status: "Confirmed"` | `Pending → Confirmed`; consome 1 vaga |
+| `POST .../{reservationId}/reject` | organizador | `200` `status: "Rejected"` | `Pending → Rejected`; não toca o contador |
+| `POST .../{reservationId}/cancel` | dono da reserva (inclui o organizador sobre a própria) | `200` `status: "Cancelled"` | `Pending`/`Confirmed → Cancelled`; de `Confirmed` devolve 1 vaga; repetir sobre reserva já `Cancelled` é `200` idempotente, sem tocar o contador |
+| `POST .../{reservationId}/remove` | organizador, sobre reserva de **outro** usuário | `200` `status: "Removed"` | `Confirmed → Removed`; devolve 1 vaga |
+| `GET .../?status=&page=&pageSize=` | organizador | `200` `{ items: [{ reservationId, displayName, status, createdAt, isOrganizer }], page, pageSize, hasNextPage }` | leitura pura, sem trava |
+
+**Ordem das checagens (fixa, testada):**
+
+- **Aprovar/rejeitar:** `404 reservation-not-found` (reserva inexistente ou de outra ocorrência/partida) → `403 not-organizer` → `409 reservation-not-pending` → `409 occurrence-closed` (partida cancelada ou ocorrência iniciada) → só ao aprovar: `422 age-not-allowed`/`422 birth-date-required` (faixa etária revalidada na data da ocorrência) → `409 occurrence-full` (sem vaga; a reserva continua `Pending`). Aprovar **não** confere o `ApprovalMode` atual da partida.
+- **Cancelar:** `404` → `403 not-reservation-owner` → reserva já `Cancelled` é `200` idempotente (vale mesmo com a ocorrência fechada) → `Rejected`/`Removed` é `409 reservation-not-active` → `409 occurrence-closed`.
+- **Remover:** `404` → `403 not-organizer` → reserva do próprio organizador `409 cannot-remove-organizer` (ele usa cancelar) → não `Confirmed` `409 reservation-not-confirmed` (para `Pending`, usar rejeitar) → `409 occurrence-closed`.
+- **Listar:** `400` (`ValidationProblemDetails`) para `status` diferente de `Pending`/`Confirmed` exatos → `404 match-not-found` (ocorrência inexistente ou de outra partida) → `403 not-organizer`.
+
+Cancelar e remover só valem com a ocorrência aberta (premissa P-A, vetável); a decisão de abertura e de estado é tomada sob o lock da ocorrência. Divergência de contador (`ConfirmedCount` já em 0 ao devolver vaga de uma reserva `Confirmed`) desfaz a operação e responde `500` (bug, não resposta de negócio).
+
+**Lista (`GET`):** `status` padrão `Pending` (ausente ou vazio equivale a `Pending`; `Confirmed` lista os participantes); ordenada por `createdAt` do pedido ascendente, desempate por `reservationId`. Paginação `page` (1-based) e `pageSize` (padrão 20, máximo 50), mesma normalização da listagem de partidas (inválido nunca é `400`), com `hasNextPage` e **sem** `totalCount`. `displayName` vem de `IUserDisplayNameLookup.GetDisplayNamesAsync` (uma consulta por página; `"Participante"` sem perfil ou nome); `isOrganizer` é `true` na reserva do organizador (o front não oferece remover nela). A leitura é permitida com a ocorrência fechada. Nunca e-mail, telefone, data de nascimento nem `userId`.
+
 ## Formato de erro
 
 **Problem Details (RFC 7807)** (sugestão aprovada). Exemplo de forma:
@@ -162,7 +185,7 @@ Sob a trava da ocorrência (`FOR NO KEY UPDATE`), nos dois modos de aprovação 
 ## Idempotência
 
 - Solicitar reserva duas vezes para a mesma ocorrência não cria duas reservas (regra de negócio, `BUSINESS.md`): **implementado (spec 0010)** — a segunda chamada devolve `409 already-reserved` (índice único parcial + checagem sob a trava), nunca um estado inconsistente; o front trata `already-reserved` num retry como sucesso e recarrega os detalhes.
-- Aprovação/rejeição de reserva é idempotente: aplicar a mesma transição duas vezes não altera o estado além da primeira aplicação nem gera erro de concorrência vazando para o usuário.
+- **Spec 0011:** aprovar/rejeitar/remover a mesma reserva duas vezes não altera o estado além da primeira aplicação: a segunda devolve `409` do estado (`reservation-not-pending`/`reservation-not-confirmed`), nunca um estado inconsistente nem um `500` de concorrência (a transição é condicional ao status esperado, sob o lock). **Cancelar** é idempotente de fato: repetir sobre reserva `Cancelled` devolve `200` sem tocar o contador; dois cancelamentos simultâneos da mesma reserva `Confirmed` devolvem `200` e decrementam uma vez só.
 
 ## Rate limit
 
@@ -194,3 +217,4 @@ OpenAPI/Swagger será publicado pelo próprio back-end ASP.NET Core quando o pro
 | Detalhes da partida (`GET /api/v1/matches/{id}`, `410 match-cancelled`) e preview anônimo para Open Graph (`GET /api/v1/matches/{id}/preview`, rate limit `MatchPreview`) | decidido e implementado | Spec `0009-match-details`, ADR 0012 (proposto), 2026-12-07 | Única rota anônima do controller de partidas; só 4 campos | Bruno (ADR proposto) |
 | Descoberta por localização/filtros/ordenação (`lat`/`lng`/`radiusKm`, filtros R5–R10, `sortBy`, `POST /api/v1/matches/search-location`, rate limit `LocationSearch`) | decidido e implementado | Spec `0008-location-discovery-filters`, 2026-12-07 | Estende `GET /api/v1/matches` e adiciona o endpoint de geocodificação de busca manual | — |
 | Solicitar reserva (`POST .../reservations`), erros `occurrence-closed`/`already-reserved`/`occurrence-full`/`age-not-allowed`/`birth-date-required`, `409 capacity-below-confirmed`/`match-frozen` no `PATCH`, sem rate limit dedicado; `capacity-exceeded` do exemplo renomeado para `occurrence-full` | decidido e implementado; ADR 0013 proposto | Spec `0010-reservation-request-auto-approval-capacity`, 2026-12-07 | Contrato de reservas; `availableSlots` real | Bruno (ADR proposto) |
+| Aprovar/rejeitar/cancelar/remover reserva e listar solicitações (`POST .../approve|reject|cancel|remove`, `GET .../reservations`), erros `reservation-not-found`/`reservation-not-pending`/`reservation-not-active`/`reservation-not-confirmed`/`not-reservation-owner`/`cannot-remove-organizer`, paginação `page`/`pageSize` máx. 50, novos campos de detalhes `myReservationId`/`isOrganizer`/`myLastOutcome`, sem rate limit dedicado | decidido e implementado; ADR 0014 proposto | Spec `0011-reservation-manual-review-cancellation`, 2026-12-07 | Contrato do ciclo de vida da reserva; `page`/`pageSize` em vez de `offset`/`limit` do texto da spec; premissas P-A/P-B/P-E vetáveis | Bruno (ADR proposto) |

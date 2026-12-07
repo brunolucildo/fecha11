@@ -4,6 +4,7 @@ namespace Fecha11.Shared.Contracts.Matches;
 /// Visão de uma ocorrência para quem precisa decidir uma reserva (spec 0010),
 /// sem expor tipos do módulo Matches (ADR 0003/0008).
 /// </summary>
+/// <param name="OrganizerId">Organizador da partida; uso interno entre módulos (spec 0011), nunca serializado em resposta HTTP.</param>
 /// <param name="IsAutomaticApproval"><c>true</c> quando a partida aprova reservas automaticamente.</param>
 /// <param name="MinAge">Idade mínima da partida; <c>null</c> sem limite.</param>
 /// <param name="MaxAge">Idade máxima da partida; <c>null</c> sem limite.</param>
@@ -12,6 +13,7 @@ namespace Fecha11.Shared.Contracts.Matches;
 public sealed record OccurrenceInfo(
     Guid MatchId,
     Guid OccurrenceId,
+    Guid OrganizerId,
     bool IsAutomaticApproval,
     int? MinAge,
     int? MaxAge,

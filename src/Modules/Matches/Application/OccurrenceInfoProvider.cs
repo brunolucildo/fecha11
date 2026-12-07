@@ -23,6 +23,7 @@ public sealed class OccurrenceInfoProvider(DbContext dbContext, TimeProvider tim
                 match => match.Id,
                 (occurrence, match) => new
                 {
+                    match.OrganizerId,
                     match.ApprovalMode,
                     match.MinAge,
                     match.MaxAge,
@@ -44,6 +45,7 @@ public sealed class OccurrenceInfoProvider(DbContext dbContext, TimeProvider tim
         return new OccurrenceInfo(
             matchId,
             occurrenceId,
+            row.OrganizerId,
             row.ApprovalMode == MatchApprovalMode.Automatic,
             row.MinAge,
             row.MaxAge,

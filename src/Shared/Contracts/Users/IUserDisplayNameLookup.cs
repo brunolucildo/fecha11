@@ -13,4 +13,13 @@ public interface IUserDisplayNameLookup
     /// o usuário não tem perfil ou o nome está vazio/só espaços.
     /// </summary>
     Task<string?> GetDisplayNameAsync(Guid userId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Versão em lote (uma consulta): devolve uma entrada por id informado;
+    /// o valor é <c>null</c> quando o usuário não tem perfil ou o nome está
+    /// vazio/só espaços (mesma regra de <see cref="GetDisplayNameAsync"/>).
+    /// </summary>
+    Task<IReadOnlyDictionary<Guid, string?>> GetDisplayNamesAsync(
+        IReadOnlyCollection<Guid> userIds,
+        CancellationToken cancellationToken);
 }
