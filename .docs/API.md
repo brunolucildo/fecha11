@@ -2,8 +2,8 @@
 
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo (convenções); o `OpenAPI`/Swagger publicado pelo back-end, quando existir, é a fonte de verdade do contrato real.
-> **Status:** parcialmente implementado — autenticação, recuperação/troca de senha, perfil/preferências, criação/edição/cancelamento de partida, listagem paginada e descoberta por localização/filtros (specs `0003-login-session-protected-routes`, `0004-password-recovery-change`, `0005-user-profile-preferences`, `0006-match-creation`, `0007-match-listing`, `0008-location-discovery-filters`) já existem de verdade; o restante das rotas abaixo continua sendo o alvo.
-> **Última revisão aprovada por:** Bruno Silva em 2026-12-04 (seção de autenticação atualizada em 2026-12-06 após a implementação das specs 0003 e 0004; seção de perfil/preferências adicionada em 2026-12-06 após a spec 0005; seção de partidas adicionada em 2026-12-06 após a implementação da spec 0006; seção de listagem/descoberta estendida em 2026-12-07 após a implementação da spec 0008)
+> **Status:** parcialmente implementado — autenticação, recuperação/troca de senha, perfil/preferências, criação/edição/cancelamento de partida, listagem paginada e descoberta por localização/filtros e detalhes da partida (specs `0003-login-session-protected-routes`, `0004-password-recovery-change`, `0005-user-profile-preferences`, `0006-match-creation`, `0007-match-listing`, `0008-location-discovery-filters`, `0009-match-details`) já existem de verdade; o restante das rotas abaixo continua sendo o alvo.
+> **Última revisão aprovada por:** Bruno Silva em 2026-12-04 (seção de autenticação atualizada em 2026-12-06 após a implementação das specs 0003 e 0004; seção de perfil/preferências adicionada em 2026-12-06 após a spec 0005; seção de partidas adicionada em 2026-12-06 após a implementação da spec 0006; seção de listagem/descoberta estendida em 2026-12-07 após a implementação da spec 0008; detalhes e preview de partida adicionados em 2026-12-07 após a spec 0009)
 
 ## Espaço de URLs e versionamento
 
@@ -62,6 +62,8 @@ Nome de exibição (`displayName`, R6 da spec): primeiro nome + inicial do últi
 
 Todos sob `/api/v1/matches`, autenticados (policy `EmailVerified`), Problem Details no erro. `OrganizerId` vem sempre do claim do JWT, nunca de um campo do body/rota. `POST`/`PATCH` chamam o Google Maps Geocoding API por trás de `IAddressGeocoder` (ver `INTEGRATIONS.md`) e têm rate limit próprio (`MatchMutations`, ver "Rate limit" abaixo); `cancel` não chama o Google e não tem rate limit dedicado.
 
+Nota (spec 0009): o problema `match-cancelled` também é devolvido com **`410 Gone`** por `GET /api/v1/matches/{id}` (ver "Endpoints de detalhes da partida"); em `PATCH` continua `409`.
+
 | Endpoint | Request | Sucesso | Erros |
 |---|---|---|---|
 | `POST /api/v1/matches` | `{ name, description?, sportCategoryId, competitionLevelId, minAge?, maxAge?, isFree, pricePerParticipant?, approvalMode, additionalInstructions?, startsAt, endsAt, totalCapacity, minimumPlayers, addressStreet, addressNeighborhood, addressCity, addressState, addressZipCode }` — todo campo obrigatório é `required` no DTO; ausência vira `400` no model binding, antes mesmo de rodar o controller | `201 Created` `{ id, coverImageUrl, ...demais campos gravados }` | `400` Problem Details por campo ausente/inválido (nome, datas, capacidade, faixa etária, preço, UF/CEP, `invalid-sport-category`, `invalid-competition-level`, modo de aprovação, `address-not-geocoded`); `503 geocoding-unavailable`; `429` rate limit |
@@ -100,6 +102,23 @@ Todo parâmetro abaixo chega como `string?` no controller (`MatchesController.Ge
 | `dayOfWeek` | nome exato de um membro de `System.DayOfWeek` (PascalCase — `Sunday`…`Saturday`), `Enum.TryParse(ignoreCase: false)` + `Enum.IsDefined`; **nunca aceita valor numérico** | Só ocorrências cujo `StartsAt`, convertido para hora local, cai nesse dia da semana |
 | `timeOfDay` | nome exato de um membro de `MatchTimeOfDay`: `Manha`\|`Tarde`\|`Noite` (mesma regra de `dayOfWeek`, nunca numérico) | Janela de horário local (ver `DATA.md` para os limites exatos de cada janela) |
 | `sortBy` | nome exato de um membro de `MatchSortOrder`: `Soon`\|`Distance`\|`Recent`\|`Availability` (PascalCase, mesma regra de `dayOfWeek`/`timeOfDay`, nunca numérico); valor ausente/não reconhecido cai no default `Soon` | Ordenação da lista (R11), desempate estável em todas, mas não igual em todas: **`Soon`**, **`Recent`** e **`Distance`** desempatam direto por `OccurrenceId` ascendente; **`Availability`** desempata primeiro por `MatchOccurrence.StartsAt` ascendente e só depois por `OccurrenceId`. **`Soon`** ordena por `MatchOccurrence.StartsAt` ascendente (default, inclusive sem localização conhecida); **`Recent`** ordena por `Match.CreatedAt` descendente — não confundir os dois: "mais recente" é sobre quando a partida foi criada, não sobre quando ela vai acontecer; **`Distance`** ordena por `ST_Distance` ascendente, só com localização conhecida (sem ela, cai em `Soon`); **`Availability`** ordena por `TotalCapacity` descendente |
+
+### Endpoints de detalhes da partida (spec 0009)
+
+`{id}` é o `Match.Id` (como em `PATCH`/`cancel`); a resposta mostra a ocorrência de menor `startsAt` da partida (hoje só há uma). O endereço completo (rua, CEP) e as **coordenadas nunca** aparecem em nenhuma das duas respostas.
+
+| Endpoint | Request | Sucesso | Erros |
+|---|---|---|---|
+| `GET /api/v1/matches/{id}?latitude=&longitude=` | Autenticado (policy `EmailVerified`). `latitude`/`longitude` opcionais; só valem **os dois juntos e válidos** (lat -90..90, lng -180..180, finitos); caso contrário são ignorados, nunca `400` | `200 OK` `{ matchId, occurrenceId, name, description, sportCategoryId, competitionLevelId, minAge, maxAge, isFree, pricePerParticipant, approvalMode, additionalInstructions, startsAt, endsAt, totalCapacity, minimumPlayers, availableSlots, organizerDisplayName, neighborhood, city, state, distanceKm, coverImageUrl }` | `401`; `403` e-mail não verificado; `404` `match-not-found` (id inexistente); `410` `match-cancelled` (partida cancelada) |
+| `GET /api/v1/matches/{id}/preview` | **Anônimo** (`[AllowAnonymous]`), sem body. Rate limit `MatchPreview` | `200 OK` `{ name, sportCategoryId, startsAt, coverImageUrl }` — só esses 4 campos | `404` para id inexistente **e** partida cancelada, com corpo idêntico (não diferencia, evita enumeração de estado); `429` rate limit |
+
+Detalhes:
+
+- `distanceKm` é `null` sem localização válida e, com ela, **arredondado a 1 casa decimal no back** (`MidpointRounding.AwayFromZero`), para dificultar trilateração por chamadas com pontos arbitrários (ver `SECURITY.md`).
+- `organizerDisplayName` é o nome de exibição (`"Rafael M."`, via contrato `IUserDisplayNameLookup`, ADR 0012); sem perfil ou sem nome vira `"Organizador"`. Nunca e-mail, telefone ou `OrganizerId`.
+- `availableSlots` segue como proxy de `totalCapacity` até a spec 0010. Partida já passada é exibida normalmente.
+- `404` x `410` na rota autenticada: a tela precisa distinguir os dois estados. No `preview` anônimo ambos são `404`.
+- O `preview` é consumido pelo servidor do Next (`generateMetadata`), que o cacheia por minutos; por isso o limite é generoso (ver "Rate limit").
 
 ### Busca manual de localização (spec 0008, fatia 1b)
 
@@ -140,6 +159,7 @@ A coordenada devolvida não é persistida pelo back; o front a usa (arredondada 
   - `SessionMaintenance` (mais generosa, para não penalizar um recarregamento legítimo da página): `refresh`, `logout`, `me`.
   - `MatchMutations` (spec 0006, módulo Matches — própria, não estende as policies do módulo Identity, para não violar a regra de dependência entre módulos): `POST`/`PATCH /api/v1/matches`, configurável via `RateLimiting:MatchMutations:PermitLimit`. Protege a cota paga do Google Maps Geocoding API, chamada a cada requisição bem-sucedida de validação nesses dois endpoints; `cancel` não tem policy porque não chama o Google.
   - `LocationSearch` (spec 0008, módulo Matches — própria pelo mesmo motivo de `MatchMutations`): `POST /api/v1/matches/search-location`, configurável via `RateLimiting:LocationSearch:PermitLimit`. Protege a mesma cota paga do Google Maps Geocoding API, com orçamento próprio para não disputar com criação/edição de partida. **Particionada por usuário autenticado** (`ClaimTypes.NameIdentifier`), com **IP como fallback** só se o claim faltar — diferente de `MatchMutations` (particionada só por IP): evita que uma operadora de celular com CGNAT (muitos usuários atrás do mesmo IP) penalize todo mundo junto. `GET /api/v1/matches` (sem geocodificação) continua sem rate limit dedicado, mesmo raciocínio de 0007.
+  - `MatchPreview` (spec 0009, módulo Matches — própria pelo mesmo motivo): `GET /api/v1/matches/{id}/preview`, **anônimo**, particionada por IP (sem usuário autenticado), janela de 1 min, configurável via `RateLimiting:MatchPreview:PermitLimit` (default `300`; `appsettings.Development.json` usa `1000`). Generosa de propósito: quem chama é o servidor do Next (um IP só, sem repasse do IP do bot) e o fetch é cacheado; protege o back de abuso direto, não é controle por bot. Excedido: `429` Problem Details.
 - Criação de reserva (fora do escopo das specs 0002/0003) ainda não tem rate limit implementado; ⚠ A DEFINIR quando a spec de reservas for escrita.
 - `GET`/`PUT /api/v1/me/profile` e `GET`/`PUT /api/v1/me/preferences` (spec 0005): decisão explícita de **não** ter rate limit — não são sensíveis a força bruta (o próprio usuário editando os próprios dados, sem tentativa de adivinhar credencial ou segredo de terceiro); revisitável quando houver uma política geral de rate limit para CRUD autenticado.
 
@@ -159,4 +179,5 @@ OpenAPI/Swagger será publicado pelo próprio back-end ASP.NET Core quando o pro
 | Esquema de sessão (JWT de acesso + refresh rotativo via rewrite do Next.js) | decidido e implementado | Spec 0003, ADR 0009, 2026-12-06 | Afeta front-end e armazenamento de token | — |
 | Estratégia de paginação | proposto (offset/limit) | Spec 0007, `.adrs/0011-paginacao-offset-limit.md`, 2026-12-07 | Afeta `GET /api/v1/matches`, reaproveitada pela spec 0008 | Bruno (confirmação não bloqueante) |
 | Limites numéricos de rate limit (login/sessão) | decidido e implementado | Spec 0003, 2026-12-06 — configurável via `appsettings`, não é mais uma constante | Baixo | — |
+| Detalhes da partida (`GET /api/v1/matches/{id}`, `410 match-cancelled`) e preview anônimo para Open Graph (`GET /api/v1/matches/{id}/preview`, rate limit `MatchPreview`) | decidido e implementado | Spec `0009-match-details`, ADR 0012 (proposto), 2026-12-07 | Única rota anônima do controller de partidas; só 4 campos | Bruno (ADR proposto) |
 | Descoberta por localização/filtros/ordenação (`lat`/`lng`/`radiusKm`, filtros R5–R10, `sortBy`, `POST /api/v1/matches/search-location`, rate limit `LocationSearch`) | decidido e implementado | Spec `0008-location-discovery-filters`, 2026-12-07 | Estende `GET /api/v1/matches` e adiciona o endpoint de geocodificação de busca manual | — |

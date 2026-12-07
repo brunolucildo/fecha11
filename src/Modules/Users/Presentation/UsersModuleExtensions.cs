@@ -10,6 +10,7 @@ public static class UsersModuleExtensions
     public static IServiceCollection AddUsersModule(this IServiceCollection services)
     {
         services.AddScoped<IUserProfileInitializer, UserProfileInitializer>();
+        services.AddScoped<IUserDisplayNameLookup, UserDisplayNameLookup>();
 
         // Casos de uso da spec 0005 (fatia 1 — "Perfil").
         services.AddScoped<GetUserProfileUseCase>();

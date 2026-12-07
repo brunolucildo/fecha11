@@ -1,6 +1,6 @@
 # Plano — Location-based discovery & filters
 
-- **Status:** concluído (fatias 1a, 1b, 2a e 2b concluídas; docs atualizados; revisão do Advisor com correções aplicadas e verificadas; QA consolidado; faltam commit/push e PR)
+- **Status:** concluído — commit `0bb0127` na branch `feat/location-discovery-filters`, push feito, PR aberto em https://github.com/brunolucildo/fecha11/pull/16 (base `main`, não mesclado)
 - **Slug:** location-discovery-filters
 - **Spec:** `.specs/0008-location-discovery-filters.md`
 - **Data:** 2026-12-07

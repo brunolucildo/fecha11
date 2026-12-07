@@ -62,6 +62,10 @@ Adaptado ao tipo de projeto (app web responsivo + PWA — todos os itens abaixo 
 
 - Gate 7 (verificação de arquitetura via NetArchTest) ainda não existe — não entra no CI até ser implementado.
 - 4 avisos `NU1902`/`NU1903` no restore do back-end (`System.Security.Cryptography.Pkcs` 9.0.0, vulnerabilidade conhecida em dependência transitiva) — não bloqueante, registrado desde a Fatia 2.
+- `dotnet format Fecha11.slnx --verify-no-changes` aponta 5 erros `WHITESPACE` em `src/Api/Program.cs:172-176`, **pré-existentes na `main`** (confirmado em worktree limpo, ambiente local); não introduzidos pela spec 0009.
+- Flake do E2E `confirmar-email` ("link inválido") sob execução repetida/paralela da suíte completa, em specs que passam pelo fluxo de confirmação (match-creation, match-discovery-filters, match-listing, register); todos passam isolados. Em dev (`next dev`, StrictMode) o `useEffect` de `confirmar-email` dispara `POST confirm-email` duas vezes (a 1ª abortada pelo cleanup, confirmado por contagem de requisições em 5 rodadas; a 2ª deu 200 em todas). A corrida em que a 2ª chamada recebe "inválido" depois de a 1ª já ter consumido o token é a explicação provável, mas **não foi reproduzida** nessas rodadas. Ocorre também em specs sequenciais (`--workers=1`), inclusive no E2E `match-post-auth-redirect` (spec 0009); só em dev, não em produção. Pré-existente da spec 0002, reproduzido na `main` limpa. Sugestão: guarda por `useRef` no efeito.
+- 2 testes de `MatchListingTests` falham no banco `fecha11_dev` quando há muitas partidas futuras residuais de execuções antigas; passam em banco vazio. Pré-existente, não é regressão da 0009.
+- Aviso intermitente de dev do Next: `Invariant: Route "/matches/[id]" did not produce a static shell` — ruído conhecido (`npm run build` e `next start` passam; origem em `dynamic-rendering-validation.js` do próprio Next). Revisitar se aparecer no build.
 
 ## Template de evidência
 

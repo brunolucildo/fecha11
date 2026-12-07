@@ -31,8 +31,75 @@ public sealed class MatchesController(
     UpdateMatchUseCase updateMatchUseCase,
     CancelMatchUseCase cancelMatchUseCase,
     ListMatchesUseCase listMatchesUseCase,
-    SearchMatchLocationUseCase searchMatchLocationUseCase) : ControllerBase
+    SearchMatchLocationUseCase searchMatchLocationUseCase,
+    GetMatchDetailsUseCase getMatchDetailsUseCase,
+    GetMatchPreviewUseCase getMatchPreviewUseCase) : ControllerBase
 {
+    /// <summary>
+    /// Prévia pública (R7, spec 0009 — fatia 1b) — orquestração em
+    /// <see cref="GetMatchPreviewUseCase"/>. Única rota anônima do controller:
+    /// <c>[AllowAnonymous]</c> no método sobrepõe o
+    /// <c>[Authorize(Policy = ...)]</c> da classe. Só nome, categoria, data e
+    /// capa (alimenta as meta tags Open Graph); nunca descrição, organizador,
+    /// nível, preço nem localização. <c>404</c> para inexistente <b>e</b>
+    /// cancelada, com corpo idêntico (evita enumeração de estado). Rate limit
+    /// por IP (<see cref="RateLimiterPolicyNames.MatchPreview"/>).
+    /// </summary>
+    [HttpGet("{id:guid}/preview")]
+    [AllowAnonymous]
+    [EnableRateLimiting(RateLimiterPolicyNames.MatchPreview)]
+    [ProducesResponseType(typeof(MatchPreviewResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
+    public async Task<IActionResult> GetPreview(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await getMatchPreviewUseCase.ExecuteAsync(new GetMatchPreviewInput(id), cancellationToken);
+
+        return result.Outcome == GetMatchPreviewOutcome.Found
+            ? Ok(new MatchPreviewResponse(
+                result.Preview!.Name,
+                result.Preview.SportCategoryId,
+                result.Preview.StartsAt,
+                MatchCoverImage.FallbackUrl))
+            : MatchNotFoundProblem();
+    }
+
+    /// <summary>
+    /// Detalhes de uma partida (R1–R3, R6, spec 0009 — fatia 1a) —
+    /// orquestração em <see cref="GetMatchDetailsUseCase"/>. Qualquer usuário
+    /// com e-mail verificado vê qualquer partida ativa. A localização é só
+    /// aproximada (bairro/cidade/UF + <c>distanceKm</c> quando o cliente envia
+    /// <c>latitude</c>/<c>longitude</c>): rua, CEP, coordenadas, e-mail e
+    /// <c>OrganizerId</c> nunca aparecem. <c>latitude</c>/<c>longitude</c>
+    /// seguem a regra da listagem (só valem os dois juntos e válidos; caso
+    /// contrário são ignorados, nunca <c>400</c> — rota de leitura), por isso
+    /// chegam como <c>string?</c>. <c>404</c> inexistente, <c>410</c>
+    /// cancelada (a tela distingue os dois textos).
+    /// </summary>
+    [HttpGet("{id:guid}")]
+    [ProducesResponseType(typeof(MatchDetailsResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status410Gone)]
+    public async Task<IActionResult> GetById(
+        Guid id,
+        [FromQuery] string? latitude = null,
+        [FromQuery] string? longitude = null,
+        CancellationToken cancellationToken = default)
+    {
+        var (parsedLatitude, parsedLongitude) = ParseLocation(latitude, longitude);
+
+        var result = await getMatchDetailsUseCase.ExecuteAsync(
+            new GetMatchDetailsInput(id, parsedLatitude, parsedLongitude),
+            cancellationToken);
+
+        return result.Outcome switch
+        {
+            GetMatchDetailsOutcome.Found => Ok(ToResponse(result.Details!)),
+            GetMatchDetailsOutcome.Cancelled => MatchCancelledGoneProblem(),
+            _ => MatchNotFoundProblem(),
+        };
+    }
+
     /// <summary>
     /// Listar ocorrências futuras/ativas, paginadas, filtradas e ordenadas
     /// (R1–R5 spec 0007; R5–R13 spec 0008, fatia 1a — filtros não geográficos)
@@ -557,6 +624,39 @@ public sealed class MatchesController(
             item.DistanceKm);
     }
 
+    /// <summary>
+    /// <c>CoverImageUrl</c> vem da constante de fallback; <c>AvailableSlots</c>
+    /// é o proxy de <c>TotalCapacity</c> até a spec 0010 (reservas
+    /// confirmadas), mesma regra da listagem.
+    /// </summary>
+    private static MatchDetailsResponse ToResponse(MatchDetails details)
+    {
+        return new MatchDetailsResponse(
+            details.MatchId,
+            details.OccurrenceId,
+            details.Name,
+            details.Description,
+            details.SportCategoryId,
+            details.CompetitionLevelId,
+            details.MinAge,
+            details.MaxAge,
+            details.IsFree,
+            details.PricePerParticipant,
+            details.ApprovalMode.ToString(),
+            details.AdditionalInstructions,
+            details.StartsAt,
+            details.EndsAt,
+            details.TotalCapacity,
+            details.MinimumPlayers,
+            details.TotalCapacity,
+            details.OrganizerDisplayName,
+            details.Neighborhood,
+            details.City,
+            details.State,
+            details.DistanceKm,
+            MatchCoverImage.FallbackUrl);
+    }
+
     /// <summary>400 "invalid-sport-category" — categoria esportiva não existe no banco (R1/contratos de dados).</summary>
     private ObjectResult InvalidSportCategoryProblem() => Problem(
         type: "https://fecha11.app/errors/invalid-sport-category",
@@ -605,6 +705,13 @@ public sealed class MatchesController(
         title: "Partida cancelada",
         detail: "Não é possível editar uma partida cancelada.",
         statusCode: StatusCodes.Status409Conflict);
+
+    /// <summary>410 "match-cancelled" (R6, spec 0009) — mesmo tipo do <c>409</c> de edição, mas na leitura a partida cancelada é "gone".</summary>
+    private ObjectResult MatchCancelledGoneProblem() => Problem(
+        type: "https://fecha11.app/errors/match-cancelled",
+        title: "Partida cancelada",
+        detail: "Esta partida foi cancelada.",
+        statusCode: StatusCodes.Status410Gone);
 
     /// <summary>409 "occurrence-already-started" (R8) — não é possível editar uma partida cuja ocorrência já começou/passou.</summary>
     private ObjectResult OccurrenceAlreadyStartedProblem() => Problem(
@@ -716,6 +823,49 @@ public sealed record ListMatchesResponse(
     int PageSize,
     int TotalCount,
     bool HasNextPage);
+
+/// <summary>
+/// Corpo de sucesso de <c>GET /api/v1/matches/{id}</c> (200, R1–R3, spec 0009).
+/// Localização só aproximada: sem rua, CEP, coordenadas, <c>OrganizerId</c> ou
+/// e-mail por construção (o tipo não tem esses campos).
+/// </summary>
+/// <param name="AvailableSlots">Proxy de <c>TotalCapacity</c> até a spec 0010.</param>
+/// <param name="OrganizerDisplayName">Nome de exibição do organizador (ex. "Rafa M."), ou "Organizador" quando não resolvido.</param>
+/// <param name="DistanceKm">Distância em km, 1 casa decimal — <c>null</c> sem localização de referência válida.</param>
+public sealed record MatchDetailsResponse(
+    Guid MatchId,
+    Guid OccurrenceId,
+    string Name,
+    string? Description,
+    string SportCategoryId,
+    string CompetitionLevelId,
+    int? MinAge,
+    int? MaxAge,
+    bool IsFree,
+    decimal? PricePerParticipant,
+    string ApprovalMode,
+    string? AdditionalInstructions,
+    DateTimeOffset StartsAt,
+    DateTimeOffset EndsAt,
+    int TotalCapacity,
+    int MinimumPlayers,
+    int AvailableSlots,
+    string OrganizerDisplayName,
+    string Neighborhood,
+    string City,
+    string State,
+    double? DistanceKm,
+    string CoverImageUrl);
+
+/// <summary>
+/// Corpo de sucesso de <c>GET /api/v1/matches/{id}/preview</c> (200, R7, spec
+/// 0009) — anônimo, só os 4 campos das meta tags Open Graph.
+/// </summary>
+public sealed record MatchPreviewResponse(
+    string Name,
+    string SportCategoryId,
+    DateTimeOffset StartsAt,
+    string CoverImageUrl);
 
 /// <summary>Um item da listagem (R4) — card de partida.</summary>
 /// <param name="DistanceKm">Distância até a localização de referência, em km (R4, spec 0008) — <c>null</c> sem localização conhecida (R13).</param>

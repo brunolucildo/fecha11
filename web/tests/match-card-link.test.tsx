@@ -1,0 +1,110 @@
+import { describe, expect, it } from "vitest";
+import { render, screen, within } from "@testing-library/react";
+import { MatchCard, type MatchListItem } from "@/components/match-card";
+
+/**
+ * Tester, Fatia 2a de `.plans/0009-match-details-plan.md` (Abordagem 8): o
+ * card de `/explorar` inteiro é um `Link` para `/matches/{matchId}`, sem
+ * nenhum elemento interativo aninhado (botão/link dentro de link é HTML
+ * inválido e quebra a navegação por teclado).
+ */
+
+const MATCH_ID = "0f1e2d3c-aaaa-4bbb-8ccc-123456789abc";
+const OCCURRENCE_ID = "aaaaaaaa-0000-0000-0000-000000000001";
+
+function makeItem(overrides: Partial<MatchListItem> = {}): MatchListItem {
+  return {
+    matchId: MATCH_ID,
+    occurrenceId: OCCURRENCE_ID,
+    name: "Pelada da Quarta",
+    sportCategoryId: "Futsal",
+    competitionLevelId: "Recreativo",
+    startsAt: "2026-12-20T19:00:00+00:00",
+    endsAt: "2026-12-20T21:00:00+00:00",
+    isFree: false,
+    pricePerParticipant: 15,
+    totalCapacity: 10,
+    availableSlots: 8,
+    coverImageUrl: "/brand/match-cover-fallback.svg",
+    distanceKm: null,
+    ...overrides,
+  };
+}
+
+describe("MatchCard como link para a tela de detalhes (spec 0009)", () => {
+  it("é um único link para /matches/{matchId}", () => {
+    render(<MatchCard item={makeItem()} />);
+
+    const links = screen.getAllByRole("link");
+    expect(links).toHaveLength(1);
+    expect(links[0]).toHaveAttribute("href", `/matches/${MATCH_ID}`);
+  });
+
+  it("o link contém o conteúdo do card (nome, categoria, nível, data, preço, vagas)", () => {
+    render(<MatchCard item={makeItem()} />);
+
+    const link = screen.getByRole("link");
+    expect(within(link).getByTestId("match-card-name")).toHaveTextContent(
+      "Pelada da Quarta",
+    );
+    expect(within(link).getByTestId("match-card-category")).toHaveTextContent(
+      "Futsal",
+    );
+    expect(within(link).getByTestId("match-card-level")).toHaveTextContent(
+      "Recreativo",
+    );
+    expect(within(link).getByTestId("match-card-price")).toHaveTextContent(
+      "R$ 15,00",
+    );
+    expect(within(link).getByTestId("match-card-vagas")).toHaveTextContent(
+      "8 vagas",
+    );
+  });
+
+  it("o article do card continua com o test id por ocorrência (listagem não quebra)", () => {
+    render(<MatchCard item={makeItem()} />);
+
+    const article = screen.getByTestId(`match-card-${OCCURRENCE_ID}`);
+    expect(article.tagName).toBe("ARTICLE");
+    expect(article).toContainElement(screen.getByRole("link"));
+  });
+
+  it("não tem botão nem outro link (nem elemento interativo) aninhado dentro do link", () => {
+    const { container } = render(
+      <MatchCard item={makeItem({ distanceKm: 1.2 })} />,
+    );
+
+    const link = screen.getByRole("link");
+    expect(
+      link.querySelectorAll("a, button, input, select, textarea"),
+    ).toHaveLength(0);
+    expect(container.querySelectorAll("button")).toHaveLength(0);
+    expect(container.querySelectorAll("a")).toHaveLength(1);
+  });
+
+  it("mostra a distância dentro do link quando a busca tem localização conhecida", () => {
+    render(<MatchCard item={makeItem({ distanceKm: 2.5 })} />);
+
+    expect(
+      within(screen.getByRole("link")).getByTestId("match-card-distance"),
+    ).toHaveTextContent("2,5 km");
+  });
+
+  it("não mostra a distância quando distanceKm é null", () => {
+    render(<MatchCard item={makeItem({ distanceKm: null })} />);
+
+    expect(screen.queryByTestId("match-card-distance")).toBeNull();
+  });
+
+  it('partida gratuita mostra "Gratuito" no link', () => {
+    render(
+      <MatchCard
+        item={makeItem({ isFree: true, pricePerParticipant: null })}
+      />,
+    );
+
+    expect(screen.getByTestId("match-card-price")).toHaveTextContent(
+      "Gratuito",
+    );
+  });
+});

@@ -19,6 +19,8 @@ public static class MatchesModuleExtensions
         services.AddScoped<CancelMatchUseCase>();
         services.AddScoped<ListMatchesUseCase>();
         services.AddScoped<SearchMatchLocationUseCase>();
+        services.AddScoped<GetMatchDetailsUseCase>();
+        services.AddScoped<GetMatchPreviewUseCase>();
 
         return services;
     }

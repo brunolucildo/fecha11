@@ -37,4 +37,14 @@ public static class RateLimiterPolicyNames
     /// usuários atrás do mesmo IP) penalize todo mundo junto.
     /// </summary>
     public const string LocationSearch = "LocationSearch";
+
+    /// <summary>
+    /// Janela fixa, limite <b>generoso</b> e configurável
+    /// (<c>RateLimiting:MatchPreview:PermitLimit</c>), por IP, aplicada só a
+    /// <c>GET /api/v1/matches/{id}/preview</c> (anônimo, R7, spec 0009 —
+    /// fatia 1b). Quem chama é o servidor do Next (um IP só, sem repasse do IP
+    /// do bot de preview), então o limite só protege o back de abuso direto;
+    /// o front cacheia o fetch para não esgotá-lo.
+    /// </summary>
+    public const string MatchPreview = "MatchPreview";
 }

@@ -4,6 +4,12 @@ import { Suspense, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
+import {
+  clearPostAuthRedirect,
+  parseSafeRedirectTarget,
+  readPostAuthRedirect,
+  rememberPostAuthRedirect,
+} from "@/lib/post-auth-redirect";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -33,31 +39,12 @@ type SubmitState =
   | { kind: "rate-limited" }
   | { kind: "network-error" };
 
-/**
- * Previne open redirect (plano, "Decisões"). Checar só o prefixo da string
- * (`startsWith("/")`, não `//`, não `/\`) não é suficiente: o parser de URL
- * do navegador (WHATWG) remove caracteres de controle (ex. TAB `%09`,
- * quebra de linha `%0A`) de qualquer posição antes de resolver a URL, então
- * um valor como `/\t/evil.example.com` passaria numa checagem de prefixo
- * mas resolveria para um host diferente na navegação real. Em vez disso,
- * resolve o valor contra a origem atual e compara a origem resultante —
- * só assim a validação reflete o que o navegador de fato vai fazer.
+/*
+ * A validação contra open redirect (`resolveSafeRedirectTarget`) vive em
+ * `lib/post-auth-redirect.ts` (spec 0009 R4), junto da persistência do
+ * destino. Precedência no sucesso: `?redirect=` válido > destino guardado >
+ * `/perfil`.
  */
-function resolveSafeRedirectTarget(rawRedirect: string): string {
-  if (!rawRedirect) {
-    return "/perfil";
-  }
-
-  try {
-    const resolved = new URL(rawRedirect, window.location.origin);
-    if (resolved.origin !== window.location.origin) {
-      return "/perfil";
-    }
-    return `${resolved.pathname}${resolved.search}${resolved.hash}`;
-  } catch {
-    return "/perfil";
-  }
-}
 
 function LoginForm() {
   const router = useRouter();
@@ -68,6 +55,12 @@ function LoginForm() {
   const [password, setPassword] = useState("");
   const [state, setState] = useState<SubmitState>({ kind: "idle" });
 
+  const redirectParam = searchParams.get("redirect") ?? "";
+  const validRedirect = parseSafeRedirectTarget(redirectParam);
+  const signupHref = redirectParam
+    ? `/cadastro?redirect=${encodeURIComponent(redirectParam)}`
+    : "/cadastro";
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setState({ kind: "loading" });
@@ -76,8 +69,8 @@ function LoginForm() {
 
     switch (result.outcome) {
       case "success": {
-        const redirectParam = searchParams.get("redirect") ?? "";
-        const target = resolveSafeRedirectTarget(redirectParam);
+        const target = validRedirect ?? readPostAuthRedirect() ?? "/perfil";
+        clearPostAuthRedirect();
         router.push(target);
         return;
       }
@@ -161,6 +154,12 @@ function LoginForm() {
             <Link
               href={`/verifique-seu-email?email=${encodeURIComponent(email)}`}
               data-testid="login-resend-link"
+              onClick={() => {
+                // Spec 0009 R4: o destino atravessa o reenvio/confirmação.
+                if (validRedirect) {
+                  rememberPostAuthRedirect(validRedirect);
+                }
+              }}
               className="underline underline-offset-4"
             >
               Reenviar e-mail de verificação
@@ -193,6 +192,14 @@ function LoginForm() {
           {isLoading ? "Entrando…" : "Entrar"}
         </Button>
       </form>
+
+      <Link
+        href={signupHref}
+        data-testid="login-signup-link"
+        className="text-sm font-medium text-foreground underline underline-offset-4"
+      >
+        Criar conta
+      </Link>
     </main>
   );
 }

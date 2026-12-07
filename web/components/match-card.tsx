@@ -1,4 +1,5 @@
 import Image from "next/image";
+import Link from "next/link";
 import {
   COMPETITION_LEVEL_LABELS,
   SPORT_CATEGORY_LABELS,
@@ -63,10 +64,9 @@ function formatDistance(distanceKm: number): string {
 /**
  * Card de partida da listagem (`/explorar`). Campos de 0007 (R4) + distância
  * (0008, `distanceKm`, só exibida quando a busca tem localização de
- * referência conhecida) — ainda sem bairro/cidade nem botão de ação
- * ("Entrar"): a tela de detalhes para a qual esse botão apontaria ainda não
- * existe (0009), e um link morto seria pior do que nenhum link (ver
- * "Não-objetivos" do plano).
+ * referência conhecida). Desde a spec 0009 o conteúdo inteiro do card é um `Link` para
+ * `/matches/{matchId}` (tela de detalhes) — sem nenhum elemento interativo
+ * aninhado dentro do link.
  */
 export function MatchCard({ item }: { item: MatchListItem }) {
   const sportCategoryLabel =
@@ -78,61 +78,66 @@ export function MatchCard({ item }: { item: MatchListItem }) {
   return (
     <article
       data-testid={`match-card-${item.occurrenceId}`}
-      className="flex flex-col overflow-hidden rounded-lg border border-border bg-card text-card-foreground"
+      className="overflow-hidden rounded-lg border border-border bg-card text-card-foreground transition-colors hover:bg-muted"
     >
-      <Image
-        src={item.coverImageUrl}
-        alt={item.name}
-        width={640}
-        height={240}
-        data-testid="match-card-cover"
-        className="h-32 w-full object-cover"
-      />
+      <Link
+        href={`/matches/${item.matchId}`}
+        className="flex flex-col outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+      >
+        <Image
+          src={item.coverImageUrl}
+          alt={item.name}
+          width={640}
+          height={240}
+          data-testid="match-card-cover"
+          className="h-32 w-full object-cover"
+        />
 
-      <div className="flex flex-col gap-2 p-4">
-        <div className="flex flex-wrap items-center gap-2 text-sm font-medium text-muted-foreground">
-          <span data-testid="match-card-category">{sportCategoryLabel}</span>
-          <span aria-hidden="true">·</span>
-          <span data-testid="match-card-level">{competitionLevelLabel}</span>
-          {item.distanceKm !== null && (
-            <>
-              <span aria-hidden="true">·</span>
-              <span data-testid="match-card-distance">
-                {formatDistance(item.distanceKm)}
-              </span>
-            </>
-          )}
-        </div>
+        <div className="flex flex-col gap-2 p-4">
+          <div className="flex flex-wrap items-center gap-2 text-sm font-medium text-muted-foreground">
+            <span data-testid="match-card-category">{sportCategoryLabel}</span>
+            <span aria-hidden="true">·</span>
+            <span data-testid="match-card-level">{competitionLevelLabel}</span>
+            {item.distanceKm !== null && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span data-testid="match-card-distance">
+                  {formatDistance(item.distanceKm)}
+                </span>
+              </>
+            )}
+          </div>
 
-        <h3
-          data-testid="match-card-name"
-          className="font-display text-lg font-semibold uppercase tracking-tight"
-        >
-          {item.name}
-        </h3>
-
-        <p
-          data-testid="match-card-datetime"
-          className="text-sm text-muted-foreground"
-        >
-          {dateTimeFormatter.format(new Date(item.startsAt))}
-        </p>
-
-        <div className="flex items-center justify-between pt-1">
-          <span
-            data-testid="match-card-price"
-            className="text-base font-semibold"
+          <h3
+            data-testid="match-card-name"
+            className="font-display text-lg font-semibold uppercase tracking-tight"
           >
-            {formatPrice(item)}
-          </span>
-          <span
-            data-testid="match-card-vagas"
-            className="rounded-full bg-muted px-3 py-1 text-xs font-semibold text-muted-foreground"
+            {item.name}
+          </h3>
+
+          <p
+            data-testid="match-card-datetime"
+            className="text-sm text-muted-foreground"
           >
-            {item.availableSlots} vagas
-          </span>
+            {dateTimeFormatter.format(new Date(item.startsAt))}
+          </p>
+
+          <div className="flex items-center justify-between pt-1">
+            <span
+              data-testid="match-card-price"
+              className="text-base font-semibold"
+            >
+              {formatPrice(item)}
+            </span>
+            <span
+              data-testid="match-card-vagas"
+              className="rounded-full bg-muted px-3 py-1 text-xs font-semibold text-muted-foreground"
+            >
+              {item.availableSlots} vagas
+            </span>
+          </div>
         </div>
-      </div>
+      </Link>
     </article>
   );
 }

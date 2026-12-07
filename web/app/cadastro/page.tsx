@@ -1,8 +1,13 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { getApiUrl } from "@/lib/api";
+import {
+  parseSafeRedirectTarget,
+  rememberPostAuthRedirect,
+} from "@/lib/post-auth-redirect";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -45,10 +50,25 @@ const initialFields: FormFields = {
   passwordConfirmation: "",
 };
 
-export default function CadastroPage() {
+function CadastroForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [fields, setFields] = useState<FormFields>(initialFields);
   const [state, setState] = useState<SubmitState>({ kind: "idle" });
+
+  // Spec 0009 R4: `?redirect=` seguro é guardado (24 h) e atravessa
+  // verifique-seu-email/confirmar-email pela chave, não pela query.
+  const redirectParam = searchParams.get("redirect") ?? "";
+  const safeRedirect = parseSafeRedirectTarget(redirectParam);
+  const loginHref = safeRedirect
+    ? `/login?redirect=${encodeURIComponent(safeRedirect)}`
+    : null;
+
+  useEffect(() => {
+    if (safeRedirect) {
+      rememberPostAuthRedirect(safeRedirect);
+    }
+  }, [safeRedirect]);
 
   function updateField<K extends keyof FormFields>(key: K, value: string) {
     setFields((previous) => ({ ...previous, [key]: value }));
@@ -214,6 +234,24 @@ export default function CadastroPage() {
           {isLoading ? "Cadastrando…" : "Criar conta"}
         </Button>
       </form>
+
+      {loginHref && (
+        <Link
+          href={loginHref}
+          data-testid="cadastro-login-link"
+          className="text-sm font-medium text-foreground underline underline-offset-4"
+        >
+          Já tenho conta
+        </Link>
+      )}
     </main>
+  );
+}
+
+export default function CadastroPage() {
+  return (
+    <Suspense>
+      <CadastroForm />
+    </Suspense>
   );
 }

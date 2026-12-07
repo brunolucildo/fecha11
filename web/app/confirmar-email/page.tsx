@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { getApiUrl } from "@/lib/api";
+import { readPostAuthRedirect } from "@/lib/post-auth-redirect";
 
 /**
  * Página de confirmação de e-mail (Fatia 4,
@@ -22,7 +23,7 @@ import { getApiUrl } from "@/lib/api";
 
 type ConfirmState =
   | { kind: "loading" }
-  | { kind: "success" }
+  | { kind: "success"; redirectTo: string | null }
   | { kind: "error"; message: string; showResendLink: boolean };
 
 const INVALID_LINK_MESSAGE = "O link de verificação é inválido ou expirou.";
@@ -36,6 +37,13 @@ function ConfirmarEmailContent() {
   const userId = searchParams.get("userId") ?? "";
   const token = searchParams.get("token") ?? "";
   const [state, setState] = useState<ConfirmState>({ kind: "loading" });
+
+  // `redirectTo` é lido no handler de sucesso (efeito colateral fora do
+  // render). Spec 0009 R4.
+  const loginHref =
+    state.kind === "success" && state.redirectTo
+      ? `/login?redirect=${encodeURIComponent(state.redirectTo)}`
+      : "/login";
 
   useEffect(() => {
     const controller = new AbortController();
@@ -53,7 +61,7 @@ function ConfirmarEmailContent() {
         );
 
         if (response.ok) {
-          setState({ kind: "success" });
+          setState({ kind: "success", redirectTo: readPostAuthRedirect() });
           return;
         }
 
@@ -108,9 +116,20 @@ function ConfirmarEmailContent() {
         )}
 
         {state.kind === "success" && (
-          <p className="text-sm font-medium text-[var(--color-success)]">
-            Conta verificada! Você já pode entrar no Fecha11.
-          </p>
+          <>
+            <p className="text-sm font-medium text-[var(--color-success)]">
+              Conta verificada! Você já pode entrar no Fecha11.
+            </p>
+
+            {/* Spec 0009 R4: o login apaga a chave; aqui só se lê. */}
+            <Link
+              href={loginHref}
+              data-testid="confirmar-email-login-link"
+              className="text-sm font-medium text-foreground underline underline-offset-4"
+            >
+              Entrar
+            </Link>
+          </>
         )}
 
         {state.kind === "error" && (
