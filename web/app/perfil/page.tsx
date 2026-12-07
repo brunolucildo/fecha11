@@ -471,6 +471,14 @@ export default function PerfilPage() {
             Criar partida
           </Link>
 
+          <Link
+            href="/explorar"
+            data-testid="explorar-link"
+            className="text-sm font-medium text-foreground underline underline-offset-4"
+          >
+            Explorar partidas
+          </Link>
+
           <Button
             type="button"
             variant="outline"

@@ -20,7 +20,11 @@ import type { NextRequest } from "next/server";
  * não aceita variável) — por isso é mantido manualmente em sincronia com
  * esta lista, ver comentário abaixo no `matcher`.
  */
-export const PROTECTED_ROUTE_PREFIXES = ["/perfil", "/partidas/criar"];
+export const PROTECTED_ROUTE_PREFIXES = [
+  "/perfil",
+  "/partidas/criar",
+  "/explorar",
+];
 
 const REFRESH_TOKEN_COOKIE_NAME = "fecha11_refresh";
 
@@ -49,8 +53,14 @@ export function proxy(request: NextRequest) {
 export const config = {
   // Mantenha em sincronia manual com `PROTECTED_ROUTE_PREFIXES` acima — o
   // `matcher` do Next.js precisa ser um literal estático (não aceita a
-  // constante diretamente). `/perfil` (e subrotas) e `/partidas/criar`
-  // (spec 0006, Fatia 3 — único recurso protegido hoje em `/partidas`, já
-  // que a listagem/`0007` ainda não existe).
-  matcher: ["/perfil", "/perfil/:path*", "/partidas/criar"],
+  // constante diretamente). `/perfil` (e subrotas), `/partidas/criar` (spec
+  // 0006, Fatia 3) e `/explorar` (spec 0007, Fatia 2 — listagem de
+  // partidas) são os recursos protegidos hoje.
+  matcher: [
+    "/perfil",
+    "/perfil/:path*",
+    "/partidas/criar",
+    "/explorar",
+    "/explorar/:path*",
+  ],
 };

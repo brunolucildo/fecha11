@@ -20,3 +20,4 @@ Crie um ADR quando a decisão muda estrutura de pastas, adiciona dependência re
 | 0008 | Identity, DbContext único e integridade entre módulos | aceito |
 | 0009 | Esquema de sessão: JWT de acesso + refresh token rotativo | aceito |
 | 0010 | Capacidade (`TotalCapacity`/`MinimumPlayers`) mora em `MatchOccurrence`, não em `Match` | aceito |
+| 0011 | Paginação por offset/limit na listagem de partidas | proposto |

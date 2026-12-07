@@ -5,6 +5,10 @@ import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { useAuth } from "@/lib/auth-context";
 import { apiFetch } from "@/lib/session";
+import {
+  COMPETITION_LEVELS,
+  SPORT_CATEGORIES,
+} from "@/lib/match-reference-data";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -39,18 +43,6 @@ import { Label } from "@/components/ui/label";
  * `invalid-sport-category`/`invalid-competition-level` viram mensagens
  * específicas, não genéricas.
  */
-
-const SPORT_CATEGORIES = [
-  { id: "Futsal", label: "Futsal" },
-  { id: "Society", label: "Society" },
-  { id: "Campo", label: "Campo" },
-] as const;
-
-const COMPETITION_LEVELS = [
-  { id: "Recreativo", label: "Recreativo" },
-  { id: "Rachao", label: "Rachão" },
-  { id: "Campeonato", label: "Campeonato" },
-] as const;
 
 const APPROVAL_MODES = [
   { id: "Manual", label: "Manual" },

@@ -2,8 +2,8 @@
 
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo.
-> **Status:** parcialmente implementado — fundação (spec `0001`), módulo Identity com cadastro/verificação de e-mail (spec `0002`) e sessão (login/renovação/logout, JWT + refresh rotativo, spec `0003`), módulo Users com perfil/preferências (spec `0005`) e módulo Matches com criação/edição/cancelamento de partida (spec `0006`); demais módulos ainda são alvo
-> **Última revisão aprovada por:** Bruno Silva em 2026-12-04 (seção de autenticação atualizada em 2026-12-06 após a implementação da spec 0003; dívida de NetTopologySuite e ADR 0010 adicionados em 2026-12-06 após a implementação da spec 0006)
+> **Status:** parcialmente implementado — fundação (spec `0001`), módulo Identity com cadastro/verificação de e-mail (spec `0002`) e sessão (login/renovação/logout, JWT + refresh rotativo, spec `0003`), módulo Users com perfil/preferências (spec `0005`) e módulo Matches com criação/edição/cancelamento de partida (spec `0006`) e listagem paginada de ocorrências futuras (spec `0007`); demais módulos ainda são alvo
+> **Última revisão aprovada por:** Bruno Silva em 2026-12-04 (seção de autenticação atualizada em 2026-12-06 após a implementação da spec 0003; dívida de NetTopologySuite e ADR 0010 adicionados em 2026-12-06 após a implementação da spec 0006; listagem de partidas (spec 0007) e ADR 0011 adicionados em 2026-12-07)
 
 ## Visão em uma frase
 
@@ -11,7 +11,7 @@ Monólito modular (ASP.NET Core + Next.js) organizado por módulo de negócio, c
 
 ## Escopo do alvo
 
-A fundação do projeto (spec `0001-project-foundation`: scaffold de `/web` e `/src`, health-check, CI, hooks de pre-commit) já está implementada, assim como o módulo Identity (cadastro e verificação de e-mail, spec `0002`; login, sessão JWT + refresh rotativo e rotas protegidas, spec `0003`), o módulo Users (perfil e preferências esportivas, spec `0005`) e o módulo Matches (criação, edição e cancelamento de partida com uma única ocorrência, geocodificação via Google Maps, spec `0006`). **O restante deste documento — demais módulos (Reservations, Discovery, Notifications, Media, Administration) e o restante do módulo Matches (recorrência, listagem, descoberta) — continua sendo o alvo** que as specs e planos seguintes devem seguir.
+A fundação do projeto (spec `0001-project-foundation`: scaffold de `/web` e `/src`, health-check, CI, hooks de pre-commit) já está implementada, assim como o módulo Identity (cadastro e verificação de e-mail, spec `0002`; login, sessão JWT + refresh rotativo e rotas protegidas, spec `0003`), o módulo Users (perfil e preferências esportivas, spec `0005`) e o módulo Matches (criação, edição e cancelamento de partida com uma única ocorrência, geocodificação via Google Maps, spec `0006`; listagem paginada de ocorrências futuras e ativas, `GET /api/v1/matches`, tela `/explorar`, spec `0007`). **O restante deste documento — demais módulos (Reservations, Discovery, Notifications, Media, Administration) e o restante do módulo Matches (recorrência, busca por localização/filtros, descoberta) — continua sendo o alvo** que as specs e planos seguintes devem seguir.
 
 ## Stack
 
