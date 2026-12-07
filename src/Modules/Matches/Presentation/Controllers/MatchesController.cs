@@ -28,8 +28,44 @@ namespace Fecha11.Modules.Matches.Presentation.Controllers;
 public sealed class MatchesController(
     CreateMatchUseCase createMatchUseCase,
     UpdateMatchUseCase updateMatchUseCase,
-    CancelMatchUseCase cancelMatchUseCase) : ControllerBase
+    CancelMatchUseCase cancelMatchUseCase,
+    ListMatchesUseCase listMatchesUseCase) : ControllerBase
 {
+    /// <summary>
+    /// Listar ocorrências futuras/ativas, paginadas e ordenadas por data
+    /// crescente (R1–R5, spec 0007) — orquestração em
+    /// <see cref="ListMatchesUseCase"/>. <c>page</c>/<c>pageSize</c> inválidos
+    /// são normalizados pelo caso de uso, nunca <c>400</c> (rota de leitura,
+    /// sem efeito colateral). Sem rate limit dedicado (plano, "Decisões e
+    /// premissas"): leitura autenticada, não sensível a custo externo.
+    ///
+    /// Binding como <c>string?</c> (não <c>int</c>) de propósito: com
+    /// parâmetro <c>int</c>, um valor não numérico (ex. <c>page=abc</c>) falha
+    /// no model binding do ASP.NET Core e o <c>[ApiController]</c> devolve
+    /// <c>400</c> automático antes mesmo deste método rodar — nunca chega a
+    /// <see cref="ListMatchesUseCase"/> para ser normalizado (R2). Parseando
+    /// manualmente aqui, um valor não numérico vira o sentinela <c>0</c>, que
+    /// <see cref="ListMatchesUseCase"/> já normaliza como <c>page &lt; 1</c>/
+    /// <c>pageSize &lt; 1</c> (mesmo tratamento do caso numérico fora da
+    /// faixa, ex. <c>page=0</c>).
+    /// </summary>
+    [HttpGet]
+    [ProducesResponseType(typeof(ListMatchesResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetAll([FromQuery] string? page = null, [FromQuery] string? pageSize = null, CancellationToken cancellationToken = default)
+    {
+        var parsedPage = int.TryParse(page, out var pageValue) ? pageValue : 1;
+        var parsedPageSize = int.TryParse(pageSize, out var pageSizeValue) ? pageSizeValue : 0;
+
+        var result = await listMatchesUseCase.ExecuteAsync(new ListMatchesInput(parsedPage, parsedPageSize), cancellationToken);
+
+        return Ok(new ListMatchesResponse(
+            result.Items.Select(ToResponse).ToList(),
+            result.Page,
+            result.PageSize,
+            result.TotalCount,
+            result.HasNextPage));
+    }
+
     /// <summary>
     /// Criar partida (R1–R7, R11) — orquestração em <see cref="CreateMatchUseCase"/>.
     /// Rate limit dedicado (<see cref="RateLimiterPolicyNames.MatchMutations"/>):
@@ -254,6 +290,29 @@ public sealed class MatchesController(
             MatchCoverImage.FallbackUrl);
     }
 
+    /// <summary>
+    /// <c>CoverImageUrl</c> vem da mesma constante de fallback de
+    /// <see cref="ToResponse(Match, MatchOccurrence, MatchLocation)"/> (R7,
+    /// spec 0006) — o caso de uso (Application) não toca
+    /// <see cref="MatchCoverImage"/>, só o controller.
+    /// </summary>
+    private static MatchListItemResponse ToResponse(MatchListItem item)
+    {
+        return new MatchListItemResponse(
+            item.MatchId,
+            item.OccurrenceId,
+            item.Name,
+            item.SportCategoryId,
+            item.CompetitionLevelId,
+            item.StartsAt,
+            item.EndsAt,
+            item.IsFree,
+            item.PricePerParticipant,
+            item.TotalCapacity,
+            item.AvailableSlots,
+            MatchCoverImage.FallbackUrl);
+    }
+
     /// <summary>400 "invalid-sport-category" — categoria esportiva não existe no banco (R1/contratos de dados).</summary>
     private ObjectResult InvalidSportCategoryProblem() => Problem(
         type: "https://fecha11.app/errors/invalid-sport-category",
@@ -399,3 +458,26 @@ public sealed record MatchResponse(
 /// <c>"Cancelled"</c> numa resposta de sucesso (idempotente).
 /// </summary>
 public sealed record MatchCancelResponse(Guid Id, string Status, string OccurrenceStatus);
+
+/// <summary>Corpo de sucesso de <c>GET /api/v1/matches</c> (200, R1–R5, spec 0007) — página de ocorrências futuras/ativas, ordenadas por data crescente.</summary>
+public sealed record ListMatchesResponse(
+    IReadOnlyList<MatchListItemResponse> Items,
+    int Page,
+    int PageSize,
+    int TotalCount,
+    bool HasNextPage);
+
+/// <summary>Um item da listagem (R4) — card de partida.</summary>
+public sealed record MatchListItemResponse(
+    Guid MatchId,
+    Guid OccurrenceId,
+    string Name,
+    string SportCategoryId,
+    string CompetitionLevelId,
+    DateTimeOffset StartsAt,
+    DateTimeOffset EndsAt,
+    bool IsFree,
+    decimal? PricePerParticipant,
+    int TotalCapacity,
+    int AvailableSlots,
+    string CoverImageUrl);

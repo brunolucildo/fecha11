@@ -31,11 +31,18 @@
 
 Regra geral (decidida): todo componente interativo tem estado de foco visível (acessibilidade obrigatória, `DESIGN.md`), suporta os dois temas via os tokens acima (nunca cor hardcoded), e documenta seus estados (padrão, hover, foco, desabilitado, erro quando aplicável) no próprio arquivo do componente.
 
-⚠ A DEFINIR: contrato detalhado (props, estados) de cada componente específico do produto (ex.: `MatchCard`, `ReservationStatusBadge`) — será escrito quando a spec de cada tela for implementada, não antecipado aqui sem necessidade.
+⚠ A DEFINIR: contrato detalhado (props, estados) de cada componente específico do produto ainda não implementado (ex.: `ReservationStatusBadge`) — será escrito quando a spec de cada tela for implementada, não antecipado aqui sem necessidade.
+
+**`MatchCard`** (`web/components/match-card.tsx`, spec 0007) — card informativo de uma ocorrência na listagem `/explorar`, sem estado interativo próprio (sem hover/foco customizado além do que os tokens de `bg-card`/`border-border` já dão) e sem botão de ação (a tela de detalhes para onde um clique levaria ainda não existe, spec 0009).
+
+- **Props:** `item: MatchListItem` — `{ matchId, occurrenceId, name, sportCategoryId, competitionLevelId, startsAt, endsAt, isFree, pricePerParticipant, totalCapacity, availableSlots, coverImageUrl }` (mesma forma de `MatchListItemResponse`, `API.md`).
+- **Conteúdo:** imagem de capa (`coverImageUrl`, com `alt` = nome da partida); categoria esportiva e nível de competição (rótulo em português, de `lib/match-reference-data.ts`); nome; data/horário de início (`startsAt`, formatado `pt-BR`); preço (`pricePerParticipant` formatado como moeda BRL, ou "Gratuito" quando `isFree`); vagas disponíveis (`availableSlots`, valor cru do back — hoje sempre igual a `totalCapacity`, proxy temporário até a spec 0010).
+- **Sem bairro/cidade/distância** (fora do escopo da 0007, chega na 0008) **nem botão de ação** (0009).
+- **Sem estado próprio de erro/carregando** — quem decide isso é a tela (`/explorar`), o card sempre recebe dados já carregados.
 
 ## Componentes atuais
 
-Nenhum — projeto do zero.
+`Button`, `Input`, `Label` (shadcn/ui, `web/components/ui/`, spec 0003 em diante) e `MatchCard` (composto específico do produto, `web/components/match-card.tsx`, spec 0007).
 
 ## Receita para adicionar um componente
 

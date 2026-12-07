@@ -74,6 +74,16 @@ Ordem das checagens em `PATCH`/`cancel`: `404` → `403` → `409` (só `PATCH`)
 
 `coverImageUrl` é uma URL **relativa** (ex.: `/brand/match-cover-fallback.svg`), servida pelo front, não pela API — não é uma coluna persistida, é uma constante calculada na resposta. Funciona porque o front resolve essa URL contra a própria origem; não depende do rewrite `/api/v1/matches/:path*`.
 
+### Endpoints de listagem de partida (spec 0007)
+
+`GET /api/v1/matches` — autenticado (policy `EmailVerified`), sem rate limit dedicado (leitura, mesmo raciocínio de `GET`/`PUT /api/v1/me/*`: não sensível a força bruta/custo externo). Devolve as ocorrências futuras e ativas (nunca canceladas, nem a partida nem a ocorrência), ordenadas por `startsAt` crescente com desempate por `occurrenceId` crescente (ordenação estável sob paginação).
+
+| Endpoint | Request | Sucesso | Erros |
+|---|---|---|---|
+| `GET /api/v1/matches?page=&pageSize=` | Query string, ambos opcionais e normalizados em vez de rejeitados (ver "Paginação" abaixo) | `200 OK` `{ items: [{ matchId, occurrenceId, name, sportCategoryId, competitionLevelId, startsAt, endsAt, isFree, pricePerParticipant, totalCapacity, availableSlots, coverImageUrl }], page, pageSize, totalCount, hasNextPage }` | nenhum — rota de leitura sem efeito colateral, `page`/`pageSize` inválidos nunca viram `400` |
+
+`availableSlots` é, nesta spec, sempre igual a `totalCapacity` — proxy temporário até a spec 0010 (reservas confirmadas) existir; não é o número final de vagas disponíveis.
+
 ## Formato de erro
 
 **Problem Details (RFC 7807)** (sugestão aprovada). Exemplo de forma:
@@ -89,7 +99,7 @@ Ordem das checagens em `PATCH`/`cancel`: `404` → `403` → `409` (só `PATCH`)
 
 ## Paginação
 
-- ⚠ A DEFINIR: cursor-based vs. offset/limit para a listagem de partidas — impacto: afeta a spec de descoberta/listagem — dono: Bruno, a decidir quando essa spec for escrita (recomendação a apresentar nessa hora: offset/limit é suficiente para a escala pequena do MVP).
+- **Decidido (spec 0007, `.adrs/0011-paginacao-offset-limit.md`, status `proposto`):** offset/limit em `GET /api/v1/matches` — `page` (1-based) e `pageSize` na query string; resposta traz `page`, `pageSize`, `totalCount` e `hasNextPage`. Valores inválidos (`page`/`pageSize` ≤ 0, não numérico, `pageSize` > 50) são normalizados para o default/teto, nunca `400` (rota de leitura sem efeito colateral). Default `page=1`/`pageSize=20`, teto de `pageSize=50`. Pendente de confirmação explícita do responsável (reversível, já era a recomendação deste documento antes da spec existir — não bloqueia). Mesma estratégia será reaproveitada pela spec 0008 (descoberta com filtros/localização).
 
 ## Idempotência
 
@@ -119,5 +129,5 @@ OpenAPI/Swagger será publicado pelo próprio back-end ASP.NET Core quando o pro
 |---|---|---|---|---|
 | REST, `/api/v1`, Problem Details, kebab-case em inglês | sugestão aprovada | Rodada de fechamento de arquitetura, 2026-12-04 | Contrato de toda a API | — |
 | Esquema de sessão (JWT de acesso + refresh rotativo via rewrite do Next.js) | decidido e implementado | Spec 0003, ADR 0009, 2026-12-06 | Afeta front-end e armazenamento de token | — |
-| Estratégia de paginação | A DEFINIR | Não decidido | Afeta a spec de descoberta | Bruno |
+| Estratégia de paginação | proposto (offset/limit) | Spec 0007, `.adrs/0011-paginacao-offset-limit.md`, 2026-12-07 | Afeta `GET /api/v1/matches` e a futura spec de descoberta (0008) | Bruno (confirmação não bloqueante) |
 | Limites numéricos de rate limit (login/sessão) | decidido e implementado | Spec 0003, 2026-12-06 — configurável via `appsettings`, não é mais uma constante | Baixo | — |
