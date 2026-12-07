@@ -1,0 +1,26 @@
+namespace Fecha11.Modules.Matches.Infrastructure;
+
+/// <summary>
+/// Nomes das policies de rate limiting (<c>Microsoft.AspNetCore.RateLimiting</c>,
+/// nativo do framework) usadas pelos endpoints do módulo Matches.
+/// Compartilhado entre <c>Program.cs</c> (onde a policy é definida) e
+/// <c>MatchesController</c> (onde é aplicada via <c>[EnableRateLimiting]</c>).
+///
+/// Classe própria do módulo Matches — <b>não</b> reaproveita nem estende
+/// <c>Fecha11.Modules.Identity.Infrastructure.RateLimiterPolicyNames</c>, o
+/// que faria o módulo Matches referenciar o módulo Identity, violando a regra
+/// de dependência entre módulos (ADR 0003/0007). O nome da classe é igual por
+/// convenção, mas cada módulo tem a sua.
+/// </summary>
+public static class RateLimiterPolicyNames
+{
+    /// <summary>
+    /// Janela fixa, limite configurável (<c>RateLimiting:MatchMutations:PermitLimit</c>)
+    /// por IP — aplicada só a <c>POST</c>/<c>PATCH /api/v1/matches</c> (não a
+    /// <c>cancel</c>, que não chama o Google Maps): cada requisição bem-sucedida
+    /// de validação chama a Geocoding API, que é paga/tem cota — sem limite,
+    /// um uso abusivo (ou bug no front) geraria custo e poderia estourar a
+    /// cota.
+    /// </summary>
+    public const string MatchMutations = "MatchMutations";
+}

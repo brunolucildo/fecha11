@@ -31,6 +31,12 @@ const nextConfig: NextConfig = {
     // exigem o mesmo JWT de sessão enviado via `Authorization: Bearer` pelo
     // `apiFetch` do front — mesmo princípio de mesma-origem do rewrite de
     // `auth` acima, sem o qual o Next devolveria 404 antes de chegar no back.
+    //
+    // `/api/v1/matches/:path*` (spec 0006, Fatia 3, `.plans/0006-match-creation-plan.md`,
+    // "Contratos de resposta/erros") entra pelo mesmo motivo: `MatchesController`
+    // exige o token de sessão (`Authorization: Bearer`, anexado por `apiFetch`,
+    // `lib/session.ts`) e, no caso de um 401, o retry automático de renovação
+    // depende do cookie `fecha11_refresh` de mesma origem.
     return [
       {
         source: "/api/v1/auth/:path*",
@@ -39,6 +45,10 @@ const nextConfig: NextConfig = {
       {
         source: "/api/v1/me/:path*",
         destination: `${API_ORIGIN}/api/v1/me/:path*`,
+      },
+      {
+        source: "/api/v1/matches/:path*",
+        destination: `${API_ORIGIN}/api/v1/matches/:path*`,
       },
     ];
   },

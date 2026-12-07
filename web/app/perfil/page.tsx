@@ -463,6 +463,14 @@ export default function PerfilPage() {
             Trocar senha
           </Link>
 
+          <Link
+            href="/partidas/criar"
+            data-testid="criar-partida-link"
+            className="text-sm font-medium text-foreground underline underline-offset-4"
+          >
+            Criar partida
+          </Link>
+
           <Button
             type="button"
             variant="outline"

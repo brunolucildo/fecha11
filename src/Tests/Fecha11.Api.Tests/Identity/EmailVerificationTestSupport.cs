@@ -37,11 +37,23 @@ namespace Fecha11.Api.Tests.Identity;
 /// explicitamente aqui, em vez de depender do default de Development. Quando
 /// não informado, o <c>appsettings</c> do ambiente continua valendo.
 /// </summary>
+/// <paramref name="googleMapsApiKey"/> (spec 0006): o fail-closed de
+/// <c>GOOGLE_MAPS_API_KEY</c> em <c>Program.cs</c> (mesmo padrão do
+/// <c>RESEND_API_KEY</c>/<c>JWT_SIGNING_KEY</c>) passou a exigir essa variável
+/// fora de Development — sem este parâmetro, os testes desta fábrica que
+/// sobem o host como <c>"Production"</c> quebrariam pelo motivo errado (chave
+/// do Google Maps ausente), não pelo que de fato testam. Quando não
+/// informado pelo chamador, usa
+/// <see cref="VerificationTestHelpers.DefaultTestGoogleMapsApiKey"/> (valor
+/// fixo de teste, não um segredo real) — o comportamento dos testes
+/// existentes (que não passam este parâmetro) não muda.
+/// </summary>
 public sealed class VerificationTestFactory(
     string environment,
     string? resendApiKey,
     string? jwtSigningKey = null,
-    int? authEndpointsPermitLimit = null)
+    int? authEndpointsPermitLimit = null,
+    string? googleMapsApiKey = null)
     : WebApplicationFactory<Program>
 {
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -52,6 +64,9 @@ public sealed class VerificationTestFactory(
         builder.UseEnvironment(environment);
         builder.UseSetting("Hangfire:StartServer", "false");
         builder.UseSetting("JWT_SIGNING_KEY", jwtSigningKey ?? VerificationTestHelpers.DefaultTestJwtSigningKey);
+        builder.UseSetting(
+            "GOOGLE_MAPS_API_KEY",
+            googleMapsApiKey ?? VerificationTestHelpers.DefaultTestGoogleMapsApiKey);
         if (resendApiKey is not null)
         {
             builder.UseSetting("RESEND_API_KEY", resendApiKey);
@@ -76,6 +91,17 @@ public static class VerificationTestHelpers
     /// teste de fato verifica.
     /// </summary>
     public const string DefaultTestJwtSigningKey = "fecha11-test-only-jwt-signing-key-32-bytes-minimum";
+
+    /// <summary>
+    /// Chave de teste fixa (não uma credencial real) usada por
+    /// <see cref="VerificationTestFactory"/> quando o chamador não informa
+    /// <c>googleMapsApiKey</c> — só para satisfazer o fail-closed de
+    /// <c>GOOGLE_MAPS_API_KEY</c> (spec 0006) sem afetar o que cada teste de
+    /// fato verifica. Os testes de integração de Matches usam
+    /// <c>FakeAddressGeocoder</c> (Development) ou um stub próprio via
+    /// <c>ConfigureTestServices</c>, nunca chamam o Google de verdade.
+    /// </summary>
+    public const string DefaultTestGoogleMapsApiKey = "fecha11-test-only-google-maps-api-key";
 
     public static string UniqueEmail(string prefix = "verif") =>
         $"{prefix}.{Guid.NewGuid():N}@exemplo.com";

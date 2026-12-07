@@ -2,8 +2,8 @@
 
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo (modelo lógico); o schema real, quando existir, é a fonte de verdade técnica.
-> **Status:** parcialmente implementado — `UserProfile`/`UserPreference` (spec `0005-user-profile-preferences`) já existem de verdade no módulo Users; o restante do modelo abaixo continua sendo o alvo.
-> **Última revisão aprovada por:** Bruno Silva em 2026-12-04 (seção "Schema real implementado" adicionada em 2026-12-06 após a spec 0005)
+> **Status:** parcialmente implementado — `User`/`RefreshToken` (specs 0002/0003), `UserProfile`/`UserPreference` (spec 0005) e `SportCategory`/`CompetitionLevel`/`Match`/`MatchOccurrence`/`MatchLocation` (spec 0006) já existem de verdade; o restante do modelo abaixo continua sendo o alvo.
+> **Última revisão aprovada por:** Bruno Silva em 2026-12-04 (seção "Schema real implementado" adicionada em 2026-12-06 após a spec 0005; seção de partidas atualizada em 2026-12-06 após a implementação da spec 0006)
 
 ## Entidades e relacionamentos
 
@@ -35,9 +35,9 @@ Descrição resumida de cada entidade (PRD §5, lista avaliada e aprovada):
 | `UserPreference` | Categorias e níveis preferidos, faixa etária preferida, distância máxima, dias/horários disponíveis. |
 | `SportCategory` | Futsal, Society, Campo (extensível). |
 | `CompetitionLevel` | Recreativo, Rachão, Campeonato. |
-| `Match` | Série de partida: nome, descrição, categoria, nível, faixa etária, preço, capacidade, instruções do organizador, modo de aprovação, recorrência. |
-| `MatchOccurrence` | Uma data/horário específico: capacidade e vagas próprias, participantes, status próprio. |
-| `MatchLocation` | Endereço, lat/long, bairro/cidade (visível antes da aprovação) vs. endereço completo (só após aprovação). |
+| `Match` | Série de partida: nome, descrição, categoria, nível, faixa etária, preço, instruções do organizador, modo de aprovação, recorrência. Capacidade mora em `MatchOccurrence`, não aqui (ADR 0010). |
+| `MatchOccurrence` | Uma data/horário específico: capacidade (`TotalCapacity`/`MinimumPlayers`) e vagas próprias, participantes, status próprio (ADR 0010). |
+| `MatchLocation` | Endereço, coordenadas (`geography(point,4326)`, geocodificadas via Google Maps — spec 0006), bairro/cidade (visível antes da aprovação) vs. endereço completo (só após aprovação). |
 | `MatchReservation` | Reserva de um usuário numa ocorrência: estado (pendente/confirmada/rejeitada/cancelada/removida/em espera). |
 | `MatchWaitlist` | Fila de espera de uma ocorrência lotada. |
 | `MatchImage` | Imagem de capa da partida: upload próprio ou referência a imagem do Google Places. |
@@ -120,3 +120,4 @@ Escala inicial esperada: **pequena** (premissa documentada, decidida pelo respon
 | Retenção: anonimizar em vez de excluir fisicamente | decidido | Rodada de fechamento (R8), 2026-12-04 | Define o fluxo de exclusão de conta | — |
 | Processo de aplicar migration em produção | A DEFINIR | Não decidido | Afeta pipeline de CI/CD | Bruno |
 | Prazo de retenção de notificações/reservas antigas | A DEFINIR | Não decidido, não bloqueante | Baixo | Bruno |
+| Capacidade (`TotalCapacity`/`MinimumPlayers`) mora em `MatchOccurrence`, não em `Match` | decidido e implementado | ADR 0010, spec 0006, 2026-12-06 | Condiciona o desenho de reservas/waitlist | — |

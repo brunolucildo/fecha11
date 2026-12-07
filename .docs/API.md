@@ -2,8 +2,8 @@
 
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo (convenções); o `OpenAPI`/Swagger publicado pelo back-end, quando existir, é a fonte de verdade do contrato real.
-> **Status:** parcialmente implementado — autenticação, recuperação/troca de senha e perfil/preferências (specs `0003-login-session-protected-routes`, `0004-password-recovery-change`, `0005-user-profile-preferences`) já existem de verdade; o restante das rotas abaixo continua sendo o alvo.
-> **Última revisão aprovada por:** Bruno Silva em 2026-12-04 (seção de autenticação atualizada em 2026-12-06 após a implementação das specs 0003 e 0004; seção de perfil/preferências adicionada em 2026-12-06 após a spec 0005)
+> **Status:** parcialmente implementado — autenticação, recuperação/troca de senha, perfil/preferências e criação/edição/cancelamento de partida (specs `0003-login-session-protected-routes`, `0004-password-recovery-change`, `0005-user-profile-preferences`, `0006-match-creation`) já existem de verdade; o restante das rotas abaixo continua sendo o alvo.
+> **Última revisão aprovada por:** Bruno Silva em 2026-12-04 (seção de autenticação atualizada em 2026-12-06 após a implementação das specs 0003 e 0004; seção de perfil/preferências adicionada em 2026-12-06 após a spec 0005; seção de partidas adicionada em 2026-12-06 após a implementação da spec 0006)
 
 ## Espaço de URLs e versionamento
 
@@ -58,6 +58,22 @@ Todos sob `/api/v1/me/`, autenticados (`[Authorize(Policy = Policies.EmailVerifi
 
 Nome de exibição (`displayName`, R6 da spec): primeiro nome + inicial do último sobrenome (`"Rafael Mendes"` → `"Rafael M."`); nome de uma palavra só retorna como está. Calculado em `DisplayNameFormatter` (módulo Users), exposto em `ProfileResponse` desde já para a spec de criação de partida (`"Organizado por"`) ter uma superfície pronta — mas consumido só via um contrato futuro em `Fecha11.Shared`, nunca referenciando `Users.Application` diretamente de outro módulo.
 
+### Endpoints de partida (spec 0006)
+
+Todos sob `/api/v1/matches`, autenticados (policy `EmailVerified`), Problem Details no erro. `OrganizerId` vem sempre do claim do JWT, nunca de um campo do body/rota. `POST`/`PATCH` chamam o Google Maps Geocoding API por trás de `IAddressGeocoder` (ver `INTEGRATIONS.md`) e têm rate limit próprio (`MatchMutations`, ver "Rate limit" abaixo); `cancel` não chama o Google e não tem rate limit dedicado.
+
+| Endpoint | Request | Sucesso | Erros |
+|---|---|---|---|
+| `POST /api/v1/matches` | `{ name, description?, sportCategoryId, competitionLevelId, minAge?, maxAge?, isFree, pricePerParticipant?, approvalMode, additionalInstructions?, startsAt, endsAt, totalCapacity, minimumPlayers, addressStreet, addressNeighborhood, addressCity, addressState, addressZipCode }` — todo campo obrigatório é `required` no DTO; ausência vira `400` no model binding, antes mesmo de rodar o controller | `201 Created` `{ id, coverImageUrl, ...demais campos gravados }` | `400` Problem Details por campo ausente/inválido (nome, datas, capacidade, faixa etária, preço, UF/CEP, `invalid-sport-category`, `invalid-competition-level`, modo de aprovação, `address-not-geocoded`); `503 geocoding-unavailable`; `429` rate limit |
+| `PATCH /api/v1/matches/{id}` | mesmo corpo de `POST` — **substituição completa, não merge-patch**: qualquer campo obrigatório ausente é `400`, mesmo que o valor já estivesse salvo antes | `200 OK` com os campos atualizados | `400` (mesmas validações de `POST`); `403` não-organizador; `404` partida não existe; `409` `match-cancelled` (partida já cancelada) / `occurrence-already-started` (ocorrência já começou); `503 geocoding-unavailable`; `429` rate limit |
+| `POST /api/v1/matches/{id}/cancel` | — | `200 OK` sempre que o chamador for o organizador, mesmo se a partida já estiver cancelada ou a ocorrência já tiver começado/passado (idempotente) | `403` não-organizador; `404` partida não existe |
+
+Ordem das checagens em `PATCH`/`cancel`: `404` → `403` → `409` (só `PATCH`) → `400` (campo obrigatório ausente é checado antes de tudo, no model binding).
+
+`sportCategoryId` ∈ `{"Futsal", "Society", "Campo"}`, `competitionLevelId` ∈ `{"Recreativo", "Rachao", "Campeonato"}` (seed fixo, dado de referência — sem endpoint de consulta nesta spec; o front usa um array constante local). `approvalMode` ∈ `{"Manual", "Automatic"}`, sem default — ausente ou inválido é `400` (nunca assume um modo silenciosamente).
+
+`coverImageUrl` é uma URL **relativa** (ex.: `/brand/match-cover-fallback.svg`), servida pelo front, não pela API — não é uma coluna persistida, é uma constante calculada na resposta. Funciona porque o front resolve essa URL contra a própria origem; não depende do rewrite `/api/v1/matches/:path*`.
+
 ## Formato de erro
 
 **Problem Details (RFC 7807)** (sugestão aprovada). Exemplo de forma:
@@ -85,6 +101,7 @@ Nome de exibição (`displayName`, R6 da spec): primeiro nome + inicial do últi
 - **Decidido e implementado (spec 0003):** duas policies de rate limit (`RateLimiterPolicyNames`), configuráveis via `appsettings` (`RateLimiting:AuthEndpoints:PermitLimit`, `RateLimiting:SessionMaintenance:PermitLimit`), com `appsettings.Development.json` sobrescrevendo para valores mais altos (ajustáveis sem redeploy de código):
   - `AuthEndpoints` (sensível a força bruta): `register`, `login`, `confirm-email`, `resend-verification`, `forgot-password`, `reset-password`, `change-password` (spec 0004 — os 3 novos ficam nessa policy, não na `SessionMaintenance`, porque todos verificam ou trocam uma credencial).
   - `SessionMaintenance` (mais generosa, para não penalizar um recarregamento legítimo da página): `refresh`, `logout`, `me`.
+  - `MatchMutations` (spec 0006, módulo Matches — própria, não estende as policies do módulo Identity, para não violar a regra de dependência entre módulos): `POST`/`PATCH /api/v1/matches`, configurável via `RateLimiting:MatchMutations:PermitLimit`. Protege a cota paga do Google Maps Geocoding API, chamada a cada requisição bem-sucedida de validação nesses dois endpoints; `cancel` não tem policy porque não chama o Google.
 - Criação de reserva (fora do escopo das specs 0002/0003) ainda não tem rate limit implementado; ⚠ A DEFINIR quando a spec de reservas for escrita.
 - `GET`/`PUT /api/v1/me/profile` e `GET`/`PUT /api/v1/me/preferences` (spec 0005): decisão explícita de **não** ter rate limit — não são sensíveis a força bruta (o próprio usuário editando os próprios dados, sem tentativa de adivinhar credencial ou segredo de terceiro); revisitável quando houver uma política geral de rate limit para CRUD autenticado.
 

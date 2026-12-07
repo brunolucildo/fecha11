@@ -2,8 +2,8 @@
 
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo.
-> **Status:** parcialmente implementado — fundação (spec `0001`), módulo Identity com cadastro/verificação de e-mail (spec `0002`) e sessão (login/renovação/logout, JWT + refresh rotativo, spec `0003`); demais módulos ainda são alvo
-> **Última revisão aprovada por:** Bruno Silva em 2026-12-04 (seção de autenticação atualizada em 2026-12-06 após a implementação da spec 0003)
+> **Status:** parcialmente implementado — fundação (spec `0001`), módulo Identity com cadastro/verificação de e-mail (spec `0002`) e sessão (login/renovação/logout, JWT + refresh rotativo, spec `0003`), módulo Users com perfil/preferências (spec `0005`) e módulo Matches com criação/edição/cancelamento de partida (spec `0006`); demais módulos ainda são alvo
+> **Última revisão aprovada por:** Bruno Silva em 2026-12-04 (seção de autenticação atualizada em 2026-12-06 após a implementação da spec 0003; dívida de NetTopologySuite e ADR 0010 adicionados em 2026-12-06 após a implementação da spec 0006)
 
 ## Visão em uma frase
 
@@ -11,7 +11,7 @@ Monólito modular (ASP.NET Core + Next.js) organizado por módulo de negócio, c
 
 ## Escopo do alvo
 
-A fundação do projeto (spec `0001-project-foundation`: scaffold de `/web` e `/src`, health-check, CI, hooks de pre-commit) já está implementada, assim como o módulo Identity (cadastro e verificação de e-mail, spec `0002`; login, sessão JWT + refresh rotativo e rotas protegidas, spec `0003`). **O restante deste documento — demais módulos (Users, Matches, Reservations, Discovery, Notifications, Media, Administration) — continua sendo o alvo** que as specs e planos seguintes devem seguir.
+A fundação do projeto (spec `0001-project-foundation`: scaffold de `/web` e `/src`, health-check, CI, hooks de pre-commit) já está implementada, assim como o módulo Identity (cadastro e verificação de e-mail, spec `0002`; login, sessão JWT + refresh rotativo e rotas protegidas, spec `0003`), o módulo Users (perfil e preferências esportivas, spec `0005`) e o módulo Matches (criação, edição e cancelamento de partida com uma única ocorrência, geocodificação via Google Maps, spec `0006`). **O restante deste documento — demais módulos (Reservations, Discovery, Notifications, Media, Administration) e o restante do módulo Matches (recorrência, listagem, descoberta) — continua sendo o alvo** que as specs e planos seguintes devem seguir.
 
 ## Stack
 
@@ -89,12 +89,14 @@ Detalhamento completo em `INTEGRATIONS.md`. Resumo:
 | Hospedagem 100% free tier (Vercel + Render + Supabase) | `.adrs/0005-hospedagem-free-tier.md` |
 | Padrão de testes (pirâmide pragmática, Playwright, sem TDD obrigatório) | `.adrs/0006-padrao-de-testes.md` |
 | Esquema de sessão: JWT de acesso + refresh rotativo, mesma origem front/back via rewrite do Next.js | `.adrs/0009-esquema-de-sessao-jwt.md` |
+| Capacidade (`TotalCapacity`/`MinimumPlayers`) mora em `MatchOccurrence`, não em `Match` | `.adrs/0010-capacidade-na-ocorrencia.md` |
 
 ## Dívidas e lacunas conhecidas
 
 - Versão do Postgres gerenciada pelo Supabase em produção ainda A DEFINIR (confirmar no provisionamento real, fora do escopo de código).
 - NetArchTest ainda não implementado — gate 7 de `QA.md` continua "A DEFINIR" até existir.
 - `refactor-slices` não foi instalada nesta fase (sem código suficiente para auditar); a arquitetura-alvo acima é a referência para quando ela for ativada.
+- **`MatchLocation.Coordinates` (Domain, módulo Matches) depende de `NetTopologySuite.Geometries.Point`** (spec 0006), divergindo de "Domain não depende de nada" — mesmo molde de dívida já aceito para EF Core em Application (ADR 0008). Alternativa considerada e descartada: um value object próprio (`Coordinate { double Latitude, double Longitude}`) convertido para `Point` só em Infrastructure via `ValueConverter` — descartada porque quebraria a tradução de funções espaciais em LINQ (`Distance`, `IsWithinDistance`) de que a spec de descoberta (0008) vai precisar sobre a própria propriedade. Pacote fixado em `2.6.0` (mesma versão já resolvida transitivamente pelo host via `Npgsql.EntityFrameworkCore.PostgreSQL.NetTopologySuite`).
 
 ## Regras ao evoluir a arquitetura
 
