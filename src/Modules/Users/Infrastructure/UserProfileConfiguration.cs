@@ -23,5 +23,21 @@ public sealed class UserProfileConfiguration : IEntityTypeConfiguration<UserProf
         builder.Property(profile => profile.Id).ValueGeneratedNever();
 
         builder.Property(profile => profile.FullName).IsRequired();
+
+        // Campos da spec 0005 (fatia 1) — todos anuláveis de propósito
+        // (futura anonimização de conta sem migration nova).
+        builder.Property(profile => profile.PhotoUrl);
+
+        builder.Property(profile => profile.BirthDate);
+
+        builder.Property(profile => profile.Phone).HasMaxLength(20);
+
+        builder.Property(profile => profile.AddressStreet).HasMaxLength(200);
+
+        builder.Property(profile => profile.AddressCity).HasMaxLength(100);
+
+        builder.Property(profile => profile.AddressState).HasMaxLength(2);
+
+        builder.Property(profile => profile.AddressZipCode).HasMaxLength(8);
     }
 }

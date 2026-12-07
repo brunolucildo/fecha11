@@ -128,13 +128,82 @@ namespace Fecha11.Api.Infrastructure.Migrations
                     b.ToTable("RefreshToken");
                 });
 
+            modelBuilder.Entity("Fecha11.Modules.Users.Domain.UserPreference", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.PrimitiveCollection<string[]>("AvailableWeekdays")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text[]")
+                        .HasDefaultValueSql("'{}'");
+
+                    b.Property<int?>("MaxDistanceKm")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("MaxPreferredAge")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("MinPreferredAge")
+                        .HasColumnType("integer");
+
+                    b.PrimitiveCollection<string[]>("PreferredCompetitionLevels")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text[]")
+                        .HasDefaultValueSql("'{}'");
+
+                    b.PrimitiveCollection<string[]>("PreferredSportCategories")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text[]")
+                        .HasDefaultValueSql("'{}'");
+
+                    b.PrimitiveCollection<string[]>("PreferredTimesOfDay")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text[]")
+                        .HasDefaultValueSql("'{}'");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("UserPreferences", (string)null);
+                });
+
             modelBuilder.Entity("Fecha11.Modules.Users.Domain.UserProfile", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("AddressCity")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("AddressState")
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)");
+
+                    b.Property<string>("AddressStreet")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("AddressZipCode")
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)");
+
+                    b.Property<DateOnly?>("BirthDate")
+                        .HasColumnType("date");
+
                     b.Property<string>("FullName")
                         .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("PhotoUrl")
                         .HasColumnType("text");
 
                     b.HasKey("Id");
@@ -230,6 +299,15 @@ namespace Fecha11.Api.Infrastructure.Migrations
                     b.HasOne("Fecha11.Modules.Identity.Domain.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Fecha11.Modules.Users.Domain.UserPreference", b =>
+                {
+                    b.HasOne("Fecha11.Modules.Users.Domain.UserProfile", null)
+                        .WithOne()
+                        .HasForeignKey("Fecha11.Modules.Users.Domain.UserPreference", "Id")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

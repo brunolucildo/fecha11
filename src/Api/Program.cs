@@ -30,9 +30,12 @@ var builder = WebApplication.CreateBuilder(args);
 
 // `AddControllers()` só descobre controllers do assembly de entrada por
 // padrão — sem `AddApplicationPart`, os controllers do módulo Identity (e de
-// qualquer módulo futuro) não aparecem (404 silencioso).
+// qualquer módulo futuro) não aparecem (404 silencioso). Módulo Users
+// adicionado na spec 0005, fatia 1 (`MeController`, primeiro controller
+// deste módulo).
 builder.Services.AddControllers()
-    .AddApplicationPart(typeof(IdentityModuleExtensions).Assembly);
+    .AddApplicationPart(typeof(IdentityModuleExtensions).Assembly)
+    .AddApplicationPart(typeof(UsersModuleExtensions).Assembly);
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
 
