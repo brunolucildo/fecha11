@@ -31,4 +31,13 @@ public sealed record GeocodingResult(double Latitude, double Longitude);
 public interface IAddressGeocoder
 {
     Task<GeocodingResult?> GeocodeAsync(GeocodingAddress address, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Geocodifica texto livre (busca manual de endereço, R2/R11, spec 0008 —
+    /// fatia 1b), reaproveitado por <c>SearchMatchLocationUseCase</c>. Mesma
+    /// semântica de retorno de <see cref="GeocodeAsync"/>: <c>null</c> quando o
+    /// endereço não é encontrado (<c>ZERO_RESULTS</c>); lança
+    /// <see cref="GeocodingUnavailableException"/> em falha do serviço.
+    /// </summary>
+    Task<GeocodingResult?> GeocodeFreeTextAsync(string query, CancellationToken cancellationToken);
 }

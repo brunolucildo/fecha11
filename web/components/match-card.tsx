@@ -10,6 +10,11 @@ import {
  * `availableSlots` é `totalCapacity` nesta spec (proxy temporário até a 0010
  * existir, documentado no back) — o front só exibe o valor recebido, nunca
  * calcula.
+ *
+ * `distanceKm` (spec 0008, `.plans/0008-location-discovery-filters-plan.md`,
+ * Fatia 2a, R4) só vem preenchido quando a busca tem uma localização de
+ * referência conhecida (GPS ou busca manual resolvida) — `null` caso
+ * contrário (estado inicial, R13).
  */
 export type MatchListItem = {
   matchId: string;
@@ -24,6 +29,7 @@ export type MatchListItem = {
   totalCapacity: number;
   availableSlots: number;
   coverImageUrl: string;
+  distanceKm: number | null;
 };
 
 const dateTimeFormatter = new Intl.DateTimeFormat("pt-BR", {
@@ -38,6 +44,10 @@ const currencyFormatter = new Intl.NumberFormat("pt-BR", {
   currency: "BRL",
 });
 
+const distanceFormatter = new Intl.NumberFormat("pt-BR", {
+  maximumFractionDigits: 1,
+});
+
 function formatPrice(item: MatchListItem): string {
   if (item.isFree) {
     return "Gratuito";
@@ -46,11 +56,17 @@ function formatPrice(item: MatchListItem): string {
   return currencyFormatter.format(item.pricePerParticipant ?? 0);
 }
 
+function formatDistance(distanceKm: number): string {
+  return `${distanceFormatter.format(distanceKm)} km`;
+}
+
 /**
- * Card de partida da listagem (`/explorar`). Só os campos cobertos por R4 —
- * sem bairro/cidade/distância nem botão de ação ("Entrar"): a tela de
- * detalhes para a qual esse botão apontaria ainda não existe (0009), e um
- * link morto seria pior do que nenhum link (ver "Não-objetivos" do plano).
+ * Card de partida da listagem (`/explorar`). Campos de 0007 (R4) + distância
+ * (0008, `distanceKm`, só exibida quando a busca tem localização de
+ * referência conhecida) — ainda sem bairro/cidade nem botão de ação
+ * ("Entrar"): a tela de detalhes para a qual esse botão apontaria ainda não
+ * existe (0009), e um link morto seria pior do que nenhum link (ver
+ * "Não-objetivos" do plano).
  */
 export function MatchCard({ item }: { item: MatchListItem }) {
   const sportCategoryLabel =
@@ -78,6 +94,14 @@ export function MatchCard({ item }: { item: MatchListItem }) {
           <span data-testid="match-card-category">{sportCategoryLabel}</span>
           <span aria-hidden="true">·</span>
           <span data-testid="match-card-level">{competitionLevelLabel}</span>
+          {item.distanceKm !== null && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span data-testid="match-card-distance">
+                {formatDistance(item.distanceKm)}
+              </span>
+            </>
+          )}
         </div>
 
         <h3

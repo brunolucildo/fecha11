@@ -105,11 +105,23 @@ O banco de produção (PostgreSQL, via Supabase) é a fonte de verdade dos dados
 
 Escala inicial esperada: **pequena** (premissa documentada, decidida pelo responsável) — sem necessidade de índices ou particionamento além do básico no MVP. Revisitar se o tráfego real crescer.
 
-## Índices críticos (alvo, a confirmar na spec de fundação)
+## Índices críticos
 
-- `MatchOccurrence`: índice geográfico (GiST, via PostGIS) sobre a localização herdada de `Match`, para a busca por proximidade.
-- `MatchOccurrence`: índice por data/hora, para ordenação "mais próximas"/"em breve".
-- `MatchReservation`: índice único (usuário, ocorrência) para impedir reserva duplicada — é a trava que, junto com a transação de capacidade, garante a regra "usuário não reserva a mesma ocorrência duas vezes".
+- **`MatchLocation.Coordinates`** (não "localização herdada de `Match`" — `MatchLocation` é a entidade própria, 1–1 com `Match`, que guarda `geography(point,4326)`, spec 0006): índice **GiST**, **implementado** (migration `20261207142523_AddMatchLocationCoordinatesGistIndex`, spec 0008, fatia 1b — `MatchLocationConfiguration.Configure`, `.HasAnnotation("Npgsql:IndexMethod", "gist")`) para a busca por proximidade (`IsWithinDistance` → `ST_DWithin`, usado por `ListMatchesUseCase`, nunca `.Distance(...) <= raio`, que não usa o índice).
+- **`MatchOccurrence.StartsAt`**: índice B-tree comum, **implementado** (migration `20261207134631_AddMatchOccurrenceStartsAtIndex`, spec 0008, fatia 1a — `MatchOccurrenceConfiguration.Configure`), para o filtro base `StartsAt > now`, a ordenação `Soon`/"em breve" e o filtro `startsOnDate` (spec 0008).
+- `MatchReservation`: índice único (usuário, ocorrência) para impedir reserva duplicada — ainda **alvo** (a entidade em si ainda não existe, depende da spec 0010) — é a trava que, junto com a transação de capacidade, garante a regra "usuário não reserva a mesma ocorrência duas vezes".
+
+## Fuso horário e janelas de horário (canônico, spec 0008)
+
+Todo filtro de data/hora de `ListMatchesUseCase` (`startsOnDate`, `dayOfWeek`, `timeOfDay` — `GET /api/v1/matches`, ver `API.md`) interpreta `MatchOccurrence.StartsAt` (armazenado em UTC) no fuso fixo **America/São Paulo, offset -03:00**, sem horário de verão desde 2019 — Brasil é o único país atendido (ADR 0004, "single-tenant"), sem indício de outro fuso em nenhum documento. Janelas fixas do enum `MatchTimeOfDay` (hora local, `src/Modules/Matches/Application/ListMatchesUseCase.cs`):
+
+| Janela | Intervalo (hora local) |
+|---|---|
+| `Manha` | `[05:00, 12:00)` |
+| `Tarde` | `[12:00, 18:00)` |
+| `Noite` | `>= 18:00` **OU** `< 05:00` (cruza a meia-noite) |
+
+Uma ocorrência às 01:00 de sábado (hora local) conta como **"sábado" + "Noite"**, nunca "sexta à noite" — comportamento documentado, não é bug. `startsOnDate` é calculado como um intervalo UTC `[data 00:00 -03:00, data+1 00:00 -03:00)`; `dayOfWeek`/`timeOfDay` deslocam `StartsAt` por esse offset fixo (`AddHours(-3)`) antes de ler `.DayOfWeek`/`.Hour` — ver o comentário em `ListMatchesUseCase` sobre por que `EF.Functions.AtTimeZone` não é usado (não existe na API pública do Npgsql 10.0.0).
 
 ## Decisões e premissas
 
@@ -121,3 +133,4 @@ Escala inicial esperada: **pequena** (premissa documentada, decidida pelo respon
 | Processo de aplicar migration em produção | A DEFINIR | Não decidido | Afeta pipeline de CI/CD | Bruno |
 | Prazo de retenção de notificações/reservas antigas | A DEFINIR | Não decidido, não bloqueante | Baixo | Bruno |
 | Capacidade (`TotalCapacity`/`MinimumPlayers`) mora em `MatchOccurrence`, não em `Match` | decidido e implementado | ADR 0010, spec 0006, 2026-12-06 | Condiciona o desenho de reservas/waitlist | — |
+| Índices GiST (`MatchLocation.Coordinates`) e B-tree (`MatchOccurrence.StartsAt`) | decidido e implementado | Spec `0008-location-discovery-filters`, 2026-12-07 — texto anterior deste documento falava em índice "sobre a localização herdada de `Match`", corrigido para a entidade real | Habilita `IsWithinDistance`/raio e o filtro/ordenação por data | — |

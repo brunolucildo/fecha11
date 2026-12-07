@@ -126,7 +126,7 @@ namespace Fecha11.Api.Infrastructure.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("RefreshToken");
+                    b.ToTable("RefreshToken", (string)null);
                 });
 
             modelBuilder.Entity("Fecha11.Modules.Matches.Domain.CompetitionLevel", b =>
@@ -262,6 +262,10 @@ namespace Fecha11.Api.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("Coordinates");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Coordinates"), "gist");
+
                     b.ToTable("MatchLocations", (string)null);
                 });
 
@@ -291,6 +295,8 @@ namespace Fecha11.Api.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("MatchId");
+
+                    b.HasIndex("StartsAt");
 
                     b.ToTable("MatchOccurrences", (string)null);
                 });
@@ -427,7 +433,7 @@ namespace Fecha11.Api.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("DataProtectionKeys");
+                    b.ToTable("DataProtectionKeys", (string)null);
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<System.Guid>", b =>

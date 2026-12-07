@@ -1,10 +1,57 @@
 using Fecha11.Modules.Matches.Domain;
 using Microsoft.EntityFrameworkCore;
+using NetTopologySuite.Geometries;
 
 namespace Fecha11.Modules.Matches.Application;
 
-/// <summary>Parâmetros de entrada de <see cref="ListMatchesUseCase.ExecuteAsync"/>, antes de qualquer normalização.</summary>
-public sealed record ListMatchesInput(int Page, int PageSize);
+/// <summary>
+/// Parâmetros de entrada de <see cref="ListMatchesUseCase.ExecuteAsync"/>, já
+/// normalizados pelo controller (plano 0008, fatias 1a/1b — "Binding e
+/// normalização", regra única: tudo chega como <c>string?</c> na Presentation
+/// e é parseado manualmente, nunca <c>400</c> para valor inválido).
+/// <c>Latitude</c>/<c>Longitude</c> já chegam pareados pelo controller: se só
+/// um dos dois for válido, os dois viram <c>null</c> (localização
+/// desconhecida, tudo-ou-nada — diferente de <c>MinAge</c>/<c>MaxAge</c>, onde
+/// um sozinho ainda é um filtro válido). <c>RadiusKm</c> já chega validado
+/// contra <c>{5,10,20,30,50}</c> ou <c>null</c> — o default de 10 km quando a
+/// localização é conhecida é aplicado aqui, não no controller.
+/// </summary>
+public sealed record ListMatchesInput(
+    int Page,
+    int PageSize,
+    double? Latitude,
+    double? Longitude,
+    int? RadiusKm,
+    IReadOnlyList<string>? SportCategoryIds,
+    IReadOnlyList<string>? CompetitionLevelIds,
+    int? MinAge,
+    int? MaxAge,
+    bool? IsFree,
+    bool? HasAvailableSlots,
+    DateOnly? StartsOnDate,
+    DayOfWeek? DayOfWeek,
+    MatchTimeOfDay? TimeOfDay,
+    MatchSortOrder SortBy);
+
+/// <summary>
+/// Janelas fixas de horário local (fuso America/São Paulo, offset fixo
+/// -03:00 — ver <see cref="ListMatchesUseCase"/>), usadas pelo filtro
+/// <c>timeOfDay</c> (R10, spec 0008): <c>Manha</c> = hora local <c>[5,12)</c>,
+/// <c>Tarde</c> = <c>[12,18)</c>, <c>Noite</c> = <c>&gt;= 18 OU &lt; 5</c>
+/// (cruza a meia-noite — uma ocorrência às 01:00 de sábado, hora local, é
+/// "sábado" + "Noite", nunca "sexta à noite"; documentado, não é bug). Enum
+/// local ao módulo Matches: reusar <c>Users.TimeOfDay</c> exigiria uma
+/// referência cross-module proibida (plano 0008, "Decisões").
+/// </summary>
+public enum MatchTimeOfDay { Manha, Tarde, Noite }
+
+/// <summary>
+/// Ordenações suportadas por R11 (spec 0008). <c>Distance</c> ordena por
+/// <c>ST_Distance</c> real (PostGIS, fatia 1b) quando há localização de
+/// referência conhecida (<c>lat</c>/<c>lng</c>); sem ela, é tratada
+/// exatamente como <c>Soon</c> (R11, "nunca erro").
+/// </summary>
+public enum MatchSortOrder { Soon, Distance, Recent, Availability }
 
 /// <summary>
 /// Um item da listagem (R4, spec 0007) — registro de Application, nunca o DTO
@@ -15,6 +62,11 @@ public sealed record ListMatchesInput(int Page, int PageSize);
 /// controller atribui <see cref="MatchCoverImage.FallbackUrl"/> ao montar a
 /// resposta, mesmo padrão já usado em <c>MatchesController.ToResponse</c>.
 /// </summary>
+/// <param name="DistanceKm">
+/// Distância até a localização de referência (R4, spec 0008 — fatia 1b), em
+/// quilômetros (<c>ST_Distance</c>, metros, convertido). <c>null</c> quando
+/// não há localização de referência conhecida (R13).
+/// </param>
 public sealed record MatchListItem(
     Guid MatchId,
     Guid OccurrenceId,
@@ -26,7 +78,8 @@ public sealed record MatchListItem(
     bool IsFree,
     decimal? PricePerParticipant,
     int TotalCapacity,
-    int AvailableSlots)
+    int AvailableSlots,
+    double? DistanceKm)
 {
     /// <summary>
     /// Hoje sempre igual a <see cref="TotalCapacity"/> (spec 0007, "Fora do
@@ -59,12 +112,31 @@ public sealed record ListMatchesResult(
 /// (R3 — sem ele, duas ocorrências com o mesmo horário podem duplicar ou pular
 /// entre páginas sob offset/limit). Projeta direto (<c>Select</c>, sem
 /// tracking) para <see cref="MatchListItem"/>, sem carregar as entidades
-/// inteiras.
+/// inteiras. Estendido pela spec 0008 (fatias 1a/1b): filtros não geográficos
+/// e, nesta fatia, localização/raio/distância via PostGIS
+/// (<c>MatchLocation.Coordinates</c>, <c>IsWithinDistance</c>/<c>Distance</c>).
 /// </summary>
 public sealed class ListMatchesUseCase(DbContext dbContext, TimeProvider timeProvider)
 {
     private const int DefaultPageSize = 20;
     private const int MaxPageSize = 50;
+
+    /// <summary>
+    /// Fuso fixo America/São Paulo, offset -03:00 (sem DST desde 2019; Brasil
+    /// é o único país atendido, ADR 0004 "single-tenant" — plano, "Fuso
+    /// horário e janelas de horário"). Usado para calcular o intervalo UTC de
+    /// <c>startsOnDate</c> em C#.
+    /// </summary>
+    private static readonly TimeSpan SaoPauloOffset = TimeSpan.FromHours(-3);
+
+    /// <summary>
+    /// Mesmo offset de <see cref="SaoPauloOffset"/>, como <c>double</c> de
+    /// horas, para uso em <c>DateTimeOffset.AddHours</c> dentro de expressões
+    /// LINQ traduzidas para SQL (ver comentário em R10, dentro de
+    /// <see cref="ExecuteAsync"/>, sobre por que não usamos
+    /// <c>EF.Functions.AtTimeZone</c>).
+    /// </summary>
+    private const double SaoPauloOffsetHours = -3;
 
     public async Task<ListMatchesResult> ExecuteAsync(ListMatchesInput input, CancellationToken cancellationToken)
     {
@@ -76,6 +148,20 @@ public sealed class ListMatchesUseCase(DbContext dbContext, TimeProvider timePro
 
         var now = timeProvider.GetUtcNow();
 
+        // R1–R4/R13 — localização conhecida = AMBOS lat/lng presentes (o
+        // controller já pareia os dois: um sozinho vira null para os dois,
+        // diferente de MinAge/MaxAge — plano 0008, fatia 1b, "tudo-ou-nada").
+        // Point usa X = longitude, Y = latitude — ordem importa (mesma regra
+        // de CreateMatchUseCase).
+        Point? referencePoint = input.Latitude is { } latitude && input.Longitude is { } longitude
+            ? new Point(x: longitude, y: latitude) { SRID = 4326 }
+            : null;
+
+        // Raio default (10 km) só se aplica quando a localização é conhecida
+        // — RadiusKm já chega validado contra {5,10,20,30,50} ou null pelo
+        // controller (plano, "Localização e raio").
+        var radiusMeters = (input.RadiusKm is 5 or 10 or 20 or 30 or 50 ? input.RadiusKm!.Value : 10) * 1000.0;
+
         var query = dbContext.Set<MatchOccurrence>()
             .AsNoTracking()
             .Where(occurrence => occurrence.StartsAt > now
@@ -84,28 +170,182 @@ public sealed class ListMatchesUseCase(DbContext dbContext, TimeProvider timePro
                 dbContext.Set<Match>().AsNoTracking().Where(match => match.Status == MatchStatus.Active),
                 occurrence => occurrence.MatchId,
                 match => match.Id,
-                (occurrence, match) => new { occurrence, match });
+                (occurrence, match) => new { occurrence, match })
+            .Join(
+                dbContext.Set<MatchLocation>().AsNoTracking(),
+                x => x.match.Id,
+                location => location.Id,
+                (x, location) => new { x.occurrence, x.match, location });
+
+        // R3 — raio: nunca `.Distance(...) <= raio` (não usa o índice GiST
+        // sobre MatchLocation.Coordinates) — `IsWithinDistance` traduz para
+        // `ST_DWithin`, que usa o índice.
+        if (referencePoint is not null)
+        {
+            query = query.Where(x => x.location.Coordinates.IsWithinDistance(referencePoint, radiusMeters));
+        }
+
+        // R5/R6 — lista (OU dentro da dimensão): um valor desconhecido/inválido
+        // na lista simplesmente não bate com nenhum SportCategoryId/CompetitionLevelId
+        // existente, então é ignorado sozinho pelo IN gerado pelo Contains, sem
+        // precisar validar contra o seed antes (plano, passo 1).
+        if (input.SportCategoryIds is { Count: > 0 })
+        {
+            query = query.Where(x => input.SportCategoryIds.Contains(x.match.SportCategoryId));
+        }
+
+        if (input.CompetitionLevelIds is { Count: > 0 })
+        {
+            query = query.Where(x => input.CompetitionLevelIds.Contains(x.match.CompetitionLevelId));
+        }
+
+        // R7 — sobreposição de faixa etária, tratando null em Match.MinAge/MaxAge
+        // como "sem limite". O controller já garante que, se só um de
+        // MinAge/MaxAge veio, o outro foi normalizado para o limite aberto
+        // (0 ou 120) antes de chegar aqui — só aplicamos a cláusula quando pelo
+        // menos um dos dois não é nulo.
+        if (input.MinAge is not null || input.MaxAge is not null)
+        {
+            query = query.Where(x => (x.match.MaxAge == null || x.match.MaxAge >= input.MinAge)
+                && (x.match.MinAge == null || x.match.MinAge <= input.MaxAge));
+        }
+
+        // R8 — "só gratuitas": ausente/qualquer valor diferente de true (já
+        // normalizado pelo controller) não filtra.
+        if (input.IsFree == true)
+        {
+            query = query.Where(x => x.match.IsFree);
+        }
+
+        // R9 — "com vaga": AvailableSlots ainda é o proxy de TotalCapacity da
+        // 0007 (sem domínio de reservas confirmadas) — o filtro prova que está
+        // ligado à consulta, não que exclui partida lotada de verdade (0010).
+        if (input.HasAvailableSlots == true)
+        {
+            query = query.Where(x => x.occurrence.TotalCapacity > 0);
+        }
+
+        // R10 — data/dia da semana/horário, fuso fixo America/São Paulo
+        // (-03:00, sem DST desde 2019 — plano, "Fuso horário e janelas de
+        // horário"). StartsOnDate é calculado em C# como um intervalo UTC
+        // (traduzível pelo EF e usa o índice por StartsAt desta fatia).
+        //
+        // Desvio documentado em relação ao plano: o plano pedia
+        // `EF.Functions.AtTimeZone(occurrence.StartsAt, "America/Sao_Paulo")`
+        // para dayOfWeek/timeOfDay, mas essa extensão não existe na API
+        // pública de `Npgsql.EntityFrameworkCore.PostgreSQL` 10.0.0 (checado
+        // por reflexão no pacote restaurado — só existe uma fábrica interna
+        // de mesmo nome, não exposta como `EF.Functions.*`). Em vez disso,
+        // como o offset é fixo (sem DST), deslocamos o instante em UTC por
+        // esse offset (`AddHours(-3)`, traduzível como soma de intervalo) e
+        // só então lemos `.Hour`/`.DayOfWeek` — o provider Npgsql já
+        // normaliza esses acessos de membro para UTC internamente
+        // (independente do `TimeZone` de sessão do Postgres), então o
+        // resultado é o mesmo horário/dia de calendário que `AT TIME ZONE
+        // 'America/Sao_Paulo'` daria, de forma igualmente determinística.
+        if (input.StartsOnDate is { } startsOnDate)
+        {
+            // Npgsql 10.0.0 recusa em runtime qualquer DateTimeOffset com
+            // Offset != 0 como parâmetro contra uma coluna timestamptz
+            // ("Cannot write DateTimeOffset with Offset=-03:00:00 to
+            // PostgreSQL type 'timestamp with time zone', only offset 0 (UTC)
+            // is supported."). O intervalo em si ([data 00:00 -03:00,
+            // data+1 00:00 -03:00)) continua correto — só normalizamos a
+            // representação para UTC (mesmo instante, Offset = 0) antes de
+            // usar como parâmetro da query.
+            var localMidnight = new DateTimeOffset(startsOnDate.ToDateTime(TimeOnly.MinValue), SaoPauloOffset).ToUniversalTime();
+            var nextLocalMidnight = localMidnight.AddDays(1);
+
+            query = query.Where(x => x.occurrence.StartsAt >= localMidnight && x.occurrence.StartsAt < nextLocalMidnight);
+        }
+
+        if (input.DayOfWeek is { } dayOfWeek)
+        {
+            query = query.Where(x => x.occurrence.StartsAt.AddHours(SaoPauloOffsetHours).DayOfWeek == dayOfWeek);
+        }
+
+        if (input.TimeOfDay is { } timeOfDay)
+        {
+            query = timeOfDay switch
+            {
+                MatchTimeOfDay.Manha => query.Where(x =>
+                    x.occurrence.StartsAt.AddHours(SaoPauloOffsetHours).Hour >= 5
+                    && x.occurrence.StartsAt.AddHours(SaoPauloOffsetHours).Hour < 12),
+                MatchTimeOfDay.Tarde => query.Where(x =>
+                    x.occurrence.StartsAt.AddHours(SaoPauloOffsetHours).Hour >= 12
+                    && x.occurrence.StartsAt.AddHours(SaoPauloOffsetHours).Hour < 18),
+                // Noite cruza a meia-noite: hora local >= 18 OU < 5 (ex. 01:00
+                // de sábado, hora local, conta como "sábado" + "Noite", não
+                // "sexta à noite" — documentado no plano, não é bug).
+                _ => query.Where(x =>
+                    x.occurrence.StartsAt.AddHours(SaoPauloOffsetHours).Hour >= 18
+                    || x.occurrence.StartsAt.AddHours(SaoPauloOffsetHours).Hour < 5),
+            };
+        }
 
         var totalCount = await query.CountAsync(cancellationToken);
 
-        var items = await query
-            .OrderBy(x => x.occurrence.StartsAt)
-            .ThenBy(x => x.occurrence.Id)
+        // R11 — Soon (default); Recent, Availability (fatia 1a) e Distance
+        // (fatia 1b, só com localização conhecida) desempatam por
+        // OccurrenceId. Distance sem localização conhecida cai em Soon (R11,
+        // "nunca erro") — por isso o case abaixo só se aplica quando
+        // referencePoint não é null; o `_` cobre Soon e Distance-sem-local.
+        var orderedQuery = (input.SortBy, referencePoint) switch
+        {
+            (MatchSortOrder.Recent, _) => query
+                .OrderByDescending(x => x.match.CreatedAt)
+                .ThenBy(x => x.occurrence.Id),
+            (MatchSortOrder.Availability, _) => query
+                .OrderByDescending(x => x.occurrence.TotalCapacity)
+                .ThenBy(x => x.occurrence.StartsAt)
+                .ThenBy(x => x.occurrence.Id),
+            (MatchSortOrder.Distance, not null) => query
+                .OrderBy(x => x.location.Coordinates.Distance(referencePoint))
+                .ThenBy(x => x.occurrence.Id),
+            _ => query
+                .OrderBy(x => x.occurrence.StartsAt)
+                .ThenBy(x => x.occurrence.Id),
+        };
+
+        var pagedQuery = orderedQuery
             .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .Select(x => new MatchListItem(
-                x.match.Id,
-                x.occurrence.Id,
-                x.match.Name,
-                x.match.SportCategoryId,
-                x.match.CompetitionLevelId,
-                x.occurrence.StartsAt,
-                x.occurrence.EndsAt,
-                x.match.IsFree,
-                x.match.PricePerParticipant,
-                x.occurrence.TotalCapacity,
-                x.occurrence.TotalCapacity))
-            .ToListAsync(cancellationToken);
+            .Take(pageSize);
+
+        // R4 — DistanceKm (ST_Distance, metros ÷ 1000) só é computado via
+        // PostGIS quando há localização de referência conhecida; sem ela, o
+        // campo é projetado como null diretamente (sem gerar ST_Distance com
+        // parâmetro nulo no SQL).
+        var items = referencePoint is not null
+            ? await pagedQuery
+                .Select(x => new MatchListItem(
+                    x.match.Id,
+                    x.occurrence.Id,
+                    x.match.Name,
+                    x.match.SportCategoryId,
+                    x.match.CompetitionLevelId,
+                    x.occurrence.StartsAt,
+                    x.occurrence.EndsAt,
+                    x.match.IsFree,
+                    x.match.PricePerParticipant,
+                    x.occurrence.TotalCapacity,
+                    x.occurrence.TotalCapacity,
+                    x.location.Coordinates.Distance(referencePoint) / 1000.0))
+                .ToListAsync(cancellationToken)
+            : await pagedQuery
+                .Select(x => new MatchListItem(
+                    x.match.Id,
+                    x.occurrence.Id,
+                    x.match.Name,
+                    x.match.SportCategoryId,
+                    x.match.CompetitionLevelId,
+                    x.occurrence.StartsAt,
+                    x.occurrence.EndsAt,
+                    x.match.IsFree,
+                    x.match.PricePerParticipant,
+                    x.occurrence.TotalCapacity,
+                    x.occurrence.TotalCapacity,
+                    (double?)null))
+                .ToListAsync(cancellationToken);
 
         var hasNextPage = (long)page * pageSize < totalCount;
 

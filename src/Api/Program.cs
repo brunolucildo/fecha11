@@ -1,4 +1,5 @@
 using System.Net.Http.Headers;
+using System.Security.Claims;
 using System.Text;
 using System.Threading.RateLimiting;
 using Fecha11.Api.Infrastructure;
@@ -299,6 +300,10 @@ var sessionMaintenancePermitLimit = builder.Configuration.GetValue("RateLimiting
 // Geocoding API (paga/com cota) a cada requisição bem-sucedida de validação —
 // orçamento próprio do módulo Matches, não compartilhado com AuthEndpoints.
 var matchMutationsPermitLimit = builder.Configuration.GetValue("RateLimiting:MatchMutations:PermitLimit", 20);
+// R2/plano "Busca manual e geocodificação" (spec 0008, fatia 1b):
+// POST /api/v1/matches/search-location também chama a Geocoding API (paga/com
+// cota) — orçamento próprio, não compartilhado com MatchMutations.
+var locationSearchPermitLimit = builder.Configuration.GetValue("RateLimiting:LocationSearch:PermitLimit", 10);
 
 builder.Services.AddRateLimiter(options =>
 {
@@ -335,6 +340,22 @@ builder.Services.AddRateLimiter(options =>
             _ => new FixedWindowRateLimiterOptions
             {
                 PermitLimit = matchMutationsPermitLimit,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+            }));
+
+    // Diferente de MatchMutations (só IP): particiona por usuário autenticado
+    // primeiro (claim NameIdentifier), IP só como fallback — evita que uma
+    // operadora de celular com CGNAT (muitos usuários no mesmo IP) penalize
+    // todo mundo junto (plano 0008, "Busca manual e geocodificação").
+    options.AddPolicy(Fecha11.Modules.Matches.Infrastructure.RateLimiterPolicyNames.LocationSearch, httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)
+                ?? httpContext.Connection.RemoteIpAddress?.ToString()
+                ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = locationSearchPermitLimit,
                 Window = TimeSpan.FromMinutes(1),
                 QueueLimit = 0,
             }));
@@ -433,10 +454,20 @@ if (app.Environment.IsDevelopment())
     app.UseCors(DevelopmentCorsPolicy);
 }
 
-app.UseRateLimiter();
-
 app.UseAuthentication();
 app.UseAuthorization();
+
+// `UseRateLimiter()` depois de `UseAuthentication()`/`UseAuthorization()` —
+// necessário para a policy `LocationSearch` (módulo Matches, spec 0008, fatia
+// 1b), cuja função de partição lê `httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)`:
+// antes da correção, a ordem (rate limiter primeiro) fazia `httpContext.User`
+// ainda ser o ClaimsPrincipal anônimo padrão (autenticação não tinha rodado
+// ainda), então a claim nunca era encontrada e o particionamento caía sempre
+// no fallback de IP, silenciosamente — mesmo comportamento de `MatchMutations`
+// (só IP), contradizendo o propósito da policy (achado do Advisor). As demais
+// policies (`AuthEndpoints`/`SessionMaintenance`/`MatchMutations`) particionam
+// só por IP — a ordem não as afeta.
+app.UseRateLimiter();
 
 app.MapControllers();
 

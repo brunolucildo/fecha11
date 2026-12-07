@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Claims;
 using Fecha11.Modules.Matches.Application;
 using Fecha11.Modules.Matches.Domain;
@@ -29,34 +30,100 @@ public sealed class MatchesController(
     CreateMatchUseCase createMatchUseCase,
     UpdateMatchUseCase updateMatchUseCase,
     CancelMatchUseCase cancelMatchUseCase,
-    ListMatchesUseCase listMatchesUseCase) : ControllerBase
+    ListMatchesUseCase listMatchesUseCase,
+    SearchMatchLocationUseCase searchMatchLocationUseCase) : ControllerBase
 {
     /// <summary>
-    /// Listar ocorrências futuras/ativas, paginadas e ordenadas por data
-    /// crescente (R1–R5, spec 0007) — orquestração em
-    /// <see cref="ListMatchesUseCase"/>. <c>page</c>/<c>pageSize</c> inválidos
-    /// são normalizados pelo caso de uso, nunca <c>400</c> (rota de leitura,
-    /// sem efeito colateral). Sem rate limit dedicado (plano, "Decisões e
-    /// premissas"): leitura autenticada, não sensível a custo externo.
+    /// Listar ocorrências futuras/ativas, paginadas, filtradas e ordenadas
+    /// (R1–R5 spec 0007; R5–R13 spec 0008, fatia 1a — filtros não geográficos)
+    /// — orquestração em <see cref="ListMatchesUseCase"/>. Todo parâmetro
+    /// inválido é normalizado (ignorado/ajustado para o default), nunca
+    /// <c>400</c> (rota de leitura, sem efeito colateral). Sem rate limit
+    /// dedicado (plano 0007, "Decisões e premissas"): leitura autenticada, não
+    /// sensível a custo externo.
     ///
-    /// Binding como <c>string?</c> (não <c>int</c>) de propósito: com
-    /// parâmetro <c>int</c>, um valor não numérico (ex. <c>page=abc</c>) falha
-    /// no model binding do ASP.NET Core e o <c>[ApiController]</c> devolve
-    /// <c>400</c> automático antes mesmo deste método rodar — nunca chega a
-    /// <see cref="ListMatchesUseCase"/> para ser normalizado (R2). Parseando
-    /// manualmente aqui, um valor não numérico vira o sentinela <c>0</c>, que
-    /// <see cref="ListMatchesUseCase"/> já normaliza como <c>page &lt; 1</c>/
-    /// <c>pageSize &lt; 1</c> (mesmo tratamento do caso numérico fora da
-    /// faixa, ex. <c>page=0</c>).
+    /// Binding como <c>string?</c> (não <c>int</c>/<c>bool</c>/<c>enum</c>)
+    /// de propósito, para todo parâmetro desta action: com um tipo nativo, um
+    /// valor inválido (ex. <c>page=abc</c>, <c>sortBy=999</c>) falha no model
+    /// binding do ASP.NET Core e o <c>[ApiController]</c> devolve <c>400</c>
+    /// automático antes mesmo deste método rodar — nunca chega a ser
+    /// normalizado (plano 0008, "Binding e normalização"). Parseando
+    /// manualmente aqui, um valor inválido vira o sentinela/<c>null</c>
+    /// equivalente a "parâmetro ausente", que <see cref="ListMatchesUseCase"/>
+    /// (ou este método, para <c>page</c>/<c>pageSize</c>/idade) já trata.
+    ///
+    /// <c>lat</c>/<c>lng</c>/<c>radiusKm</c> (R1–R4, R13, spec 0008 — fatia
+    /// 1b): <c>sortBy=distance</c> sem localização conhecida é repassado como
+    /// <see cref="MatchSortOrder.Distance"/> e o caso de uso o trata como
+    /// <see cref="MatchSortOrder.Soon"/> (sem localização, nunca erro).
     /// </summary>
     [HttpGet]
     [ProducesResponseType(typeof(ListMatchesResponse), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetAll([FromQuery] string? page = null, [FromQuery] string? pageSize = null, CancellationToken cancellationToken = default)
+    public async Task<IActionResult> GetAll(
+        [FromQuery] string? page = null,
+        [FromQuery] string? pageSize = null,
+        [FromQuery] string? lat = null,
+        [FromQuery] string? lng = null,
+        [FromQuery] string? radiusKm = null,
+        [FromQuery] string? sportCategoryId = null,
+        [FromQuery] string? competitionLevelId = null,
+        [FromQuery] string? minAge = null,
+        [FromQuery] string? maxAge = null,
+        [FromQuery] string? isFree = null,
+        [FromQuery] string? hasAvailableSlots = null,
+        [FromQuery] string? startsOnDate = null,
+        [FromQuery] string? dayOfWeek = null,
+        [FromQuery] string? timeOfDay = null,
+        [FromQuery] string? sortBy = null,
+        CancellationToken cancellationToken = default)
     {
         var parsedPage = int.TryParse(page, out var pageValue) ? pageValue : 1;
         var parsedPageSize = int.TryParse(pageSize, out var pageSizeValue) ? pageSizeValue : 0;
 
-        var result = await listMatchesUseCase.ExecuteAsync(new ListMatchesInput(parsedPage, parsedPageSize), cancellationToken);
+        var (parsedLatitude, parsedLongitude) = ParseLocation(lat, lng);
+        var parsedRadiusKm = ParseRadiusKm(radiusKm);
+
+        var sportCategoryIds = ParseCommaSeparatedList(sportCategoryId);
+        var competitionLevelIds = ParseCommaSeparatedList(competitionLevelId);
+
+        var (parsedMinAge, parsedMaxAge) = ParseAgeRange(minAge, maxAge);
+
+        // R8/R9 — só a string exata "true" (ordinal, case-sensitive) vira
+        // filtro ativo; qualquer outra coisa (incluindo "false") é "ausente".
+        var parsedIsFree = string.Equals(isFree, "true", StringComparison.Ordinal) ? (bool?)true : null;
+        var parsedHasAvailableSlots = string.Equals(hasAvailableSlots, "true", StringComparison.Ordinal) ? (bool?)true : null;
+
+        var parsedStartsOnDate = DateOnly.TryParseExact(
+            startsOnDate,
+            "yyyy-MM-dd",
+            CultureInfo.InvariantCulture,
+            DateTimeStyles.None,
+            out var startsOnDateValue)
+            ? startsOnDateValue
+            : (DateOnly?)null;
+
+        var parsedDayOfWeek = ParseEnumByNameOnly<DayOfWeek>(dayOfWeek);
+        var parsedTimeOfDay = ParseEnumByNameOnly<MatchTimeOfDay>(timeOfDay);
+        var parsedSortBy = ParseEnumByNameOnly<MatchSortOrder>(sortBy) ?? MatchSortOrder.Soon;
+
+        var result = await listMatchesUseCase.ExecuteAsync(
+            new ListMatchesInput(
+                parsedPage,
+                parsedPageSize,
+                parsedLatitude,
+                parsedLongitude,
+                parsedRadiusKm,
+                sportCategoryIds,
+                competitionLevelIds,
+                parsedMinAge,
+                parsedMaxAge,
+                parsedIsFree,
+                parsedHasAvailableSlots,
+                parsedStartsOnDate,
+                parsedDayOfWeek,
+                parsedTimeOfDay,
+                parsedSortBy),
+            cancellationToken);
 
         return Ok(new ListMatchesResponse(
             result.Items.Select(ToResponse).ToList(),
@@ -64,6 +131,133 @@ public sealed class MatchesController(
             result.PageSize,
             result.TotalCount,
             result.HasNextPage));
+    }
+
+    /// <summary>
+    /// R5/R6 — <c>sportCategoryId</c>/<c>competitionLevelId</c> chegam como um
+    /// único <c>string?</c> separado por vírgula (ex.
+    /// <c>sportCategoryId=Futsal,Society</c>), nunca como múltiplos valores de
+    /// query string (plano 0008, "Binding e normalização"). <c>null</c>
+    /// quando o parâmetro não veio ou virou lista vazia após remover entradas
+    /// em branco — um valor desconhecido dentro da lista é só mais um valor
+    /// que o <c>Contains</c> do caso de uso não vai encontrar (sem invalidar
+    /// os demais).
+    /// </summary>
+    private static IReadOnlyList<string>? ParseCommaSeparatedList(string? value)
+    {
+        var values = value?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+
+        return values is { Count: > 0 } ? values : null;
+    }
+
+    /// <summary>
+    /// R7 — cada um de <c>minAge</c>/<c>maxAge</c> é parseado e validado
+    /// (<c>[0,120]</c>) individualmente; se só um dos dois for válido, o outro
+    /// assume o limite aberto correspondente (<c>0</c> para <c>minAge</c>
+    /// ausente, <c>120</c> para <c>maxAge</c> ausente) — plano 0008,
+    /// "Binding e normalização": "minAge sozinho = [minAge, ∞); maxAge
+    /// sozinho = [0, maxAge]". Se os dois vierem válidos e
+    /// <c>minAge &gt; maxAge</c>, ambos são descartados (filtro não
+    /// aplicado), checado **antes** de preencher o limite aberto.
+    /// </summary>
+    private static (int? MinAge, int? MaxAge) ParseAgeRange(string? minAge, string? maxAge)
+    {
+        var parsedMinAge = int.TryParse(minAge, out var minAgeValue) && minAgeValue is >= 0 and <= 120
+            ? minAgeValue
+            : (int?)null;
+        var parsedMaxAge = int.TryParse(maxAge, out var maxAgeValue) && maxAgeValue is >= 0 and <= 120
+            ? maxAgeValue
+            : (int?)null;
+
+        if (parsedMinAge is not null && parsedMaxAge is not null && parsedMinAge > parsedMaxAge)
+        {
+            return (null, null);
+        }
+
+        if (parsedMinAge is not null && parsedMaxAge is null)
+        {
+            return (parsedMinAge, 120);
+        }
+
+        if (parsedMaxAge is not null && parsedMinAge is null)
+        {
+            return (0, parsedMaxAge);
+        }
+
+        return (parsedMinAge, parsedMaxAge);
+    }
+
+    /// <summary>
+    /// R1–R4/R13 — <c>lat</c>/<c>lng</c>: cultura invariante obrigatória
+    /// (senão <c>"-23.5505"</c> numa máquina pt-BR vira <c>-235505</c>) e
+    /// <c>IsFinite</c> obrigatório (rejeita <c>NaN</c>/<c>Infinity</c>, que o
+    /// <c>TryParse</c> sozinho aceitaria). Latitude válida só em
+    /// <c>[-90,90]</c>; longitude só em <c>[-180,180]</c>. Se só um dos dois
+    /// for válido, os dois viram <c>null</c> — localização conhecida é
+    /// tudo-ou-nada (plano 0008, "Localização e raio"), diferente de
+    /// <c>minAge</c>/<c>maxAge</c>.
+    /// </summary>
+    private static (double? Latitude, double? Longitude) ParseLocation(string? lat, string? lng)
+    {
+        var parsedLatitude = double.TryParse(lat, NumberStyles.Float, CultureInfo.InvariantCulture, out var latValue)
+            && double.IsFinite(latValue) && latValue is >= -90 and <= 90
+            ? latValue
+            : (double?)null;
+
+        var parsedLongitude = double.TryParse(lng, NumberStyles.Float, CultureInfo.InvariantCulture, out var lngValue)
+            && double.IsFinite(lngValue) && lngValue is >= -180 and <= 180
+            ? lngValue
+            : (double?)null;
+
+        return parsedLatitude is not null && parsedLongitude is not null
+            ? (parsedLatitude, parsedLongitude)
+            : (null, null);
+    }
+
+    /// <summary>
+    /// R3 — <c>radiusKm</c> só é válido se for exatamente um de
+    /// <c>{5,10,20,30,50}</c>; fora disso ou ausente vira <c>null</c> (o caso
+    /// de uso aplica o default de 10 km quando a localização é conhecida —
+    /// plano 0008, "Localização e raio").
+    /// </summary>
+    private static int? ParseRadiusKm(string? radiusKm) =>
+        int.TryParse(radiusKm, NumberStyles.Integer, CultureInfo.InvariantCulture, out var radiusKmValue)
+            && radiusKmValue is 5 or 10 or 20 or 30 or 50
+            ? radiusKmValue
+            : null;
+
+    /// <summary>
+    /// Parseia um enum só por nome exato de um membro (<c>StringComparison.Ordinal</c>,
+    /// case-sensitive, sem trim implícito), nunca por valor numérico nem por
+    /// combinação separada por vírgula. Usado por <c>dayOfWeek</c>,
+    /// <c>timeOfDay</c> e <c>sortBy</c>.
+    ///
+    /// Não usa <c>Enum.TryParse</c>: mesmo num enum sem <c>[Flags]</c>,
+    /// <c>Enum.TryParse</c> aceita uma lista separada por vírgula e combina os
+    /// valores via OU binário (ex., em <c>System.DayOfWeek</c>,
+    /// <c>"Monday,Tuesday"</c> vira <c>1|2=3</c>, que <c>Enum.IsDefined</c>
+    /// aceita porque <c>Wednesday=3</c> existe — o filtro viraria
+    /// silenciosamente "Wednesday"). Isso violaria a regra de binding do plano
+    /// 0008: só o nome exato do enum, nunca combinação, nunca numérico.
+    /// Comparando cada candidato contra <see cref="Enum.GetNames{TEnum}"/> por
+    /// igualdade exata de string, essa combinação nunca é possível.
+    /// </summary>
+    private static T? ParseEnumByNameOnly<T>(string? value) where T : struct, Enum
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            return null;
+        }
+
+        foreach (var name in Enum.GetNames<T>())
+        {
+            if (string.Equals(name, value, StringComparison.Ordinal))
+            {
+                return Enum.Parse<T>(name);
+            }
+        }
+
+        return null;
     }
 
     /// <summary>
@@ -263,6 +457,55 @@ public sealed class MatchesController(
         };
     }
 
+    /// <summary>
+    /// Busca manual de endereço (R2, spec 0008 — fatia 1b) — orquestração em
+    /// <see cref="SearchMatchLocationUseCase"/>. <c>POST</c> com corpo (não
+    /// <c>GET</c>+query string): o endereço buscado manualmente pode ser PII
+    /// do próprio usuário (plano, "Usuários e permissões"/"PII em trânsito").
+    /// Validação de tamanho (3–200 caracteres após trim) acontece aqui, antes
+    /// de qualquer chamada ao geocodificador (0 chamadas para endereço
+    /// inválido). Rate limit dedicado
+    /// (<see cref="RateLimiterPolicyNames.LocationSearch"/>): protege a cota
+    /// paga do Google Maps Geocoding.
+    /// </summary>
+    [HttpPost("search-location")]
+    [EnableRateLimiting(RateLimiterPolicyNames.LocationSearch)]
+    [ProducesResponseType(typeof(SearchLocationResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status503ServiceUnavailable)]
+    public async Task<IActionResult> SearchLocation(SearchLocationRequest request, CancellationToken cancellationToken)
+    {
+        var trimmedAddress = request.Address?.Trim();
+
+        if (string.IsNullOrEmpty(trimmedAddress) || trimmedAddress.Length is < 3 or > 200)
+        {
+            ModelState.AddModelError(nameof(SearchLocationRequest.Address), "O endereço deve ter entre 3 e 200 caracteres.");
+            return ValidationProblem(ModelState);
+        }
+
+        SearchMatchLocationResult result;
+
+        try
+        {
+            result = await searchMatchLocationUseCase.ExecuteAsync(
+                new SearchMatchLocationInput(trimmedAddress),
+                cancellationToken);
+        }
+        catch (GeocodingUnavailableException)
+        {
+            return GeocodingUnavailableProblem();
+        }
+
+        return result.Outcome switch
+        {
+            SearchMatchLocationOutcome.Found => Ok(new SearchLocationResponse(
+                result.Location!.Latitude,
+                result.Location.Longitude)),
+            _ => AddressNotGeocodedProblem(),
+        };
+    }
+
     private static MatchResponse ToResponse(Match match, MatchOccurrence occurrence, MatchLocation location)
     {
         return new MatchResponse(
@@ -310,7 +553,8 @@ public sealed class MatchesController(
             item.PricePerParticipant,
             item.TotalCapacity,
             item.AvailableSlots,
-            MatchCoverImage.FallbackUrl);
+            MatchCoverImage.FallbackUrl,
+            item.DistanceKm);
     }
 
     /// <summary>400 "invalid-sport-category" — categoria esportiva não existe no banco (R1/contratos de dados).</summary>
@@ -459,6 +703,12 @@ public sealed record MatchResponse(
 /// </summary>
 public sealed record MatchCancelResponse(Guid Id, string Status, string OccurrenceStatus);
 
+/// <summary>Corpo de <c>POST /api/v1/matches/search-location</c> (R2, spec 0008 — fatia 1b) — endereço de texto livre a geocodificar.</summary>
+public sealed record SearchLocationRequest(string Address);
+
+/// <summary>Corpo de sucesso de <c>POST /api/v1/matches/search-location</c> (200) — coordenada resolvida, para o front usar como referência de raio/distância na busca seguinte.</summary>
+public sealed record SearchLocationResponse(double Latitude, double Longitude);
+
 /// <summary>Corpo de sucesso de <c>GET /api/v1/matches</c> (200, R1–R5, spec 0007) — página de ocorrências futuras/ativas, ordenadas por data crescente.</summary>
 public sealed record ListMatchesResponse(
     IReadOnlyList<MatchListItemResponse> Items,
@@ -468,6 +718,7 @@ public sealed record ListMatchesResponse(
     bool HasNextPage);
 
 /// <summary>Um item da listagem (R4) — card de partida.</summary>
+/// <param name="DistanceKm">Distância até a localização de referência, em km (R4, spec 0008) — <c>null</c> sem localização conhecida (R13).</param>
 public sealed record MatchListItemResponse(
     Guid MatchId,
     Guid OccurrenceId,
@@ -480,4 +731,5 @@ public sealed record MatchListItemResponse(
     decimal? PricePerParticipant,
     int TotalCapacity,
     int AvailableSlots,
-    string CoverImageUrl);
+    string CoverImageUrl,
+    double? DistanceKm);

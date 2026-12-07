@@ -659,6 +659,7 @@ public sealed class MatchListingTests
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<Fecha11DbContext>();
         db.Set<Match>().Add(match);
+        db.Set<MatchLocation>().Add(FixtureLocation(match.Id));
         db.Set<MatchOccurrence>().Add(occurrence);
         await db.SaveChangesAsync();
 

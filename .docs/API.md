@@ -2,8 +2,8 @@
 
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo (convenções); o `OpenAPI`/Swagger publicado pelo back-end, quando existir, é a fonte de verdade do contrato real.
-> **Status:** parcialmente implementado — autenticação, recuperação/troca de senha, perfil/preferências e criação/edição/cancelamento de partida (specs `0003-login-session-protected-routes`, `0004-password-recovery-change`, `0005-user-profile-preferences`, `0006-match-creation`) já existem de verdade; o restante das rotas abaixo continua sendo o alvo.
-> **Última revisão aprovada por:** Bruno Silva em 2026-12-04 (seção de autenticação atualizada em 2026-12-06 após a implementação das specs 0003 e 0004; seção de perfil/preferências adicionada em 2026-12-06 após a spec 0005; seção de partidas adicionada em 2026-12-06 após a implementação da spec 0006)
+> **Status:** parcialmente implementado — autenticação, recuperação/troca de senha, perfil/preferências, criação/edição/cancelamento de partida, listagem paginada e descoberta por localização/filtros (specs `0003-login-session-protected-routes`, `0004-password-recovery-change`, `0005-user-profile-preferences`, `0006-match-creation`, `0007-match-listing`, `0008-location-discovery-filters`) já existem de verdade; o restante das rotas abaixo continua sendo o alvo.
+> **Última revisão aprovada por:** Bruno Silva em 2026-12-04 (seção de autenticação atualizada em 2026-12-06 após a implementação das specs 0003 e 0004; seção de perfil/preferências adicionada em 2026-12-06 após a spec 0005; seção de partidas adicionada em 2026-12-06 após a implementação da spec 0006; seção de listagem/descoberta estendida em 2026-12-07 após a implementação da spec 0008)
 
 ## Espaço de URLs e versionamento
 
@@ -74,15 +74,42 @@ Ordem das checagens em `PATCH`/`cancel`: `404` → `403` → `409` (só `PATCH`)
 
 `coverImageUrl` é uma URL **relativa** (ex.: `/brand/match-cover-fallback.svg`), servida pelo front, não pela API — não é uma coluna persistida, é uma constante calculada na resposta. Funciona porque o front resolve essa URL contra a própria origem; não depende do rewrite `/api/v1/matches/:path*`.
 
-### Endpoints de listagem de partida (spec 0007)
+### Endpoints de listagem de partida (spec 0007, estendida pela spec 0008)
 
-`GET /api/v1/matches` — autenticado (policy `EmailVerified`), sem rate limit dedicado (leitura, mesmo raciocínio de `GET`/`PUT /api/v1/me/*`: não sensível a força bruta/custo externo). Devolve as ocorrências futuras e ativas (nunca canceladas, nem a partida nem a ocorrência), ordenadas por `startsAt` crescente com desempate por `occurrenceId` crescente (ordenação estável sob paginação).
+`GET /api/v1/matches` — autenticado (policy `EmailVerified`), sem rate limit dedicado (leitura, mesmo raciocínio de `GET`/`PUT /api/v1/me/*`: não sensível a força bruta/custo externo). Devolve as ocorrências futuras e ativas (nunca canceladas, nem a partida nem a ocorrência), filtradas e ordenadas conforme os parâmetros abaixo; sem localização/filtros/ordenação explícita, mantém o comportamento de 0007 (ordenada por `startsAt` crescente com desempate por `occurrenceId` crescente).
 
 | Endpoint | Request | Sucesso | Erros |
 |---|---|---|---|
-| `GET /api/v1/matches?page=&pageSize=` | Query string, ambos opcionais e normalizados em vez de rejeitados (ver "Paginação" abaixo) | `200 OK` `{ items: [{ matchId, occurrenceId, name, sportCategoryId, competitionLevelId, startsAt, endsAt, isFree, pricePerParticipant, totalCapacity, availableSlots, coverImageUrl }], page, pageSize, totalCount, hasNextPage }` | nenhum — rota de leitura sem efeito colateral, `page`/`pageSize` inválidos nunca viram `400` |
+| `GET /api/v1/matches?page=&pageSize=&lat=&lng=&radiusKm=&sportCategoryId=&competitionLevelId=&minAge=&maxAge=&isFree=&hasAvailableSlots=&startsOnDate=&dayOfWeek=&timeOfDay=&sortBy=` | Query string, todos opcionais e normalizados em vez de rejeitados (ver "Paginação" e "Parâmetros de descoberta/filtros (spec 0008)" abaixo) | `200 OK` `{ items: [{ matchId, occurrenceId, name, sportCategoryId, competitionLevelId, startsAt, endsAt, isFree, pricePerParticipant, totalCapacity, availableSlots, coverImageUrl, distanceKm }], page, pageSize, totalCount, hasNextPage }` | nenhum — rota de leitura sem efeito colateral, todo parâmetro inválido (qualquer que seja o tipo) é tratado como ausente, nunca `400` |
 
-`availableSlots` é, nesta spec, sempre igual a `totalCapacity` — proxy temporário até a spec 0010 (reservas confirmadas) existir; não é o número final de vagas disponíveis.
+`availableSlots` é, nesta spec, sempre igual a `totalCapacity` — proxy temporário até a spec 0010 (reservas confirmadas) existir; não é o número final de vagas disponíveis. `distanceKm` (spec 0008) só vem preenchido (não `null`) quando a localização de referência é conhecida (`lat`/`lng` válidos, ver abaixo).
+
+#### Parâmetros de descoberta/filtros (spec 0008)
+
+Todo parâmetro abaixo chega como `string?` no controller (`MatchesController.GetAll`) e é parseado manualmente — nunca tipado diretamente (`[FromQuery] double?`/`bool?`/enum), porque o model binding automático do `[ApiController]` devolveria `400` para um valor inválido, o que violaria a regra "rota de leitura nunca rejeita, só normaliza" (mesmo princípio de `page`/`pageSize`, 0007). Qualquer valor malformado por qualquer um dos critérios abaixo é tratado exatamente como "parâmetro ausente" — nunca `400`.
+
+| Parâmetro | Formato aceito | Efeito |
+|---|---|---|
+| `lat`, `lng` | `double`, cultura invariante (`NumberStyles.Float`), finito (rejeita `NaN`/`Infinity`); `lat` ∈ `[-90,90]`, `lng` ∈ `[-180,180]`. **Tudo-ou-nada:** se só um dos dois for válido, os dois viram "sem localização" | Localização de referência para raio/distância (R1–R4). Sem localização conhecida: nenhum raio é aplicado, `distanceKm` não aparece (`null`), e `sortBy=Distance` cai em `Soon` (R13) |
+| `radiusKm` | um exato de `5\|10\|20\|30\|50`; qualquer outro valor (ou ausente), com localização conhecida, usa o default **10 km** | Raio aplicado via `ST_DWithin` (`IsWithinDistance`, usa o índice GiST sobre `MatchLocation.Coordinates` — ver `DATA.md`) — sem efeito se a localização não é conhecida |
+| `sportCategoryId`, `competitionLevelId` | um único parâmetro `string?` com valores separados por vírgula (ex. `sportCategoryId=Futsal,Society`), com trim e remoção de entradas vazias — **não** é repetição do parâmetro na query string | Filtro OU dentro da dimensão, E entre dimensões diferentes (R12). Um valor que não existe no seed (`SportCategory`/`CompetitionLevel`) não invalida os demais — é só um valor a mais que o `IN` gerado não encontra; uma lista só com valores desconhecidos aplica o filtro normalmente e retorna vazio para essa dimensão (decisão deliberada, não é "parâmetro ausente") |
+| `minAge`, `maxAge` | inteiro `[0,120]`, validado individualmente; se só um vier válido, o outro assume o limite aberto correspondente (`minAge` sozinho = `[minAge,∞)` → internamente `maxAge=120`; `maxAge` sozinho = `[0,maxAge]` → internamente `minAge=0`); se os dois vierem válidos e `minAge > maxAge`, ambos são descartados | Sobreposição de faixa contra `[Match.MinAge, Match.MaxAge]` (`null` em qualquer um deles = sem limite naquele lado) |
+| `isFree` | só a string exata `"true"` (ordinal, case-sensitive) ativa o filtro; qualquer outro valor (inclusive `"false"`) é "ausente" | Só partidas com `Match.IsFree=true` |
+| `hasAvailableSlots` | mesma regra de `isFree` | Só ocorrências com `AvailableSlots > 0` — hoje `AvailableSlots` ainda é o proxy de `TotalCapacity` (0007): o teste prova que o filtro está ligado à consulta, não que exclui partida lotada de verdade (depende da spec 0010) |
+| `startsOnDate` | `yyyy-MM-dd` exato (`DateOnly.TryParseExact`, cultura invariante), interpretado no fuso America/São Paulo | Só ocorrências dentro do dia local informado (ver `DATA.md` para a semântica canônica do fuso) |
+| `dayOfWeek` | nome exato de um membro de `System.DayOfWeek` (PascalCase — `Sunday`…`Saturday`), `Enum.TryParse(ignoreCase: false)` + `Enum.IsDefined`; **nunca aceita valor numérico** | Só ocorrências cujo `StartsAt`, convertido para hora local, cai nesse dia da semana |
+| `timeOfDay` | nome exato de um membro de `MatchTimeOfDay`: `Manha`\|`Tarde`\|`Noite` (mesma regra de `dayOfWeek`, nunca numérico) | Janela de horário local (ver `DATA.md` para os limites exatos de cada janela) |
+| `sortBy` | nome exato de um membro de `MatchSortOrder`: `Soon`\|`Distance`\|`Recent`\|`Availability` (PascalCase, mesma regra de `dayOfWeek`/`timeOfDay`, nunca numérico); valor ausente/não reconhecido cai no default `Soon` | Ordenação da lista (R11), desempate estável em todas, mas não igual em todas: **`Soon`**, **`Recent`** e **`Distance`** desempatam direto por `OccurrenceId` ascendente; **`Availability`** desempata primeiro por `MatchOccurrence.StartsAt` ascendente e só depois por `OccurrenceId`. **`Soon`** ordena por `MatchOccurrence.StartsAt` ascendente (default, inclusive sem localização conhecida); **`Recent`** ordena por `Match.CreatedAt` descendente — não confundir os dois: "mais recente" é sobre quando a partida foi criada, não sobre quando ela vai acontecer; **`Distance`** ordena por `ST_Distance` ascendente, só com localização conhecida (sem ela, cai em `Soon`); **`Availability`** ordena por `TotalCapacity` descendente |
+
+### Busca manual de localização (spec 0008, fatia 1b)
+
+`POST /api/v1/matches/search-location` — autenticado (policy `EmailVerified`), corpo JSON (nunca `GET`+query string): o endereço buscado manualmente pode ser PII do próprio usuário que está procurando partidas (diferente do endereço de uma partida, que é do evento — ver `SECURITY.md`/`INTEGRATIONS.md`, "Dados trocados e PII"). Rate limit dedicado (`LocationSearch`, ver "Rate limit" abaixo). Reaproveita `IAddressGeocoder.GeocodeFreeTextAsync` (mesma implementação/`FakeAddressGeocoder` de `0006`).
+
+| Endpoint | Request | Sucesso | Erros |
+|---|---|---|---|
+| `POST /api/v1/matches/search-location` | `{ address }` — 3 a 200 caracteres após trim | `200 OK` `{ latitude, longitude }` | `400 ValidationProblemDetails` (endereço vazio/menos de 3/mais de 200 caracteres após trim — **0 chamadas ao geocodificador** nesse caso); `400 address-not-geocoded` (Google Maps devolveu `ZERO_RESULTS`, endereço não encontrado); `503 geocoding-unavailable` (falha do serviço); `429` rate limit |
+
+A coordenada devolvida não é persistida pelo back; o front a usa (arredondada a 3 casas decimais, ver `SECURITY.md`) como `lat`/`lng` na chamada seguinte a `GET /api/v1/matches`.
 
 ## Formato de erro
 
@@ -99,7 +126,7 @@ Ordem das checagens em `PATCH`/`cancel`: `404` → `403` → `409` (só `PATCH`)
 
 ## Paginação
 
-- **Decidido (spec 0007, `.adrs/0011-paginacao-offset-limit.md`, status `proposto`):** offset/limit em `GET /api/v1/matches` — `page` (1-based) e `pageSize` na query string; resposta traz `page`, `pageSize`, `totalCount` e `hasNextPage`. Valores inválidos (`page`/`pageSize` ≤ 0, não numérico, `pageSize` > 50) são normalizados para o default/teto, nunca `400` (rota de leitura sem efeito colateral). Default `page=1`/`pageSize=20`, teto de `pageSize=50`. Pendente de confirmação explícita do responsável (reversível, já era a recomendação deste documento antes da spec existir — não bloqueia). Mesma estratégia será reaproveitada pela spec 0008 (descoberta com filtros/localização).
+- **Decidido (spec 0007, `.adrs/0011-paginacao-offset-limit.md`, status `proposto`):** offset/limit em `GET /api/v1/matches` — `page` (1-based) e `pageSize` na query string; resposta traz `page`, `pageSize`, `totalCount` e `hasNextPage`. Valores inválidos (`page`/`pageSize` ≤ 0, não numérico, `pageSize` > 50) são normalizados para o default/teto, nunca `400` (rota de leitura sem efeito colateral). Default `page=1`/`pageSize=20`, teto de `pageSize=50`. Pendente de confirmação explícita do responsável (reversível, já era a recomendação deste documento antes da spec existir — não bloqueia). **Reaproveitada pela spec 0008 (implementada):** trocar qualquer filtro/raio/localização/ordenação reinicia a paginação a partir da página 1 (decisão de front, `web/app/explorar/page.tsx`), nunca "carrega mais" misturando conjuntos de resultado diferentes.
 
 ## Idempotência
 
@@ -112,6 +139,7 @@ Ordem das checagens em `PATCH`/`cancel`: `404` → `403` → `409` (só `PATCH`)
   - `AuthEndpoints` (sensível a força bruta): `register`, `login`, `confirm-email`, `resend-verification`, `forgot-password`, `reset-password`, `change-password` (spec 0004 — os 3 novos ficam nessa policy, não na `SessionMaintenance`, porque todos verificam ou trocam uma credencial).
   - `SessionMaintenance` (mais generosa, para não penalizar um recarregamento legítimo da página): `refresh`, `logout`, `me`.
   - `MatchMutations` (spec 0006, módulo Matches — própria, não estende as policies do módulo Identity, para não violar a regra de dependência entre módulos): `POST`/`PATCH /api/v1/matches`, configurável via `RateLimiting:MatchMutations:PermitLimit`. Protege a cota paga do Google Maps Geocoding API, chamada a cada requisição bem-sucedida de validação nesses dois endpoints; `cancel` não tem policy porque não chama o Google.
+  - `LocationSearch` (spec 0008, módulo Matches — própria pelo mesmo motivo de `MatchMutations`): `POST /api/v1/matches/search-location`, configurável via `RateLimiting:LocationSearch:PermitLimit`. Protege a mesma cota paga do Google Maps Geocoding API, com orçamento próprio para não disputar com criação/edição de partida. **Particionada por usuário autenticado** (`ClaimTypes.NameIdentifier`), com **IP como fallback** só se o claim faltar — diferente de `MatchMutations` (particionada só por IP): evita que uma operadora de celular com CGNAT (muitos usuários atrás do mesmo IP) penalize todo mundo junto. `GET /api/v1/matches` (sem geocodificação) continua sem rate limit dedicado, mesmo raciocínio de 0007.
 - Criação de reserva (fora do escopo das specs 0002/0003) ainda não tem rate limit implementado; ⚠ A DEFINIR quando a spec de reservas for escrita.
 - `GET`/`PUT /api/v1/me/profile` e `GET`/`PUT /api/v1/me/preferences` (spec 0005): decisão explícita de **não** ter rate limit — não são sensíveis a força bruta (o próprio usuário editando os próprios dados, sem tentativa de adivinhar credencial ou segredo de terceiro); revisitável quando houver uma política geral de rate limit para CRUD autenticado.
 
@@ -129,5 +157,6 @@ OpenAPI/Swagger será publicado pelo próprio back-end ASP.NET Core quando o pro
 |---|---|---|---|---|
 | REST, `/api/v1`, Problem Details, kebab-case em inglês | sugestão aprovada | Rodada de fechamento de arquitetura, 2026-12-04 | Contrato de toda a API | — |
 | Esquema de sessão (JWT de acesso + refresh rotativo via rewrite do Next.js) | decidido e implementado | Spec 0003, ADR 0009, 2026-12-06 | Afeta front-end e armazenamento de token | — |
-| Estratégia de paginação | proposto (offset/limit) | Spec 0007, `.adrs/0011-paginacao-offset-limit.md`, 2026-12-07 | Afeta `GET /api/v1/matches` e a futura spec de descoberta (0008) | Bruno (confirmação não bloqueante) |
+| Estratégia de paginação | proposto (offset/limit) | Spec 0007, `.adrs/0011-paginacao-offset-limit.md`, 2026-12-07 | Afeta `GET /api/v1/matches`, reaproveitada pela spec 0008 | Bruno (confirmação não bloqueante) |
 | Limites numéricos de rate limit (login/sessão) | decidido e implementado | Spec 0003, 2026-12-06 — configurável via `appsettings`, não é mais uma constante | Baixo | — |
+| Descoberta por localização/filtros/ordenação (`lat`/`lng`/`radiusKm`, filtros R5–R10, `sortBy`, `POST /api/v1/matches/search-location`, rate limit `LocationSearch`) | decidido e implementado | Spec `0008-location-discovery-filters`, 2026-12-07 | Estende `GET /api/v1/matches` e adiciona o endpoint de geocodificação de busca manual | — |
