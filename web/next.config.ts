@@ -26,10 +26,20 @@ const nextConfig: NextConfig = {
     // o cookie cross-site (ADR 0009, item 2). `register`/`confirm-email`/
     // `resend-verification` continuam chamando o back direto via
     // `getApiUrl()`/`NEXT_PUBLIC_API_URL`, sem passar por este rewrite.
+    //
+    // `/api/v1/matches/:path*` (spec 0006, Fatia 3, `.plans/0006-match-creation-plan.md`,
+    // "Contratos de resposta/erros") entra pelo mesmo motivo: `MatchesController`
+    // exige o token de sessão (`Authorization: Bearer`, anexado por `apiFetch`,
+    // `lib/session.ts`) e, no caso de um 401, o retry automático de renovação
+    // depende do cookie `fecha11_refresh` de mesma origem.
     return [
       {
         source: "/api/v1/auth/:path*",
         destination: `${API_ORIGIN}/api/v1/auth/:path*`,
+      },
+      {
+        source: "/api/v1/matches/:path*",
+        destination: `${API_ORIGIN}/api/v1/matches/:path*`,
       },
     ];
   },

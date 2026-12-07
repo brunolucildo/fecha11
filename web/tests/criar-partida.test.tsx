@@ -1,0 +1,383 @@
+import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import CriarPartidaPage from "@/app/partidas/criar/page";
+
+/**
+ * Tester, Fatia 3 da `.plans/0006-match-creation-plan.md`: testes de
+ * componente da tela `/partidas/criar` (validação client-side e estados de
+ * resposta do `POST /api/v1/matches`). `useAuth` (sessão já resolvida como
+ * `authenticated`) e `apiFetch` são mockados — sem back-end real; a jornada
+ * completa fica em `e2e/match-creation.spec.ts`.
+ */
+
+const pushMock = vi.fn();
+const apiFetchMock = vi.fn();
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: pushMock, replace: vi.fn() }),
+}));
+
+vi.mock("@/lib/auth-context", () => ({
+  useAuth: () => ({
+    status: "authenticated",
+    user: { id: "u-1", email: "maria@example.com" },
+    login: vi.fn(),
+    logout: vi.fn(),
+  }),
+}));
+
+vi.mock("@/lib/session", () => ({
+  apiFetch: (...args: unknown[]) => apiFetchMock(...args),
+}));
+
+const MATCH_RESPONSE = {
+  id: "match-1",
+  name: "Pelada de quinta",
+  description: null,
+  sportCategoryId: "Futsal",
+  competitionLevelId: "Recreativo",
+  minAge: null,
+  maxAge: null,
+  isFree: true,
+  pricePerParticipant: null,
+  approvalMode: "Manual",
+  additionalInstructions: null,
+  status: "Scheduled",
+  startsAt: "2027-03-10T22:00:00.000Z",
+  endsAt: "2027-03-10T23:00:00.000Z",
+  totalCapacity: 10,
+  minimumPlayers: 5,
+  addressStreet: "Rua das Flores, 100",
+  addressNeighborhood: "Centro",
+  addressCity: "São Paulo",
+  addressState: "SP",
+  addressZipCode: "01310100",
+  coverImageUrl: "/brand/match-cover-fallback.svg",
+};
+
+function jsonResponse(status: number, body: unknown) {
+  return new Response(body === undefined ? null : JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+/** Preenche todos os campos obrigatórios com valores válidos. */
+function fillRequiredFields() {
+  fireEvent.change(screen.getByTestId("criar-partida-name-input"), {
+    target: { value: "Pelada de quinta" },
+  });
+  fireEvent.change(screen.getByTestId("criar-partida-sport-category-select"), {
+    target: { value: "Futsal" },
+  });
+  fireEvent.change(
+    screen.getByTestId("criar-partida-competition-level-select"),
+    { target: { value: "Recreativo" } },
+  );
+  fireEvent.change(screen.getByTestId("criar-partida-price-input"), {
+    target: { value: "25.5" },
+  });
+  fireEvent.change(screen.getByTestId("criar-partida-approval-mode-select"), {
+    target: { value: "Manual" },
+  });
+  fireEvent.change(screen.getByTestId("criar-partida-starts-at-input"), {
+    target: { value: "2027-03-10T19:00" },
+  });
+  fireEvent.change(screen.getByTestId("criar-partida-ends-at-input"), {
+    target: { value: "2027-03-10T20:00" },
+  });
+  fireEvent.change(screen.getByTestId("criar-partida-total-capacity-input"), {
+    target: { value: "10" },
+  });
+  fireEvent.change(screen.getByTestId("criar-partida-minimum-players-input"), {
+    target: { value: "5" },
+  });
+  fireEvent.change(screen.getByTestId("criar-partida-address-street-input"), {
+    target: { value: "Rua das Flores, 100" },
+  });
+  fireEvent.change(
+    screen.getByTestId("criar-partida-address-neighborhood-input"),
+    { target: { value: "Centro" } },
+  );
+  fireEvent.change(screen.getByTestId("criar-partida-address-city-input"), {
+    target: { value: "São Paulo" },
+  });
+  fireEvent.change(screen.getByTestId("criar-partida-address-state-select"), {
+    target: { value: "SP" },
+  });
+  fireEvent.change(screen.getByTestId("criar-partida-address-zip-code-input"), {
+    target: { value: "01310-100" },
+  });
+}
+
+function submit() {
+  fireEvent.click(screen.getByTestId("criar-partida-submit"));
+}
+
+describe("CriarPartidaPage", () => {
+  beforeEach(() => {
+    pushMock.mockClear();
+    apiFetchMock.mockReset();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("renderiza o formulário vazio, sem modo de aprovação pré-selecionado (R6)", () => {
+    render(<CriarPartidaPage />);
+
+    expect(screen.getByTestId("criar-partida-form")).toBeInTheDocument();
+
+    const approval = screen.getByTestId(
+      "criar-partida-approval-mode-select",
+    ) as HTMLSelectElement;
+    expect(approval.value).toBe("");
+    expect(approval.required).toBe(true);
+
+    expect(
+      (screen.getByTestId("criar-partida-name-input") as HTMLInputElement)
+        .value,
+    ).toBe("");
+    expect(
+      (
+        screen.getByTestId(
+          "criar-partida-sport-category-select",
+        ) as HTMLSelectElement
+      ).value,
+    ).toBe("");
+    expect(
+      (
+        screen.getByTestId(
+          "criar-partida-competition-level-select",
+        ) as HTMLSelectElement
+      ).value,
+    ).toBe("");
+  });
+
+  it("oferece exatamente as 2 opções de modo de aprovação, com o rótulo 'Automática'", () => {
+    render(<CriarPartidaPage />);
+
+    const approval = screen.getByTestId(
+      "criar-partida-approval-mode-select",
+    ) as HTMLSelectElement;
+    const values = Array.from(approval.options)
+      .filter((option) => option.value !== "")
+      .map((option) => [option.value, option.textContent]);
+
+    expect(values).toEqual([
+      ["Manual", "Manual"],
+      ["Automatic", "Automática"],
+    ]);
+  });
+
+  it("oferece as 3 categorias e os 3 níveis esperados", () => {
+    render(<CriarPartidaPage />);
+
+    const categories = Array.from(
+      (
+        screen.getByTestId(
+          "criar-partida-sport-category-select",
+        ) as HTMLSelectElement
+      ).options,
+    )
+      .filter((option) => option.value !== "")
+      .map((option) => option.value);
+    expect(categories).toEqual(["Futsal", "Society", "Campo"]);
+
+    const levels = Array.from(
+      (
+        screen.getByTestId(
+          "criar-partida-competition-level-select",
+        ) as HTMLSelectElement
+      ).options,
+    )
+      .filter((option) => option.value !== "")
+      .map((option) => [option.value, option.textContent]);
+    expect(levels).toEqual([
+      ["Recreativo", "Recreativo"],
+      ["Rachao", "Rachão"],
+      ["Campeonato", "Campeonato"],
+    ]);
+  });
+
+  it("não envia nada ao back enquanto os campos obrigatórios estão vazios", () => {
+    render(<CriarPartidaPage />);
+
+    // Os campos obrigatórios têm `required` (validação nativa do HTML5).
+    expect(screen.getByTestId("criar-partida-name-input")).toBeRequired();
+    expect(screen.getByTestId("criar-partida-starts-at-input")).toBeRequired();
+    expect(
+      screen.getByTestId("criar-partida-address-zip-code-input"),
+    ).toBeRequired();
+
+    submit();
+
+    expect(apiFetchMock).not.toHaveBeenCalled();
+  });
+
+  it("partida gratuita desabilita o preço e remove o required; desmarcar reabilita", () => {
+    render(<CriarPartidaPage />);
+
+    const price = screen.getByTestId(
+      "criar-partida-price-input",
+    ) as HTMLInputElement;
+    const free = screen.getByTestId(
+      "criar-partida-is-free-checkbox",
+    ) as HTMLInputElement;
+
+    expect(price.disabled).toBe(false);
+    expect(price.required).toBe(true);
+
+    fireEvent.click(free);
+
+    expect(free.checked).toBe(true);
+    expect(price.disabled).toBe(true);
+    expect(price.required).toBe(false);
+
+    fireEvent.click(free);
+
+    expect(price.disabled).toBe(false);
+    expect(price.required).toBe(true);
+  });
+
+  it("envia isFree=true e pricePerParticipant=null quando a partida é gratuita", async () => {
+    apiFetchMock.mockResolvedValueOnce(jsonResponse(201, MATCH_RESPONSE));
+
+    render(<CriarPartidaPage />);
+    fillRequiredFields();
+    fireEvent.click(screen.getByTestId("criar-partida-is-free-checkbox"));
+    submit();
+
+    await waitFor(() => expect(apiFetchMock).toHaveBeenCalledTimes(1));
+    const [path, options] = apiFetchMock.mock.calls[0] as [string, RequestInit];
+    expect(path).toBe("/api/v1/matches");
+    expect(options.method).toBe("POST");
+
+    const body = JSON.parse(options.body as string);
+    expect(body.isFree).toBe(true);
+    expect(body.pricePerParticipant).toBeNull();
+    expect(body.approvalMode).toBe("Manual");
+    expect(body.addressZipCode).toBe("01310100");
+  });
+
+  it("mostra o estado de sucesso com o nome da partida e a imagem de capa após 201", async () => {
+    apiFetchMock.mockResolvedValueOnce(jsonResponse(201, MATCH_RESPONSE));
+
+    render(<CriarPartidaPage />);
+    fillRequiredFields();
+    fireEvent.click(screen.getByTestId("criar-partida-is-free-checkbox"));
+    submit();
+
+    const success = await screen.findByTestId("criar-partida-success");
+    expect(success).toBeInTheDocument();
+    expect(screen.getByTestId("criar-partida-success-name")).toHaveTextContent(
+      "Pelada de quinta",
+    );
+
+    const cover = screen.getByTestId("criar-partida-success-cover-image");
+    expect(cover).toHaveAttribute(
+      "src",
+      expect.stringContaining("match-cover-fallback.svg"),
+    );
+
+    // Sem navegação para tela de detalhes/listagem nesta spec.
+    expect(pushMock).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("criar-partida-form")).not.toBeInTheDocument();
+  });
+
+  it("mostra a mensagem de erro sob os campos 'name' e 'approvalMode' ao receber 400 de validação", async () => {
+    apiFetchMock.mockResolvedValueOnce(
+      jsonResponse(400, {
+        type: "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        title: "One or more validation errors occurred.",
+        status: 400,
+        errors: {
+          Name: ["O nome da partida é obrigatório."],
+          ApprovalMode: ["Modo de aprovação inválido."],
+        },
+      }),
+    );
+
+    render(<CriarPartidaPage />);
+    fillRequiredFields();
+    submit();
+
+    expect(
+      await screen.findByTestId("criar-partida-name-error"),
+    ).toHaveTextContent("O nome da partida é obrigatório.");
+    expect(
+      screen.getByTestId("criar-partida-approval-mode-error"),
+    ).toHaveTextContent("Modo de aprovação inválido.");
+
+    // Erro de campo não cai na caixa geral de erro.
+    expect(
+      screen.queryByTestId("criar-partida-success"),
+    ).not.toBeInTheDocument();
+    expect(
+      screen
+        .getByTestId("criar-partida-name-input")
+        .getAttribute("aria-invalid"),
+    ).toBe("true");
+  });
+
+  it("mapeia erro de desserialização por path JSON (ex. '$.approvalMode') para o campo correto", async () => {
+    apiFetchMock.mockResolvedValueOnce(
+      jsonResponse(400, {
+        errors: {
+          "$.approvalMode": ["The JSON value could not be converted."],
+        },
+      }),
+    );
+
+    render(<CriarPartidaPage />);
+    fillRequiredFields();
+    submit();
+
+    expect(
+      await screen.findByTestId("criar-partida-approval-mode-error"),
+    ).toHaveTextContent("The JSON value could not be converted.");
+  });
+
+  it("mostra a mensagem específica de endereço não encontrado ao receber 400 address-not-geocoded", async () => {
+    apiFetchMock.mockResolvedValueOnce(
+      jsonResponse(400, {
+        type: "https://fecha11.app/errors/address-not-geocoded",
+        title: "Endereço não encontrado",
+        status: 400,
+      }),
+    );
+
+    render(<CriarPartidaPage />);
+    fillRequiredFields();
+    submit();
+
+    expect(await screen.findByTestId("criar-partida-error")).toHaveTextContent(
+      "Não foi possível localizar o endereço informado.",
+    );
+    expect(
+      screen.queryByTestId("criar-partida-success"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("mostra a mensagem específica de serviço indisponível ao receber 503 geocoding-unavailable", async () => {
+    apiFetchMock.mockResolvedValueOnce(
+      jsonResponse(503, {
+        type: "https://fecha11.app/errors/geocoding-unavailable",
+        title: "Serviço de localização indisponível",
+        status: 503,
+      }),
+    );
+
+    render(<CriarPartidaPage />);
+    fillRequiredFields();
+    submit();
+
+    expect(await screen.findByTestId("criar-partida-error")).toHaveTextContent(
+      "serviço de localização indisponível",
+    );
+    expect(
+      screen.queryByTestId("criar-partida-success"),
+    ).not.toBeInTheDocument();
+  });
+});

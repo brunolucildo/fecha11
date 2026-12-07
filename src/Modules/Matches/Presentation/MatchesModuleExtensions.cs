@@ -1,9 +1,23 @@
+using Fecha11.Modules.Matches.Application;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Fecha11.Modules.Matches.Presentation;
 
 public static class MatchesModuleExtensions
 {
     /// <summary>Registra os serviços e controllers do módulo Matches no host.</summary>
-    public static IServiceCollection AddMatchesModule(this IServiceCollection services) => services;
+    public static IServiceCollection AddMatchesModule(this IServiceCollection services)
+    {
+        // Nenhum módulo registra TimeProvider no projeto hoje — registrado
+        // aqui para o módulo Matches ficar correto mesmo se usado isoladamente
+        // (não depender de um registro transitivo de outro módulo).
+        services.TryAddSingleton(TimeProvider.System);
+
+        services.AddScoped<CreateMatchUseCase>();
+        services.AddScoped<UpdateMatchUseCase>();
+        services.AddScoped<CancelMatchUseCase>();
+
+        return services;
+    }
 }

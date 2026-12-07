@@ -5,7 +5,25 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.0" />
+    <!-- ControllerBase/[ApiController] (Presentation) vêm do shared framework
+         do ASP.NET Core — primeiro controller do módulo Matches. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- IEntityTypeConfiguration<T> e o `DbContext` abstrato — o módulo nunca
+         referencia o `Fecha11DbContext` concreto, só conhecido pelo host
+         (ADR 0007/0008). -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.0" />
+    <!-- `ToTable`/`HasColumnType` (Fluent API de mapeamento relacional) não
+         vêm no pacote base do EF Core. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.0" />
+    <!-- `MatchLocation.Coordinates` (Domain) — débito arquitetural aceito
+         (ver `.plans/0006-match-creation-plan.md`). Versão fixada em 2.6.0,
+         mesma já resolvida transitivamente pelo host via
+         Npgsql.EntityFrameworkCore.PostgreSQL.NetTopologySuite, para não
+         divergir de versão entre módulo e host. -->
+    <PackageReference Include="NetTopologySuite" Version="2.6.0" />
   </ItemGroup>
 
   <PropertyGroup>

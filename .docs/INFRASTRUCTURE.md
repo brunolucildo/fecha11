@@ -32,13 +32,14 @@ Dois ambientes (decidido, dado o orçamento zero): **Local** e **Produção** �
 | `ConnectionStrings__Fecha11Db` (back-end; localmente via `dotnet user-secrets set "ConnectionStrings:Fecha11Db" "..."`, ver `QA.md`) | Connection string do PostgreSQL |
 | `NEXT_PUBLIC_API_URL` (front-end) | URL base da API (back-end) consumida pelo front-end |
 | `SUPABASE_STORAGE_KEY` | Chave de serviço do Supabase Storage |
-| `GOOGLE_MAPS_API_KEY` | Chave da Google Maps Platform |
+| `GOOGLE_MAPS_API_KEY` (back-end) | Chave da Google Maps Platform, usada pelo `GoogleMapsAddressGeocoder` (módulo Matches) para geocodificar o endereço da partida (spec 0006). Fail-closed: fora de `Development`, ausente/vazia impede o host de subir — mesmo padrão do `RESEND_API_KEY`/`JWT_SIGNING_KEY`. Em `Development`/testes, um `FakeAddressGeocoder` substitui a chamada real, sem precisar da chave |
 | `RESEND_API_KEY` | Chave de API do Resend — usada pelo `ResendVerificationEmailSender` (módulo Identity). Fail-closed: fora de `Development`, ausente/vazia impede o host de subir (spec 0002, Fatia 2) |
 | `FRONTEND_URL` (back-end; default `http://localhost:3000` em dev) | URL do front-end usada para montar o link de confirmação de e-mail enviado pelo `SendVerificationEmailJob` (ex.: `{FRONTEND_URL}/confirmar-email?...`) |
 | `Hangfire:StartServer` (back-end; bool, default `true`) | Liga/desliga o servidor de polling do Hangfire no processo da API — `false` só nos testes de integração (`WebApplicationFactory`), para não deixar o servidor fazendo polling no Postgres durante a suíte |
 | `JWT_SIGNING_KEY` (back-end) | Chave simétrica (HS256) de assinatura do access token JWT (spec 0003, ADR 0009). Fail-closed: fora de `Development`, ausente ou com menos de 256 bits (`Encoding.UTF8.GetByteCount`) impede o host de subir — mesmo padrão do `RESEND_API_KEY` |
 | `API_ORIGIN` (front-end; server-only, **nunca** `NEXT_PUBLIC_*`; default `http://localhost:5047` em dev) | Destino do rewrite do Next.js (`next.config.ts`) para `/api/v1/auth/:path*` — faz login/refresh/logout/`me` parecerem mesma origem do navegador (spec 0003, ADR 0009), eliminando o cookie cross-site |
 | `RateLimiting:AuthEndpoints:PermitLimit` / `RateLimiting:SessionMaintenance:PermitLimit` (back-end; int) | Limite das duas policies de rate limit (spec 0003) — `appsettings.Development.json` sobrescreve para valores altos; produção usa o default restritivo (ver `API.md`) |
+| `RateLimiting:MatchMutations:PermitLimit` (back-end; int) | Limite da policy de rate limit de `POST`/`PATCH /api/v1/matches` (spec 0006, protege a cota paga do Google Maps) — mesmo padrão de sobrescrita em `appsettings.Development.json` (ver `API.md`) |
 | `ForwardedHeaders:ForwardLimit` (back-end; int, default `2`) | Quantos hops de `X-Forwarded-For` o `ForwardedHeadersMiddleware` processa — `2` é o melhor palpite considerando o rewrite do Vercel na frente do Render (um hop a mais que o default `1` da spec 0002); configurável para ajustar sem redeploy de código quando o comportamento real do Render/Vercel for confirmado (dívida aceita, ver ADR 0009) |
 
 Nenhum valor real aparece neste documento nem é commitado (ver `SECURITY.md`).

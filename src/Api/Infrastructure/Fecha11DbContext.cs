@@ -1,4 +1,5 @@
 using Fecha11.Modules.Identity.Domain;
+using Fecha11.Modules.Matches.Domain;
 using Fecha11.Modules.Users.Domain;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -34,6 +35,7 @@ public sealed class Fecha11DbContext(DbContextOptions<Fecha11DbContext> options)
 
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(ApplicationUser).Assembly);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(UserProfile).Assembly);
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(Match).Assembly);
 
         CrossModuleRelationships.Configure(modelBuilder);
     }

@@ -10,6 +10,7 @@ using Fecha11.Modules.Identity.Infrastructure.Authentication;
 using Fecha11.Modules.Identity.Infrastructure.EmailSending;
 using Fecha11.Modules.Identity.Infrastructure;
 using Fecha11.Modules.Identity.Presentation;
+using Fecha11.Modules.Matches.Application;
 using Fecha11.Modules.Matches.Presentation;
 using Fecha11.Modules.Media.Presentation;
 using Fecha11.Modules.Notifications.Presentation;
@@ -32,7 +33,8 @@ var builder = WebApplication.CreateBuilder(args);
 // padrão — sem `AddApplicationPart`, os controllers do módulo Identity (e de
 // qualquer módulo futuro) não aparecem (404 silencioso).
 builder.Services.AddControllers()
-    .AddApplicationPart(typeof(IdentityModuleExtensions).Assembly);
+    .AddApplicationPart(typeof(IdentityModuleExtensions).Assembly)
+    .AddApplicationPart(typeof(MatchesModuleExtensions).Assembly);
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
 
@@ -242,6 +244,40 @@ else
     });
 }
 
+// Geocodificação de endereço de partida (R11 — spec 0006): fake só em
+// Development; fora disso, Google Maps real — fail-closed se
+// GOOGLE_MAPS_API_KEY estiver ausente/vazia (nunca registrar um
+// geocodificador que não funciona). Mesmo padrão exato dos blocos do Resend
+// acima, posicionado depois deles.
+if (builder.Environment.IsDevelopment())
+{
+    builder.Services.AddSingleton<Fecha11.Modules.Matches.Infrastructure.FakeAddressGeocoder>();
+    builder.Services.AddSingleton<IAddressGeocoder>(
+        sp => sp.GetRequiredService<Fecha11.Modules.Matches.Infrastructure.FakeAddressGeocoder>());
+}
+else
+{
+    var googleMapsApiKey = builder.Configuration["GOOGLE_MAPS_API_KEY"];
+    if (string.IsNullOrWhiteSpace(googleMapsApiKey))
+    {
+        throw new InvalidOperationException(
+            "GOOGLE_MAPS_API_KEY ausente. Fora de Development, o host não pode subir sem uma " +
+            "chave do Google Maps Geocoding funcional (fail-closed, ver .docs/INTEGRATIONS.md).");
+    }
+
+    builder.Services.AddSingleton(
+        new Fecha11.Modules.Matches.Infrastructure.GoogleMapsGeocodingOptions(googleMapsApiKey));
+
+    // Registrado contra a interface, não a classe concreta (mesmo motivo do
+    // Resend acima): sem isso, CreateMatchUseCase, que pede IAddressGeocoder
+    // via DI, não conseguiria resolver a dependência.
+    builder.Services.AddHttpClient<IAddressGeocoder, Fecha11.Modules.Matches.Infrastructure.GoogleMapsAddressGeocoder>(client =>
+    {
+        client.BaseAddress = new Uri("https://maps.googleapis.com/");
+        client.Timeout = TimeSpan.FromSeconds(5);
+    });
+}
+
 // Rate limiting nativo (`Microsoft.AspNetCore.RateLimiting`, sem pacote
 // novo): janela fixa por IP, com dois orçamentos separados (spec 0003, ADR
 // 0009) — `AuthEndpoints` (mais restrito, força bruta: `register`,
@@ -256,6 +292,10 @@ else
 // integração — tratado com uma chave de fallback fixa, nunca lançando.
 var authEndpointsPermitLimit = builder.Configuration.GetValue("RateLimiting:AuthEndpoints:PermitLimit", 5);
 var sessionMaintenancePermitLimit = builder.Configuration.GetValue("RateLimiting:SessionMaintenance:PermitLimit", 30);
+// R11/plano "Integrações" (spec 0006): POST/PATCH /api/v1/matches chamam a
+// Geocoding API (paga/com cota) a cada requisição bem-sucedida de validação —
+// orçamento próprio do módulo Matches, não compartilhado com AuthEndpoints.
+var matchMutationsPermitLimit = builder.Configuration.GetValue("RateLimiting:MatchMutations:PermitLimit", 20);
 
 builder.Services.AddRateLimiter(options =>
 {
@@ -275,6 +315,23 @@ builder.Services.AddRateLimiter(options =>
             _ => new FixedWindowRateLimiterOptions
             {
                 PermitLimit = sessionMaintenancePermitLimit,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+            }));
+
+    // Policy própria do módulo Matches (não a de Identity, mesmo nome de
+    // classe por convenção, ADR 0003/0007) — nome plenamente qualificado de
+    // propósito: um `using Fecha11.Modules.Matches.Infrastructure;` no topo
+    // do arquivo colidiria com o `using Fecha11.Modules.Identity.Infrastructure;`
+    // já existente (ambos têm um tipo `RateLimiterPolicyNames`), tornando
+    // `RateLimiterPolicyNames.AuthEndpoints`/`SessionMaintenance` acima
+    // ambíguos.
+    options.AddPolicy(Fecha11.Modules.Matches.Infrastructure.RateLimiterPolicyNames.MatchMutations, httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = matchMutationsPermitLimit,
                 Window = TimeSpan.FromMinutes(1),
                 QueueLimit = 0,
             }));

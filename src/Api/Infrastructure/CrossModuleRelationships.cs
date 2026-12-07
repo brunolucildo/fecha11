@@ -1,4 +1,5 @@
 using Fecha11.Modules.Identity.Domain;
+using Fecha11.Modules.Matches.Domain;
 using Fecha11.Modules.Users.Domain;
 using Microsoft.EntityFrameworkCore;
 
@@ -27,5 +28,14 @@ internal static class CrossModuleRelationships
             .WithOne()
             .HasForeignKey<UserProfile>(profile => profile.Id)
             .OnDelete(DeleteBehavior.Cascade);
+
+        // Match.OrganizerId -> AspNetUsers.Id (spec 0006): Restrict, não
+        // Cascade — usuários são anonimizados, nunca apagados fisicamente, a
+        // exclusão de um usuário nunca pode cascatear para apagar partidas.
+        modelBuilder.Entity<Match>()
+            .HasOne<ApplicationUser>()
+            .WithMany()
+            .HasForeignKey(match => match.OrganizerId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }

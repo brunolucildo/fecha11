@@ -2,18 +2,18 @@
 
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo.
-> **Status:** alvo (projeto novo: nada implementado)
-> **Última revisão aprovada por:** Bruno Silva em 2026-12-04
+> **Status:** parcialmente implementado — geocodificação de endereço via Google Maps (spec `0006-match-creation`) já existe de verdade; busca manual de local, distância/raio e imagens via Google Places continuam sendo o alvo.
+> **Última revisão aprovada por:** Bruno Silva em 2026-12-04 (seção de geocodificação atualizada em 2026-12-06 após a implementação da spec 0006)
 
 ## Google Maps Platform
 
-- **Propósito:** geocodificação de endereço, busca manual de local (quando a localização por GPS é negada), consultas de distância/raio (junto com PostGIS), imagens de local via Google Places para a capa da partida quando o organizador não envia uma própria.
-- **Autenticação:** chave de API (variável de ambiente, nunca commitada).
-- **Limites:** ⚠ A DEFINIR: cota de requisições do plano gratuito/pago do Google Maps Platform — impacto: afeta o volume de buscas suportado — dono: Bruno, a confirmar ao provisionar a chave.
-- **Timeout/retry:** ⚠ A DEFINIR — dono: Bruno, a decidir na spec de descoberta/localização.
+- **Propósito:** geocodificação de endereço (**implementado, spec 0006**, na criação/edição de partida — `IAddressGeocoder`), busca manual de local (quando a localização por GPS é negada), consultas de distância/raio (junto com PostGIS), imagens de local via Google Places para a capa da partida quando o organizador não envia uma própria. Os três últimos continuam alvo (spec de descoberta, P1).
+- **Autenticação:** chave de API na variável de ambiente `GOOGLE_MAPS_API_KEY`, enviada na **query string** da chamada ao Google (não num header) — o back lê a chave uma vez no startup (`GoogleMapsGeocodingOptions`, singleton) e a injeta no cliente. **Fora de `Development`, a ausência de `GOOGLE_MAPS_API_KEY` faz o host falhar ao subir** (fail-fast, mesmo padrão de `RESEND_API_KEY`/`JWT_SIGNING_KEY`) — nunca degrada silenciosamente para uma geocodificação que não funciona.
+- **Limites:** ⚠ A DEFINIR: cota de requisições do plano gratuito/pago do Google Maps Platform — impacto: afeta o volume de criações/edições de partida suportado — dono: Bruno, a confirmar ao provisionar a chave. Mitigado parcialmente por rate limit próprio no nosso lado (`MatchMutations`, ver `API.md`).
+- **Timeout/retry (decidido, spec 0006):** timeout de **5 segundos** (`HttpClient.Timeout`), **sem retry automático** — geocodificação é uma consulta sem efeito colateral (idempotente), então uma falha simplesmente devolve um erro imediato ao organizador (ver split 400/503 abaixo) em vez de reenfileirar; não há como criar a partida "depois" de a geocodificação funcionar, porque `Coordinates` é obrigatório antes de persistir.
 - **Idempotência:** geocodificação é uma consulta, sem efeito colateral — idempotente por natureza.
-- **Falha e fallback:** se a API falhar, a busca por localização cai para busca manual por cidade/bairro/endereço digitado (já é um caminho do produto, PRD §3.5); se não houver imagem do Google Places disponível, usar imagem de fallback da marca (PRD §3.12).
-- **Dados trocados e PII:** endereço buscado (do organizador, ao criar a partida) é enviado ao Google para geocodificação. Respeitar os termos do Google Maps Platform quanto a atribuição e políticas de armazenamento de imagem (PRD §3.12).
+- **Falha e fallback (ajustado, spec 0006):** na criação/edição de partida, **não há** fallback de busca manual ainda — isso fica para a spec de descoberta (P1). A chamada ao Google mapeia dois tipos de falha, nunca confundidos entre si: endereço sem resultado (`ZERO_RESULTS`) devolve `400 address-not-geocoded` ao organizador, pedindo para revisar o endereço; falha do serviço (`REQUEST_DENIED`, `OVER_QUERY_LIMIT`, `UNKNOWN_ERROR`, erro 5xx ou timeout) devolve `503 geocoding-unavailable`, para não fazer o organizador reescrever um endereço que já estava correto. Em `Development`/testes, um `FakeAddressGeocoder` (coordenada fixa determinística) substitui a chamada real, sem exigir `GOOGLE_MAPS_API_KEY` local. Se não houver imagem do Google Places disponível (alvo, não implementado), usar imagem de fallback da marca (PRD §3.12) — já é o comportamento de capa da spec 0006 (sempre fallback, nunca Google Places ainda).
+- **Dados trocados e PII:** endereço buscado (do organizador, ao criar/editar a partida) é enviado ao Google para geocodificação — não é PII do organizador (é o local do evento), mas ainda assim um dado trocado com terceiro. **Nunca logar** a URL completa da chamada (contém endereço + chave na query string) nem o endereço em texto livre — falha de geocodificação só loga o nome da integração (`"Google Maps Geocoding"`) e o tipo de falha (`status` da resposta, ou `"timeout"`). Respeitar os termos do Google Maps Platform quanto a atribuição e políticas de armazenamento de imagem (PRD §3.12).
 - **Dono:** Bruno.
 
 ## Resend
@@ -45,4 +45,4 @@
 |---|---|---|---|---|
 | As 3 integrações (Google Maps, Resend, Supabase Storage) | decidido | PRD + rodadas de stack, 2026-12-04 | Define as specs de descoberta, notificações e upload de imagens | — |
 | Cotas/limites exatos de cada provedor free tier | A DEFINIR | Dependem do provisionamento real | Pode afetar volume suportado antes de upgrade | Bruno |
-| Política de timeout/retry por integração | parcialmente decidido | Resend: `[AutomaticRetry(Attempts = 3)]` via Hangfire, decidido na spec `0002-user-registration-email-verification`. Google Maps e Supabase Storage: A DEFINIR | Detalhar Maps/Supabase nas specs de cada integração (P1) | Bruno |
+| Política de timeout/retry por integração | parcialmente decidido | Resend: `[AutomaticRetry(Attempts = 3)]` via Hangfire, decidido na spec `0002-user-registration-email-verification`. Google Maps (geocodificação): 5s, sem retry, decidido e implementado na spec `0006-match-creation`. Supabase Storage: A DEFINIR | Detalhar Supabase na spec de upload de imagens (P1) | Bruno |
