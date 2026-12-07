@@ -1,6 +1,7 @@
 ﻿using System.Collections.Concurrent;
 using Fecha11.Api.Infrastructure;
 using Fecha11.Modules.Identity.Domain;
+using Fecha11.Modules.Reservations.Domain;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
@@ -96,6 +97,12 @@ public static class RegistrationTestCleanup
         var users = await db.Users
             .Where(user => normalized.Contains(user.NormalizedUserName))
             .ToListAsync();
+
+        // Reservas dos usuários (FK Restrict para AspNetUsers) são apagadas antes dos usuários.
+        var userIds = users.Select(user => user.Id).ToArray();
+        await db.Set<MatchReservation>()
+            .Where(reservation => userIds.Contains(reservation.UserId))
+            .ExecuteDeleteAsync();
 
         db.Users.RemoveRange(users);
         await db.SaveChangesAsync();

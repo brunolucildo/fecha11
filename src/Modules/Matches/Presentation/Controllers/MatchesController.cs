@@ -67,10 +67,11 @@ public sealed class MatchesController(
     /// <summary>
     /// Detalhes de uma partida (R1–R3, R6, spec 0009 — fatia 1a) —
     /// orquestração em <see cref="GetMatchDetailsUseCase"/>. Qualquer usuário
-    /// com e-mail verificado vê qualquer partida ativa. A localização é só
+    /// com e-mail verificado vê qualquer partida ativa. A localização é
     /// aproximada (bairro/cidade/UF + <c>distanceKm</c> quando o cliente envia
-    /// <c>latitude</c>/<c>longitude</c>): rua, CEP, coordenadas, e-mail e
-    /// <c>OrganizerId</c> nunca aparecem. <c>latitude</c>/<c>longitude</c>
+    /// <c>latitude</c>/<c>longitude</c>); rua e CEP (<c>address</c>) só vão
+    /// para o dono de reserva <c>Confirmed</c> (organizador sempre), e
+    /// coordenadas, e-mail e <c>OrganizerId</c> nunca aparecem. <c>latitude</c>/<c>longitude</c>
     /// seguem a regra da listagem (só valem os dois juntos e válidos; caso
     /// contrário são ignorados, nunca <c>400</c> — rota de leitura), por isso
     /// chegam como <c>string?</c>. <c>404</c> inexistente, <c>410</c>
@@ -87,9 +88,10 @@ public sealed class MatchesController(
         CancellationToken cancellationToken = default)
     {
         var (parsedLatitude, parsedLongitude) = ParseLocation(latitude, longitude);
+        var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
         var result = await getMatchDetailsUseCase.ExecuteAsync(
-            new GetMatchDetailsInput(id, parsedLatitude, parsedLongitude),
+            new GetMatchDetailsInput(id, userId, parsedLatitude, parsedLongitude),
             cancellationToken);
 
         return result.Outcome switch
@@ -484,6 +486,12 @@ public sealed class MatchesController(
             case UpdateMatchOutcome.AddressNotGeocoded:
                 return AddressNotGeocodedProblem();
 
+            case UpdateMatchOutcome.CapacityBelowConfirmed:
+                return CapacityBelowConfirmedProblem();
+
+            case UpdateMatchOutcome.MatchFrozen:
+                return MatchFrozenProblem();
+
             default:
                 foreach (var error in result.Errors)
                 {
@@ -626,8 +634,8 @@ public sealed class MatchesController(
 
     /// <summary>
     /// <c>CoverImageUrl</c> vem da constante de fallback; <c>AvailableSlots</c>
-    /// é o proxy de <c>TotalCapacity</c> até a spec 0010 (reservas
-    /// confirmadas), mesma regra da listagem.
+    /// (<c>TotalCapacity - ConfirmedCount</c>), <c>MyReservationStatus</c> e
+    /// <c>Address</c> já chegam resolvidos do caso de uso (spec 0010).
     /// </summary>
     private static MatchDetailsResponse ToResponse(MatchDetails details)
     {
@@ -648,11 +656,14 @@ public sealed class MatchesController(
             details.EndsAt,
             details.TotalCapacity,
             details.MinimumPlayers,
-            details.TotalCapacity,
+            details.AvailableSlots,
+            details.ConfirmedCount,
+            details.MyReservationStatus?.ToString(),
             details.OrganizerDisplayName,
             details.Neighborhood,
             details.City,
             details.State,
+            details.Address is { } address ? new MatchAddressResponse(address.Street, address.ZipCode) : null,
             details.DistanceKm,
             MatchCoverImage.FallbackUrl);
     }
@@ -704,6 +715,20 @@ public sealed class MatchesController(
         type: "https://fecha11.app/errors/match-cancelled",
         title: "Partida cancelada",
         detail: "Não é possível editar uma partida cancelada.",
+        statusCode: StatusCodes.Status409Conflict);
+
+    /// <summary>409 "capacity-below-confirmed" (R13) — a capacidade nova ficaria abaixo das reservas confirmadas.</summary>
+    private ObjectResult CapacityBelowConfirmedProblem() => Problem(
+        type: "https://fecha11.app/errors/capacity-below-confirmed",
+        title: "Capacidade abaixo dos confirmados",
+        detail: "A capacidade não pode ficar abaixo do número de jogadores já confirmados.",
+        statusCode: StatusCodes.Status409Conflict);
+
+    /// <summary>409 "match-frozen" (R13) — com confirmados além do organizador, só descrição, instruções adicionais e capacidade mudam.</summary>
+    private ObjectResult MatchFrozenProblem() => Problem(
+        type: "https://fecha11.app/errors/match-frozen",
+        title: "Partida com jogadores confirmados",
+        detail: "Com jogadores confirmados, só a descrição, as instruções adicionais e a capacidade podem ser alteradas.",
         statusCode: StatusCodes.Status409Conflict);
 
     /// <summary>410 "match-cancelled" (R6, spec 0009) — mesmo tipo do <c>409</c> de edição, mas na leitura a partida cancelada é "gone".</summary>
@@ -826,10 +851,13 @@ public sealed record ListMatchesResponse(
 
 /// <summary>
 /// Corpo de sucesso de <c>GET /api/v1/matches/{id}</c> (200, R1–R3, spec 0009).
-/// Localização só aproximada: sem rua, CEP, coordenadas, <c>OrganizerId</c> ou
-/// e-mail por construção (o tipo não tem esses campos).
+/// Sem coordenadas, <c>OrganizerId</c> ou e-mail por construção (o tipo não
+/// tem esses campos); rua e CEP só em <paramref name="Address"/>.
 /// </summary>
-/// <param name="AvailableSlots">Proxy de <c>TotalCapacity</c> até a spec 0010.</param>
+/// <param name="AvailableSlots">Vagas reais: <c>TotalCapacity - ConfirmedCount</c> (reservas pendentes não consomem vaga).</param>
+/// <param name="ConfirmedCount">Reservas confirmadas na ocorrência (só a contagem; sem nomes).</param>
+/// <param name="MyReservationStatus"><c>Pending</c> ou <c>Confirmed</c> da reserva ativa do usuário autenticado; <c>null</c> sem reserva ativa.</param>
+/// <param name="Address">Rua e CEP só para o dono de reserva <c>Confirmed</c> (organizador sempre); <c>null</c> para os demais.</param>
 /// <param name="OrganizerDisplayName">Nome de exibição do organizador (ex. "Rafa M."), ou "Organizador" quando não resolvido.</param>
 /// <param name="DistanceKm">Distância em km, 1 casa decimal — <c>null</c> sem localização de referência válida.</param>
 public sealed record MatchDetailsResponse(
@@ -850,12 +878,18 @@ public sealed record MatchDetailsResponse(
     int TotalCapacity,
     int MinimumPlayers,
     int AvailableSlots,
+    int ConfirmedCount,
+    string? MyReservationStatus,
     string OrganizerDisplayName,
     string Neighborhood,
     string City,
     string State,
+    MatchAddressResponse? Address,
     double? DistanceKm,
     string CoverImageUrl);
+
+/// <summary>Endereço completo de <see cref="MatchDetailsResponse"/> — sem coordenadas.</summary>
+public sealed record MatchAddressResponse(string Street, string ZipCode);
 
 /// <summary>
 /// Corpo de sucesso de <c>GET /api/v1/matches/{id}/preview</c> (200, R7, spec

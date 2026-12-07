@@ -22,3 +22,4 @@ Crie um ADR quando a decisão muda estrutura de pastas, adiciona dependência re
 | 0010 | Capacidade (`TotalCapacity`/`MinimumPlayers`) mora em `MatchOccurrence`, não em `Match` | aceito |
 | 0011 | Paginação por offset/limit na listagem de partidas | proposto |
 | 0012 | Detalhes da partida: preview público (Open Graph), destino pós-autenticação e contrato de nome do organizador | proposto |
+| 0013 | Trava de capacidade: contador `ConfirmedCount` + `CHECK` + `UPDATE` condicional atômico sob lock de linha | proposto |

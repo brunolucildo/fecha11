@@ -1,4 +1,5 @@
 using Fecha11.Modules.Matches.Domain;
+using Fecha11.Shared.Contracts.Matches;
 using Microsoft.EntityFrameworkCore;
 
 namespace Fecha11.Modules.Matches.Application;
@@ -47,26 +48,56 @@ public sealed class CancelMatchResult
 /// cancelada não tem efeito adicional, mas continua devolvendo sucesso),
 /// inclusive quando a ocorrência já começou/passou (cancelar depois do
 /// horário é permitido, diferente de editar).
+///
+/// Concorrência com reservas (spec 0010, D7): a leitura inicial é
+/// <c>AsNoTracking</c>; dentro de uma transação, a trava da ocorrência
+/// (<see cref="IOccurrenceSeatGate.LockOccurrenceAsync"/>) é a primeira
+/// operação e só então as entidades são carregadas com tracking, de modo que o
+/// cancelamento serializa com pedidos de reserva e edições. Reservas e
+/// <c>ConfirmedCount</c> permanecem como estão (sem efeito colateral).
 /// </summary>
-public sealed class CancelMatchUseCase(DbContext dbContext)
+public sealed class CancelMatchUseCase(DbContext dbContext, IOccurrenceSeatGate occurrenceSeatGate)
 {
     public async Task<CancelMatchResult> ExecuteAsync(CancelMatchInput input, CancellationToken cancellationToken)
     {
-        var match = await dbContext.Set<Match>().FirstOrDefaultAsync(m => m.Id == input.MatchId, cancellationToken);
-        if (match is null)
+        // Leitura inicial sem tracking: nada é rastreado antes da trava.
+        var currentMatch = await dbContext.Set<Match>()
+            .AsNoTracking()
+            .FirstOrDefaultAsync(m => m.Id == input.MatchId, cancellationToken);
+        if (currentMatch is null)
         {
             return CancelMatchResult.NotFound();
         }
 
-        if (match.OrganizerId != input.OrganizerId)
+        if (currentMatch.OrganizerId != input.OrganizerId)
         {
             return CancelMatchResult.Forbidden();
         }
 
-        var occurrence = await dbContext.Set<MatchOccurrence>()
+        var currentOccurrence = await dbContext.Set<MatchOccurrence>()
+            .AsNoTracking()
             .FirstOrDefaultAsync(o => o.MatchId == input.MatchId, cancellationToken);
-        if (occurrence is null)
+        if (currentOccurrence is null)
         {
+            return CancelMatchResult.NotFound();
+        }
+
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+
+        // Primeiro passo na transação: a trava. Só depois disso o primeiro
+        // carregamento com tracking.
+        if (await occurrenceSeatGate.LockOccurrenceAsync(input.MatchId, currentOccurrence.Id, cancellationToken) is null)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            return CancelMatchResult.NotFound();
+        }
+
+        var match = await dbContext.Set<Match>().FirstOrDefaultAsync(m => m.Id == input.MatchId, cancellationToken);
+        var occurrence = await dbContext.Set<MatchOccurrence>()
+            .FirstOrDefaultAsync(o => o.Id == currentOccurrence.Id, cancellationToken);
+        if (match is null || occurrence is null)
+        {
+            await transaction.RollbackAsync(cancellationToken);
             return CancelMatchResult.NotFound();
         }
 
@@ -79,6 +110,8 @@ public sealed class CancelMatchUseCase(DbContext dbContext)
 
             await dbContext.SaveChangesAsync(cancellationToken);
         }
+
+        await transaction.CommitAsync(cancellationToken);
 
         return CancelMatchResult.Cancelled(match, occurrence);
     }

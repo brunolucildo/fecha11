@@ -1,9 +1,21 @@
+using Fecha11.Modules.Reservations.Application;
+using Fecha11.Shared.Contracts.Reservations;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Fecha11.Modules.Reservations.Presentation;
 
 public static class ReservationsModuleExtensions
 {
     /// <summary>Registra os serviços e controllers do módulo Reservations no host.</summary>
-    public static IServiceCollection AddReservationsModule(this IServiceCollection services) => services;
+    public static IServiceCollection AddReservationsModule(this IServiceCollection services)
+    {
+        services.TryAddSingleton(TimeProvider.System);
+
+        services.AddScoped<IOrganizerReservationInitializer, OrganizerReservationInitializer>();
+        services.AddScoped<IReservationStatusLookup, ReservationStatusLookup>();
+        services.AddScoped<RequestReservationUseCase>();
+
+        return services;
+    }
 }

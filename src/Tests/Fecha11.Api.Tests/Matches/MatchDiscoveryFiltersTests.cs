@@ -28,10 +28,11 @@ namespace Fecha11.Api.Tests.Matches;
 /// <c>POST</c> rejeita data passada e não permite controlar <c>CreatedAt</c>).
 /// Testes rodam em sequência (<c>xunit.runner.json</c>), sem escrita concorrente.
 ///
-/// Limitação conhecida (plano, R9/<c>availability</c>): <c>AvailableSlots</c>
-/// ainda é proxy de <c>TotalCapacity</c>; os testes de vaga e de
-/// <c>availability</c> provam só que o filtro/ordenação estão ligados à
-/// consulta, não a exclusão real de partida lotada (dependência da spec 0010).
+/// Vagas são reais desde a 0010 (R9/R11): <c>TotalCapacity - ConfirmedCount</c>.
+/// As fixtures desta classe não gravam <c>ConfirmedCount</c> (fica 0), então
+/// vagas = capacidade aqui; a exclusão de
+/// partida lotada e a ordenação com confirmadas mistas são provadas em
+/// <c>MatchReservedSlotsTests</c>.
 /// </summary>
 public sealed class MatchDiscoveryFiltersTests
 {
@@ -274,7 +275,7 @@ public sealed class MatchDiscoveryFiltersTests
     }
 
     // ---------------------------------------------------------------------
-    // R9 — vagas disponíveis (proxy: TotalCapacity > 0, ver nota da classe).
+    // R9 — vagas disponíveis (vagas reais: TotalCapacity - ConfirmedCount > 0, ver nota da classe).
     // ---------------------------------------------------------------------
     [Fact]
     public async Task Has_available_slots_filter_excludes_zero_capacity_when_true()
@@ -556,8 +557,9 @@ public sealed class MatchDiscoveryFiltersTests
         }
     }
 
-    // Prova só a ligação da ordenação à consulta (ver nota da classe sobre
-    // AvailableSlots como proxy): ordena por TotalCapacity desc, desempate por StartsAt asc.
+    // Ordenação por disponibilidade (vagas reais desc, desempate por StartsAt asc).
+    // Aqui nenhuma partida tem confirmadas (ConfirmedCount = 0), então vagas e
+    // capacidade coincidem em ordem; a ordem com confirmadas está em MatchReservedSlotsTests.
     [Fact]
     public async Task Availability_sort_orders_by_capacity_descending_then_startsAt()
     {

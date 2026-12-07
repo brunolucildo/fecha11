@@ -58,6 +58,7 @@ Resolvido na spec de fundação:
 
 - **Rollback de aplicação:** revert do commit + redeploy automático (acima).
 - **Backup de banco:** ⚠ A DEFINIR — depende da política de backup do plano Supabase usado — dono: Bruno, a confirmar ao provisionar o projeto.
+- **Migration `AddMatchReservations` (spec 0010):** cria `MatchReservations`, a coluna `MatchOccurrences.ConfirmedCount` com `CHECK`, índices e faz o backfill das reservas dos organizadores. Nenhum código do projeto chama `Database.Migrate()`/`EnsureCreated()` em tempo de execução (comentário em `ci.yml`); o CI aplica as migrations só no banco do job de testes (`dotnet ef database update --project Api`), então em produção ela precisa ser aplicada **manualmente** pelo mesmo comando. O backfill é idempotente, mas o `Down` da migration **apaga a tabela `MatchReservations` inteira**: depois de haver uso real, só com confirmação explícita do responsável. Como o backup de produção é A DEFINIR, aplicar essa migration em produção sem backup definido é um risco aberto, registrado aqui para o Bruno decidir antes. **Ordem de deploy:** aplicar a migration e fazer o deploy do código imediatamente em seguida; depois reexecutar `MatchReservationBackfill.Sql` (idempotente) para cobrir partidas criadas pelo código antigo no intervalo entre os dois passos. Deploy do código **antes** da migration causa `500` em tudo que lê `ConfirmedCount` (a coluna ainda não existe).
 
 ## Custos conhecidos
 
@@ -75,3 +76,4 @@ Todos os serviços (Vercel, Render, Supabase, Resend) operam em **free tier** no
 | Portas locais (front `3000`, back `5047`) | decidido | Spec de fundação, Fatia 1/2, 2026-12-05 | Confirmado em `package.json`/`launchSettings.json` | — |
 | Infra como código (arquivos versionados) | A DEFINIR | Não decidido, não bloqueante | Baixo | Bruno |
 | Política de backup do banco | A DEFINIR | Depende do plano Supabase | Médio, revisitar antes de usuários reais | Bruno |
+| Migration `AddMatchReservations` aplicada manualmente em produção; `Down` destrutivo após uso real; backup de produção continua A DEFINIR | registrado | Spec `0010-reservation-request-auto-approval-capacity`, 2026-12-07 | Risco operacional na primeira aplicação em produção | Bruno |

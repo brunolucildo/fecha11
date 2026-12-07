@@ -12,6 +12,7 @@ using Fecha11.Modules.Identity.Infrastructure.Authentication;
 using Fecha11.Modules.Matches.Application;
 using Fecha11.Modules.Matches.Domain;
 using Fecha11.Modules.Matches.Infrastructure;
+using Fecha11.Modules.Reservations.Domain;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -743,6 +744,11 @@ public sealed class MatchCreationTests
 
             await db.Set<Match>()
                 .Where(match => userIds.Contains(match.OrganizerId))
+                .ExecuteDeleteAsync();
+
+            // Reservas de jogadores (FK Restrict para AspNetUsers) somem antes dos usuários.
+            await db.Set<MatchReservation>()
+                .Where(reservation => userIds.Contains(reservation.UserId))
                 .ExecuteDeleteAsync();
         }
 

@@ -1,4 +1,6 @@
 using Fecha11.Modules.Matches.Domain;
+using Fecha11.Shared.Contracts.Matches;
+using Fecha11.Shared.Contracts.Reservations;
 using Microsoft.EntityFrameworkCore;
 using NetTopologySuite.Geometries;
 
@@ -16,6 +18,8 @@ public enum UpdateMatchOutcome
     InvalidSportCategory,
     InvalidCompetitionLevel,
     AddressNotGeocoded,
+    CapacityBelowConfirmed,
+    MatchFrozen,
 }
 
 /// <summary>
@@ -101,62 +105,87 @@ public sealed class UpdateMatchResult
 
     public static UpdateMatchResult AddressNotGeocoded() =>
         new(UpdateMatchOutcome.AddressNotGeocoded, null, null, null, []);
+
+    public static UpdateMatchResult CapacityBelowConfirmed() =>
+        new(UpdateMatchOutcome.CapacityBelowConfirmed, null, null, null, []);
+
+    public static UpdateMatchResult MatchFrozen() =>
+        new(UpdateMatchOutcome.MatchFrozen, null, null, null, []);
 }
 
 /// <summary>
-/// Caso de uso de edição de partida (R8, R10, R11 — spec 0006, fatia 2).
-/// Ordem das checagens (plano, "Ordem das checagens em PATCH/cancel"):
-/// <c>404</c> (partida não existe) → <c>403</c> (chamador não é o
-/// organizador, R10) → <c>409</c> (<c>match-cancelled</c>/
+/// Caso de uso de edição de partida (R8, R10, R11 — spec 0006, fatia 2; R13 —
+/// spec 0010). Ordem das checagens (plano, "Ordem das checagens em
+/// PATCH/cancel"): <c>404</c> (partida não existe) → <c>403</c> (chamador não é
+/// o organizador, R10) → <c>409</c> (<c>match-cancelled</c>/
 /// <c>occurrence-already-started</c>) → <c>400</c> (validações de negócio —
-/// campo obrigatório ausente já é <c>400</c> antes disso, no model
-/// binding). Revalida tudo que <see cref="CreateMatchUseCase"/> valida
-/// (mesmo <see cref="MatchFieldValidation"/>), via <see cref="TimeProvider.GetUtcNow"/>
-/// no momento da edição, não da criação. Só chama
-/// <see cref="IAddressGeocoder"/> de novo se os campos de endereço mudaram em
-/// relação ao <see cref="MatchLocation"/> já persistido (economiza cota da
-/// API numa edição que não mexeu no endereço).
+/// campo obrigatório ausente já é <c>400</c> antes disso, no model binding) →
+/// <c>409</c> da spec 0010 (R13: <c>capacity-below-confirmed</c> primeiro,
+/// depois <c>match-frozen</c>). Revalida tudo que <see cref="CreateMatchUseCase"/>
+/// valida (mesmo <see cref="MatchFieldValidation"/>), via
+/// <see cref="TimeProvider.GetUtcNow"/> no momento da edição, não da criação.
+/// Só chama <see cref="IAddressGeocoder"/> de novo se os campos de endereço
+/// mudaram em relação ao <see cref="MatchLocation"/> já persistido (economiza
+/// cota da API numa edição que não mexeu no endereço).
+///
+/// Concorrência com reservas (spec 0010, D7): a leitura inicial é
+/// <c>AsNoTracking</c> e a geocodificação (chamada externa) acontece
+/// <b>antes</b> de qualquer trava. Depois, dentro de uma transação, a trava da
+/// ocorrência (<see cref="IOccurrenceSeatGate.LockOccurrenceAsync"/>) é a
+/// primeira operação e só então as entidades são carregadas com tracking:
+/// cancelamento/início, <c>ConfirmedCount</c> e a existência de confirmado além
+/// do organizador são lidos sob a trava, então nenhuma reserva confirma entre
+/// a checagem e o <c>SaveChanges</c>. O <c>CHECK</c> do banco é a última
+/// barreira (uma violação, que não deve ocorrer com a trava, vira 500).
+/// Transação via <c>BeginTransactionAsync</c> direto: o host não usa
+/// <c>EnableRetryOnFailure</c> (se ligar, a unidade vai dentro de
+/// <c>CreateExecutionStrategy().ExecuteAsync</c>, limpando o ChangeTracker).
 /// </summary>
 public sealed class UpdateMatchUseCase(
     DbContext dbContext,
     IAddressGeocoder addressGeocoder,
+    IOccurrenceSeatGate occurrenceSeatGate,
+    IReservationStatusLookup reservationStatusLookup,
     TimeProvider timeProvider)
 {
     public async Task<UpdateMatchResult> ExecuteAsync(UpdateMatchInput input, CancellationToken cancellationToken)
     {
-        var match = await dbContext.Set<Match>().FirstOrDefaultAsync(m => m.Id == input.MatchId, cancellationToken);
-        if (match is null)
+        // Leitura inicial sem tracking: nada é rastreado antes da trava.
+        var currentMatch = await dbContext.Set<Match>()
+            .AsNoTracking()
+            .FirstOrDefaultAsync(m => m.Id == input.MatchId, cancellationToken);
+        if (currentMatch is null)
         {
             return UpdateMatchResult.NotFound();
         }
 
-        if (match.OrganizerId != input.OrganizerId)
+        if (currentMatch.OrganizerId != input.OrganizerId)
         {
             return UpdateMatchResult.Forbidden();
         }
 
-        var occurrence = await dbContext.Set<MatchOccurrence>()
+        var currentOccurrence = await dbContext.Set<MatchOccurrence>()
+            .AsNoTracking()
             .FirstOrDefaultAsync(o => o.MatchId == input.MatchId, cancellationToken);
-        var location = await dbContext.Set<MatchLocation>()
+        var currentLocation = await dbContext.Set<MatchLocation>()
+            .AsNoTracking()
             .FirstOrDefaultAsync(l => l.Id == input.MatchId, cancellationToken);
 
         // Ocorrência/localização são gravadas na mesma SaveChangesAsync da
         // criação — nunca deveriam faltar para uma Match existente, mas
         // tratamos defensivamente como 404 em vez de deixar um
         // NullReferenceException escapar.
-        if (occurrence is null || location is null)
+        if (currentOccurrence is null || currentLocation is null)
         {
             return UpdateMatchResult.NotFound();
         }
 
-        var now = timeProvider.GetUtcNow();
-
-        if (match.Status == MatchStatus.Cancelled)
+        if (currentMatch.Status == MatchStatus.Cancelled)
         {
             return UpdateMatchResult.MatchCancelled();
         }
 
-        if (occurrence.StartsAt <= now)
+        if (currentOccurrence.StartsAt <= timeProvider.GetUtcNow())
         {
             return UpdateMatchResult.OccurrenceAlreadyStarted();
         }
@@ -195,15 +224,11 @@ public sealed class UpdateMatchUseCase(
 
         // Reenvio do endereço não gera nova chamada ao geocodificador se os
         // campos de endereço não mudaram em relação ao que já está
-        // persistido (plano, "Semântica do PATCH").
-        var addressChanged =
-            !string.Equals(location.AddressStreet, input.AddressStreet, StringComparison.Ordinal)
-            || !string.Equals(location.AddressNeighborhood, input.AddressNeighborhood, StringComparison.Ordinal)
-            || !string.Equals(location.AddressCity, input.AddressCity, StringComparison.Ordinal)
-            || !string.Equals(location.AddressState, normalizedState, StringComparison.Ordinal)
-            || !string.Equals(location.AddressZipCode, input.AddressZipCode, StringComparison.Ordinal);
+        // persistido (plano, "Semântica do PATCH"). Geocodifica antes da
+        // trava (D7): chamada externa nunca fica dentro da transação.
+        Point? newCoordinates = null;
 
-        if (addressChanged)
+        if (AddressDiffers(currentLocation, input, normalizedState))
         {
             var geocodingResult = await addressGeocoder.GeocodeAsync(
                 new GeocodingAddress(
@@ -221,12 +246,68 @@ public sealed class UpdateMatchUseCase(
 
             // Point usa X = longitude, Y = latitude — ordem importa (mesma
             // nota de CreateMatchUseCase).
-            location.Coordinates = new Point(x: geocodingResult.Longitude, y: geocodingResult.Latitude) { SRID = 4326 };
+            newCoordinates = new Point(x: geocodingResult.Longitude, y: geocodingResult.Latitude) { SRID = 4326 };
         }
 
         // Já validado por MatchFieldValidation.Validate — seguro usar
         // Enum.Parse direto aqui.
         var approvalMode = Enum.Parse<MatchApprovalMode>(input.ApprovalMode, ignoreCase: true);
+
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+
+        // Primeiro passo na transação: a trava. Só depois disso o primeiro
+        // carregamento com tracking.
+        if (await occurrenceSeatGate.LockOccurrenceAsync(input.MatchId, currentOccurrence.Id, cancellationToken) is null)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            return UpdateMatchResult.NotFound();
+        }
+
+        var match = await dbContext.Set<Match>().FirstOrDefaultAsync(m => m.Id == input.MatchId, cancellationToken);
+        var occurrence = await dbContext.Set<MatchOccurrence>().FirstOrDefaultAsync(o => o.Id == currentOccurrence.Id, cancellationToken);
+        var location = await dbContext.Set<MatchLocation>().FirstOrDefaultAsync(l => l.Id == input.MatchId, cancellationToken);
+
+        if (match is null || occurrence is null || location is null)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            return UpdateMatchResult.NotFound();
+        }
+
+        // Revalida sob a trava: cancelamento/início podem ter ocorrido
+        // depois da leitura inicial.
+        if (match.Status == MatchStatus.Cancelled)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            return UpdateMatchResult.MatchCancelled();
+        }
+
+        if (occurrence.StartsAt <= timeProvider.GetUtcNow())
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            return UpdateMatchResult.OccurrenceAlreadyStarted();
+        }
+
+        // R13 — capacidade nunca abaixo de ConfirmedCount (checada antes do
+        // congelamento). ConfirmedCount não muda aqui: só o gate o altera.
+        if (input.TotalCapacity < occurrence.ConfirmedCount)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            return UpdateMatchResult.CapacityBelowConfirmed();
+        }
+
+        // R13 — com confirmado além do organizador, só descrição, instruções
+        // adicionais e capacidade mudam; o resto congela.
+        if (await reservationStatusLookup.HasConfirmedOtherThanAsync(occurrence.Id, match.OrganizerId, cancellationToken)
+            && ChangesFrozenFields(match, occurrence, location, input, approvalMode, normalizedState))
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            return UpdateMatchResult.MatchFrozen();
+        }
+
+        if (newCoordinates is not null)
+        {
+            location.Coordinates = newCoordinates;
+        }
 
         match.Name = input.Name.Trim();
         match.Description = input.Description;
@@ -253,7 +334,41 @@ public sealed class UpdateMatchUseCase(
         location.AddressZipCode = input.AddressZipCode;
 
         await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
 
         return UpdateMatchResult.Updated(match, occurrence, location);
     }
+
+    private static bool AddressDiffers(MatchLocation location, UpdateMatchInput input, string normalizedState) =>
+        !string.Equals(location.AddressStreet, input.AddressStreet, StringComparison.Ordinal)
+        || !string.Equals(location.AddressNeighborhood, input.AddressNeighborhood, StringComparison.Ordinal)
+        || !string.Equals(location.AddressCity, input.AddressCity, StringComparison.Ordinal)
+        || !string.Equals(location.AddressState, normalizedState, StringComparison.Ordinal)
+        || !string.Equals(location.AddressZipCode, input.AddressZipCode, StringComparison.Ordinal);
+
+    /// <summary>
+    /// Compara cada campo congelável com o valor persistido, depois de
+    /// normalizar o que o salvamento normaliza (trim do nome, UF maiúscula,
+    /// horários em UTC, preço nulo se gratuita, modo sem diferenciar caixa):
+    /// reenviar o mesmo corpo nunca conta como mudança.
+    /// </summary>
+    private static bool ChangesFrozenFields(
+        Match match,
+        MatchOccurrence occurrence,
+        MatchLocation location,
+        UpdateMatchInput input,
+        MatchApprovalMode approvalMode,
+        string normalizedState) =>
+        !string.Equals(match.Name, input.Name.Trim(), StringComparison.Ordinal)
+        || !string.Equals(match.SportCategoryId, input.SportCategoryId, StringComparison.Ordinal)
+        || !string.Equals(match.CompetitionLevelId, input.CompetitionLevelId, StringComparison.Ordinal)
+        || match.MinAge != input.MinAge
+        || match.MaxAge != input.MaxAge
+        || match.IsFree != input.IsFree
+        || match.PricePerParticipant != (input.IsFree ? null : input.PricePerParticipant)
+        || match.ApprovalMode != approvalMode
+        || occurrence.StartsAt != input.StartsAt.ToUniversalTime()
+        || occurrence.EndsAt != input.EndsAt.ToUniversalTime()
+        || occurrence.MinimumPlayers != input.MinimumPlayers
+        || AddressDiffers(location, input, normalizedState);
 }

@@ -40,6 +40,8 @@ Quanto mais alto o teste (unitário → integração → E2E), mais componentes 
 
 ## Testes de contrato
 
+**Concorrência de capacidade (implementado, spec 0010):** `RequestReservationConcurrencyTests` dispara solicitações simultâneas reais contra o Postgres, com barreira de largada, repetidas (50 repetições com 2 usuários na última vaga; 20 usuários para 5 vagas; mesmo usuário 5x), sempre conferindo linhas de `MatchReservations` e `ConfirmedCount` no banco. As ocorrências são inseridas direto no banco (padrão `InsertFixtureAsync`, já com a reserva do organizador e `ConfirmedCount = 1`) e os usuários são criados uma vez, para não bater nos rate limits de cadastro/criação. O `CHECK` do banco é a última barreira (ADR 0013). Lista dos arquivos em `QA.md`.
+
 Entre módulos: o teste de integração de um módulo que consome o contrato público de outro (ex.: `Reservations` lendo a capacidade de `Matches`) deve testar contra a interface pública, nunca contra a implementação interna — garante que o contrato não quebra silenciosamente.
 
 ## Como testar partes não determinísticas

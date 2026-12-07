@@ -3,10 +3,10 @@
 > Spec executável. Preencha todas as seções; `TODO` é lacuna, não requisito.
 > Use `create-spec` para criar, `refine-spec` para auditar e `implement-me` para executar.
 
-- **Status:** pronta
+- **Status:** em implementação (ver `.plans/0010-reservation-request-auto-approval-capacity-plan.md`)
 - **Slug:** reservation-request-auto-approval-capacity
 - **Data:** 2026-12-05
-- **Atualizado em:** 2026-12-05
+- **Atualizado em:** 2026-12-07
 - **Owner:** Bruno Silva
 - **Relacionados:** `.plans/p0-core-mvp-breakdown.md`; `.specs/0005-user-profile-preferences.md`, `.specs/0006-match-creation.md`, `.specs/0009-match-details.md`; `.docs/BUSINESS.md` (regra de negócio mais crítica), `.docs/DATA.md`, `.docs/QA.md`
 
@@ -59,6 +59,7 @@ Esta é a spec mais crítica do produto: "o backend deve garantir que duas aprov
 | R10 | Endereço completo revelado após confirmação | Must | Given uma reserva confirmada (automática ou aprovada manualmente), When o participante vê os detalhes da partida, Then o endereço completo aparece (estende `0009`) |
 | R11 | "Vagas disponíveis" recalculado de verdade | Must | Given reservas confirmadas existentes, Then `0007`/`0008`/`0009` passam a calcular vagas disponíveis a partir delas (capacidade total − confirmadas), substituindo o proxy "capacidade total" usado antes desta spec |
 | R12 | Organizador conta como participante confirmado desde a criação | Must | Given uma partida criada (`0006`) a partir desta spec em diante, Then o organizador já existe como uma `MatchReservation` confirmada na própria ocorrência, consumindo 1 vaga da capacidade total — ele não precisa "solicitar" a própria partida. Esta spec também faz a migration de dados para as partidas criadas **antes** de `0010` existir (backfill: criar a reserva confirmada do organizador para elas também) |
+| R13 | Edição da partida com reservas (0006 R8; adicionado em 2026-12-07) | Must | Given capacidade nova menor que as confirmadas, When o organizador edita, Then `409 capacity-below-confirmed`. Given confirmado além do organizador, When muda qualquer campo que não seja descrição, instruções adicionais ou capacidade (>= confirmadas), Then `409 match-frozen`; sem confirmado além do organizador, a edição é livre como na 0006 |
 
 ## 5. Fluxos e estados
 
@@ -123,7 +124,7 @@ Como validar que a spec foi atendida:
 
 | Pergunta/Premissa | Impacto | Bloqueante? | Quem decide |
 |---|---|---|---|
-| Mecanismo exato da trava de concorrência (lock otimista com retry vs. transação serializável vs. `SELECT ... FOR UPDATE`) | Médio — é uma decisão de implementação, não de comportamento observável | Não — qualquer um que satisfaça R8/AC serve; registrar a escolha real como ADR ao implementar (`RULES.md` §5, altera estratégia de dados) | Quem implementa, com revisão do Advisor |
+| Mecanismo exato da trava de concorrência (lock otimista com retry vs. transação serializável vs. `SELECT ... FOR UPDATE`) | Médio — é uma decisão de implementação, não de comportamento observável | Não — qualquer um que satisfaça R8/AC serve; registrar a escolha real como ADR ao implementar (`RULES.md` §5, altera estratégia de dados). **Resolvida em 2026-12-07:** ADR 0013 (`proposto`) | Quem implementa, com revisão do Advisor |
 | O organizador pode cancelar a própria reserva automática (R12) e continuar como organizador, sem jogar? (premissa: sim, é só mais uma reserva confirmada, cancelável como qualquer outra via `0011`) | Baixo | Não | Bruno |
 
 ## 12. Refinamento
@@ -133,3 +134,7 @@ Como validar que a spec foi atendida:
 | 2026-12-05 | Spec criada via `breakdown-specs` (modo lote) | Décima spec do épico `p0-core-mvp`, primeira da Fase 2 |
 | 2026-12-05 | Adicionado R12 (organizador conta como participante confirmado, com backfill para partidas já criadas por `0006`); adicionada dependência explícita de `0005` (faixa etária); 2 novos itens de Acceptance Criteria; risco e pergunta aberta correspondentes | Gap descoberto durante o refinamento: nada definia se o organizador precisava "solicitar" a própria partida, nem de onde viria a data de nascimento para validar R3 |
 | 2026-12-05 | Registrada nota cruzada de que `0017` (épico `p1-mvp-completion`) estende R6 | Rastreabilidade entre épicos, descoberta ao planejar o P1 |
+| 2026-12-07 | Adicionado **R13** (edição da partida com reservas, 0006 R8): capacidade < `ConfirmedCount` → `409 capacity-below-confirmed` (checado antes do congelamento); havendo confirmado além do organizador, só descrição, instruções adicionais e capacidade (≥ confirmadas) mudam, o resto → `409 match-frozen`. **Leitura adotada, vetável pelo Bruno:** a capacidade **não** faz parte do congelamento e continua editável, porque a nota da 0006 R8 a lista em cláusula própria. A leitura de `ConfirmedCount` e da existência de confirmado além do organizador acontece sob a trava da ocorrência | A 0006 R8 deixou o congelamento por reservas para esta spec; o plano o incorporou |
+| 2026-12-07 | Decisões do responsável (resposta explícita): **D1** entidade `MatchReservation` no módulo Reservations, `ConfirmedCount` em `MatchOccurrence` com `CHECK`, contrato em `/Shared` (alternativa "tudo em Matches" descartada); **P1** usuário sem data de nascimento em partida com `MinAge`/`MaxAge` recebe `422 birth-date-required`, sem limite de idade não exige; **0006 R8** a 0010 implementa o congelamento descrito em R13 | Pendências bloqueantes levantadas pelo Advisor ao validar o plano |
+| 2026-12-07 | Refinamentos de implementação (detalhe no plano e no ADR 0013): R3 idade calculada na **data da ocorrência**, fuso America/Sao_Paulo (P5); a comparação de congelamento usa valores normalizados (trim do nome, UF maiúscula, horários em UTC, preço nulo se gratuita, enum sem diferenciar caixa), então reenviar o mesmo corpo não dá `409`; o endereço é comparado **ordinalmente** (trim só no nome); **`MinimumPlayers` também congela** com confirmado além do organizador (não estava na lista de campos livres; vetável); `capacity-exceeded` do exemplo de `API.md` passa a `occurrence-full`; organizador é reserva confirmada na criação (`CreateMatchUseCase`) e por backfill; sem rate limit novo (P3); escalação por contagem, sem nomes (P4); front: manual lotado mantém o botão habilitado, CEP exibido só com dígitos, `already-reserved` num retry tratado como sucesso | Decisões tomadas na implementação; as vetáveis estão listadas no ADR 0013 |
+| 2026-12-07 | Mecanismo da trava registrado como ADR 0013 (`proposto`): contador + `CHECK` + `UPDATE` condicional atômico sob lock de linha (`FOR NO KEY UPDATE`) | Resolve a pergunta aberta da seção 11 (mecanismo exato da trava); ADR aguarda decisão do responsável |

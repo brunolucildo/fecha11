@@ -67,10 +67,12 @@ Nota (spec 0009): o problema `match-cancelled` também é devolvido com **`410 G
 | Endpoint | Request | Sucesso | Erros |
 |---|---|---|---|
 | `POST /api/v1/matches` | `{ name, description?, sportCategoryId, competitionLevelId, minAge?, maxAge?, isFree, pricePerParticipant?, approvalMode, additionalInstructions?, startsAt, endsAt, totalCapacity, minimumPlayers, addressStreet, addressNeighborhood, addressCity, addressState, addressZipCode }` — todo campo obrigatório é `required` no DTO; ausência vira `400` no model binding, antes mesmo de rodar o controller | `201 Created` `{ id, coverImageUrl, ...demais campos gravados }` | `400` Problem Details por campo ausente/inválido (nome, datas, capacidade, faixa etária, preço, UF/CEP, `invalid-sport-category`, `invalid-competition-level`, modo de aprovação, `address-not-geocoded`); `503 geocoding-unavailable`; `429` rate limit |
-| `PATCH /api/v1/matches/{id}` | mesmo corpo de `POST` — **substituição completa, não merge-patch**: qualquer campo obrigatório ausente é `400`, mesmo que o valor já estivesse salvo antes | `200 OK` com os campos atualizados | `400` (mesmas validações de `POST`); `403` não-organizador; `404` partida não existe; `409` `match-cancelled` (partida já cancelada) / `occurrence-already-started` (ocorrência já começou); `503 geocoding-unavailable`; `429` rate limit |
+| `PATCH /api/v1/matches/{id}` | mesmo corpo de `POST` — **substituição completa, não merge-patch**: qualquer campo obrigatório ausente é `400`, mesmo que o valor já estivesse salvo antes | `200 OK` com os campos atualizados | `400` (mesmas validações de `POST`); `403` não-organizador; `404` partida não existe; `409` `match-cancelled` (partida já cancelada) / `occurrence-already-started` (ocorrência já começou) / `capacity-below-confirmed` (`totalCapacity` menor que `ConfirmedCount`, spec 0010) / `match-frozen` (com confirmado além do organizador, mudança em campo congelado, spec 0010); `503 geocoding-unavailable`; `429` rate limit |
 | `POST /api/v1/matches/{id}/cancel` | — | `200 OK` sempre que o chamador for o organizador, mesmo se a partida já estiver cancelada ou a ocorrência já tiver começado/passado (idempotente) | `403` não-organizador; `404` partida não existe |
 
-Ordem das checagens em `PATCH`/`cancel`: `404` → `403` → `409` (só `PATCH`) → `400` (campo obrigatório ausente é checado antes de tudo, no model binding).
+Ordem das checagens em `PATCH`/`cancel`: `404` → `403` → `409` (só `PATCH`) → `400` (campo obrigatório ausente é checado antes de tudo, no model binding). **Spec 0010:** depois das validações `400`, sob a trava da ocorrência, o `PATCH` ainda checa `409 capacity-below-confirmed` (primeiro) e `409 match-frozen`.
+
+**Congelamento da edição (spec 0010, R13, 0006 R8):** havendo reserva `Confirmed` **além do organizador**, só `description`, `additionalInstructions` e `totalCapacity` mudam; qualquer diferença em nome, categoria, nível, faixa etária, preço/gratuidade, modo de aprovação, horários, `minimumPlayers` ou endereço dá `409 match-frozen`. A comparação usa valores normalizados (trim do nome, UF maiúscula, horários em UTC, preço nulo se gratuita, enum sem diferenciar caixa), então reenviar o mesmo corpo não dá `409`; o endereço é comparado ordinalmente (só o nome sofre trim). `totalCapacity` pode mudar, nunca abaixo de `ConfirmedCount`. Sem confirmado além do organizador, a edição é livre como na 0006.
 
 `sportCategoryId` ∈ `{"Futsal", "Society", "Campo"}`, `competitionLevelId` ∈ `{"Recreativo", "Rachao", "Campeonato"}` (seed fixo, dado de referência — sem endpoint de consulta nesta spec; o front usa um array constante local). `approvalMode` ∈ `{"Manual", "Automatic"}`, sem default — ausente ou inválido é `400` (nunca assume um modo silenciosamente).
 
@@ -84,7 +86,7 @@ Ordem das checagens em `PATCH`/`cancel`: `404` → `403` → `409` (só `PATCH`)
 |---|---|---|---|
 | `GET /api/v1/matches?page=&pageSize=&lat=&lng=&radiusKm=&sportCategoryId=&competitionLevelId=&minAge=&maxAge=&isFree=&hasAvailableSlots=&startsOnDate=&dayOfWeek=&timeOfDay=&sortBy=` | Query string, todos opcionais e normalizados em vez de rejeitados (ver "Paginação" e "Parâmetros de descoberta/filtros (spec 0008)" abaixo) | `200 OK` `{ items: [{ matchId, occurrenceId, name, sportCategoryId, competitionLevelId, startsAt, endsAt, isFree, pricePerParticipant, totalCapacity, availableSlots, coverImageUrl, distanceKm }], page, pageSize, totalCount, hasNextPage }` | nenhum — rota de leitura sem efeito colateral, todo parâmetro inválido (qualquer que seja o tipo) é tratado como ausente, nunca `400` |
 
-`availableSlots` é, nesta spec, sempre igual a `totalCapacity` — proxy temporário até a spec 0010 (reservas confirmadas) existir; não é o número final de vagas disponíveis. `distanceKm` (spec 0008) só vem preenchido (não `null`) quando a localização de referência é conhecida (`lat`/`lng` válidos, ver abaixo).
+`availableSlots` (desde a spec 0010) é real: `totalCapacity - confirmedCount`, lido direto da coluna; reservas `Pending` não contam. `distanceKm` (spec 0008) só vem preenchido (não `null`) quando a localização de referência é conhecida (`lat`/`lng` válidos, ver abaixo).
 
 #### Parâmetros de descoberta/filtros (spec 0008)
 
@@ -97,7 +99,7 @@ Todo parâmetro abaixo chega como `string?` no controller (`MatchesController.Ge
 | `sportCategoryId`, `competitionLevelId` | um único parâmetro `string?` com valores separados por vírgula (ex. `sportCategoryId=Futsal,Society`), com trim e remoção de entradas vazias — **não** é repetição do parâmetro na query string | Filtro OU dentro da dimensão, E entre dimensões diferentes (R12). Um valor que não existe no seed (`SportCategory`/`CompetitionLevel`) não invalida os demais — é só um valor a mais que o `IN` gerado não encontra; uma lista só com valores desconhecidos aplica o filtro normalmente e retorna vazio para essa dimensão (decisão deliberada, não é "parâmetro ausente") |
 | `minAge`, `maxAge` | inteiro `[0,120]`, validado individualmente; se só um vier válido, o outro assume o limite aberto correspondente (`minAge` sozinho = `[minAge,∞)` → internamente `maxAge=120`; `maxAge` sozinho = `[0,maxAge]` → internamente `minAge=0`); se os dois vierem válidos e `minAge > maxAge`, ambos são descartados | Sobreposição de faixa contra `[Match.MinAge, Match.MaxAge]` (`null` em qualquer um deles = sem limite naquele lado) |
 | `isFree` | só a string exata `"true"` (ordinal, case-sensitive) ativa o filtro; qualquer outro valor (inclusive `"false"`) é "ausente" | Só partidas com `Match.IsFree=true` |
-| `hasAvailableSlots` | mesma regra de `isFree` | Só ocorrências com `AvailableSlots > 0` — hoje `AvailableSlots` ainda é o proxy de `TotalCapacity` (0007): o teste prova que o filtro está ligado à consulta, não que exclui partida lotada de verdade (depende da spec 0010) |
+| `hasAvailableSlots` | mesma regra de `isFree` | Só ocorrências com `AvailableSlots > 0` (`ConfirmedCount < TotalCapacity`); desde a spec 0010 uma partida lotada sai do filtro. A ordenação por disponibilidade também usa `TotalCapacity - ConfirmedCount` |
 | `startsOnDate` | `yyyy-MM-dd` exato (`DateOnly.TryParseExact`, cultura invariante), interpretado no fuso America/São Paulo | Só ocorrências dentro do dia local informado (ver `DATA.md` para a semântica canônica do fuso) |
 | `dayOfWeek` | nome exato de um membro de `System.DayOfWeek` (PascalCase — `Sunday`…`Saturday`), `Enum.TryParse(ignoreCase: false)` + `Enum.IsDefined`; **nunca aceita valor numérico** | Só ocorrências cujo `StartsAt`, convertido para hora local, cai nesse dia da semana |
 | `timeOfDay` | nome exato de um membro de `MatchTimeOfDay`: `Manha`\|`Tarde`\|`Noite` (mesma regra de `dayOfWeek`, nunca numérico) | Janela de horário local (ver `DATA.md` para os limites exatos de cada janela) |
@@ -109,14 +111,14 @@ Todo parâmetro abaixo chega como `string?` no controller (`MatchesController.Ge
 
 | Endpoint | Request | Sucesso | Erros |
 |---|---|---|---|
-| `GET /api/v1/matches/{id}?latitude=&longitude=` | Autenticado (policy `EmailVerified`). `latitude`/`longitude` opcionais; só valem **os dois juntos e válidos** (lat -90..90, lng -180..180, finitos); caso contrário são ignorados, nunca `400` | `200 OK` `{ matchId, occurrenceId, name, description, sportCategoryId, competitionLevelId, minAge, maxAge, isFree, pricePerParticipant, approvalMode, additionalInstructions, startsAt, endsAt, totalCapacity, minimumPlayers, availableSlots, organizerDisplayName, neighborhood, city, state, distanceKm, coverImageUrl }` | `401`; `403` e-mail não verificado; `404` `match-not-found` (id inexistente); `410` `match-cancelled` (partida cancelada) |
+| `GET /api/v1/matches/{id}?latitude=&longitude=` | Autenticado (policy `EmailVerified`). `latitude`/`longitude` opcionais; só valem **os dois juntos e válidos** (lat -90..90, lng -180..180, finitos); caso contrário são ignorados, nunca `400` | `200 OK` `{ matchId, occurrenceId, name, description, sportCategoryId, competitionLevelId, minAge, maxAge, isFree, pricePerParticipant, approvalMode, additionalInstructions, startsAt, endsAt, totalCapacity, minimumPlayers, availableSlots, confirmedCount, myReservationStatus, organizerDisplayName, neighborhood, city, state, address, distanceKm, coverImageUrl }` | `401`; `403` e-mail não verificado; `404` `match-not-found` (id inexistente); `410` `match-cancelled` (partida cancelada) |
 | `GET /api/v1/matches/{id}/preview` | **Anônimo** (`[AllowAnonymous]`), sem body. Rate limit `MatchPreview` | `200 OK` `{ name, sportCategoryId, startsAt, coverImageUrl }` — só esses 4 campos | `404` para id inexistente **e** partida cancelada, com corpo idêntico (não diferencia, evita enumeração de estado); `429` rate limit |
 
 Detalhes:
 
 - `distanceKm` é `null` sem localização válida e, com ela, **arredondado a 1 casa decimal no back** (`MidpointRounding.AwayFromZero`), para dificultar trilateração por chamadas com pontos arbitrários (ver `SECURITY.md`).
 - `organizerDisplayName` é o nome de exibição (`"Rafael M."`, via contrato `IUserDisplayNameLookup`, ADR 0012); sem perfil ou sem nome vira `"Organizador"`. Nunca e-mail, telefone ou `OrganizerId`.
-- `availableSlots` segue como proxy de `totalCapacity` até a spec 0010. Partida já passada é exibida normalmente.
+- `availableSlots` = `totalCapacity - confirmedCount` (spec 0010); `confirmedCount` é só a contagem (nenhum nome/foto dos confirmados). `myReservationStatus` é `"Pending"`, `"Confirmed"` ou `null` (sem reserva ativa do usuário do token). `address` é `{ street, zipCode }` **só** quando o usuário do token é o organizador ou tem reserva `Confirmed` na ocorrência; senão é `null`. Coordenadas nunca vão na resposta. Partida já passada é exibida normalmente.
 - `404` x `410` na rota autenticada: a tela precisa distinguir os dois estados. No `preview` anônimo ambos são `404`.
 - O `preview` é consumido pelo servidor do Next (`generateMetadata`), que o cacheia por minutos; por isso o limite é generoso (ver "Rate limit").
 
@@ -130,16 +132,26 @@ Detalhes:
 
 A coordenada devolvida não é persistida pelo back; o front a usa (arredondada a 3 casas decimais, ver `SECURITY.md`) como `lat`/`lng` na chamada seguinte a `GET /api/v1/matches`.
 
+### Solicitar reserva (spec 0010, ADR 0013)
+
+`POST /api/v1/matches/{id}/occurrences/{occurrenceId}/reservations` — autenticado (policy `EmailVerified`), **sem corpo**; `userId` vem sempre do claim do JWT, nunca do body/rota. Sem rate limit dedicado (decisão P3: a unicidade do índice parcial e a idempotência já bloqueiam repetição; revisitável).
+
+| Rota | Sucesso | Erros |
+|---|---|---|
+| `POST /api/v1/matches/{id}/occurrences/{occurrenceId}/reservations` | `201 Created` `{ reservationId, status }` — `status` = `"Confirmed"` (aprovação automática com vaga) ou `"Pending"` (manual; não consome vaga) | `401`; `403` e-mail não verificado; `404 match-not-found` (ids inexistentes ou que não se pertencem); `409 occurrence-closed` (partida/ocorrência cancelada ou já iniciada); `409 already-reserved` (reserva `Pending`/`Confirmed` do mesmo usuário; inclui o organizador, que já é reserva confirmada); `409 occurrence-full` (automático sem vaga, sem lista de espera); `422 age-not-allowed` (idade na data da ocorrência, fuso America/Sao_Paulo, fora de `minAge`/`maxAge`); `422 birth-date-required` (partida com faixa etária e usuário sem data de nascimento) |
+
+Sob a trava da ocorrência (`FOR NO KEY UPDATE`), nos dois modos de aprovação (ver ADR 0013), refazem-se a abertura (partida/ocorrência ativas, início no futuro), o `ApprovalMode` e `MinAge`/`MaxAge`; a duplicidade fica com o índice único parcial (`23505` vira `already-reserved`) e a data de nascimento é lida antes da transação. Se o mesmo usuário disputa a última vaga em paralelo, a resposta é `already-reserved`, nunca `occurrence-full`.
+
 ## Formato de erro
 
 **Problem Details (RFC 7807)** (sugestão aprovada). Exemplo de forma:
 
 ```json
 {
-  "type": "https://fecha11.app/errors/capacity-exceeded",
-  "title": "A ocorrência já atingiu a capacidade máxima",
+  "type": "https://fecha11.app/errors/occurrence-full",
+  "title": "Partida lotada",
   "status": 409,
-  "detail": "Não é possível confirmar a reserva: 0 vagas disponíveis."
+  "detail": "As vagas dessa partida acabaram."
 }
 ```
 
@@ -149,7 +161,7 @@ A coordenada devolvida não é persistida pelo back; o front a usa (arredondada 
 
 ## Idempotência
 
-- Solicitar reserva duas vezes para a mesma ocorrência não cria duas reservas (regra de negócio, `BUSINESS.md`); a segunda chamada retorna a reserva existente ou um erro claro, nunca um estado inconsistente.
+- Solicitar reserva duas vezes para a mesma ocorrência não cria duas reservas (regra de negócio, `BUSINESS.md`): **implementado (spec 0010)** — a segunda chamada devolve `409 already-reserved` (índice único parcial + checagem sob a trava), nunca um estado inconsistente; o front trata `already-reserved` num retry como sucesso e recarrega os detalhes.
 - Aprovação/rejeição de reserva é idempotente: aplicar a mesma transição duas vezes não altera o estado além da primeira aplicação nem gera erro de concorrência vazando para o usuário.
 
 ## Rate limit
@@ -160,7 +172,7 @@ A coordenada devolvida não é persistida pelo back; o front a usa (arredondada 
   - `MatchMutations` (spec 0006, módulo Matches — própria, não estende as policies do módulo Identity, para não violar a regra de dependência entre módulos): `POST`/`PATCH /api/v1/matches`, configurável via `RateLimiting:MatchMutations:PermitLimit`. Protege a cota paga do Google Maps Geocoding API, chamada a cada requisição bem-sucedida de validação nesses dois endpoints; `cancel` não tem policy porque não chama o Google.
   - `LocationSearch` (spec 0008, módulo Matches — própria pelo mesmo motivo de `MatchMutations`): `POST /api/v1/matches/search-location`, configurável via `RateLimiting:LocationSearch:PermitLimit`. Protege a mesma cota paga do Google Maps Geocoding API, com orçamento próprio para não disputar com criação/edição de partida. **Particionada por usuário autenticado** (`ClaimTypes.NameIdentifier`), com **IP como fallback** só se o claim faltar — diferente de `MatchMutations` (particionada só por IP): evita que uma operadora de celular com CGNAT (muitos usuários atrás do mesmo IP) penalize todo mundo junto. `GET /api/v1/matches` (sem geocodificação) continua sem rate limit dedicado, mesmo raciocínio de 0007.
   - `MatchPreview` (spec 0009, módulo Matches — própria pelo mesmo motivo): `GET /api/v1/matches/{id}/preview`, **anônimo**, particionada por IP (sem usuário autenticado), janela de 1 min, configurável via `RateLimiting:MatchPreview:PermitLimit` (default `300`; `appsettings.Development.json` usa `1000`). Generosa de propósito: quem chama é o servidor do Next (um IP só, sem repasse do IP do bot) e o fetch é cacheado; protege o back de abuso direto, não é controle por bot. Excedido: `429` Problem Details.
-- Criação de reserva (fora do escopo das specs 0002/0003) ainda não tem rate limit implementado; ⚠ A DEFINIR quando a spec de reservas for escrita.
+- Criação de reserva (spec 0010): decisão explícita de **não** ter rate limit dedicado — a unicidade (índice único parcial) e a idempotência já bloqueiam repetição, e o endpoint não chama serviço externo pago. Revisitável quando houver uma política geral de rate limit para CRUD autenticado.
 - `GET`/`PUT /api/v1/me/profile` e `GET`/`PUT /api/v1/me/preferences` (spec 0005): decisão explícita de **não** ter rate limit — não são sensíveis a força bruta (o próprio usuário editando os próprios dados, sem tentativa de adivinhar credencial ou segredo de terceiro); revisitável quando houver uma política geral de rate limit para CRUD autenticado.
 
 ## Contrato de eventos/webhooks
@@ -181,3 +193,4 @@ OpenAPI/Swagger será publicado pelo próprio back-end ASP.NET Core quando o pro
 | Limites numéricos de rate limit (login/sessão) | decidido e implementado | Spec 0003, 2026-12-06 — configurável via `appsettings`, não é mais uma constante | Baixo | — |
 | Detalhes da partida (`GET /api/v1/matches/{id}`, `410 match-cancelled`) e preview anônimo para Open Graph (`GET /api/v1/matches/{id}/preview`, rate limit `MatchPreview`) | decidido e implementado | Spec `0009-match-details`, ADR 0012 (proposto), 2026-12-07 | Única rota anônima do controller de partidas; só 4 campos | Bruno (ADR proposto) |
 | Descoberta por localização/filtros/ordenação (`lat`/`lng`/`radiusKm`, filtros R5–R10, `sortBy`, `POST /api/v1/matches/search-location`, rate limit `LocationSearch`) | decidido e implementado | Spec `0008-location-discovery-filters`, 2026-12-07 | Estende `GET /api/v1/matches` e adiciona o endpoint de geocodificação de busca manual | — |
+| Solicitar reserva (`POST .../reservations`), erros `occurrence-closed`/`already-reserved`/`occurrence-full`/`age-not-allowed`/`birth-date-required`, `409 capacity-below-confirmed`/`match-frozen` no `PATCH`, sem rate limit dedicado; `capacity-exceeded` do exemplo renomeado para `occurrence-full` | decidido e implementado; ADR 0013 proposto | Spec `0010-reservation-request-auto-approval-capacity`, 2026-12-07 | Contrato de reservas; `availableSlots` real | Bruno (ADR proposto) |

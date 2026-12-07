@@ -1,4 +1,5 @@
 using Fecha11.Modules.Matches.Application;
+using Fecha11.Shared.Contracts.Matches;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -21,6 +22,11 @@ public static class MatchesModuleExtensions
         services.AddScoped<SearchMatchLocationUseCase>();
         services.AddScoped<GetMatchDetailsUseCase>();
         services.AddScoped<GetMatchPreviewUseCase>();
+
+        // Contratos consumidos pelo módulo Reservations (spec 0010).
+        services.AddScoped<OccurrenceInfoProvider>();
+        services.AddScoped<IOccurrenceInfoProvider>(sp => sp.GetRequiredService<OccurrenceInfoProvider>());
+        services.AddScoped<IOccurrenceSeatGate, OccurrenceSeatGate>();
 
         return services;
     }

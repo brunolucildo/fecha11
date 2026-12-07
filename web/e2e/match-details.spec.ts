@@ -7,7 +7,7 @@ import { expect, test, type BrowserContext, type Page } from "@playwright/test";
  * igual a `e2e/match-listing.spec.ts` — nada mockado.
  *
  * Cobre: card de `/explorar` -> `/matches/{id}` com dados e bairro/cidade (sem
- * rua/CEP); visitante sem sessão -> login com retorno, sem dado na tela; Open
+ * rua/CEP para visitante); visitante sem sessão -> login com retorno, sem dado na tela; Open
  * Graph público lido por bot (`WhatsApp/2`, sem cookie); 404 e 410 na tela
  * autenticada; metadados genéricos para id inexistente, sem 500.
  *
@@ -188,7 +188,7 @@ test.beforeAll(async ({ browser }) => {
 });
 
 test.describe("tela de detalhes — caminho feliz", () => {
-  test("card de /explorar leva à partida, que mostra os dados e só o bairro/cidade (sem rua nem CEP)", async ({
+  test("card de /explorar leva à partida, que mostra os dados e, para o organizador, o endereço completo", async ({
     page,
   }) => {
     await loginViaUi(page, organizerEmail);
@@ -227,18 +227,26 @@ test.describe("tela de detalhes — caminho feliz", () => {
     await expect(page.getByTestId("match-details-price")).toHaveText(
       "R$ 20,00",
     );
+    // Spec 0010 (R10): o organizador tem reserva confirmada na própria partida
+    // (criada junto com ela), então vê o endereço completo e "Vaga confirmada".
+    // Teste desatualizado pelo contrato novo (antes: "Local aproximado" e botão
+    // desabilitado com "Em breve").
     await expect(page.getByTestId("match-details-location")).toContainText(
-      "Local aproximado: Centro, São Paulo/SP.",
+      "Endereço: Rua das Flores, 100, Centro, São Paulo/SP.",
+    );
+    await expect(page.getByTestId("match-details-zipcode")).toHaveText(
+      "CEP 01310100",
     );
     await expect(page.getByTestId("match-details-description")).toHaveText(
       matchDescription,
     );
+    await expect(
+      page.getByTestId("match-details-confirmed-banner"),
+    ).toBeVisible();
+    await expect(page.getByTestId("match-details-reserve")).toHaveText(
+      "Vaga confirmada",
+    );
     await expect(page.getByTestId("match-details-reserve")).toBeDisabled();
-
-    // R2: nem a rua nem o CEP aparecem em nenhum lugar da página.
-    const bodyText = await page.locator("body").innerText();
-    expect(bodyText).not.toContain("Rua das Flores");
-    expect(bodyText).not.toContain("01310");
   });
 });
 

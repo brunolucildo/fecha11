@@ -1,5 +1,6 @@
 using Fecha11.Modules.Matches.Domain;
 using Microsoft.EntityFrameworkCore;
+using Fecha11.Shared.Contracts.Reservations;
 using NetTopologySuite.Geometries;
 
 namespace Fecha11.Modules.Matches.Application;
@@ -106,6 +107,7 @@ public sealed class CreateMatchResult
 public sealed class CreateMatchUseCase(
     DbContext dbContext,
     IAddressGeocoder addressGeocoder,
+    IOrganizerReservationInitializer organizerReservationInitializer,
     TimeProvider timeProvider)
 {
     public async Task<CreateMatchResult> ExecuteAsync(CreateMatchInput input, CancellationToken cancellationToken)
@@ -178,6 +180,9 @@ public sealed class CreateMatchUseCase(
             TotalCapacity = input.TotalCapacity,
             MinimumPlayers = input.MinimumPlayers,
             Status = MatchOccurrenceStatus.Active,
+            // Spec 0010 (D4/R12): o organizador é a primeira reserva
+            // confirmada da ocorrência (a reserva é adicionada abaixo).
+            ConfirmedCount = 1,
         };
 
         var location = new MatchLocation
@@ -197,7 +202,12 @@ public sealed class CreateMatchUseCase(
         dbContext.Set<MatchOccurrence>().Add(occurrence);
         dbContext.Set<MatchLocation>().Add(location);
 
-        // Match + MatchOccurrence + MatchLocation gravados numa única chamada
+        // Reserva Confirmed do organizador (contrato de Shared, implementado
+        // por Reservations): só adiciona ao DbContext, sem salvar — entra na
+        // mesma SaveChangesAsync, junto com ConfirmedCount = 1.
+        organizerReservationInitializer.Add(occurrence.Id, input.OrganizerId);
+
+        // Match + MatchOccurrence + MatchLocation + reserva do organizador gravados numa única chamada
         // (atomicidade da transação implícita do EF Core) — nunca
         // parcialmente, só depois de a geocodificação ter sucesso.
         await dbContext.SaveChangesAsync(cancellationToken);

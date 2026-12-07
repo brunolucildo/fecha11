@@ -22,6 +22,12 @@ const EMAIL = "maria@example.com";
 const MATCH_ID = "0f1e2d3c-aaaa-4bbb-8ccc-123456789abc";
 const DETAILS_PATH = `/api/v1/matches/${MATCH_ID}`;
 const SHARE_TAGLINE = "Faltou jogador? A gente fecha o time.";
+const OCCURRENCE_ID = "aaaaaaaa-0000-0000-0000-000000000001";
+const RESERVE_PATH = `/api/v1/matches/${MATCH_ID}/occurrences/${OCCURRENCE_ID}/reservations`;
+const PINNED_NOW = new Date("2026-12-07T15:00:00Z");
+const LOGIN_RETURN = `/login?redirect=${encodeURIComponent(`/matches/${MATCH_ID}`)}`;
+const GENERIC_RESERVATION_ERROR =
+  "Não deu pra enviar seu pedido agora. Tente de novo.";
 
 const replaceMock = vi.fn();
 const pushMock = vi.fn();
@@ -78,6 +84,14 @@ function detailsBody(overrides: Partial<Record<string, unknown>> = {}) {
     totalCapacity: 10,
     minimumPlayers: 5,
     availableSlots: 10,
+    // Contrato da spec 0010 (`GET /api/v1/matches/{id}`): contagem real de
+    // confirmados, reserva do usuário logado e endereço só para dono de reserva
+    // confirmada/organizador (senão `null`). Teste desatualizado pelo contrato:
+    // a fixture antiga não tinha estes campos e a tela quebrava ao ler
+    // `address.street` de `undefined`.
+    confirmedCount: 0,
+    myReservationStatus: null,
+    address: null,
     organizerDisplayName: "Rafael M.",
     neighborhood: "Centro",
     city: "São Paulo",
@@ -118,8 +132,10 @@ function fetchCalls(): Array<[string, RequestInit | undefined]> {
   return fetchMock.mock.calls as Array<[string, RequestInit | undefined]>;
 }
 
+/** Só as chamadas de leitura dos detalhes (exclui o POST de reserva). */
 function detailsCalls(): string[] {
   return fetchCalls()
+    .filter(([, init]) => (init?.method ?? "GET") === "GET")
     .map(([url]) => String(url))
     .filter((url) => url.startsWith(`/api/v1/matches/${MATCH_ID}`));
 }
@@ -139,12 +155,18 @@ describe("MatchDetailsView (/matches/[id])", () => {
       logout: logoutMock,
     };
     clearSearchLocation();
+    // Relógio fixo: a regra "partida encerrada" (startsAt <= agora) e o
+    // "próximo"/"passado" das fixtures não podem depender da data real do dia
+    // em que o teste roda (a fixture de 2026-12-20 viraria "encerrada").
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(PINNED_NOW);
 
     fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
     clearSearchLocation();
@@ -240,10 +262,12 @@ describe("MatchDetailsView (/matches/[id])", () => {
         "O endereço completo aparece quando sua vaga for confirmada.",
       );
 
+      // Teste desatualizado pelo contrato (spec 0010): o botão deixou de ser
+      // "Em breve" e agora pede a vaga. Partida manual com vaga = habilitado.
       const reserve = screen.getByTestId("match-details-reserve");
-      expect(reserve).toBeDisabled();
+      expect(reserve).toBeEnabled();
       expect(reserve).toHaveTextContent("Quero jogar");
-      expect(reserve).toHaveTextContent("Em breve");
+      expect(reserve).not.toHaveTextContent("Em breve");
     });
 
     it('mostra "Gratuito" em partida gratuita e "—" na distância quando não há localização conhecida', async () => {
@@ -318,9 +342,12 @@ describe("MatchDetailsView (/matches/[id])", () => {
       expect(screen.queryByTestId("match-details-instructions")).toBeNull();
     });
 
-    it("nunca renderiza rua, CEP, coordenadas nem dados de contato do organizador, mesmo que a resposta os traga", async () => {
+    it("nunca renderiza coordenadas nem contato do organizador, nem rua/CEP fora de `address`, mesmo que a resposta os traga", async () => {
+      // Teste desatualizado pelo contrato (spec 0010): a rua/CEP só aparecem
+      // quando vem `address` preenchido (ver "endereço" abaixo). Aqui `address`
+      // é null e os campos de nível raiz são lixo que a tela não pode exibir.
       fetchMock.mockResolvedValueOnce(
-        jsonResponse(detailsBody({ ...FORBIDDEN_FIELDS })),
+        jsonResponse(detailsBody({ ...FORBIDDEN_FIELDS, address: null })),
       );
 
       const { container } = renderView();
@@ -333,9 +360,9 @@ describe("MatchDetailsView (/matches/[id])", () => {
           `texto proibido "${forbidden}" apareceu na tela`,
         ).not.toContain(forbidden);
       }
-      // Bairro/cidade continuam aparecendo (é a localização aproximada).
+      // Sem `address`: aviso de localização aproximada (bairro/cidade).
       expect(screen.getByTestId("match-details-location")).toHaveTextContent(
-        "Centro, São Paulo",
+        "Local aproximado: Centro, São Paulo/SP.",
       );
       // Nem o `src` das imagens carrega coordenada/endereço.
       for (const img of Array.from(container.querySelectorAll("img"))) {
@@ -592,6 +619,556 @@ describe("MatchDetailsView (/matches/[id])", () => {
       expect(
         await screen.findByText("Não foi possível compartilhar o link"),
       ).toBeInTheDocument();
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  // Spec 0010, Fatia 2 (Tester): "Quero jogar" → POST …/reservations.
+  // ---------------------------------------------------------------------------
+
+  const ADDRESS = { street: "Rua das Flores, 100", zipCode: "01310100" };
+
+  function problem(code: string, status: number) {
+    return jsonResponse(
+      {
+        type: `https://fecha11.app/errors/${code}`,
+        title: code,
+        status,
+      },
+      status,
+    );
+  }
+
+  function reserveCalls(): Array<[string, RequestInit | undefined]> {
+    return fetchCalls().filter(
+      ([url, init]) => url === RESERVE_PATH && init?.method === "POST",
+    );
+  }
+
+  /** Renderiza a tela já carregada com os overrides dados. */
+  async function renderLoaded(
+    overrides: Partial<Record<string, unknown>> = {},
+  ) {
+    fetchMock.mockResolvedValueOnce(jsonResponse(detailsBody(overrides)));
+    renderView();
+    await screen.findByTestId("match-details-name");
+  }
+
+  function reserveButton() {
+    return screen.getByTestId("match-details-reserve");
+  }
+
+  function clickReserve() {
+    fireEvent.click(reserveButton());
+  }
+
+  describe("botão 'Quero jogar' (estados, spec 0010)", () => {
+    it('pronto: partida automática com vaga mostra "Quero jogar" habilitado', async () => {
+      await renderLoaded({ approvalMode: "Automatic", availableSlots: 4 });
+
+      expect(reserveButton()).toHaveTextContent("Quero jogar");
+      expect(reserveButton()).toBeEnabled();
+      expect(reserveButton()).toHaveAttribute("aria-busy", "false");
+    });
+
+    it('enviando: durante o POST o botão mostra "Enviando…", fica desabilitado e aria-busy=true', async () => {
+      await renderLoaded({ approvalMode: "Automatic" });
+      let resolvePost: (response: Response) => void = () => {};
+      fetchMock.mockImplementationOnce(
+        () =>
+          new Promise<Response>((resolve) => {
+            resolvePost = resolve;
+          }),
+      );
+
+      clickReserve();
+
+      expect(await screen.findByText("Enviando…")).toBeInTheDocument();
+      expect(reserveButton()).toBeDisabled();
+      expect(reserveButton()).toHaveAttribute("aria-busy", "true");
+
+      // Encerra o POST para não vazar promise pendente entre testes.
+      fetchMock.mockResolvedValueOnce(jsonResponse(detailsBody()));
+      resolvePost(jsonResponse({ reservationId: "r", status: "Pending" }, 201));
+      await waitFor(() => expect(reserveButton()).toBeEnabled());
+    });
+
+    it('confirmada: "Vaga confirmada" desabilitado quando myReservationStatus=Confirmed', async () => {
+      await renderLoaded({ myReservationStatus: "Confirmed" });
+
+      expect(reserveButton()).toHaveTextContent("Vaga confirmada");
+      expect(reserveButton()).toBeDisabled();
+    });
+
+    it('pendente: "Aguardando o organizador" desabilitado quando myReservationStatus=Pending', async () => {
+      await renderLoaded({
+        approvalMode: "Manual",
+        myReservationStatus: "Pending",
+      });
+
+      expect(reserveButton()).toHaveTextContent("Aguardando o organizador");
+      expect(reserveButton()).toBeDisabled();
+    });
+
+    it('lotada automática: "Time completo" desabilitado quando availableSlots=0 e aprovação automática', async () => {
+      await renderLoaded({
+        approvalMode: "Automatic",
+        availableSlots: 0,
+        confirmedCount: 10,
+      });
+
+      expect(reserveButton()).toHaveTextContent("Time completo");
+      expect(reserveButton()).toBeDisabled();
+    });
+
+    it('lotada manual: continua "Quero jogar" habilitado (pedido pendente não consome vaga)', async () => {
+      await renderLoaded({
+        approvalMode: "Manual",
+        availableSlots: 0,
+        confirmedCount: 10,
+      });
+
+      expect(reserveButton()).toHaveTextContent("Quero jogar");
+      expect(reserveButton()).toBeEnabled();
+      expect(screen.queryByText("Time completo")).toBeNull();
+    });
+
+    it('encerrada: "Partida encerrada" desabilitado quando startsAt já passou', async () => {
+      await renderLoaded({
+        startsAt: "2026-12-06T22:00:00+00:00",
+        endsAt: "2026-12-06T23:30:00+00:00",
+      });
+
+      expect(reserveButton()).toHaveTextContent("Partida encerrada");
+      expect(reserveButton()).toBeDisabled();
+    });
+
+    it('prioridade: confirmada vence encerrada e lotada (rótulo "Vaga confirmada")', async () => {
+      await renderLoaded({
+        myReservationStatus: "Confirmed",
+        availableSlots: 0,
+        startsAt: "2026-12-06T22:00:00+00:00",
+      });
+
+      expect(reserveButton()).toHaveTextContent("Vaga confirmada");
+    });
+  });
+
+  describe("faixas de status (confirmada / pendente)", () => {
+    it("mostra a faixa de confirmada quando a reserva do usuário é Confirmed", async () => {
+      await renderLoaded({
+        myReservationStatus: "Confirmed",
+        address: ADDRESS,
+      });
+
+      const banner = screen.getByTestId("match-details-confirmed-banner");
+      expect(banner).toHaveTextContent("Você tá dentro! Te vemos na quadra.");
+      expect(screen.queryByTestId("match-details-pending-banner")).toBeNull();
+    });
+
+    it("mostra a faixa de pendente quando a reserva do usuário é Pending", async () => {
+      await renderLoaded({
+        approvalMode: "Manual",
+        myReservationStatus: "Pending",
+      });
+
+      const banner = screen.getByTestId("match-details-pending-banner");
+      expect(banner).toHaveTextContent(
+        "Pedido enviado. O organizador vai confirmar sua vaga.",
+      );
+      expect(screen.queryByTestId("match-details-confirmed-banner")).toBeNull();
+    });
+
+    it("não mostra nenhuma faixa quando não há reserva do usuário", async () => {
+      await renderLoaded({ myReservationStatus: null });
+
+      expect(screen.queryByTestId("match-details-confirmed-banner")).toBeNull();
+      expect(screen.queryByTestId("match-details-pending-banner")).toBeNull();
+    });
+  });
+
+  describe("endereço completo x aproximado (R10)", () => {
+    it("mostra rua e CEP quando a API devolve address (reserva confirmada ou organizador)", async () => {
+      await renderLoaded({
+        myReservationStatus: "Confirmed",
+        address: ADDRESS,
+      });
+
+      const location = screen.getByTestId("match-details-location");
+      expect(location).toHaveTextContent(
+        "Endereço: Rua das Flores, 100, Centro, São Paulo/SP.",
+      );
+      expect(screen.getByTestId("match-details-zipcode")).toHaveTextContent(
+        "CEP 01310100",
+      );
+      expect(location).not.toHaveTextContent("Local aproximado");
+    });
+
+    it("organizador (address preenchido, sem reserva na própria lista) também vê o endereço completo", async () => {
+      await renderLoaded({ myReservationStatus: null, address: ADDRESS });
+
+      expect(screen.getByTestId("match-details-location")).toHaveTextContent(
+        "Rua das Flores, 100",
+      );
+    });
+
+    it('sem address (null) mostra só "Local aproximado" com bairro/cidade e a UF, sem rua nem CEP', async () => {
+      await renderLoaded({ myReservationStatus: null, address: null });
+
+      const location = screen.getByTestId("match-details-location");
+      expect(location).toHaveTextContent(
+        "Local aproximado: Centro, São Paulo/SP.",
+      );
+      expect(location).toHaveTextContent(
+        "O endereço completo aparece quando sua vaga for confirmada.",
+      );
+      expect(screen.queryByTestId("match-details-zipcode")).toBeNull();
+      expect(location.textContent).not.toContain("Rua");
+    });
+
+    it("pendente com address null continua sem rua/CEP", async () => {
+      await renderLoaded({
+        approvalMode: "Manual",
+        myReservationStatus: "Pending",
+        address: null,
+      });
+
+      expect(screen.queryByTestId("match-details-zipcode")).toBeNull();
+      expect(screen.getByTestId("match-details-location")).toHaveTextContent(
+        "Local aproximado",
+      );
+    });
+  });
+
+  describe("contagem de confirmados", () => {
+    it('mostra "X de Y confirmados" com a contagem real', async () => {
+      await renderLoaded({
+        confirmedCount: 3,
+        totalCapacity: 10,
+        availableSlots: 7,
+      });
+
+      expect(
+        screen.getByTestId("match-details-confirmed-count"),
+      ).toHaveTextContent("3 de 10 confirmados");
+    });
+  });
+
+  describe("pedido de vaga (POST)", () => {
+    it("automático com vaga: 201 Confirmed mostra a faixa, o endereço completo e atualiza a contagem", async () => {
+      await renderLoaded({ approvalMode: "Automatic", availableSlots: 10 });
+      fetchMock
+        .mockResolvedValueOnce(
+          jsonResponse({ reservationId: "r-1", status: "Confirmed" }, 201),
+        )
+        .mockResolvedValueOnce(
+          jsonResponse(
+            detailsBody({
+              approvalMode: "Automatic",
+              availableSlots: 9,
+              confirmedCount: 1,
+              myReservationStatus: "Confirmed",
+              address: ADDRESS,
+            }),
+          ),
+        );
+
+      clickReserve();
+
+      expect(
+        await screen.findByTestId("match-details-confirmed-banner"),
+      ).toHaveTextContent("Você tá dentro!");
+      expect(reserveButton()).toHaveTextContent("Vaga confirmada");
+      expect(reserveButton()).toBeDisabled();
+      expect(
+        await screen.findByText("1 de 10 confirmados"),
+      ).toBeInTheDocument();
+      expect(screen.getByTestId("match-details-zipcode")).toHaveTextContent(
+        "CEP 01310100",
+      );
+      expect(reserveCalls()).toHaveLength(1);
+      const [, init] = reserveCalls()[0];
+      expect(init?.method).toBe("POST");
+      expect(init?.body).toBeUndefined();
+    });
+
+    it("manual: 201 Pending mostra a faixa de pendente e não mostra endereço completo", async () => {
+      await renderLoaded({ approvalMode: "Manual", availableSlots: 10 });
+      fetchMock
+        .mockResolvedValueOnce(
+          jsonResponse({ reservationId: "r-2", status: "Pending" }, 201),
+        )
+        .mockResolvedValueOnce(
+          jsonResponse(
+            detailsBody({
+              approvalMode: "Manual",
+              myReservationStatus: "Pending",
+              address: null,
+            }),
+          ),
+        );
+
+      clickReserve();
+
+      expect(
+        await screen.findByTestId("match-details-pending-banner"),
+      ).toHaveTextContent("O organizador vai confirmar sua vaga.");
+      expect(reserveButton()).toHaveTextContent("Aguardando o organizador");
+      expect(screen.queryByTestId("match-details-zipcode")).toBeNull();
+      expect(screen.getByTestId("match-details-location")).toHaveTextContent(
+        "Local aproximado",
+      );
+      expect(screen.queryByTestId("match-details-confirmed-banner")).toBeNull();
+    });
+
+    it("duplo clique envia exatamente 1 POST", async () => {
+      await renderLoaded({ approvalMode: "Automatic" });
+      fetchMock
+        .mockResolvedValueOnce(
+          jsonResponse({ reservationId: "r-3", status: "Confirmed" }, 201),
+        )
+        .mockResolvedValueOnce(
+          jsonResponse(
+            detailsBody({ myReservationStatus: "Confirmed", address: ADDRESS }),
+          ),
+        );
+
+      clickReserve();
+      clickReserve();
+
+      await screen.findByTestId("match-details-confirmed-banner");
+      expect(reserveCalls()).toHaveLength(1);
+    });
+
+    it('occurrence-full (409): mostra "Time completo" no feedback e recarrega os detalhes', async () => {
+      await renderLoaded({ approvalMode: "Automatic", availableSlots: 1 });
+      fetchMock
+        .mockResolvedValueOnce(problem("occurrence-full", 409))
+        .mockResolvedValueOnce(
+          jsonResponse(
+            detailsBody({
+              approvalMode: "Automatic",
+              availableSlots: 0,
+              confirmedCount: 10,
+            }),
+          ),
+        );
+
+      clickReserve();
+
+      const feedback = await screen.findByTestId(
+        "match-details-reserve-feedback",
+      );
+      // Container fixo: role="status" + aria-live="polite" (acessibilidade
+      // pedida pelo Advisor); o erro vai num <p role="alert"> interno.
+      expect(feedback).toHaveAttribute("role", "status");
+      expect(feedback).toHaveAttribute("aria-live", "polite");
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "Time completo. A última vaga acabou de ser fechada.",
+      );
+      await waitFor(() =>
+        expect(reserveButton()).toHaveTextContent("Time completo"),
+      );
+      expect(detailsCalls()).toHaveLength(2);
+    });
+
+    it("occurrence-closed (409): mostra a mensagem de partida encerrada e recarrega", async () => {
+      await renderLoaded({ approvalMode: "Automatic" });
+      fetchMock
+        .mockResolvedValueOnce(problem("occurrence-closed", 409))
+        .mockResolvedValueOnce(
+          jsonResponse(detailsBody({ startsAt: "2026-12-06T22:00:00+00:00" })),
+        );
+
+      clickReserve();
+
+      expect(
+        await screen.findByText("Essa partida já foi encerrada ou cancelada."),
+      ).toBeInTheDocument();
+      await waitFor(() =>
+        expect(reserveButton()).toHaveTextContent("Partida encerrada"),
+      );
+    });
+
+    it("age-not-allowed (422) com faixa conhecida: cita a faixa da partida", async () => {
+      await renderLoaded({ approvalMode: "Automatic", minAge: 18, maxAge: 30 });
+      fetchMock.mockResolvedValueOnce(problem("age-not-allowed", 422));
+
+      clickReserve();
+
+      expect(
+        await screen.findByText(
+          "Essa partida é para jogadores de 18–30 anos. Você está fora da faixa.",
+        ),
+      ).toBeInTheDocument();
+      // Container fixo role="status"; o erro é o <p role="alert"> interno.
+      expect(
+        screen.getByTestId("match-details-reserve-feedback"),
+      ).toHaveAttribute("role", "status");
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "Essa partida é para jogadores de 18–30 anos. Você está fora da faixa.",
+      );
+    });
+
+    it("age-not-allowed (422) sem faixa conhecida: mensagem genérica de faixa, sem inventar números", async () => {
+      await renderLoaded({
+        approvalMode: "Automatic",
+        minAge: null,
+        maxAge: null,
+      });
+      fetchMock.mockResolvedValueOnce(problem("age-not-allowed", 422));
+
+      clickReserve();
+
+      expect(
+        await screen.findByText(
+          "Você está fora da faixa de idade dessa partida.",
+        ),
+      ).toBeInTheDocument();
+    });
+
+    it("birth-date-required (422): orienta completar o perfil com link para /perfil", async () => {
+      await renderLoaded({ approvalMode: "Automatic", minAge: 18, maxAge: 45 });
+      fetchMock.mockResolvedValueOnce(problem("birth-date-required", 422));
+
+      clickReserve();
+
+      const feedback = await screen.findByTestId(
+        "match-details-reserve-feedback",
+      );
+      expect(feedback).toHaveTextContent(
+        "Informe sua data de nascimento no perfil para pedir vaga.",
+      );
+      const link = screen.getByTestId("match-details-reserve-feedback-link");
+      expect(link).toHaveTextContent("Completar perfil");
+      expect(link.getAttribute("href")).toBe("/perfil");
+    });
+
+    it("403 (e-mail não verificado): mensagem de confirmação com link para /verifique-seu-email", async () => {
+      await renderLoaded({ approvalMode: "Automatic" });
+      fetchMock.mockResolvedValueOnce(new Response("", { status: 403 }));
+
+      clickReserve();
+
+      const feedback = await screen.findByTestId(
+        "match-details-reserve-feedback",
+      );
+      expect(feedback).toHaveTextContent(
+        "Confirme seu e-mail para entrar numa partida.",
+      );
+      expect(
+        screen
+          .getByTestId("match-details-reserve-feedback-link")
+          .getAttribute("href"),
+      ).toBe("/verifique-seu-email");
+    });
+
+    it("5xx: mensagem genérica com retry, sem texto técnico", async () => {
+      await renderLoaded({ approvalMode: "Automatic" });
+      fetchMock.mockResolvedValueOnce(new Response("boom", { status: 500 }));
+
+      clickReserve();
+
+      const feedback = await screen.findByTestId(
+        "match-details-reserve-feedback",
+      );
+      expect(feedback).toHaveTextContent(GENERIC_RESERVATION_ERROR);
+      expect(feedback.textContent).not.toContain("boom");
+      expect(reserveButton()).toHaveTextContent("Quero jogar");
+      expect(reserveButton()).toBeEnabled();
+    });
+
+    it("código desconhecido (problem sem type da API) cai na mensagem genérica", async () => {
+      await renderLoaded({ approvalMode: "Automatic" });
+      fetchMock.mockResolvedValueOnce(problem("algum-erro-novo", 400));
+
+      clickReserve();
+
+      expect(
+        await screen.findByText(GENERIC_RESERVATION_ERROR),
+      ).toBeInTheDocument();
+    });
+
+    it("erro de rede no POST: mensagem genérica e o botão volta a ficar utilizável", async () => {
+      await renderLoaded({ approvalMode: "Automatic" });
+      fetchMock.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+
+      clickReserve();
+
+      const feedback = await screen.findByTestId(
+        "match-details-reserve-feedback",
+      );
+      expect(feedback).toHaveTextContent(GENERIC_RESERVATION_ERROR);
+      expect(feedback.textContent).not.toContain("Failed to fetch");
+      await waitFor(() => expect(reserveButton()).toBeEnabled());
+      expect(reserveButton()).toHaveTextContent("Quero jogar");
+    });
+
+    it("retry após falha de rede: o segundo clique envia novo POST e confirma", async () => {
+      await renderLoaded({ approvalMode: "Automatic" });
+      fetchMock
+        .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+        .mockResolvedValueOnce(
+          jsonResponse({ reservationId: "r-4", status: "Confirmed" }, 201),
+        )
+        .mockResolvedValueOnce(
+          jsonResponse(
+            detailsBody({ myReservationStatus: "Confirmed", address: ADDRESS }),
+          ),
+        );
+
+      clickReserve();
+      await screen.findByText(GENERIC_RESERVATION_ERROR);
+      await waitFor(() => expect(reserveButton()).toBeEnabled());
+
+      clickReserve();
+
+      expect(
+        await screen.findByTestId("match-details-confirmed-banner"),
+      ).toBeInTheDocument();
+      expect(reserveCalls()).toHaveLength(2);
+      expect(
+        screen.queryByTestId("match-details-reserve-feedback")?.textContent ??
+          "",
+      ).toBe("");
+    });
+
+    it("already-reserved (409) conta como sucesso: sem mensagem de erro e recarrega para a faixa certa", async () => {
+      await renderLoaded({ approvalMode: "Automatic" });
+      fetchMock
+        .mockResolvedValueOnce(problem("already-reserved", 409))
+        .mockResolvedValueOnce(
+          jsonResponse(
+            detailsBody({ myReservationStatus: "Confirmed", address: ADDRESS }),
+          ),
+        );
+
+      clickReserve();
+
+      expect(
+        await screen.findByTestId("match-details-confirmed-banner"),
+      ).toBeInTheDocument();
+      expect(reserveButton()).toHaveTextContent("Vaga confirmada");
+      expect(
+        screen.getByTestId("match-details-reserve-feedback").textContent,
+      ).toBe("");
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(detailsCalls()).toHaveLength(2);
+    });
+
+    it("401 sem renovação da sessão: manda para /login com retorno à partida", async () => {
+      await renderLoaded({ approvalMode: "Automatic" });
+      // POST 401 → apiFetch tenta /auth/refresh → também 401 → devolve o 401.
+      fetchMock
+        .mockResolvedValueOnce(new Response("", { status: 401 }))
+        .mockResolvedValueOnce(new Response("", { status: 401 }));
+
+      clickReserve();
+
+      await waitFor(() =>
+        expect(replaceMock).toHaveBeenCalledWith(LOGIN_RETURN),
+      );
+      expect(reserveCalls()).toHaveLength(1);
     });
   });
 });

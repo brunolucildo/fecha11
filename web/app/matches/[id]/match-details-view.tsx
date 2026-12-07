@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Plus, Share2 } from "lucide-react";
+import { ArrowLeft, Check, Clock, Plus, Share2 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { apiFetch } from "@/lib/session";
 import { getSearchLocation } from "@/lib/search-location";
@@ -13,7 +13,10 @@ import {
   COMPETITION_LEVEL_LABELS,
   SPORT_CATEGORY_LABELS,
 } from "@/lib/match-reference-data";
-import { MatchLocation } from "@/components/match-location";
+import {
+  MatchLocation,
+  type MatchLocationAddress,
+} from "@/components/match-location";
 import { Button } from "@/components/ui/button";
 
 /**
@@ -27,8 +30,15 @@ import { Button } from "@/components/ui/button";
  * vem de `lib/search-location.ts` (memória, só navegação client-side desde a
  * `/explorar`); sem ela, distância "—". Estados: carregando, detalhes, 404
  * (não encontrada), 410 (cancelada) e erro de rede/5xx com "Tentar
- * novamente". "Quero jogar" é só um botão desabilitado ("Em breve", P1) —
- * reservar é a spec 0010.
+ * novamente".
+ *
+ * Spec 0010 (`.plans/0010-reservation-request-auto-approval-capacity-plan.md`,
+ * Fatia 2): "Quero jogar" chama `POST …/occurrences/{id}/reservations`.
+ * Estados do botão: pronto, enviando, confirmada, pendente, time completo
+ * (só modo automático: manual lotado ainda aceita pedido pendente, que não
+ * consome vaga) e encerrada. O endereço completo vem de `address` (só dono de
+ * reserva confirmada/organizador). `already-reserved` conta como sucesso
+ * (retry idempotente) e recarrega os detalhes sem piscar a tela.
  */
 
 type MatchDetails = {
@@ -49,6 +59,9 @@ type MatchDetails = {
   totalCapacity: number;
   minimumPlayers: number;
   availableSlots: number;
+  confirmedCount: number;
+  myReservationStatus: "Pending" | "Confirmed" | null;
+  address: MatchLocationAddress | null;
   organizerDisplayName: string;
   neighborhood: string;
   city: string;
@@ -59,12 +72,22 @@ type MatchDetails = {
 
 type ViewState =
   | { kind: "loading" }
-  | { kind: "loaded"; match: MatchDetails }
+  | { kind: "loaded"; match: MatchDetails; loadedAt: number }
   | { kind: "not-found" }
   | { kind: "cancelled" }
   | { kind: "error" };
 
+type ReservationFeedback = {
+  tone: "error";
+  message: string;
+  link?: { href: string; label: string };
+};
+
 const MAX_VISIBLE_EMPTY_SLOTS = 10;
+const ERROR_TYPE_PREFIX = "https://fecha11.app/errors/";
+
+const GENERIC_RESERVATION_ERROR =
+  "Não deu pra enviar seu pedido agora. Tente de novo.";
 
 const weekdayDateFormatter = new Intl.DateTimeFormat("pt-BR", {
   weekday: "long",
@@ -129,6 +152,64 @@ function buildDetailsPath(matchId: string): string {
   return `/api/v1/matches/${encodeURIComponent(matchId)}${query ? `?${query}` : ""}`;
 }
 
+async function readErrorCode(response: Response): Promise<string | null> {
+  try {
+    const body = (await response.json()) as { type?: unknown };
+    if (
+      typeof body.type === "string" &&
+      body.type.startsWith(ERROR_TYPE_PREFIX)
+    ) {
+      return body.type.slice(ERROR_TYPE_PREFIX.length);
+    }
+  } catch {
+    // Corpo vazio ou não JSON: cai na mensagem genérica.
+  }
+  return null;
+}
+
+function buildReservationErrorFeedback(
+  status: number,
+  code: string | null,
+  ageRange: string | null,
+): ReservationFeedback {
+  if (status === 403) {
+    return {
+      tone: "error",
+      message: "Confirme seu e-mail para entrar numa partida.",
+      link: { href: "/verifique-seu-email", label: "Confirmar e-mail" },
+    };
+  }
+  switch (code) {
+    case "occurrence-full":
+      return {
+        tone: "error",
+        message: "Time completo. A última vaga acabou de ser fechada.",
+      };
+    case "occurrence-closed":
+      return {
+        tone: "error",
+        message: "Essa partida já foi encerrada ou cancelada.",
+      };
+    case "age-not-allowed":
+      return {
+        tone: "error",
+        message:
+          ageRange !== null
+            ? `Essa partida é para jogadores de ${ageRange} anos. Você está fora da faixa.`
+            : "Você está fora da faixa de idade dessa partida.",
+      };
+    case "birth-date-required":
+      return {
+        tone: "error",
+        message:
+          "Essa partida tem faixa de idade. Informe sua data de nascimento no perfil para pedir vaga.",
+        link: { href: "/perfil", label: "Completar perfil" },
+      };
+    default:
+      return { tone: "error", message: GENERIC_RESERVATION_ERROR };
+  }
+}
+
 function CenteredMessage({
   testId,
   title,
@@ -156,22 +237,33 @@ export function MatchDetailsView({ matchId }: { matchId: string }) {
   const [state, setState] = useState<ViewState>({ kind: "loading" });
   const [shareFeedback, setShareFeedback] = useState<string | null>(null);
   const requestIdRef = useRef(0);
+  const reservingRef = useRef(false);
+  const statusBannerRef = useRef<HTMLDivElement>(null);
+  const [reserving, setReserving] = useState(false);
+  const [feedback, setFeedback] = useState<ReservationFeedback | null>(null);
+  const [focusBanner, setFocusBanner] = useState(false);
 
   const load = useCallback(
-    (signal?: AbortSignal) => {
+    (signal?: AbortSignal, silent = false) => {
       const requestId = ++requestIdRef.current;
 
       // Adiada para microtask (mesmo motivo de `/explorar`): evita setState
-      // síncrono dentro de efeito.
-      queueMicrotask(() => {
-        if (requestId === requestIdRef.current) {
-          setState({ kind: "loading" });
-        }
-      });
+      // síncrono dentro de efeito. Recarga silenciosa (pós-reserva) mantém a
+      // tela atual e, se falhar, não a troca por erro.
+      if (!silent) {
+        queueMicrotask(() => {
+          if (requestId === requestIdRef.current) {
+            setState({ kind: "loading" });
+          }
+        });
+      }
 
       apiFetch(buildDetailsPath(matchId), { signal })
         .then(async (response) => {
           if (requestId !== requestIdRef.current) {
+            return;
+          }
+          if (silent && !response.ok) {
             return;
           }
           if (response.status === 404) {
@@ -188,14 +280,14 @@ export function MatchDetailsView({ matchId }: { matchId: string }) {
           }
           const match = (await response.json()) as MatchDetails;
           if (requestId === requestIdRef.current) {
-            setState({ kind: "loaded", match });
+            setState({ kind: "loaded", match, loadedAt: Date.now() });
           }
         })
         .catch((error: unknown) => {
           if (error instanceof DOMException && error.name === "AbortError") {
             return;
           }
-          if (requestId === requestIdRef.current) {
+          if (!silent && requestId === requestIdRef.current) {
             setState({ kind: "error" });
           }
         });
@@ -219,6 +311,77 @@ export function MatchDetailsView({ matchId }: { matchId: string }) {
       );
     }
   }, [auth.status, matchId, router]);
+
+  useEffect(() => {
+    if (focusBanner && statusBannerRef.current) {
+      statusBannerRef.current.focus();
+      setFocusBanner(false);
+    }
+  }, [focusBanner, state]);
+
+  async function handleReserve(match: MatchDetails, loadedAt: number) {
+    // Ref (não só estado): o segundo clique do mesmo tick não cria outra chamada.
+    if (reservingRef.current) {
+      return;
+    }
+    reservingRef.current = true;
+    setReserving(true);
+    setFeedback(null);
+
+    try {
+      const response = await apiFetch(
+        `/api/v1/matches/${encodeURIComponent(match.matchId)}/occurrences/${encodeURIComponent(match.occurrenceId)}/reservations`,
+        { method: "POST" },
+      );
+
+      if (response.status === 401) {
+        router.replace(
+          `/login?redirect=${encodeURIComponent(`/matches/${matchId}`)}`,
+        );
+        return;
+      }
+
+      if (response.status === 201) {
+        const body = (await response.json()) as {
+          status: "Pending" | "Confirmed";
+        };
+        setState({
+          kind: "loaded",
+          match: { ...match, myReservationStatus: body.status },
+          loadedAt,
+        });
+        setFocusBanner(true);
+        // Traz endereço e vagas atualizados.
+        load(undefined, true);
+        return;
+      }
+
+      const code = await readErrorCode(response);
+
+      if (code === "already-reserved") {
+        // Retry de pedido que já tinha passado: é sucesso, só recarrega.
+        setFocusBanner(true);
+        load(undefined, true);
+        return;
+      }
+
+      setFeedback(
+        buildReservationErrorFeedback(
+          response.status,
+          code,
+          formatAgeRange(match.minAge, match.maxAge),
+        ),
+      );
+      if (code === "occurrence-full" || code === "occurrence-closed") {
+        load(undefined, true);
+      }
+    } catch {
+      setFeedback({ tone: "error", message: GENERIC_RESERVATION_ERROR });
+    } finally {
+      reservingRef.current = false;
+      setReserving(false);
+    }
+  }
 
   async function handleShare(name: string) {
     // Sem latitude/longitude: só a origem + caminho da partida.
@@ -300,7 +463,7 @@ export function MatchDetailsView({ matchId }: { matchId: string }) {
     );
   }
 
-  const { match } = state;
+  const { match, loadedAt } = state;
   const sportCategoryLabel =
     SPORT_CATEGORY_LABELS[match.sportCategoryId] ?? match.sportCategoryId;
   const competitionLevelLabel =
@@ -315,6 +478,23 @@ export function MatchDetailsView({ matchId }: { matchId: string }) {
   const startsAt = new Date(match.startsAt);
   const endsAt = new Date(match.endsAt);
   const price = formatPrice(match);
+  const reservationStatus = match.myReservationStatus;
+  const isClosed = startsAt.getTime() <= loadedAt;
+  const isFull = match.availableSlots === 0 && match.approvalMode !== "Manual";
+  const reserveLabel =
+    reservationStatus === "Confirmed"
+      ? "Vaga confirmada"
+      : reservationStatus === "Pending"
+        ? "Aguardando o organizador"
+        : isClosed
+          ? "Partida encerrada"
+          : isFull
+            ? "Time completo"
+            : reserving
+              ? "Enviando…"
+              : "Quero jogar";
+  const reserveDisabled =
+    reservationStatus !== null || isClosed || isFull || reserving;
 
   return (
     <main className="flex flex-1 flex-col bg-background pb-28 text-foreground">
@@ -390,6 +570,35 @@ export function MatchDetailsView({ matchId }: { matchId: string }) {
           </p>
         </div>
 
+        {reservationStatus !== null && (
+          <div
+            ref={statusBannerRef}
+            tabIndex={-1}
+            role="status"
+            data-testid={
+              reservationStatus === "Confirmed"
+                ? "match-details-confirmed-banner"
+                : "match-details-pending-banner"
+            }
+            className={`flex items-start gap-3 rounded-2xl px-4 py-3 text-sm font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50 ${
+              reservationStatus === "Confirmed"
+                ? "bg-[var(--color-success-bg)] text-[var(--color-success)]"
+                : "bg-[var(--color-warning-bg)] text-[var(--color-warning)]"
+            }`}
+          >
+            {reservationStatus === "Confirmed" ? (
+              <Check aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
+            ) : (
+              <Clock aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
+            )}
+            <p>
+              {reservationStatus === "Confirmed"
+                ? "Você tá dentro! Te vemos na quadra."
+                : "Pedido enviado. O organizador vai confirmar sua vaga."}
+            </p>
+          </div>
+        )}
+
         <dl className="grid grid-cols-3 divide-x divide-border rounded-2xl border border-border bg-card py-3 text-center">
           <div
             className="flex flex-col gap-1 px-2"
@@ -449,6 +658,12 @@ export function MatchDetailsView({ matchId }: { matchId: string }) {
             </span>
           </div>
           <p
+            data-testid="match-details-confirmed-count"
+            className="text-sm text-muted-foreground"
+          >
+            {match.confirmedCount} de {match.totalCapacity} confirmados
+          </p>
+          <p
             data-testid="match-details-min-players"
             className="text-xs text-muted-foreground"
           >
@@ -476,12 +691,22 @@ export function MatchDetailsView({ matchId }: { matchId: string }) {
           </div>
         </section>
 
-        <MatchLocation
-          mode="approximate"
-          neighborhood={match.neighborhood}
-          city={match.city}
-          state={match.state}
-        />
+        {match.address !== null ? (
+          <MatchLocation
+            mode="full"
+            address={match.address}
+            neighborhood={match.neighborhood}
+            city={match.city}
+            state={match.state}
+          />
+        ) : (
+          <MatchLocation
+            mode="approximate"
+            neighborhood={match.neighborhood}
+            city={match.city}
+            state={match.state}
+          />
+        )}
 
         {match.description && (
           <section className="flex flex-col gap-1">
@@ -513,6 +738,30 @@ export function MatchDetailsView({ matchId }: { matchId: string }) {
       </div>
 
       <div className="fixed inset-x-0 bottom-0 border-t border-border bg-background">
+        <div
+          role="status"
+          aria-live="polite"
+          data-testid="match-details-reserve-feedback"
+          className="mx-auto w-full max-w-2xl px-6 empty:hidden"
+        >
+          {feedback !== null && (
+            <p
+              role="alert"
+              className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md bg-[var(--color-danger-bg)] px-4 py-3 text-sm font-medium text-[var(--color-danger)]"
+            >
+              <span>{feedback.message}</span>
+              {feedback.link && (
+                <Link
+                  href={feedback.link.href}
+                  data-testid="match-details-reserve-feedback-link"
+                  className="font-semibold underline underline-offset-4"
+                >
+                  {feedback.link.label}
+                </Link>
+              )}
+            </p>
+          )}
+        </div>
         <div className="mx-auto flex w-full max-w-2xl items-center gap-4 px-6 py-4">
           <div className="flex flex-col">
             <span className="font-display text-2xl font-bold leading-none">
@@ -524,11 +773,13 @@ export function MatchDetailsView({ matchId }: { matchId: string }) {
           </div>
           <Button
             type="button"
-            disabled
+            disabled={reserveDisabled}
+            aria-busy={reserving}
+            onClick={() => void handleReserve(match, loadedAt)}
             data-testid="match-details-reserve"
             className="h-12 flex-1 rounded-full text-base font-semibold"
           >
-            Quero jogar · Em breve
+            {reserveLabel}
           </Button>
         </div>
       </div>

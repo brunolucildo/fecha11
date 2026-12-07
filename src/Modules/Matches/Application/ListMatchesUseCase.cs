@@ -62,6 +62,10 @@ public enum MatchSortOrder { Soon, Distance, Recent, Availability }
 /// controller atribui <see cref="MatchCoverImage.FallbackUrl"/> ao montar a
 /// resposta, mesmo padrão já usado em <c>MatchesController.ToResponse</c>.
 /// </summary>
+/// <param name="AvailableSlots">
+/// Vagas reais (R9/R11, spec 0010): <c>TotalCapacity - ConfirmedCount</c>,
+/// lido direto das colunas; reservas pendentes não consomem vaga.
+/// </param>
 /// <param name="DistanceKm">
 /// Distância até a localização de referência (R4, spec 0008 — fatia 1b), em
 /// quilômetros (<c>ST_Distance</c>, metros, convertido). <c>null</c> quando
@@ -79,16 +83,7 @@ public sealed record MatchListItem(
     decimal? PricePerParticipant,
     int TotalCapacity,
     int AvailableSlots,
-    double? DistanceKm)
-{
-    /// <summary>
-    /// Hoje sempre igual a <see cref="TotalCapacity"/> (spec 0007, "Fora do
-    /// escopo"): ainda não existe domínio de reservas confirmadas. Valor
-    /// temporário — será recalculado a partir de reservas confirmadas quando
-    /// a spec 0010 existir. Não confundir com o valor final.
-    /// </summary>
-    public int AvailableSlots { get; } = AvailableSlots;
-}
+    double? DistanceKm);
 
 /// <summary>
 /// Resultado paginado de <see cref="ListMatchesUseCase.ExecuteAsync"/> (R2).
@@ -217,12 +212,11 @@ public sealed class ListMatchesUseCase(DbContext dbContext, TimeProvider timePro
             query = query.Where(x => x.match.IsFree);
         }
 
-        // R9 — "com vaga": AvailableSlots ainda é o proxy de TotalCapacity da
-        // 0007 (sem domínio de reservas confirmadas) — o filtro prova que está
-        // ligado à consulta, não que exclui partida lotada de verdade (0010).
+        // R9 — "com vaga": vagas reais (TotalCapacity - ConfirmedCount > 0,
+        // spec 0010 R11); partida lotada fica fora.
         if (input.HasAvailableSlots == true)
         {
-            query = query.Where(x => x.occurrence.TotalCapacity > 0);
+            query = query.Where(x => x.occurrence.ConfirmedCount < x.occurrence.TotalCapacity);
         }
 
         // R10 — data/dia da semana/horário, fuso fixo America/São Paulo
@@ -296,7 +290,7 @@ public sealed class ListMatchesUseCase(DbContext dbContext, TimeProvider timePro
                 .OrderByDescending(x => x.match.CreatedAt)
                 .ThenBy(x => x.occurrence.Id),
             (MatchSortOrder.Availability, _) => query
-                .OrderByDescending(x => x.occurrence.TotalCapacity)
+                .OrderByDescending(x => x.occurrence.TotalCapacity - x.occurrence.ConfirmedCount)
                 .ThenBy(x => x.occurrence.StartsAt)
                 .ThenBy(x => x.occurrence.Id),
             (MatchSortOrder.Distance, not null) => query
@@ -328,7 +322,7 @@ public sealed class ListMatchesUseCase(DbContext dbContext, TimeProvider timePro
                     x.match.IsFree,
                     x.match.PricePerParticipant,
                     x.occurrence.TotalCapacity,
-                    x.occurrence.TotalCapacity,
+                    x.occurrence.TotalCapacity - x.occurrence.ConfirmedCount,
                     x.location.Coordinates.Distance(referencePoint) / 1000.0))
                 .ToListAsync(cancellationToken)
             : await pagedQuery
@@ -343,7 +337,7 @@ public sealed class ListMatchesUseCase(DbContext dbContext, TimeProvider timePro
                     x.match.IsFree,
                     x.match.PricePerParticipant,
                     x.occurrence.TotalCapacity,
-                    x.occurrence.TotalCapacity,
+                    x.occurrence.TotalCapacity - x.occurrence.ConfirmedCount,
                     (double?)null))
                 .ToListAsync(cancellationToken);
 

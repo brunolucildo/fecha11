@@ -65,7 +65,26 @@ Adaptado ao tipo de projeto (app web responsivo + PWA — todos os itens abaixo 
 - `dotnet format Fecha11.slnx --verify-no-changes` aponta 5 erros `WHITESPACE` em `src/Api/Program.cs:172-176`, **pré-existentes na `main`** (confirmado em worktree limpo, ambiente local); não introduzidos pela spec 0009.
 - Flake do E2E `confirmar-email` ("link inválido") sob execução repetida/paralela da suíte completa, em specs que passam pelo fluxo de confirmação (match-creation, match-discovery-filters, match-listing, register); todos passam isolados. Em dev (`next dev`, StrictMode) o `useEffect` de `confirmar-email` dispara `POST confirm-email` duas vezes (a 1ª abortada pelo cleanup, confirmado por contagem de requisições em 5 rodadas; a 2ª deu 200 em todas). A corrida em que a 2ª chamada recebe "inválido" depois de a 1ª já ter consumido o token é a explicação provável, mas **não foi reproduzida** nessas rodadas. Ocorre também em specs sequenciais (`--workers=1`), inclusive no E2E `match-post-auth-redirect` (spec 0009); só em dev, não em produção. Pré-existente da spec 0002, reproduzido na `main` limpa. Sugestão: guarda por `useRef` no efeito.
 - 2 testes de `MatchListingTests` falham no banco `fecha11_dev` quando há muitas partidas futuras residuais de execuções antigas; passam em banco vazio. Pré-existente, não é regressão da 0009.
-- Aviso intermitente de dev do Next: `Invariant: Route "/matches/[id]" did not produce a static shell` — ruído conhecido (`npm run build` e `next start` passam; origem em `dynamic-rendering-validation.js` do próprio Next). Revisitar se aparecer no build.
+- Aviso intermitente de dev do Next: `Invariant: Route "/matches/[id]" did not produce a static shell` — ruído conhecido (`npm run build` e `next start` passam; origem em `dynamic-rendering-validation.js` do próprio Next). Revisitar se aparecer no build. **Spec 0010:** o aviso também apareceu nas rodadas de E2E da spec 0010 (`reservation-request`, `match-details`); **não foi verificado** se é pré-existente nesse cenário além do registro da 0009 acima.
+- Flake `confirmar-email` (acima) voltou a derrubar 3 testes por rodada na suíte E2E **completa** da spec 0010, em specs diferentes a cada rodada; os specs `reservation-request` + `match-details` passam (12/12) rodados isoladamente. A suíte E2E completa, portanto, não ficou verde nessa spec por causa dessa flake pré-existente.
+
+## Testes da spec 0010 (reserva, capacidade, vagas reais)
+
+Back-end (xUnit, Postgres real; rodar em banco vazio, ver dívida de `MatchListingTests` acima):
+
+| Arquivo (`src/Tests/Fecha11.Api.Tests`) | O que prova |
+|---|---|
+| `Matches/MatchReservationPersistenceTests.cs` | criar partida cria 1 reserva `Confirmed` e `ConfirmedCount = 1`; `CHECK` rejeita contador fora da faixa; índice único parcial (duplicata ativa recusada, nova reserva permitida após `Cancelled`); backfill idempotente (SQL executado 2x); contador = contagem real (R14) |
+| `Reservations/ReservationAgeRulesTests.cs` | regra de idade (aniversário, fuso America/Sao_Paulo, data da ocorrência, sem data de nascimento) |
+| `Matches/RequestReservationTests.cs` | `POST .../reservations`: automático com vaga, manual pendente sem consumir vaga, lotada, fora da faixa, `birth-date-required`, duplicada, cancelada/encerrada, ids trocados (`404`), `401`/`403` |
+| `Matches/RequestReservationConcurrencyTests.cs` | concorrência real: 2 usuários na última vaga (50 repetições, exatamente 1 `Confirmed`), 20 usuários para 5 vagas, mesmo usuário 5x (1 linha, resto `already-reserved`, nunca `occurrence-full`, nenhum 500), cancelamento e mudança de `ApprovalMode` enquanto a solicitação espera a trava |
+| `Matches/MatchReservedSlotsTests.cs` | `availableSlots` real (confirmadas e pendentes mistas), filtro/ordenação por disponibilidade, `address` só para `Confirmed`/organizador (JSON bruto sem rua/CEP para os demais; coordenadas nunca), `myReservationStatus`, `PATCH` com `capacity-below-confirmed`/`match-frozen` |
+
+Front-end: Vitest `web/tests/match-details.test.tsx` (estados do botão, mensagem por erro, faixa confirmada/pendente, endereço só com confirmada, retry sem duplicar); Playwright `web/e2e/reservation-request.spec.ts` (automático, manual, lotada, fora da faixa, dois usuários em contextos separados disputando a última vaga: um `201` e um `409`, contador = linhas no banco) e `web/e2e/match-details.spec.ts` (ajustado: o organizador agora vê o próprio endereço).
+
+Comandos: `dotnet test Fecha11.slnx` (em `/src`), `npm run test` e `npx playwright test reservation-request match-details` (em `/web`). Limite conhecido: a rodada negativa local ("sem a trava a corrida aparece") foi planejada e **não foi executada**; a serialização é provada pelo teste determinístico em que uma conexão externa segura a trava, não pela detecção probabilística de corrida nas repetições.
+
+**Manual (checklist da spec):** duas abas com usuários diferentes disputando a última vaga de uma partida automática.
 
 ## Template de evidência
 
