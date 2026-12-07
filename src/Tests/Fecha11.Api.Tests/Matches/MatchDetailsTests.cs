@@ -50,8 +50,9 @@ public sealed class MatchDetailsTests
     [
         "matchId", "occurrenceId", "name", "description", "sportCategoryId", "competitionLevelId",
         "minAge", "maxAge", "isFree", "pricePerParticipant", "approvalMode", "additionalInstructions",
-        "startsAt", "endsAt", "totalCapacity", "minimumPlayers", "availableSlots", "organizerDisplayName",
-        "neighborhood", "city", "state", "distanceKm", "coverImageUrl",
+        "startsAt", "endsAt", "totalCapacity", "minimumPlayers", "availableSlots", "confirmedCount",
+        "myReservationStatus", "organizerDisplayName", "neighborhood", "city", "state", "address", "distanceKm",
+        "coverImageUrl",
     ];
 
     private static readonly string[] ForbiddenDetailKeys =
@@ -116,18 +117,23 @@ public sealed class MatchDetailsTests
             Assert.Equal(StartsAt.AddHours(2), root.GetProperty("endsAt").GetDateTimeOffset());
             Assert.Equal(12, root.GetProperty("totalCapacity").GetInt32());
             Assert.Equal(6, root.GetProperty("minimumPlayers").GetInt32());
-            // Proxy até a 0010: sem reservas ainda, vagas = capacidade.
+            // Sem reservas na fixture: vagas reais = TotalCapacity - ConfirmedCount (0010, R11).
             Assert.Equal(12, root.GetProperty("availableSlots").GetInt32());
+            Assert.Equal(0, root.GetProperty("confirmedCount").GetInt32());
+            Assert.Equal(JsonValueKind.Null, root.GetProperty("myReservationStatus").ValueKind);
             Assert.Equal("Consolação", root.GetProperty("neighborhood").GetString());
             Assert.Equal("São Paulo", root.GetProperty("city").GetString());
             Assert.Equal("SP", root.GetProperty("state").GetString());
             Assert.Equal(FallbackCover, root.GetProperty("coverImageUrl").GetString());
             Assert.Equal(JsonValueKind.Null, root.GetProperty("distanceKm").ValueKind);
 
-            // Privacidade: nada de rua, CEP, coordenadas, e-mail, OrganizerId ou telefone no corpo bruto.
-            Assert.DoesNotContain(FixtureStreet, raw);
-            Assert.DoesNotContain("Rua Augusta", raw);
-            Assert.DoesNotContain(FixtureZip, raw);
+            // Organizador vê o endereço completo (0010 R10): rua e CEP entram só dentro de "address".
+            var address = root.GetProperty("address");
+            Assert.Equal(JsonValueKind.Object, address.ValueKind);
+            Assert.Equal(FixtureStreet, address.GetProperty("street").GetString());
+            Assert.Equal(FixtureZip, address.GetProperty("zipCode").GetString());
+
+            // Privacidade: nada de coordenadas, e-mail, OrganizerId ou telefone no corpo bruto.
             Assert.DoesNotContain(organizerId.ToString(), raw, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain(email, raw, StringComparison.OrdinalIgnoreCase);
 

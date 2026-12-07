@@ -274,6 +274,11 @@ namespace Fecha11.Api.Infrastructure.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<int>("ConfirmedCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
                     b.Property<DateTimeOffset>("EndsAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -298,7 +303,10 @@ namespace Fecha11.Api.Infrastructure.Migrations
 
                     b.HasIndex("StartsAt");
 
-                    b.ToTable("MatchOccurrences", (string)null);
+                    b.ToTable("MatchOccurrences", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_MatchOccurrences_ConfirmedCount", "\"ConfirmedCount\" >= 0 AND \"ConfirmedCount\" <= \"TotalCapacity\"");
+                        });
                 });
 
             modelBuilder.Entity("Fecha11.Modules.Matches.Domain.SportCategory", b =>
@@ -332,6 +340,40 @@ namespace Fecha11.Api.Infrastructure.Migrations
                             Id = "Campo",
                             Name = "Campo"
                         });
+                });
+
+            modelBuilder.Entity("Fecha11.Modules.Reservations.Domain.MatchReservation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("OccurrenceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OccurrenceId", "Status");
+
+                    b.HasIndex("UserId", "OccurrenceId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_MatchReservations_UserId_OccurrenceId_Active")
+                        .HasFilter("\"Status\" IN ('Pending', 'Confirmed')");
+
+                    b.ToTable("MatchReservations", (string)null);
                 });
 
             modelBuilder.Entity("Fecha11.Modules.Users.Domain.UserPreference", b =>
@@ -545,6 +587,21 @@ namespace Fecha11.Api.Infrastructure.Migrations
                         .WithMany()
                         .HasForeignKey("MatchId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Fecha11.Modules.Reservations.Domain.MatchReservation", b =>
+                {
+                    b.HasOne("Fecha11.Modules.Matches.Domain.MatchOccurrence", null)
+                        .WithMany()
+                        .HasForeignKey("OccurrenceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Fecha11.Modules.Identity.Domain.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 

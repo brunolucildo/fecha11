@@ -1,25 +1,34 @@
 /**
- * Bloco de localização da partida (spec 0009, R2,
- * `.plans/0009-match-details-plan.md`, Abordagem 6). `mode` é o ponto de
- * extensão da spec §9: só `"approximate"` existe hoje (bairro/cidade, sem
- * rua/CEP/coordenadas); o modo `"full"` (endereço após a confirmação da
- * vaga) é da spec 0010 e não é implementado aqui.
+ * Bloco de localização da partida (spec 0009 R2; spec 0010 R10). `"approximate"`
+ * mostra bairro/cidade (sem rua/CEP/coordenadas); `"full"` mostra o endereço
+ * completo e só é usado quando a API devolveu `address` (reserva confirmada
+ * ou organizador). Coordenadas nunca chegam ao front.
  */
-export type MatchLocationMode = "approximate";
+export type MatchLocationAddress = { street: string; zipCode: string };
 
-export function MatchLocation({
-  mode,
-  neighborhood,
-  city,
-  state,
-}: {
-  mode: MatchLocationMode;
+type MatchLocationProps = {
   neighborhood: string;
   city: string;
   state: string;
-}) {
-  if (mode !== "approximate") {
-    return null;
+} & ({ mode: "approximate" } | { mode: "full"; address: MatchLocationAddress });
+
+export function MatchLocation(props: MatchLocationProps) {
+  const { neighborhood, city, state } = props;
+
+  if (props.mode === "full") {
+    return (
+      <p
+        data-testid="match-details-location"
+        className="text-sm leading-relaxed text-muted-foreground"
+      >
+        <strong className="font-semibold text-foreground">
+          Endereço: {props.address.street}, {neighborhood}, {city}/{state}.
+        </strong>{" "}
+        <span data-testid="match-details-zipcode">
+          CEP {props.address.zipCode}
+        </span>
+      </p>
+    );
   }
 
   return (

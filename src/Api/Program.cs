@@ -38,7 +38,8 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers()
     .AddApplicationPart(typeof(IdentityModuleExtensions).Assembly)
     .AddApplicationPart(typeof(UsersModuleExtensions).Assembly)
-    .AddApplicationPart(typeof(MatchesModuleExtensions).Assembly);
+    .AddApplicationPart(typeof(MatchesModuleExtensions).Assembly)
+    .AddApplicationPart(typeof(ReservationsModuleExtensions).Assembly);
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
 

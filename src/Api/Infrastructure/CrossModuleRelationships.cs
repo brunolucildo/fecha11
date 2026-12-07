@@ -1,5 +1,6 @@
 using Fecha11.Modules.Identity.Domain;
 using Fecha11.Modules.Matches.Domain;
+using Fecha11.Modules.Reservations.Domain;
 using Fecha11.Modules.Users.Domain;
 using Microsoft.EntityFrameworkCore;
 
@@ -36,6 +37,23 @@ internal static class CrossModuleRelationships
             .HasOne<ApplicationUser>()
             .WithMany()
             .HasForeignKey(match => match.OrganizerId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // MatchReservation.OccurrenceId -> MatchOccurrences.Id (spec 0010, D1):
+        // Cascade — a ocorrência nunca é apagada fisicamente (cancelar só muda
+        // status); mantém a limpeza dos testes simples.
+        modelBuilder.Entity<MatchReservation>()
+            .HasOne<MatchOccurrence>()
+            .WithMany()
+            .HasForeignKey(reservation => reservation.OccurrenceId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // MatchReservation.UserId -> AspNetUsers.Id: Restrict, usuários são
+        // anonimizados, nunca apagados fisicamente.
+        modelBuilder.Entity<MatchReservation>()
+            .HasOne<ApplicationUser>()
+            .WithMany()
+            .HasForeignKey(reservation => reservation.UserId)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

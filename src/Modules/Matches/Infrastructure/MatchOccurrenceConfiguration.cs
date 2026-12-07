@@ -1,5 +1,6 @@
 using Fecha11.Modules.Matches.Domain;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Fecha11.Modules.Matches.Infrastructure;
@@ -13,13 +14,27 @@ namespace Fecha11.Modules.Matches.Infrastructure;
 /// </summary>
 public sealed class MatchOccurrenceConfiguration : IEntityTypeConfiguration<MatchOccurrence>
 {
+    public const string ConfirmedCountCheckName = "CK_MatchOccurrences_ConfirmedCount";
+
     public void Configure(EntityTypeBuilder<MatchOccurrence> builder)
     {
-        builder.ToTable("MatchOccurrences");
+        // CHECK é a última barreira da trava de capacidade (spec 0010, D2):
+        // mesmo que o UPDATE condicional falhe, o banco nunca aceita
+        // confirmados acima da capacidade.
+        builder.ToTable("MatchOccurrences", table => table.HasCheckConstraint(
+            ConfirmedCountCheckName,
+            "\"ConfirmedCount\" >= 0 AND \"ConfirmedCount\" <= \"TotalCapacity\""));
 
         builder.HasKey(occurrence => occurrence.Id);
 
         builder.Property(occurrence => occurrence.Id).ValueGeneratedNever();
+
+        // D8: ConfirmedCount é gravado só no INSERT (o 1 da criação); nenhuma
+        // entidade rastreada consegue sobrescrevê-lo num UPDATE — só o
+        // contrato IOccurrenceSeatGate (SQL condicional) o altera depois.
+        builder.Property(occurrence => occurrence.ConfirmedCount)
+            .HasDefaultValue(0)
+            .Metadata.SetAfterSaveBehavior(PropertySaveBehavior.Ignore);
 
         builder.HasOne<Match>()
             .WithMany()

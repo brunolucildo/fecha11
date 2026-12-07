@@ -29,6 +29,14 @@ public sealed class MatchOccurrence
     /// <summary><c>&gt; 0</c>, <c>&lt;= TotalCapacity</c>.</summary>
     public int MinimumPlayers { get; set; }
 
+    /// <summary>
+    /// Número de reservas <c>Confirmed</c> da ocorrência (spec 0010, D1/D8).
+    /// Só muda pelo contrato <c>IOccurrenceSeatGate</c> (fatia 1b) e, na
+    /// criação, por <c>CreateMatchUseCase</c> (organizador = 1). <c>CHECK</c>
+    /// no banco: <c>0 &lt;= ConfirmedCount &lt;= TotalCapacity</c>.
+    /// </summary>
+    public int ConfirmedCount { get; set; }
+
     /// <summary>Status próprio, independente de <see cref="Match.Status"/> (ADR 0010).</summary>
     public MatchOccurrenceStatus Status { get; set; } = MatchOccurrenceStatus.Active;
 }

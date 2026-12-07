@@ -466,7 +466,7 @@ public sealed class MatchListingTests
             Assert.False(item.GetProperty("isFree").GetBoolean());
             Assert.Equal(25.50m, item.GetProperty("pricePerParticipant").GetDecimal());
             Assert.Equal(12, item.GetProperty("totalCapacity").GetInt32());
-            Assert.Equal(12, item.GetProperty("availableSlots").GetInt32()); // proxy temporário = TotalCapacity (spec 0007)
+            Assert.Equal(12, item.GetProperty("availableSlots").GetInt32()); // fixture sem reservas: vagas reais = TotalCapacity - ConfirmedCount = 12 - 0
             Assert.Equal(MatchCoverImage.FallbackUrl, item.GetProperty("coverImageUrl").GetString());
         }
         finally

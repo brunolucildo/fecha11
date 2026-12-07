@@ -1,4 +1,5 @@
 using Fecha11.Modules.Matches.Domain;
+using Fecha11.Shared.Contracts.Reservations;
 using Fecha11.Shared.Contracts.Users;
 using Microsoft.EntityFrameworkCore;
 using NetTopologySuite.Geometries;
@@ -9,15 +10,28 @@ namespace Fecha11.Modules.Matches.Application;
 /// Entrada de <see cref="GetMatchDetailsUseCase.ExecuteAsync"/>.
 /// <c>Latitude</c>/<c>Longitude</c> já chegam pareados e validados pelo
 /// controller (os dois ou nenhum), mesma regra da listagem (spec 0008).
+/// <c>UserId</c> é sempre o do claim do JWT (spec 0010: decide
+/// <c>myReservationStatus</c> e a liberação do endereço).
 /// </summary>
-public sealed record GetMatchDetailsInput(Guid MatchId, double? Latitude, double? Longitude);
+public sealed record GetMatchDetailsInput(Guid MatchId, Guid UserId, double? Latitude, double? Longitude);
+
+/// <summary>
+/// Endereço completo liberado só ao dono de reserva <c>Confirmed</c> (o
+/// organizador sempre; spec 0010, R10). Coordenadas nunca fazem parte.
+/// </summary>
+public sealed record MatchAddress(string Street, string ZipCode);
 
 /// <summary>
 /// Detalhes de uma partida (R1–R3, spec 0009) — registro de Application, nunca
-/// o DTO de Presentation. Deliberadamente sem rua, CEP, coordenadas,
-/// <c>OrganizerId</c> ou e-mail: a localização só é exposta de forma
-/// aproximada (bairro/cidade/UF + distância arredondada).
+/// o DTO de Presentation. Deliberadamente sem coordenadas, <c>OrganizerId</c>
+/// ou e-mail: a localização é aproximada (bairro/cidade/UF + distância
+/// arredondada) e rua/CEP só entram em <paramref name="Address"/> para o dono
+/// de reserva <c>Confirmed</c> (spec 0010, R10).
 /// </summary>
+/// <param name="AvailableSlots">Vagas reais: <c>TotalCapacity - ConfirmedCount</c> (R9/R11).</param>
+/// <param name="ConfirmedCount">Reservas confirmadas na ocorrência (a escalação mostra só a contagem).</param>
+/// <param name="MyReservationStatus">Status da reserva ativa do usuário autenticado; <c>null</c> sem reserva ativa.</param>
+/// <param name="Address">Rua e CEP; <c>null</c> quando o usuário não tem reserva <c>Confirmed</c> (nem é o organizador).</param>
 /// <param name="OrganizerDisplayName">Nome de exibição do organizador; texto "Organizador" quando o módulo Users não resolve um nome.</param>
 /// <param name="DistanceKm">Distância em km, 1 casa decimal; <c>null</c> sem localização de referência válida.</param>
 public sealed record MatchDetails(
@@ -37,10 +51,14 @@ public sealed record MatchDetails(
     DateTimeOffset EndsAt,
     int TotalCapacity,
     int MinimumPlayers,
+    int AvailableSlots,
+    int ConfirmedCount,
+    ActiveReservationStatus? MyReservationStatus,
     string OrganizerDisplayName,
     string Neighborhood,
     string City,
     string State,
+    MatchAddress? Address,
     double? DistanceKm);
 
 public enum GetMatchDetailsOutcome { Found, NotFound, Cancelled }
@@ -53,12 +71,17 @@ public sealed record GetMatchDetailsResult(GetMatchDetailsOutcome Outcome, Match
 /// Carrega <see cref="Match"/> + a ocorrência de menor <c>StartsAt</c> +
 /// <see cref="MatchLocation"/> por joins no <see cref="DbContext"/> (só
 /// entidades do próprio módulo) e resolve o nome do organizador pelo contrato
-/// <see cref="IUserDisplayNameLookup"/> (nunca referencia o módulo Users).
+/// <see cref="IUserDisplayNameLookup"/> (nunca referencia o módulo Users); o
+/// status da reserva do usuário vem de <see cref="IReservationStatusLookup"/>
+/// (nunca referencia entidades de Reservations).
 /// Partida cancelada → <see cref="GetMatchDetailsOutcome.Cancelled"/>;
 /// inexistente → <see cref="GetMatchDetailsOutcome.NotFound"/>. Partida já
 /// passada é exibida normalmente.
 /// </summary>
-public sealed class GetMatchDetailsUseCase(DbContext dbContext, IUserDisplayNameLookup userDisplayNameLookup)
+public sealed class GetMatchDetailsUseCase(
+    DbContext dbContext,
+    IUserDisplayNameLookup userDisplayNameLookup,
+    IReservationStatusLookup reservationStatusLookup)
 {
     private const string FallbackOrganizerName = "Organizador";
 
@@ -70,9 +93,9 @@ public sealed class GetMatchDetailsUseCase(DbContext dbContext, IUserDisplayName
             : null;
 
         // A ocorrência exibida é a de menor StartsAt (hoje só existe uma).
-        // Projeta apenas campos não sensíveis; Coordinates só entra na
-        // expressão de distância (traduzida para ST_Distance), nunca no
-        // resultado.
+        // Rua/CEP entram na linha intermediária, mas só saem do caso de uso
+        // para quem tem reserva Confirmed; Coordinates só entra na expressão
+        // de distância (traduzida para ST_Distance), nunca no resultado.
         var baseQuery = dbContext.Set<Match>()
             .AsNoTracking()
             .Where(match => match.Id == input.MatchId)
@@ -109,9 +132,12 @@ public sealed class GetMatchDetailsUseCase(DbContext dbContext, IUserDisplayName
                         occurrence.EndsAt,
                         occurrence.TotalCapacity,
                         occurrence.MinimumPlayers,
+                        occurrence.ConfirmedCount,
+                        x.location.AddressStreet,
                         x.location.AddressNeighborhood,
                         x.location.AddressCity,
                         x.location.AddressState,
+                        x.location.AddressZipCode,
                         x.location.Coordinates.Distance(referencePoint) / 1000.0))
                 .FirstOrDefaultAsync(cancellationToken)
             : await baseQuery
@@ -140,9 +166,12 @@ public sealed class GetMatchDetailsUseCase(DbContext dbContext, IUserDisplayName
                         occurrence.EndsAt,
                         occurrence.TotalCapacity,
                         occurrence.MinimumPlayers,
+                        occurrence.ConfirmedCount,
+                        x.location.AddressStreet,
                         x.location.AddressNeighborhood,
                         x.location.AddressCity,
                         x.location.AddressState,
+                        x.location.AddressZipCode,
                         (double?)null))
                 .FirstOrDefaultAsync(cancellationToken);
 
@@ -155,6 +184,17 @@ public sealed class GetMatchDetailsUseCase(DbContext dbContext, IUserDisplayName
         {
             return new GetMatchDetailsResult(GetMatchDetailsOutcome.Cancelled);
         }
+
+        var myReservationStatus = await reservationStatusLookup.GetStatusAsync(
+            input.UserId,
+            row.OccurrenceId,
+            cancellationToken);
+
+        // R10: o organizador sempre vê o endereço; os demais só com reserva
+        // Confirmed (Pending não libera).
+        var address = row.OrganizerId == input.UserId || myReservationStatus == ActiveReservationStatus.Confirmed
+            ? new MatchAddress(row.AddressStreet, row.AddressZipCode)
+            : null;
 
         var organizerDisplayName = await userDisplayNameLookup.GetDisplayNameAsync(row.OrganizerId, cancellationToken)
             ?? FallbackOrganizerName;
@@ -184,14 +224,18 @@ public sealed class GetMatchDetailsUseCase(DbContext dbContext, IUserDisplayName
                 row.EndsAt,
                 row.TotalCapacity,
                 row.MinimumPlayers,
+                row.TotalCapacity - row.ConfirmedCount,
+                row.ConfirmedCount,
+                myReservationStatus,
                 organizerDisplayName,
                 row.Neighborhood,
                 row.City,
                 row.State,
+                address,
                 distanceKm));
     }
 
-    /// <summary>Linha intermediária da consulta; <c>OrganizerId</c> e <c>Status</c> não saem do caso de uso.</summary>
+    /// <summary>Linha intermediária da consulta; <c>OrganizerId</c>, <c>Status</c> e o endereço completo não saem do caso de uso sem a checagem de R10.</summary>
     private sealed record DetailsRow(
         Guid MatchId,
         Guid OccurrenceId,
@@ -211,8 +255,11 @@ public sealed class GetMatchDetailsUseCase(DbContext dbContext, IUserDisplayName
         DateTimeOffset EndsAt,
         int TotalCapacity,
         int MinimumPlayers,
+        int ConfirmedCount,
+        string AddressStreet,
         string Neighborhood,
         string City,
         string State,
+        string AddressZipCode,
         double? DistanceKm);
 }

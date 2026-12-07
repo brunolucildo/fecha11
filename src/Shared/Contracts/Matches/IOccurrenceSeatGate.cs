@@ -1,0 +1,41 @@
+namespace Fecha11.Shared.Contracts.Matches;
+
+/// <summary>Resultado de <see cref="IOccurrenceSeatGate.TryConsumeAsync"/>.</summary>
+public enum SeatGateResult
+{
+    /// <summary>Uma vaga foi consumida (<c>ConfirmedCount</c> incrementado).</summary>
+    Granted,
+
+    /// <summary>A ocorrência está ativa e futura, mas lotada.</summary>
+    Full,
+
+    /// <summary>Partida/ocorrência cancelada ou já iniciada.</summary>
+    Closed,
+
+    /// <summary>A ocorrência não existe.</summary>
+    NotFound,
+}
+
+/// <summary>
+/// Contrato público (ADR 0003/0008) pelo qual o módulo Reservations consome a
+/// capacidade de uma ocorrência (spec 0010, D1/D2/D5). Único caminho que
+/// altera <c>ConfirmedCount</c> depois da criação. Ambas as operações rodam na
+/// transação corrente do <c>DbContext</c> compartilhado: quem chama abre e
+/// confirma a transação. Implementado por Matches.
+/// </summary>
+public interface IOccurrenceSeatGate
+{
+    /// <summary>
+    /// Trava a linha da ocorrência (<c>FOR NO KEY UPDATE</c>) e devolve os
+    /// dados lidos <b>sob a trava</b>, ou <c>null</c> quando a ocorrência não
+    /// existe ou não pertence à partida. Exige transação aberta.
+    /// </summary>
+    Task<OccurrenceInfo?> LockOccurrenceAsync(Guid matchId, Guid occurrenceId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Consome uma vaga com um <c>UPDATE</c> condicional atômico
+    /// (<c>ConfirmedCount &lt; TotalCapacity</c>, partida e ocorrência ativas,
+    /// início no futuro). Exige transação aberta.
+    /// </summary>
+    Task<SeatGateResult> TryConsumeAsync(Guid occurrenceId, CancellationToken cancellationToken);
+}

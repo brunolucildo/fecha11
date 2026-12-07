@@ -1,0 +1,19 @@
+namespace Fecha11.Shared.Contracts.Matches;
+
+/// <summary>
+/// Visão de uma ocorrência para quem precisa decidir uma reserva (spec 0010),
+/// sem expor tipos do módulo Matches (ADR 0003/0008).
+/// </summary>
+/// <param name="IsAutomaticApproval"><c>true</c> quando a partida aprova reservas automaticamente.</param>
+/// <param name="MinAge">Idade mínima da partida; <c>null</c> sem limite.</param>
+/// <param name="MaxAge">Idade máxima da partida; <c>null</c> sem limite.</param>
+/// <param name="StartsAt">Início da ocorrência (UTC); a idade é calculada nessa data.</param>
+/// <param name="IsOpen">Partida e ocorrência ativas e <paramref name="StartsAt"/> no futuro.</param>
+public sealed record OccurrenceInfo(
+    Guid MatchId,
+    Guid OccurrenceId,
+    bool IsAutomaticApproval,
+    int? MinAge,
+    int? MaxAge,
+    DateTimeOffset StartsAt,
+    bool IsOpen);

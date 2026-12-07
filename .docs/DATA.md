@@ -2,7 +2,7 @@
 
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo (modelo lógico); o schema real, quando existir, é a fonte de verdade técnica.
-> **Status:** parcialmente implementado — `User`/`RefreshToken` (specs 0002/0003), `UserProfile`/`UserPreference` (spec 0005) e `SportCategory`/`CompetitionLevel`/`Match`/`MatchOccurrence`/`MatchLocation` (spec 0006) já existem de verdade; o restante do modelo abaixo continua sendo o alvo.
+> **Status:** parcialmente implementado — `User`/`RefreshToken` (specs 0002/0003), `UserProfile`/`UserPreference` (spec 0005) e `SportCategory`/`CompetitionLevel`/`Match`/`MatchOccurrence`/`MatchLocation` (spec 0006) e `MatchReservation` + `MatchOccurrence.ConfirmedCount` (spec 0010) já existem de verdade; o restante do modelo abaixo continua sendo o alvo.
 > **Última revisão aprovada por:** Bruno Silva em 2026-12-04 (seção "Schema real implementado" adicionada em 2026-12-06 após a spec 0005; seção de partidas atualizada em 2026-12-06 após a implementação da spec 0006)
 
 ## Entidades e relacionamentos
@@ -36,9 +36,9 @@ Descrição resumida de cada entidade (PRD §5, lista avaliada e aprovada):
 | `SportCategory` | Futsal, Society, Campo (extensível). |
 | `CompetitionLevel` | Recreativo, Rachão, Campeonato. |
 | `Match` | Série de partida: nome, descrição, categoria, nível, faixa etária, preço, instruções do organizador, modo de aprovação, recorrência. Capacidade mora em `MatchOccurrence`, não aqui (ADR 0010). |
-| `MatchOccurrence` | Uma data/horário específico: capacidade (`TotalCapacity`/`MinimumPlayers`) e vagas próprias, participantes, status próprio (ADR 0010). |
+| `MatchOccurrence` | Uma data/horário específico: capacidade (`TotalCapacity`/`MinimumPlayers`) e vagas próprias, participantes, status próprio (ADR 0010). Desde a spec 0010 também guarda `ConfirmedCount` (reservas `Confirmed`), com `CHECK`; vagas disponíveis = `TotalCapacity - ConfirmedCount` (ADR 0013). |
 | `MatchLocation` | Endereço, coordenadas (`geography(point,4326)`, geocodificadas via Google Maps — spec 0006), bairro/cidade (visível antes da aprovação) vs. endereço completo (só após aprovação). |
-| `MatchReservation` | Reserva de um usuário numa ocorrência: estado (pendente/confirmada/rejeitada/cancelada/removida/em espera). |
+| `MatchReservation` | Reserva de um usuário numa ocorrência: estado (pendente/confirmada/rejeitada/cancelada/removida/em espera). **Implementada (spec 0010)**, módulo Reservations; ver "Reservas e capacidade (spec 0010)" abaixo. |
 | `MatchWaitlist` | Fila de espera de uma ocorrência lotada. |
 | `MatchImage` | Imagem de capa da partida: upload próprio ou referência a imagem do Google Places. |
 | `Notification` | Notificação in-app/e-mail: tipo de evento, lida/não lida. |
@@ -109,7 +109,27 @@ Escala inicial esperada: **pequena** (premissa documentada, decidida pelo respon
 
 - **`MatchLocation.Coordinates`** (não "localização herdada de `Match`" — `MatchLocation` é a entidade própria, 1–1 com `Match`, que guarda `geography(point,4326)`, spec 0006): índice **GiST**, **implementado** (migration `20261207142523_AddMatchLocationCoordinatesGistIndex`, spec 0008, fatia 1b — `MatchLocationConfiguration.Configure`, `.HasAnnotation("Npgsql:IndexMethod", "gist")`) para a busca por proximidade (`IsWithinDistance` → `ST_DWithin`, usado por `ListMatchesUseCase`, nunca `.Distance(...) <= raio`, que não usa o índice).
 - **`MatchOccurrence.StartsAt`**: índice B-tree comum, **implementado** (migration `20261207134631_AddMatchOccurrenceStartsAtIndex`, spec 0008, fatia 1a — `MatchOccurrenceConfiguration.Configure`), para o filtro base `StartsAt > now`, a ordenação `Soon`/"em breve" e o filtro `startsOnDate` (spec 0008).
-- `MatchReservation`: índice único (usuário, ocorrência) para impedir reserva duplicada — ainda **alvo** (a entidade em si ainda não existe, depende da spec 0010) — é a trava que, junto com a transação de capacidade, garante a regra "usuário não reserva a mesma ocorrência duas vezes".
+- `MatchReservation`: índice **único parcial** `UX_MatchReservations_UserId_OccurrenceId_Active` em `(UserId, OccurrenceId) WHERE "Status" IN ('Pending', 'Confirmed')`, **implementado** (migration `AddMatchReservations`, spec 0010) — é a trava que, junto com a transação de capacidade, garante a regra "usuário não reserva a mesma ocorrência duas vezes" e, por ser parcial, permite nova reserva depois de `Cancelled`/`Rejected`/`Removed`. Índice comum `(OccurrenceId, Status)`.
+
+## Reservas e capacidade (spec 0010, ADR 0013)
+
+**`MatchOccurrence.ConfirmedCount`** (`integer NOT NULL DEFAULT 0`, dono: módulo Matches): número de reservas `Confirmed` da ocorrência. `CHECK "CK_MatchOccurrences_ConfirmedCount" (0 <= ConfirmedCount AND ConfirmedCount <= TotalCapacity)`. Só o contrato `IOccurrenceSeatGate` altera o valor depois da criação; na criação da partida ele nasce `1` (o organizador). A propriedade é mapeada para ser gravada só no `INSERT` (nenhuma entidade rastreada a sobrescreve num `UPDATE`). Capacidade 1 nasce lotada (o organizador ocupa a vaga). O contador deve sempre ser igual ao número de reservas `Confirmed` da ocorrência (teste dedicado).
+
+**`MatchReservation`** (módulo Reservations, tabela `MatchReservations`):
+
+| Coluna | Tipo (Postgres) | Observação |
+|---|---|---|
+| `Id` | `uuid` | gerado pela aplicação |
+| `OccurrenceId` | `uuid` | FK para `MatchOccurrences`, `Cascade` (a ocorrência nunca é apagada fisicamente; cancelar só muda status); declarada só no host (`CrossModuleRelationships`) |
+| `UserId` | `uuid` | FK para `AspNetUsers`, `Restrict`; declarada só no host |
+| `Status` | `varchar(20)` | texto: `Pending`, `Confirmed`, `Rejected`, `Cancelled`, `Removed`, `Waitlisted`; a spec 0010 só produz `Pending` e `Confirmed` |
+| `CreatedAt`, `UpdatedAt` | `timestamptz` | |
+
+- **Pendente não consome vaga:** só `Confirmed` entra em `ConfirmedCount`.
+- **Organizador:** é uma reserva `Confirmed` da própria ocorrência desde a criação da partida (mesma `SaveChanges`), consumindo 1 vaga. A migration `AddMatchReservations` faz o backfill (idempotente, SQL em `MatchReservationBackfill.Sql`) para as ocorrências já existentes e recalcula `ConfirmedCount` pela contagem real.
+- **Cancelar a partida** não altera reservas nem o contador (a 0011/0012 dependem disso).
+- **Retenção:** reservas não têm expurgo definido (prazo de retenção segue A DEFINIR, abaixo). Exclusão de conta mantém o histórico (anonimização, ver acima); a FK `Restrict` em `UserId` impede apagar usuário com reserva.
+- **`Down` da migration é destrutivo depois de haver uso real:** apaga a tabela inteira (todas as reservas reais). Só com confirmação explícita do responsável.
 
 ## Fuso horário e janelas de horário (canônico, spec 0008)
 
@@ -133,4 +153,5 @@ Uma ocorrência às 01:00 de sábado (hora local) conta como **"sábado" + "Noit
 | Processo de aplicar migration em produção | A DEFINIR | Não decidido | Afeta pipeline de CI/CD | Bruno |
 | Prazo de retenção de notificações/reservas antigas | A DEFINIR | Não decidido, não bloqueante | Baixo | Bruno |
 | Capacidade (`TotalCapacity`/`MinimumPlayers`) mora em `MatchOccurrence`, não em `Match` | decidido e implementado | ADR 0010, spec 0006, 2026-12-06 | Condiciona o desenho de reservas/waitlist | — |
+| `ConfirmedCount` na ocorrência + `CHECK` + `MatchReservation` no módulo Reservations; índice único parcial (Pending/Confirmed) | implementado, ADR proposto | ADR 0013 (proposto), spec 0010, 2026-12-07 | Trava de capacidade; `availableSlots` real | Bruno (ADR proposto) |
 | Índices GiST (`MatchLocation.Coordinates`) e B-tree (`MatchOccurrence.StartsAt`) | decidido e implementado | Spec `0008-location-discovery-filters`, 2026-12-07 — texto anterior deste documento falava em índice "sobre a localização herdada de `Match`", corrigido para a entidade real | Habilita `IsWithinDistance`/raio e o filtro/ordenação por data | — |

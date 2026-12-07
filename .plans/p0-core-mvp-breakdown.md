@@ -48,7 +48,7 @@ Sair de "zero código" para um produto onde um usuário se cadastra, verifica o 
 
 | Ordem | Spec | Capacidade | Depende de | Paralelo com | Tamanho | Status |
 |---|---|---|---|---|---|---|
-| 0010 | `0010-reservation-request-auto-approval-capacity` | Solicitar reserva + aprovação automática + trava de capacidade (regra mais crítica do produto) | 0005, 0006, 0009 | — | G | pronta |
+| 0010 | `0010-reservation-request-auto-approval-capacity` | Solicitar reserva + aprovação automática + trava de capacidade (regra mais crítica do produto) | 0005, 0006, 0009 | — | G | implementada (código e testes concluídos; em implementação até o commit/PR; ADR 0013 `proposto`) — **desbloqueia 0011** (revisão manual/cancelamento reaproveita `IOccurrenceSeatGate`) **e 0012** ("Minhas Partidas" lê `MatchReservation`); também 0013/0014 (recorrência e edição por ocorrência passam pelo `ConfirmedCount` e pelo congelamento R13) |
 | 0011 | `0011-reservation-manual-review-cancellation` | Aprovação manual, rejeição, cancelamento (participante) e remoção (organizador) | 0010 | — | G | pronta |
 | 0012 | `0012-my-matches` | "Minhas Partidas": participações e partidas organizadas | 0006, 0010, 0011 | — | M | pronta |
 
@@ -106,4 +106,4 @@ graph TD
 |---|---|---|---|
 | Esquema de sessão: cookie vs. JWT Bearer | Afeta 0003 e o front-end inteiro | Não — resolvida dentro da spec 0003 como primeira decisão a confirmar | Bruno (dentro da spec 0003) |
 | Onde mora a camada Presentation/API (centralizada vs. por módulo) | Afeta a estrutura de pastas de todas as specs de back-end | Não — resolvida dentro da spec 0001 | Bruno (dentro da spec 0001) |
-| Mecanismo exato da trava de concorrência de capacidade (lock otimista, transação serializável, `SELECT ... FOR UPDATE`) | Afeta a implementação de 0010/0011, não o comportamento observável | Não — qualquer mecanismo que atenda ao critério de aceite serve | Quem implementa, com revisão do Advisor; registrar ADR |
+| Mecanismo exato da trava de concorrência de capacidade (lock otimista, transação serializável, `SELECT ... FOR UPDATE`) | Afeta a implementação de 0010/0011, não o comportamento observável | Não — qualquer mecanismo que atenda ao critério de aceite serve | Quem implementa, com revisão do Advisor; registrar ADR. **Resolvida na 0010 (2026-12-07):** contador `ConfirmedCount` + `CHECK` + `UPDATE` condicional sob lock de linha, ADR 0013 (`proposto`); a 0011 reaproveita |
