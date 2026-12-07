@@ -23,4 +23,18 @@ public static class RateLimiterPolicyNames
     /// cota.
     /// </summary>
     public const string MatchMutations = "MatchMutations";
+
+    /// <summary>
+    /// Janela fixa, limite configurável (<c>RateLimiting:LocationSearch:PermitLimit</c>),
+    /// aplicada só a <c>POST /api/v1/matches/search-location</c> (busca manual
+    /// de endereço, R2, spec 0008 — fatia 1b): toda chamada bem-sucedida de
+    /// validação chama a Google Maps Geocoding API, que é paga/tem cota —
+    /// mesmo risco de <see cref="MatchMutations"/>, orçamento próprio para não
+    /// disputar com criação/edição de partida. Particionada por usuário
+    /// autenticado (claim <c>NameIdentifier</c>), com IP só como fallback
+    /// (<c>Program.cs</c>) — diferente de <see cref="MatchMutations"/>, que
+    /// particiona só por IP: evita que uma operadora com CGNAT (muitos
+    /// usuários atrás do mesmo IP) penalize todo mundo junto.
+    /// </summary>
+    public const string LocationSearch = "LocationSearch";
 }

@@ -2,8 +2,8 @@
 
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo.
-> **Status:** parcialmente implementado — fundação (spec `0001`), módulo Identity com cadastro/verificação de e-mail (spec `0002`) e sessão (login/renovação/logout, JWT + refresh rotativo, spec `0003`), módulo Users com perfil/preferências (spec `0005`) e módulo Matches com criação/edição/cancelamento de partida (spec `0006`) e listagem paginada de ocorrências futuras (spec `0007`); demais módulos ainda são alvo
-> **Última revisão aprovada por:** Bruno Silva em 2026-12-04 (seção de autenticação atualizada em 2026-12-06 após a implementação da spec 0003; dívida de NetTopologySuite e ADR 0010 adicionados em 2026-12-06 após a implementação da spec 0006; listagem de partidas (spec 0007) e ADR 0011 adicionados em 2026-12-07)
+> **Status:** parcialmente implementado — fundação (spec `0001`), módulo Identity com cadastro/verificação de e-mail (spec `0002`) e sessão (login/renovação/logout, JWT + refresh rotativo, spec `0003`), módulo Users com perfil/preferências (spec `0005`) e módulo Matches com criação/edição/cancelamento de partida (spec `0006`), listagem paginada de ocorrências futuras (spec `0007`) e descoberta por localização/filtros/ordenação (spec `0008`); demais módulos ainda são alvo
+> **Última revisão aprovada por:** Bruno Silva em 2026-12-04 (seção de autenticação atualizada em 2026-12-06 após a implementação da spec 0003; dívida de NetTopologySuite e ADR 0010 adicionados em 2026-12-06 após a implementação da spec 0006; listagem de partidas (spec 0007) e ADR 0011 adicionados em 2026-12-07; descoberta por localização/filtros (spec 0008) adicionada e módulo `/Discovery` removido da árvore-alvo em 2026-12-07, por estar inconsistente com o restante deste documento e com a implementação real)
 
 ## Visão em uma frase
 
@@ -11,7 +11,7 @@ Monólito modular (ASP.NET Core + Next.js) organizado por módulo de negócio, c
 
 ## Escopo do alvo
 
-A fundação do projeto (spec `0001-project-foundation`: scaffold de `/web` e `/src`, health-check, CI, hooks de pre-commit) já está implementada, assim como o módulo Identity (cadastro e verificação de e-mail, spec `0002`; login, sessão JWT + refresh rotativo e rotas protegidas, spec `0003`), o módulo Users (perfil e preferências esportivas, spec `0005`) e o módulo Matches (criação, edição e cancelamento de partida com uma única ocorrência, geocodificação via Google Maps, spec `0006`; listagem paginada de ocorrências futuras e ativas, `GET /api/v1/matches`, tela `/explorar`, spec `0007`). **O restante deste documento — demais módulos (Reservations, Discovery, Notifications, Media, Administration) e o restante do módulo Matches (recorrência, busca por localização/filtros, descoberta) — continua sendo o alvo** que as specs e planos seguintes devem seguir.
+A fundação do projeto (spec `0001-project-foundation`: scaffold de `/web` e `/src`, health-check, CI, hooks de pre-commit) já está implementada, assim como o módulo Identity (cadastro e verificação de e-mail, spec `0002`; login, sessão JWT + refresh rotativo e rotas protegidas, spec `0003`), o módulo Users (perfil e preferências esportivas, spec `0005`) e o módulo Matches (criação, edição e cancelamento de partida com uma única ocorrência, geocodificação via Google Maps, spec `0006`; listagem paginada de ocorrências futuras e ativas, `GET /api/v1/matches`, tela `/explorar`, spec `0007`; descoberta por localização do dispositivo/busca manual, raio, distância via PostGIS e filtros/ordenações combináveis, spec `0008` — ver "Estrutura de pastas e limites entre módulos" abaixo sobre por que isso vive dentro de Matches, não num módulo `Discovery` separado). **O restante deste documento — demais módulos (Reservations, Notifications, Media, Administration) e o restante do módulo Matches (recorrência) — continua sendo o alvo** que as specs e planos seguintes devem seguir.
 
 ## Stack
 
@@ -38,14 +38,15 @@ A fundação do projeto (spec `0001-project-foundation`: scaffold de `/web` e `/
   /Modules
     /Identity             → autenticação, verificação de e-mail, sessão
     /Users                → perfil, preferências esportivas
-    /Matches               → partidas, ocorrências, categorias, níveis de competição
+    /Matches               → partidas, ocorrências, categorias, níveis de competição, descoberta/listagem/filtros/ordenação/geolocalização (busca, raio, distância via PostGIS)
     /Reservations          → reservas, aprovação manual/automática, capacidade, lista de espera
-    /Discovery              → busca, filtros, ordenação, distância (usa PostGIS)
     /Notifications          → in-app e e-mail (via Hangfire + Resend)
     /Media                 → upload de imagens, integração Google Places
     /Administration         → moderação, denúncias
   /Shared                  → contratos públicos entre módulos (interfaces, eventos de domínio, DTOs compartilhados)
 ```
+
+**Não existe módulo `Discovery` separado (corrigido, spec 0008):** descoberta/listagem/filtros/ordenação/geolocalização (`GET /api/v1/matches`, `POST /api/v1/matches/search-location`) vivem dentro do módulo `Matches` — `ListMatchesUseCase`/`SearchMatchLocationUseCase`, `src/Modules/Matches/Application` —, que já é dono das entidades `Match`/`MatchOccurrence`/`MatchLocation` que essa funcionalidade precisa ler. Um módulo `Discovery` separado precisaria referenciar essas entidades de outro módulo, violando a regra de dependência entre módulos (ADR 0003/0008, ver abaixo). Uma versão anterior desta árvore listava `/Discovery` como módulo futuro para essa funcionalidade — inconsistente com o próprio parágrafo de "Escopo do alvo" acima, que já descrevia o resultado como parte de Matches; a árvore foi corrigida para refletir a implementação real (spec 0008, 2026-12-07).
 
 Cada pasta em `/Modules` é **vertical**: contém suas próprias camadas Domain/Application/Infrastructure. **Decidido (Fatia 2):** a Presentation (controllers) vive **dentro de cada módulo** (`src/Modules/<Módulo>/Presentation`, como pasta do mesmo `.csproj` do módulo, não um sub-projeto separado); `src/Api` é o host fino que só compõe tudo (`Program.cs`, DI, middleware, Swagger, `DbContext`), sem controllers nem regra de negócio próprios. Ver ADR 0007.
 
@@ -96,7 +97,7 @@ Detalhamento completo em `INTEGRATIONS.md`. Resumo:
 - Versão do Postgres gerenciada pelo Supabase em produção ainda A DEFINIR (confirmar no provisionamento real, fora do escopo de código).
 - NetArchTest ainda não implementado — gate 7 de `QA.md` continua "A DEFINIR" até existir.
 - `refactor-slices` não foi instalada nesta fase (sem código suficiente para auditar); a arquitetura-alvo acima é a referência para quando ela for ativada.
-- **`MatchLocation.Coordinates` (Domain, módulo Matches) depende de `NetTopologySuite.Geometries.Point`** (spec 0006), divergindo de "Domain não depende de nada" — mesmo molde de dívida já aceito para EF Core em Application (ADR 0008). Alternativa considerada e descartada: um value object próprio (`Coordinate { double Latitude, double Longitude}`) convertido para `Point` só em Infrastructure via `ValueConverter` — descartada porque quebraria a tradução de funções espaciais em LINQ (`Distance`, `IsWithinDistance`) de que a spec de descoberta (0008) vai precisar sobre a própria propriedade. Pacote fixado em `2.6.0` (mesma versão já resolvida transitivamente pelo host via `Npgsql.EntityFrameworkCore.PostgreSQL.NetTopologySuite`).
+- **`MatchLocation.Coordinates` (Domain, módulo Matches) depende de `NetTopologySuite.Geometries.Point`** (spec 0006), divergindo de "Domain não depende de nada" — mesmo molde de dívida já aceito para EF Core em Application (ADR 0008). Alternativa considerada e descartada: um value object próprio (`Coordinate { double Latitude, double Longitude}`) convertido para `Point` só em Infrastructure via `ValueConverter` — descartada porque quebraria a tradução de funções espaciais em LINQ (`Distance`, `IsWithinDistance`) que a spec de descoberta (0008, implementada) usa diretamente sobre a própria propriedade, em `ListMatchesUseCase`. Pacote fixado em `2.6.0` (mesma versão já resolvida transitivamente pelo host via `Npgsql.EntityFrameworkCore.PostgreSQL.NetTopologySuite`).
 
 ## Regras ao evoluir a arquitetura
 
@@ -114,3 +115,4 @@ Detalhamento completo em `INTEGRATIONS.md`. Resumo:
 | Gate automático de dependência (NetArchTest) | decidido (sugestão aprovada) | Rodada de arquitetura, 2026-12-04 | Vira gate-alvo em QA.md e uma das primeiras specs | — |
 | Versões de dependências | decidido | Confirmadas nos manifestos reais (`package.json`, `.csproj`, `global.json`) — Fatias 1–4 | Registradas na tabela "Stack" acima | — |
 | Localização da camada Presentation/API | decidido | Fatia 2, ADR 0007 | Presentation dentro de cada módulo; `src/Api` como host fino | — |
+| Descoberta/filtros/geolocalização ficam em Matches, não num módulo `Discovery` separado | decidido e implementado | Advisor, spec `0008-location-discovery-filters`, 2026-12-07 | Corrige a árvore de pastas-alvo (acima), antes inconsistente com o resto deste documento; evita leitura cross-module de `Match`/`MatchLocation` por um módulo novo (ADR 0003/0008) | — |

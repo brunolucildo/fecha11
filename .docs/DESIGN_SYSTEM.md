@@ -33,16 +33,27 @@ Regra geral (decidida): todo componente interativo tem estado de foco visível (
 
 ⚠ A DEFINIR: contrato detalhado (props, estados) de cada componente específico do produto ainda não implementado (ex.: `ReservationStatusBadge`) — será escrito quando a spec de cada tela for implementada, não antecipado aqui sem necessidade.
 
-**`MatchCard`** (`web/components/match-card.tsx`, spec 0007) — card informativo de uma ocorrência na listagem `/explorar`, sem estado interativo próprio (sem hover/foco customizado além do que os tokens de `bg-card`/`border-border` já dão) e sem botão de ação (a tela de detalhes para onde um clique levaria ainda não existe, spec 0009).
+**`MatchCard`** (`web/components/match-card.tsx`, spec 0007, estendido pela spec 0008) — card informativo de uma ocorrência na listagem `/explorar`, sem estado interativo próprio (sem hover/foco customizado além do que os tokens de `bg-card`/`border-border` já dão) e sem botão de ação (a tela de detalhes para onde um clique levaria ainda não existe, spec 0009).
 
-- **Props:** `item: MatchListItem` — `{ matchId, occurrenceId, name, sportCategoryId, competitionLevelId, startsAt, endsAt, isFree, pricePerParticipant, totalCapacity, availableSlots, coverImageUrl }` (mesma forma de `MatchListItemResponse`, `API.md`).
+- **Props:** `item: MatchListItem` — `{ matchId, occurrenceId, name, sportCategoryId, competitionLevelId, startsAt, endsAt, isFree, pricePerParticipant, totalCapacity, availableSlots, coverImageUrl, distanceKm }` (mesma forma de `MatchListItemResponse`, `API.md`; `distanceKm: number | null`, spec 0008).
 - **Conteúdo:** imagem de capa (`coverImageUrl`, com `alt` = nome da partida); categoria esportiva e nível de competição (rótulo em português, de `lib/match-reference-data.ts`); nome; data/horário de início (`startsAt`, formatado `pt-BR`); preço (`pricePerParticipant` formatado como moeda BRL, ou "Gratuito" quando `isFree`); vagas disponíveis (`availableSlots`, valor cru do back — hoje sempre igual a `totalCapacity`, proxy temporário até a spec 0010).
-- **Sem bairro/cidade/distância** (fora do escopo da 0007, chega na 0008) **nem botão de ação** (0009).
+- **Distância** (`distanceKm`, spec 0008): `data-testid="match-card-distance"`, exibida (`Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 })` + `" km"`) só quando `item.distanceKm !== null` (há localização de referência conhecida); ainda **sem bairro/cidade** nem botão de ação (0009).
 - **Sem estado próprio de erro/carregando** — quem decide isso é a tela (`/explorar`), o card sempre recebe dados já carregados.
+
+**`MatchFilters`** (`web/components/match-filters.tsx`, spec 0008) — painel de filtros **não geográficos** da tela `/explorar`. Localização, raio e ordenação ficam numa seção própria dentro de `app/explorar/page.tsx` (fatia 2a) — este componente nunca lê nem altera esse estado, só os filtros abaixo.
+
+- **Props (controlado):** `value: MatchFiltersValue` (`{ sportCategoryIds: string[], competitionLevelIds: string[], minAge: string, maxAge: string, isFree: boolean, hasAvailableSlots: boolean, startsOnDate: string, dayOfWeek: DayOfWeekFilterId | "", timeOfDay: TimeOfDayFilterId | "" }`), `onChange: (next: MatchFiltersValue) => void` (chamado a cada alteração — a tela-mãe decide quando disparar uma nova busca e reiniciar a paginação), `onClear: () => void` (botão próprio — sua semântica é "limpar os filtros desta fatia"; a tela-mãe também reseta, junto, o raio para o default (10 km) e a ordenação para "Mais próximas" quando há localização conhecida, senão "Em breve" — só a localização de referência conhecida (lat/lng) é preservada, nunca descartada).
+- **Categoria esportiva / nível de competição:** chips múltiplos (toggle independente por valor, OU dentro da dimensão), um por item de `SPORT_CATEGORIES`/`COMPETITION_LEVELS` (`lib/match-reference-data.ts`) — reaproveita o `Button` existente (`variant="default"` quando ativo, `"outline"` quando não, `className="rounded-full"`, `size="sm"`, `aria-pressed`), nunca um componente de chip novo.
+- **Faixa etária:** dois `Input type="number"` independentes (`min={0}`, `max={120}`, placeholder "Sem limite") — `minAge`/`maxAge`, cada um guardado como `string` bruta (sem parse no componente; quem valida/normaliza é o back, ver `API.md`).
+- **Preço e vagas:** dois toggles binários no mesmo estilo visual dos chips (`Button` com `aria-pressed`, `rounded-full`) — "Só gratuitas" (`isFree`) e "Com vaga disponível" (`hasAvailableSlots`); confirmam o contrato do back, que só aceita a string exata `"true"` (nenhum terceiro estado "só pagas"/"só sem vaga").
+- **Data:** um `Input type="date"` nativo (`startsOnDate`, formato `yyyy-MM-dd`).
+- **Dia da semana / horário:** dois `<select>` nativos (ainda não há um `Select` do design system) — `value`/`option` usam o **nome exato do enum do back** (`dayOfWeek`: nomes de `System.DayOfWeek`, ex. `"Sunday"`; `timeOfDay`: `"Manha"|"Tarde"|"Noite"`), com tradução só no rótulo visível (ex. `"Manhã (05h–12h)"`) — mesma regra de binding do back (`MatchesController.ParseEnumByNameOnly`), nunca tradução livre do valor enviado.
+- **`data-testid`s estáveis:** `match-filters`, `match-filters-clear`, `match-filters-category-<id>`, `match-filters-level-<id>`, `match-filters-min-age`/`match-filters-max-age`, `match-filters-is-free`, `match-filters-has-available-slots`, `match-filters-starts-on-date`, `match-filters-day-of-week`, `match-filters-time-of-day`.
+- **Sem estado interno de busca/carregamento** — mesma regra do `MatchCard`: a tela-mãe decide quando aplicar os filtros e reiniciar a paginação.
 
 ## Componentes atuais
 
-`Button`, `Input`, `Label` (shadcn/ui, `web/components/ui/`, spec 0003 em diante) e `MatchCard` (composto específico do produto, `web/components/match-card.tsx`, spec 0007).
+`Button`, `Input`, `Label` (shadcn/ui, `web/components/ui/`, spec 0003 em diante), `MatchCard` (composto específico do produto, `web/components/match-card.tsx`, spec 0007, estendido com `distanceKm` na spec 0008) e `MatchFilters` (composto específico do produto, `web/components/match-filters.tsx`, spec 0008).
 
 ## Receita para adicionar um componente
 
@@ -76,3 +87,4 @@ Regra geral (decidida): todo componente interativo tem estado de foco visível (
 | Tokens `--color-accent-foreground`, `--color-brand-band`, `--color-brand-lime` + arquivo `tokens.css`/`tokens.json` | decidido | Adicionados por Bruno em 2026-12-05, extraídos das telas aprovadas | A spec de fundação do front-end lê este arquivo para configurar o tema do Tailwind/shadcn | — |
 | Tokens de espaçamento/raio/sombra, escala tipográfica | A DEFINIR | Não decidido, não bloqueante | Resolvido na primeira spec de UI | Bruno |
 | Caminho dos componentes no repositório | A DEFINIR | Não decidido | Resolvido na spec de fundação | Bruno |
+| Contrato de `MatchFilters` (chips múltiplos via `Button` existente, selects nativos para dia/horário com nome exato do enum do back) | decidido e implementado | Spec `0008-location-discovery-filters`, 2026-12-07 | Define o padrão de filtro multi-seleção/enum para telas futuras | — |

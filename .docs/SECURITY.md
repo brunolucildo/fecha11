@@ -3,7 +3,7 @@
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo.
 > **Status:** parcialmente implementado — autenticação, sessão e recuperação/troca de senha (specs 0002/0003/0004) já existem de verdade; o restante continua sendo o alvo.
-> **Última revisão aprovada por:** Bruno Silva em 2026-12-04 (seção de autenticação atualizada em 2026-12-06 após a implementação das specs 0003 e 0004)
+> **Última revisão aprovada por:** Bruno Silva em 2026-12-04 (seção de autenticação atualizada em 2026-12-06 após a implementação das specs 0003 e 0004; nota de PII em trânsito — localização/endereço buscado manualmente — adicionada em 2026-12-07 após a implementação da spec 0008)
 
 ## Modelo de ameaças (resumido)
 
@@ -36,6 +36,9 @@
 | Telefone/WhatsApp | `UserProfile` | Não | Anonimizado na exclusão de conta |
 | Endereço residencial | `UserProfile` | Não, nunca | Anonimizado na exclusão de conta |
 | Endereço da partida | `MatchLocation` | Aproximado (bairro/cidade/distância) antes da aprovação; completo só ao participante confirmado | Mantido (não é dado pessoal do organizador, é local do evento) — endereço residencial do organizador nunca é usado como endereço da partida sem ele confirmar que pode ser exibido |
+| Localização do dispositivo (GPS) / endereço buscado manualmente na busca de partidas (`/explorar`, spec 0008) | Nunca persistida — só no estado da sessão de busca do navegador | Não se aplica (nunca chega a existir como dado armazenado no back) | Não se aplica (descartada ao fechar/recarregar a tela) |
+
+**PII em trânsito (spec 0008):** localização do dispositivo (GPS) e endereço buscado manualmente na busca de partidas **nunca são persistidos no back** — vivem só no estado da sessão de busca do navegador. O endereço buscado manualmente pode ser PII do próprio usuário que está procurando (ao contrário do endereço de uma partida, que é do evento, linha acima) — por isso a geocodificação de busca manual é `POST /api/v1/matches/search-location` com corpo, nunca `GET`+query string (ver `API.md`/`INTEGRATIONS.md`). O front arredonda a coordenada resolvida (por GPS ou por busca manual) a **3 casas decimais** (~110 m de imprecisão, irrelevante para raios de 5–50 km) antes de reusá-la nas chamadas seguintes a `GET /api/v1/matches` — mitigação de vazamento de precisão em log de infraestrutura (Vercel/Render), mesmo que o próprio app nunca logue a linha de requisição completa (`Microsoft.AspNetCore` em `Warning`); não é um dado sensível armazenado, porque não há armazenamento.
 
 **Nunca logar:** senha (atual ou nova, em nenhum dos 3 fluxos de autenticação — login, redefinição, troca), token de sessão (access token JWT e refresh token em texto puro, nas duas direções — nem no corpo da requisição/resposta nem no cookie), token de redefinição de senha (e o link de redefinição que o contém), endereço completo, data de nascimento completa, telefone (decidido, ver `OBSERVABILITY.md`).
 

@@ -560,6 +560,20 @@ public sealed class MatchEditCancelTests
             await Task.CompletedTask;
             return NextResult;
         }
+
+        public async Task<GeocodingResult?> GeocodeFreeTextAsync(string query, CancellationToken cancellationToken)
+        {
+            Calls++;
+
+            if (FailNextCall)
+            {
+                FailNextCall = false;
+                throw new GeocodingUnavailableException("Falha simulada do geocodificador (busca livre de teste).");
+            }
+
+            await Task.CompletedTask;
+            return NextResult;
+        }
     }
 
     /// <summary>Cria uma partida válida pelo <c>POST</c> e devolve o id (201 obrigatório).</summary>

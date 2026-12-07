@@ -37,5 +37,20 @@ public sealed class MatchLocationConfiguration : IEntityTypeConfiguration<MatchL
             .WithOne()
             .HasForeignKey<MatchLocation>(location => location.Id)
             .OnDelete(DeleteBehavior.Cascade);
+
+        // R3, spec 0008 (fatia 1b): índice espacial GiST — sem ele,
+        // IsWithinDistance (ST_DWithin) faria full scan. DATA.md já previa
+        // como "crítico"; 0007 adiou por não ter consumidor ainda.
+        //
+        // `.HasAnnotation("Npgsql:IndexMethod", "gist")` em vez do açúcar
+        // sintático `.HasMethod("gist")` (extensão Fluent API específica do
+        // pacote `Npgsql.EntityFrameworkCore.PostgreSQL`, indisponível aqui):
+        // `HasAnnotation` genérico já vem de `Microsoft.EntityFrameworkCore.Relational`
+        // (já referenciado pelo módulo) — mesma annotation que `.HasMethod`
+        // seta por baixo (confirmado pela migration gerada:
+        // `.Annotation("Npgsql:IndexMethod", "gist")`), sem exigir uma
+        // dependência nova do provider concreto no módulo (achado do
+        // Advisor).
+        builder.HasIndex(location => location.Coordinates).HasAnnotation("Npgsql:IndexMethod", "gist");
     }
 }

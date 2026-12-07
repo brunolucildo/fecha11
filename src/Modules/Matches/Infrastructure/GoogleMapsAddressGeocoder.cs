@@ -27,13 +27,36 @@ public sealed class GoogleMapsAddressGeocoder(
     GoogleMapsGeocodingOptions options,
     ILogger<GoogleMapsAddressGeocoder> logger) : IAddressGeocoder
 {
-    public async Task<GeocodingResult?> GeocodeAsync(GeocodingAddress address, CancellationToken cancellationToken)
+    public Task<GeocodingResult?> GeocodeAsync(GeocodingAddress address, CancellationToken cancellationToken)
     {
         var fullAddress =
             $"{address.Street}, {address.Neighborhood}, {address.City} - {address.State}, {address.ZipCode}";
 
+        return GeocodeByAddressQueryAsync(fullAddress, cancellationToken);
+    }
+
+    /// <summary>
+    /// Busca manual de endereço (R2, spec 0008 — fatia 1b): mesma URL/mesmos
+    /// parâmetros de <see cref="GeocodeAsync"/>, mas com <paramref name="query"/>
+    /// (texto livre digitado pelo usuário) direto, em vez do endereço
+    /// estruturado montado a partir dos campos de <see cref="GeocodingAddress"/>.
+    /// Reaproveita o mesmo helper de mapeamento de resposta.
+    /// </summary>
+    public Task<GeocodingResult?> GeocodeFreeTextAsync(string query, CancellationToken cancellationToken) =>
+        GeocodeByAddressQueryAsync(query, cancellationToken);
+
+    /// <summary>
+    /// Monta a URL e mapeia a resposta (<c>OK</c>/<c>ZERO_RESULTS</c>/erro →
+    /// <see cref="GeocodingResult"/>?/<c>null</c>/<see cref="GeocodingUnavailableException"/>,
+    /// incluindo os logs) — compartilhado por <see cref="GeocodeAsync"/> e
+    /// <see cref="GeocodeFreeTextAsync"/> para não duplicar o switch (plano
+    /// 0008, "Busca manual e geocodificação"). Nunca loga
+    /// <paramref name="addressQuery"/> em si, só o tipo de falha.
+    /// </summary>
+    private async Task<GeocodingResult?> GeocodeByAddressQueryAsync(string addressQuery, CancellationToken cancellationToken)
+    {
         var requestUri =
-            $"geocode/json?address={Uri.EscapeDataString(fullAddress)}" +
+            $"geocode/json?address={Uri.EscapeDataString(addressQuery)}" +
             "&components=country:BR&region=br&language=pt-BR" +
             $"&key={Uri.EscapeDataString(options.ApiKey)}";
 

@@ -461,7 +461,30 @@ public sealed class MatchCreationTests
     {
         public Task<GeocodingResult?> GeocodeAsync(GeocodingAddress address, CancellationToken cancellationToken) =>
             Task.FromResult(resolve(address));
+
+        public Task<GeocodingResult?> GeocodeFreeTextAsync(string query, CancellationToken cancellationToken) =>
+            Task.FromResult<GeocodingResult?>(null);
     }
+
+    /// <summary>
+    /// <c>MatchLocation</c> para fixtures inseridas direto no banco. A listagem
+    /// (<c>ListMatchesUseCase</c>, fatia 1b da spec 0008) faz inner join com
+    /// <c>MatchLocations</c>, então toda fixture precisa de uma linha de
+    /// localização. Padrão: ponto fixo da região de São Paulo (mesmo de
+    /// <c>FakeAddressGeocoder.FixedResult</c>), sobrescrevível para testes
+    /// geográficos.
+    /// </summary>
+    internal static MatchLocation FixtureLocation(Guid matchId, double latitude = -23.5505, double longitude = -46.6333) =>
+        new()
+        {
+            Id = matchId,
+            AddressStreet = "Rua Augusta, 123",
+            AddressNeighborhood = "Consolação",
+            AddressCity = "São Paulo",
+            AddressState = "SP",
+            AddressZipCode = "01305000",
+            Coordinates = new NetTopologySuite.Geometries.Point(x: longitude, y: latitude) { SRID = 4326 },
+        };
 
     internal static DateTimeOffset FutureStart() =>
         new(DateTime.UtcNow.Date.AddDays(30).AddHours(20), TimeSpan.Zero);

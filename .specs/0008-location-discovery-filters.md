@@ -6,7 +6,7 @@
 - **Status:** pronta
 - **Slug:** location-discovery-filters
 - **Data:** 2026-12-05
-- **Atualizado em:** 2026-12-05
+- **Atualizado em:** 2026-12-07
 - **Owner:** Bruno Silva
 - **Relacionados:** `.plans/p0-core-mvp-breakdown.md`; `.specs/0007-match-listing.md`; `.docs/BUSINESS.md`, `.docs/ARCHITECTURE.md` (PostGIS), `.docs/INTEGRATIONS.md` (Google Maps)
 
@@ -25,6 +25,8 @@
 - Mapa interativo (visualização em mapa) — P1 (`ROADMAP.md`).
 - Listagem básica/paginação/card — já entregue em `0007` (esta spec estende, não recria).
 - Detalhes da partida → `0009`.
+- Pré-preencher qualquer filtro (categoria, nível, idade, horário) a partir de `UserPreference` (módulo Users, spec 0005) — apesar de §3 falar em "no horário/categoria que prefere", todos os filtros desta spec são entrada manual do usuário na tela, nunca derivados do perfil/preferência salvos (decisão de 2026-12-07, ver §12). Reconciliar com `UserPreference` fica para um pedido de produto futuro explícito.
+- "Partidas que ainda aceitam reserva" (§2, citando `BUSINESS.md`) é atendido pelo filtro de futuras/ativas já herdado de `0007` (`StartsAt > now`, status ativos); excluir partidas **lotadas** depende de reservas confirmadas e fica para `0010` (mesma limitação de `availableSlots` já documentada em `0007`).
 
 ## 2. Contexto
 
@@ -49,7 +51,7 @@
 | R4 | Cálculo de distância | Must | Given a localização de referência e a localização de uma partida, Then a distância exibida é calculada via PostGIS e bate com a distância real (tolerância razoável) |
 | R5 | Filtro por categoria esportiva | Must | Given uma categoria escolhida, Then só partidas dessa categoria aparecem |
 | R6 | Filtro por nível de competição | Must | Given um nível escolhido, Then só partidas desse nível aparecem |
-| R7 | Filtro por faixa etária | Must | Given uma faixa etária do usuário, Then só partidas cuja faixa aceita essa idade aparecem |
+| R7 | Filtro por faixa etária | Must | Given `minAge`/`maxAge` escolhidos manualmente pelo usuário na própria tela (decisão de 2026-12-07, ver §12), When aplicar, Then só partidas cuja faixa `[Match.MinAge, Match.MaxAge]` (tratando `null` como sem limite) tem sobreposição com `[minAge, maxAge]` aparecem — **não** é derivado da idade real do usuário (`UserProfile.BirthDate`) nem da preferência salva (`UserPreference.MinPreferredAge`/`MaxPreferredAge`, módulo Users); nenhuma leitura cross-module nova é introduzida por este requisito |
 | R8 | Filtro por preço / só gratuitas | Must | Given o filtro "só gratuitas" ativo, Then só partidas com `IsFree=true` aparecem |
 | R9 | Filtro por vagas disponíveis | Must | Given o filtro "com vaga" ativo, Then só partidas com vagas disponíveis > 0 aparecem |
 | R10 | Filtro por data / dia da semana / horário | Must | Given um filtro de data, dia da semana ou faixa de horário, Then só partidas que batem aparecem |
@@ -120,3 +122,4 @@ Como validar que a spec foi atendida:
 | 2026-12-05 | Spec criada via `breakdown-specs` (modo lote) | Oitava spec do épico `p0-core-mvp` |
 | 2026-12-05 | Adicionado R13: estado inicial antes de a localização ser conhecida | Lacuna real: a spec cobria "permissão concedida" e "permissão negada", mas não o instante entre abrir a tela e o usuário responder ao pedido de permissão |
 | 2026-12-05 | Adicionada nota cruzada de que `0025` e `0029` (épico `p2-future`) estendem a ordenação | Rastreabilidade entre épicos, descoberta ao planejar o P2 |
+| 2026-12-07 | R7 reescrito: faixa etária é filtro manual (`minAge`/`maxAge` escolhidos na tela), nunca derivado da idade real do usuário nem de `UserPreference`. Adicionada exclusão explícita em "Fora do escopo" sobre não pré-preencher filtros a partir de `UserPreference`, e mapeamento de "partidas que ainda aceitam reserva" para o filtro de futuras/ativas já existente | R7 tinha duas leituras com impactos arquiteturais diferentes (filtro manual vs. elegibilidade automática via leitura cross-module do módulo Users) — pergunta bloqueante levada a Bruno antes do plano (`implement-me`, pendência do tipo "duas interpretações do requisito"); resposta: filtro manual, sem leitura cross-module |

@@ -21,4 +21,13 @@ public sealed class FakeAddressGeocoder : IAddressGeocoder
 
     public Task<GeocodingResult?> GeocodeAsync(GeocodingAddress address, CancellationToken cancellationToken) =>
         Task.FromResult<GeocodingResult?>(FixedResult);
+
+    /// <summary>
+    /// Busca manual (R2, spec 0008 — fatia 1b): devolve sempre
+    /// <see cref="FixedResult"/>, sem chamada de rede — mesmo comportamento
+    /// fixo de <see cref="GeocodeAsync"/>, sem mudá-lo (plano, "Decisões":
+    /// testes de 0006 dependem do valor fixo).
+    /// </summary>
+    public Task<GeocodingResult?> GeocodeFreeTextAsync(string query, CancellationToken cancellationToken) =>
+        Task.FromResult<GeocodingResult?>(FixedResult);
 }

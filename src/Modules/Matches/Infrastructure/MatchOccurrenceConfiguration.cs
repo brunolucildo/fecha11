@@ -25,5 +25,12 @@ public sealed class MatchOccurrenceConfiguration : IEntityTypeConfiguration<Matc
             .WithMany()
             .HasForeignKey(occurrence => occurrence.MatchId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        // Índice B-tree comum (não GiST — isso é só para a coluna geográfica
+        // de MatchLocation, fatia 1b de 0008) sobre StartsAt: já previsto
+        // como "crítico" em DATA.md para o filtro base `StartsAt > now` e a
+        // ordenação `soon`, usado desde 0007 mas nunca criado; também usado
+        // pelo filtro `startsOnDate` (R10, spec 0008, fatia 1a).
+        builder.HasIndex(occurrence => occurrence.StartsAt);
     }
 }
