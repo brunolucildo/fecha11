@@ -5,7 +5,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
-using NetTopologySuite.Geometries;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 #nullable disable
@@ -13,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Fecha11.Api.Infrastructure.Migrations
 {
     [DbContext(typeof(Fecha11DbContext))]
-    [Migration("20261207004142_AddMatchCreation")]
-    partial class AddMatchCreation
+    [Migration("20261206214312_AddUserPreferences")]
+    partial class AddUserPreferences
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -132,203 +131,47 @@ namespace Fecha11.Api.Infrastructure.Migrations
                     b.ToTable("RefreshToken");
                 });
 
-            modelBuilder.Entity("Fecha11.Modules.Matches.Domain.CompetitionLevel", b =>
-                {
-                    b.Property<string>("Id")
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("CompetitionLevels", (string)null);
-
-                    b.HasData(
-                        new
-                        {
-                            Id = "Recreativo",
-                            Name = "Recreativo"
-                        },
-                        new
-                        {
-                            Id = "Rachao",
-                            Name = "Rachão"
-                        },
-                        new
-                        {
-                            Id = "Campeonato",
-                            Name = "Campeonato"
-                        });
-                });
-
-            modelBuilder.Entity("Fecha11.Modules.Matches.Domain.Match", b =>
+            modelBuilder.Entity("Fecha11.Modules.Users.Domain.UserPreference", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
-                    b.Property<string>("AdditionalInstructions")
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)");
-
-                    b.Property<int>("ApprovalMode")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("CompetitionLevelId")
+                    b.PrimitiveCollection<string[]>("AvailableWeekdays")
                         .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)");
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text[]")
+                        .HasDefaultValueSql("'{}'");
 
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("Description")
-                        .HasMaxLength(2000)
-                        .HasColumnType("character varying(2000)");
-
-                    b.Property<bool>("IsFree")
-                        .HasColumnType("boolean");
-
-                    b.Property<int?>("MaxAge")
+                    b.Property<int?>("MaxDistanceKm")
                         .HasColumnType("integer");
 
-                    b.Property<int?>("MinAge")
+                    b.Property<int?>("MaxPreferredAge")
                         .HasColumnType("integer");
 
-                    b.Property<string>("Name")
+                    b.Property<int?>("MinPreferredAge")
+                        .HasColumnType("integer");
+
+                    b.PrimitiveCollection<string[]>("PreferredCompetitionLevels")
                         .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text[]")
+                        .HasDefaultValueSql("'{}'");
 
-                    b.Property<Guid>("OrganizerId")
-                        .HasColumnType("uuid");
-
-                    b.Property<decimal?>("PricePerParticipant")
-                        .HasPrecision(10, 2)
-                        .HasColumnType("numeric(10,2)");
-
-                    b.Property<string>("SportCategoryId")
+                    b.PrimitiveCollection<string[]>("PreferredSportCategories")
                         .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)");
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text[]")
+                        .HasDefaultValueSql("'{}'");
 
-                    b.Property<int>("Status")
-                        .HasColumnType("integer");
+                    b.PrimitiveCollection<string[]>("PreferredTimesOfDay")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text[]")
+                        .HasDefaultValueSql("'{}'");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("CompetitionLevelId");
-
-                    b.HasIndex("OrganizerId");
-
-                    b.HasIndex("SportCategoryId");
-
-                    b.ToTable("Matches", (string)null);
-                });
-
-            modelBuilder.Entity("Fecha11.Modules.Matches.Domain.MatchLocation", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("AddressCity")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
-
-                    b.Property<string>("AddressNeighborhood")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
-
-                    b.Property<string>("AddressState")
-                        .IsRequired()
-                        .HasMaxLength(2)
-                        .HasColumnType("character varying(2)");
-
-                    b.Property<string>("AddressStreet")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
-
-                    b.Property<string>("AddressZipCode")
-                        .IsRequired()
-                        .HasMaxLength(8)
-                        .HasColumnType("character varying(8)");
-
-                    b.Property<Point>("Coordinates")
-                        .IsRequired()
-                        .HasColumnType("geography (point, 4326)");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("MatchLocations", (string)null);
-                });
-
-            modelBuilder.Entity("Fecha11.Modules.Matches.Domain.MatchOccurrence", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uuid");
-
-                    b.Property<DateTimeOffset>("EndsAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<Guid>("MatchId")
-                        .HasColumnType("uuid");
-
-                    b.Property<int>("MinimumPlayers")
-                        .HasColumnType("integer");
-
-                    b.Property<DateTimeOffset>("StartsAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<int>("Status")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("TotalCapacity")
-                        .HasColumnType("integer");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("MatchId");
-
-                    b.ToTable("MatchOccurrences", (string)null);
-                });
-
-            modelBuilder.Entity("Fecha11.Modules.Matches.Domain.SportCategory", b =>
-                {
-                    b.Property<string>("Id")
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("SportCategories", (string)null);
-
-                    b.HasData(
-                        new
-                        {
-                            Id = "Futsal",
-                            Name = "Futsal"
-                        },
-                        new
-                        {
-                            Id = "Society",
-                            Name = "Society"
-                        },
-                        new
-                        {
-                            Id = "Campo",
-                            Name = "Campo"
-                        });
+                    b.ToTable("UserPreferences", (string)null);
                 });
 
             modelBuilder.Entity("Fecha11.Modules.Users.Domain.UserProfile", b =>
@@ -336,8 +179,34 @@ namespace Fecha11.Api.Infrastructure.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("AddressCity")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("AddressState")
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)");
+
+                    b.Property<string>("AddressStreet")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("AddressZipCode")
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)");
+
+                    b.Property<DateOnly?>("BirthDate")
+                        .HasColumnType("date");
+
                     b.Property<string>("FullName")
                         .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("PhotoUrl")
                         .HasColumnType("text");
 
                     b.HasKey("Id");
@@ -437,41 +306,11 @@ namespace Fecha11.Api.Infrastructure.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Fecha11.Modules.Matches.Domain.Match", b =>
+            modelBuilder.Entity("Fecha11.Modules.Users.Domain.UserPreference", b =>
                 {
-                    b.HasOne("Fecha11.Modules.Matches.Domain.CompetitionLevel", null)
-                        .WithMany()
-                        .HasForeignKey("CompetitionLevelId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("Fecha11.Modules.Identity.Domain.ApplicationUser", null)
-                        .WithMany()
-                        .HasForeignKey("OrganizerId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("Fecha11.Modules.Matches.Domain.SportCategory", null)
-                        .WithMany()
-                        .HasForeignKey("SportCategoryId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("Fecha11.Modules.Matches.Domain.MatchLocation", b =>
-                {
-                    b.HasOne("Fecha11.Modules.Matches.Domain.Match", null)
+                    b.HasOne("Fecha11.Modules.Users.Domain.UserProfile", null)
                         .WithOne()
-                        .HasForeignKey("Fecha11.Modules.Matches.Domain.MatchLocation", "Id")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("Fecha11.Modules.Matches.Domain.MatchOccurrence", b =>
-                {
-                    b.HasOne("Fecha11.Modules.Matches.Domain.Match", null)
-                        .WithMany()
-                        .HasForeignKey("MatchId")
+                        .HasForeignKey("Fecha11.Modules.Users.Domain.UserPreference", "Id")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

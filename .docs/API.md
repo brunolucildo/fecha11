@@ -2,8 +2,8 @@
 
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo (convenções); o `OpenAPI`/Swagger publicado pelo back-end, quando existir, é a fonte de verdade do contrato real.
-> **Status:** parcialmente implementado — autenticação, recuperação/troca de senha e criação/edição/cancelamento de partida (specs `0003-login-session-protected-routes`, `0004-password-recovery-change`, `0006-match-creation`) já existem de verdade; o restante das rotas abaixo continua sendo o alvo.
-> **Última revisão aprovada por:** Bruno Silva em 2026-12-04 (seção de autenticação atualizada em 2026-12-06 após a implementação das specs 0003 e 0004; seção de partidas adicionada em 2026-12-06 após a implementação da spec 0006)
+> **Status:** parcialmente implementado — autenticação, recuperação/troca de senha, perfil/preferências e criação/edição/cancelamento de partida (specs `0003-login-session-protected-routes`, `0004-password-recovery-change`, `0005-user-profile-preferences`, `0006-match-creation`) já existem de verdade; o restante das rotas abaixo continua sendo o alvo.
+> **Última revisão aprovada por:** Bruno Silva em 2026-12-04 (seção de autenticação atualizada em 2026-12-06 após a implementação das specs 0003 e 0004; seção de perfil/preferências adicionada em 2026-12-06 após a spec 0005; seção de partidas adicionada em 2026-12-06 após a implementação da spec 0006)
 
 ## Espaço de URLs e versionamento
 
@@ -44,6 +44,19 @@ Anônimos (`forgot-password`/`reset-password`) ou autenticados (`change-password
 | `POST /api/v1/auth/change-password` | `{ currentPassword, newPassword, newPasswordConfirmation }` (autenticado, `Authorization: Bearer` + cookie `fecha11_refresh`) | `200 OK` sem corpo — revoga todas as famílias de refresh token do usuário **exceto** a da sessão que fez a troca (resolvida pelo cookie apresentado) | `400` Problem Details `incorrect-current-password` (senha atual errada, inclusive se a conta já estiver bloqueada por tentativas anteriores — mesmo lockout de `login`); `400` `ValidationProblemDetails` (nova senha não atende à política); `401` se não autenticado |
 
 A revogação em massa de `reset-password`/`change-password` reaproveita o mecanismo de rotação de refresh token do ADR 0009 (item 5) em vez de duplicá-lo — ver ADR 0009, item 8, para o desenho completo (inclusive a condição de corrida que o desenho precisa evitar).
+
+### Endpoints de perfil e preferências (spec 0005, módulo Users)
+
+Todos sob `/api/v1/me/`, autenticados (`[Authorize(Policy = Policies.EmailVerified)]`), `userId` sempre resolvido pelo claim `ClaimTypes.NameIdentifier` do próprio token — nenhuma rota aceita um `userId` de outro usuário como parâmetro. Mesmo rewrite de mesma origem do front (`next.config.ts`) que as rotas de sessão: `/api/v1/me/:path*` → back. **Sem rate limit** (decisão do plano da spec — não são endpoints sensíveis a força bruta, mesmo raciocínio já aplicado à criação de reserva).
+
+| Endpoint | Request | Sucesso | Erros |
+|---|---|---|---|
+| `GET /api/v1/me/profile` | — | `200` `{ id, fullName, displayName, photoUrl, birthDate, phone, addressStreet, addressCity, addressState, addressZipCode }` — `email` **não** vem deste endpoint (o módulo Users não lê `ApplicationUser.Email`, ADR 0007/0008); o front compõe com `GET /api/v1/auth/me`. `photoUrl` é sempre `null` nesta spec (sem upload real ainda) | `401` sem sessão válida |
+| `PUT /api/v1/me/profile` | `{ birthDate, phone, addressStreet, addressCity, addressState, addressZipCode }` — substituição completa (campo `null` limpa o valor salvo); não aceita `fullName`/`photoUrl`/`email` | `200` igual ao `GET`, já com os valores normalizados (telefone/CEP só dígitos, UF maiúscula) | `400` `ValidationProblemDetails` por campo (CEP fora de 8 dígitos, telefone fora de 10–11 dígitos, UF fora da lista de 27, data de nascimento no futuro ou anterior a 1900) — nada é persistido; `401` sem sessão válida |
+| `GET /api/v1/me/preferences` | — | `200` `{ id, preferredSportCategories, preferredCompetitionLevels, minPreferredAge, maxPreferredAge, maxDistanceKm, availableWeekdays, preferredTimesOfDay }` — **nunca `404`**: usuário sem preferência salva recebe `200` com arrays vazios e escalares nulos (nenhuma linha é criada pela leitura) | `401` sem sessão válida |
+| `PUT /api/v1/me/preferences` | Mesmo formato do `GET` (substituição completa, upsert — cria a linha na primeira escrita). Arrays de enum como **strings** (nomes exatos, sensível a maiúsculas/minúsculas — nunca inteiros; `availableWeekdays` usa os nomes em inglês de `System.DayOfWeek`, ex. `"Sunday"`); duplicatas são removidas silenciosamente | `200` igual ao `GET` | `400` `ValidationProblemDetails` (faixa etária 0–120 com `Min <= Max`, distância 1–500, qualquer string de enum fora do conjunto definido — inclusive uma string numérica como `"0"` ou de caixa diferente como `"sunday"`, rejeitadas de propósito para manter o contrato de nome de enum sem ambiguidade) — nada é persistido; `401` sem sessão válida |
+
+Nome de exibição (`displayName`, R6 da spec): primeiro nome + inicial do último sobrenome (`"Rafael Mendes"` → `"Rafael M."`); nome de uma palavra só retorna como está. Calculado em `DisplayNameFormatter` (módulo Users), exposto em `ProfileResponse` desde já para a spec de criação de partida (`"Organizado por"`) ter uma superfície pronta — mas consumido só via um contrato futuro em `Fecha11.Shared`, nunca referenciando `Users.Application` diretamente de outro módulo.
 
 ### Endpoints de partida (spec 0006)
 
@@ -90,6 +103,7 @@ Ordem das checagens em `PATCH`/`cancel`: `404` → `403` → `409` (só `PATCH`)
   - `SessionMaintenance` (mais generosa, para não penalizar um recarregamento legítimo da página): `refresh`, `logout`, `me`.
   - `MatchMutations` (spec 0006, módulo Matches — própria, não estende as policies do módulo Identity, para não violar a regra de dependência entre módulos): `POST`/`PATCH /api/v1/matches`, configurável via `RateLimiting:MatchMutations:PermitLimit`. Protege a cota paga do Google Maps Geocoding API, chamada a cada requisição bem-sucedida de validação nesses dois endpoints; `cancel` não tem policy porque não chama o Google.
 - Criação de reserva (fora do escopo das specs 0002/0003) ainda não tem rate limit implementado; ⚠ A DEFINIR quando a spec de reservas for escrita.
+- `GET`/`PUT /api/v1/me/profile` e `GET`/`PUT /api/v1/me/preferences` (spec 0005): decisão explícita de **não** ter rate limit — não são sensíveis a força bruta (o próprio usuário editando os próprios dados, sem tentativa de adivinhar credencial ou segredo de terceiro); revisitável quando houver uma política geral de rate limit para CRUD autenticado.
 
 ## Contrato de eventos/webhooks
 

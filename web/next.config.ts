@@ -27,6 +27,11 @@ const nextConfig: NextConfig = {
     // `resend-verification` continuam chamando o back direto via
     // `getApiUrl()`/`NEXT_PUBLIC_API_URL`, sem passar por este rewrite.
     //
+    // `/api/v1/me/:path*` (spec 0005): endpoints de perfil/preferências
+    // exigem o mesmo JWT de sessão enviado via `Authorization: Bearer` pelo
+    // `apiFetch` do front — mesmo princípio de mesma-origem do rewrite de
+    // `auth` acima, sem o qual o Next devolveria 404 antes de chegar no back.
+    //
     // `/api/v1/matches/:path*` (spec 0006, Fatia 3, `.plans/0006-match-creation-plan.md`,
     // "Contratos de resposta/erros") entra pelo mesmo motivo: `MatchesController`
     // exige o token de sessão (`Authorization: Bearer`, anexado por `apiFetch`,
@@ -36,6 +41,10 @@ const nextConfig: NextConfig = {
       {
         source: "/api/v1/auth/:path*",
         destination: `${API_ORIGIN}/api/v1/auth/:path*`,
+      },
+      {
+        source: "/api/v1/me/:path*",
+        destination: `${API_ORIGIN}/api/v1/me/:path*`,
       },
       {
         source: "/api/v1/matches/:path*",

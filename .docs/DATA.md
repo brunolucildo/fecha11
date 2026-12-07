@@ -3,7 +3,7 @@
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo (modelo lógico); o schema real, quando existir, é a fonte de verdade técnica.
 > **Status:** parcialmente implementado — `User`/`RefreshToken` (specs 0002/0003), `UserProfile`/`UserPreference` (spec 0005) e `SportCategory`/`CompetitionLevel`/`Match`/`MatchOccurrence`/`MatchLocation` (spec 0006) já existem de verdade; o restante do modelo abaixo continua sendo o alvo.
-> **Última revisão aprovada por:** Bruno Silva em 2026-12-04 (seção de partidas atualizada em 2026-12-06 após a implementação da spec 0006)
+> **Última revisão aprovada por:** Bruno Silva em 2026-12-04 (seção "Schema real implementado" adicionada em 2026-12-06 após a spec 0005; seção de partidas atualizada em 2026-12-06 após a implementação da spec 0006)
 
 ## Entidades e relacionamentos
 
@@ -46,6 +46,39 @@ Descrição resumida de cada entidade (PRD §5, lista avaliada e aprovada):
 | `RefreshToken` | Sessão de refresh (spec 0003, implementada): `Id`, `UserId`, `FamilyId` (agrupa a cadeia de rotação nascida do mesmo login), `TokenHash` (SHA-256 do token opaco, nunca o valor em texto puro), `CreatedAt`, `ExpiresAt` (absoluto por família, 30 dias desde o login, não estende a cada rotação), `RevokedAt`, `ReplacedByTokenHash` (só auditoria). Índice único em `TokenHash`, índice em `FamilyId`. |
 
 **Não criadas (sem necessidade confirmada ainda):** `MatchParticipant` como entidade separada — o PRD listava como "se necessário"; por ora, participante confirmado é simplesmente uma `MatchReservation` com estado `Confirmada`, sem entidade própria. Criar só se surgir uma necessidade concreta que `MatchReservation` não resolva.
+
+## Schema real implementado (spec 0005, módulo Users)
+
+`UserProfile` e `UserPreference` já existem de verdade (migrations `AddProfilePersonalFields`, `AddUserPreferences`). `SportCategory`/`CompetitionLevel`/`TimeOfDay` usados por `UserPreference` são **enums locais ao módulo Users** nesta fase — não a entidade compartilhada `SportCategory`/`CompetitionLevel` da tabela acima, que só nasce com a spec 0006 (módulo Matches); reconciliação entre os dois fica para quando 0006/0008 precisarem dela (dívida registrada, não destrutiva).
+
+**`UserProfile`** (tabela existente desde a spec 0002, expandida):
+
+| Coluna | Tipo (Postgres) | Observação |
+|---|---|---|
+| `Id` | `uuid` | mesmo `Guid` do `AspNetUsers` (FK 1–1, `CrossModuleRelationships.cs`, única exceção de cascata cross-módulo, ADR 0008) |
+| `FullName` | `text` | não editável via API (fica como veio do cadastro) |
+| `PhotoUrl` | `text`, `NULL` | somente leitura nesta fase — sempre `null` (sem upload real ainda) |
+| `BirthDate` | `date`, `NULL` | validado contra `America/Sao_Paulo` (não no futuro) e não anterior a 1900 |
+| `Phone` | `character varying(20)`, `NULL` | só dígitos (10–11), DDD + número |
+| `AddressStreet` | `character varying(200)`, `NULL` | |
+| `AddressCity` | `character varying(100)`, `NULL` | |
+| `AddressState` | `character varying(2)`, `NULL` | UF, validada contra a lista fechada das 27 |
+| `AddressZipCode` | `character varying(8)`, `NULL` | só dígitos |
+
+**`UserPreference`** (tabela nova, 1–1 por `Id` compartilhado com `UserProfile` — a FK aponta para `UserProfiles.Id`, não diretamente para `AspNetUsers.Id`, para não reabrir a exceção de cascata do ADR 0008; ver `UserPreferenceConfiguration`):
+
+| Coluna | Tipo (Postgres) | Observação |
+|---|---|---|
+| `Id` | `uuid` | mesmo `Guid` de `UserProfile`/`AspNetUsers`, `ValueGeneratedNever` |
+| `PreferredSportCategories` | `text[]`, `NOT NULL DEFAULT '{}'` | nomes do enum local `SportCategory` (`Futsal`, `Society`, `Campo`), nunca `integer[]` — evita acoplar ao valor numérico/ordem do enum |
+| `PreferredCompetitionLevels` | `text[]`, `NOT NULL DEFAULT '{}'` | nomes do enum local `CompetitionLevel` |
+| `MinPreferredAge` | `integer`, `NULL` | 0–120 se presente |
+| `MaxPreferredAge` | `integer`, `NULL` | 0–120 se presente, `>= MinPreferredAge` |
+| `MaxDistanceKm` | `integer`, `NULL` | 1–500 se presente |
+| `AvailableWeekdays` | `text[]`, `NOT NULL DEFAULT '{}'` | nomes de `System.DayOfWeek` em inglês (ex. `Sunday`) |
+| `PreferredTimesOfDay` | `text[]`, `NOT NULL DEFAULT '{}'` | nomes do enum local `TimeOfDay` (`Manha`, `Tarde`, `Noite`) |
+
+Todas as colunas de lista são mapeadas como *primitive collection* do EF Core 10 com `.ElementType().HasConversion<string>()` — grava o **nome** do enum como texto, nunca o inteiro. Não existe linha de `UserPreference` garantida para todo usuário (ao contrário de `UserProfile`, criada no registro): a ausência de linha significa "sem preferência salva ainda"; `GET`/`PUT /api/v1/me/preferences` fazem upsert (ver `API.md`).
 
 ## Fonte de verdade
 
