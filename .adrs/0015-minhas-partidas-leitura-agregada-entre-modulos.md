@@ -1,6 +1,6 @@
 # 0015 — Minhas Partidas: leitura agregada entre módulos, paginação em memória e classificação das reservas
 
-- **Status:** proposto (aguarda decisão explícita de Bruno Silva; nunca `aceito` sem ela)
+- **Status:** aceito (por Bruno Silva em 2026-12-11)
 - **Data:** 2026-12-10
 
 ## Contexto

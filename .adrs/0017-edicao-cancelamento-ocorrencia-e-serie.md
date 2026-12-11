@@ -1,6 +1,6 @@
 # 0017 — Edição e cancelamento por ocorrência e por série: lock em lote, campo congelado recusa a série e resultado por campo
 
-- **Status:** proposto (aguarda decisão explícita de Bruno Silva; nunca `aceito` sem ela)
+- **Status:** aceito (por Bruno Silva em 2026-12-11)
 - **Data:** 2026-12-11
 
 ## Contexto

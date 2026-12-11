@@ -93,7 +93,7 @@ Sem migration/entidade nova. Novos tipos: `RecurrenceType` (enum de domínio/apl
 | 1 | Back: criação de série (`RecurrenceSchedule`, validações, N ocorrências + N reservas do organizador, resposta) | R1–R7 (back) | Unitário da função pura (cada tipo, mensal 29/30/31 e fevereiro, contagem/data final, fuso); integração: cada tipo, 8 semanais com datas corretas e organizador confirmado em todas, sem limite/ambos → 400, >52 → 400, data final < início → 400, `Single` com campos de limite → 400, valor inválido de tipo → 400, atomicidade (falha no meio não deixa nada), independência (reservar numa não muda as outras), cada ocorrência `ConfirmedCount=1` | concluída — 622 testes verdes (63 novos), format só os 5 WHITESPACE pré-existentes de Program.cs, banco de teste vazio; Dev: `recurrenceType` por nome (TryParse aceitaria "Daily,Weekly"); PATCH ignora campos de recorrência (tipo base) |
 | 2 | Back: detalhes/preview por ocorrência + guarda 409 em Update/Cancel | R4 (reservável independente) | Integração: `occurrenceId` válido/inválido/de outra partida, padrão (próxima futura, fallback), lista `occurrences` sem dados de terceiros, partida única inalterada (regressão), `409 series-not-supported` em PATCH e cancel de série e comportamento atual em partida única, reservar em ocorrência da série e independência | concluída — 652 testes verdes (30 novos em MatchSeriesTests + ajustes justificados em MyReservationsTests/MatchDetailsTests), 1 ciclo de correção (occurrenceId vazio → 404), format só 5 WHITESPACE pré-existentes, banco vazio; Vitest 328 verdes |
 | 3 | Front: formulário + sucesso + seletor de datas + links com `occurrenceId` | R1, R2, UI | Vitest (campos condicionais, erros por campo, prévia, envio do corpo, sucesso, seletor, links dos cards); E2E Playwright: criar série semanal pela UI, ver N cards na listagem, abrir a 2ª data e solicitar vaga só nela | concluída — Vitest 387 verdes (59 novos + ajustes justificados), lint+tsc+build ok; E2E por arquivo 14/14 + match-series 8/8 (Postgres temporário 5440); anônimo em `?occurrenceId=` inexistente vai ao login antes do 404 (comportamento existente, E2E ajustado) |
-| 4 | Docs + ADR 0016 + mapa P1 + revisão do Advisor | — | revisão final do Advisor; gates completos | documentação concluída (ADR 0016 `proposto` e `.adrs/README.md`; `API.md`, `DATA.md`, `ARCHITECTURE.md`, `SECURITY.md`, `QA.md`, `TESTING.md`, `DESIGN_SYSTEM.md`; ADR 0015 item 10 resolvido; notas na spec/plano 0012; mapa `p1-mvp-completion-breakdown.md`; spec 0013 em implementação). revisão final do Advisor: APROVADO COM AJUSTES, aplicados |
+| 4 | Docs + ADR 0016 + mapa P1 + revisão do Advisor | — | revisão final do Advisor; gates completos | documentação concluída (ADR 0016 aceito e `.adrs/README.md`; `API.md`, `DATA.md`, `ARCHITECTURE.md`, `SECURITY.md`, `QA.md`, `TESTING.md`, `DESIGN_SYSTEM.md`; ADR 0015 item 10 resolvido; notas na spec/plano 0012; mapa `p1-mvp-completion-breakdown.md`; spec 0013 em implementação). revisão final do Advisor: APROVADO COM AJUSTES, aplicados |
 
 ## Arquivos previstos
 
@@ -111,7 +111,7 @@ Integração com Postgres real em banco vazio dedicado (`fecha11_test0008`; nunc
 
 ## Critério de pronto
 
-Acceptance Criteria da spec (seção 6) atendidos e testados; regressões verdes; ADR 0016 `proposto`; docs atualizados; revisão final do Advisor; PR aberto (sem merge).
+Acceptance Criteria da spec (seção 6) atendidos e testados; regressões verdes; ADR 0016 aceito; docs atualizados; revisão final do Advisor; PR aberto (sem merge).
 
 ## Perguntas abertas
 

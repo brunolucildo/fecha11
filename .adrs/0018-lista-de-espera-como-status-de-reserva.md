@@ -1,6 +1,6 @@
 # 0018 — Lista de espera como status de reserva: checagem sob o lock da ocorrência, convite como aprovação com estado esperado e sem migration
 
-- **Status:** proposto (aguarda decisão explícita de Bruno Silva; nunca `aceito` sem ela)
+- **Status:** aceito (por Bruno Silva em 2026-12-11)
 - **Data:** 2026-12-11
 
 ## Contexto

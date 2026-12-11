@@ -99,7 +99,7 @@ Banco de teste: sempre `fecha11_test0008` vazio (`ConnectionStrings__Fecha11Db`)
 
 ## Critério de pronto
 
-Critérios de aceite da spec atendidos; gates de `QA.md` verdes (flakes conhecidas registradas, não mascaradas); ADR 0015 `proposto`; PR aberta sem merge.
+Critérios de aceite da spec atendidos; gates de `QA.md` verdes (flakes conhecidas registradas, não mascaradas); ADR 0015 aceito; PR aberta sem merge.
 
 ## Perguntas abertas
 

@@ -111,7 +111,7 @@ Integração com Postgres real em banco vazio dedicado (`fecha11_test0008`, nunc
 
 ## Critério de pronto
 
-Acceptance Criteria da spec §6 atendidos e testados; regressões verdes (listagem, detalhes, edição/cancelamento de partida única, reservas, `/me/*`); ADR 0017 `proposto`; docs atualizados; revisão final do Advisor; PR aberto (sem merge).
+Acceptance Criteria da spec §6 atendidos e testados; regressões verdes (listagem, detalhes, edição/cancelamento de partida única, reservas, `/me/*`); ADR 0017 aceito; docs atualizados; revisão final do Advisor; PR aberto (sem merge).
 
 ## Perguntas abertas
 
