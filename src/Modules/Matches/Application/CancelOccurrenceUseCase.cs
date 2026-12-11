@@ -1,4 +1,6 @@
 using Fecha11.Modules.Matches.Domain;
+using Fecha11.Shared.Contracts.Notifications;
+using Fecha11.Shared.Contracts.Reservations;
 using Microsoft.EntityFrameworkCore;
 
 namespace Fecha11.Modules.Matches.Application;
@@ -43,7 +45,11 @@ public sealed class CancelOccurrenceResult
 /// as ocorrências da partida (<see cref="MatchOccurrenceLocking"/>) como
 /// primeiro passo da transação. Reservas e <c>ConfirmedCount</c> não mudam.
 /// </summary>
-public sealed class CancelOccurrenceUseCase(DbContext dbContext)
+public sealed class CancelOccurrenceUseCase(
+    DbContext dbContext,
+    IOccurrenceRecipientsLookup recipientsLookup,
+    INotificationPublisher notificationPublisher,
+    TimeProvider timeProvider)
 {
     public async Task<CancelOccurrenceResult> ExecuteAsync(CancelOccurrenceInput input, CancellationToken cancellationToken)
     {
@@ -83,7 +89,25 @@ public sealed class CancelOccurrenceUseCase(DbContext dbContext)
             return CancelOccurrenceResult.Failed(CancelOccurrenceOutcome.NotFound);
         }
 
+        // Spec 0018 R6: a 2ª chamada (já cancelada) e jogo já realizado não notificam.
+        var notifies = occurrence.Status == MatchOccurrenceStatus.Active
+            && occurrence.StartsAt > timeProvider.GetUtcNow();
+
         occurrence.Status = MatchOccurrenceStatus.Cancelled;
+
+        if (notifies)
+        {
+            await MatchNotifications.PublishAsync(
+                recipientsLookup,
+                notificationPublisher,
+                NotificationTypes.MatchCancelled,
+                match.OrganizerId,
+                match.Id,
+                [occurrence.Id],
+                MatchNotifications.ConfirmedAndPending,
+                includeCount: false,
+                cancellationToken);
+        }
 
         if (occurrences.All(o => o.Status == MatchOccurrenceStatus.Cancelled))
         {

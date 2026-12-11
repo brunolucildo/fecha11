@@ -27,7 +27,7 @@ Regra fixa (decidida): **nunca logar** senha, token de sessão, endereço comple
 
 - Toda operação que muda estado de reserva (criar, aprovar, rejeitar, cancelar, remover) gera um log estruturado com o evento, o `UserId` envolvido e o `OccurrenceId`.
 - Toda falha de integração externa (Google Maps, Resend, Supabase Storage) é logada com o nome da integração e o tipo de falha, nunca com a chave de API usada.
-- Jobs do Hangfire logam início, sucesso e falha de cada execução.
+- Jobs do Hangfire logam início, sucesso e falha de cada execução. **Spec 0018:** `SendMatchRemindersJob` loga `Information` no início (antecedência em horas), `Information` no fim (nº de ocorrências na janela e de lembretes criados) e `Error` com a exceção em caso de falha (re-lançada para o retry do Hangfire); **só contagens e números, nunca nomes** nem dados pessoais. A publicação de notificação nos fluxos de reserva/partida não loga por si (o log do evento de negócio já existe); falha do `INSERT` aparece como o `500` da própria operação.
 
 ## Falhas: observabilidade nunca derruba o produto
 

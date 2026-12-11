@@ -58,6 +58,14 @@
 - **Destino pós-autenticação (D3):** guardado em `localStorage` (`fecha11_post_auth_redirect`) só como caminho relativo validado por resolução contra a origem (rejeita `//evil.com`, `/	/evil` etc.; mesma regra de `resolveSafeRedirectTarget`), sem PII, com validade de 24 h revalidada na leitura, `?redirect=` com precedência, apagado em todo login e no logout. Destino inválido cai em `/perfil`. Alternativa descartada: embutir o destino no link do e-mail (vetor de open redirect).
 - **Coordenada de busca só em memória:** o detalhe reaproveita a última coordenada da `/explorar` (arredondada a 3 casas) por uma variável de módulo (`lib/search-location.ts`), nunca em URL (o compartilhar copia a URL) nem em storage; limpa no logout.
 
+## Notificações in-app (spec 0018, ADR 0019)
+
+- **Isolamento:** `GET`/`POST /api/v1/me/notifications/*` filtram sempre pelo `userId` do claim; nenhuma rota aceita `userId`. `POST /{id}/read` de notificação de outro usuário ou inexistente devolve **`404` uniforme** (indistinguível, nada muda); `read-all` só toca as do claim. `401` sem token, `403 email-not-verified`.
+- **Minimização de PII:** o banco guarda só ids e fatos não pessoais (`matchId`, `occurrenceId`, `actorUserId`, `occurrenceCount`); **nunca** nome de pessoa, nome livre da partida, e-mail, telefone, nascimento ou endereço. Texto e link são renderizados na leitura, com nomes resolvidos em lote ("Participante" para usuário anonimizado), então a anonimização LGPD continua valendo sem tocar a tabela. O JSON devolvido nunca traz o payload bruto nem ids de terceiros.
+- **Links:** sempre relativos (`/matches/{id}...`) no back; o front só segue link que começa com `/` (e não `//`), evitando redirecionamento aberto.
+- **Exclusão de conta (futura):** as notificações do próprio titular podem ser apagadas (`DATA.md`); retenção A DEFINIR.
+- **Logs:** o job de lembrete loga só contagens e ids, nunca nomes (ver `OBSERVABILITY.md`).
+
 ## Isolamento entre tenants
 
 Não aplicável — o Fecha11 é single-tenant (ADR 0004). Não há isolamento por organização a garantir.
@@ -94,3 +102,4 @@ Ao usuário solicitar exclusão de conta: dados pessoais são **anonimizados** (
 | Lista de espera: entrar/sair só do dono, ver fila/convidar só do organizador, fila com só `displayName`, endereço só para `Confirmed` | decidido e implementado (ADR 0018 proposto) | Spec `0017-match-waitlist`, 2026-12-11 | Sem PII nova de terceiros | — |
 | Listas "Minhas Partidas" filtradas só pelo claim, sem PII de terceiros nem endereço completo, `LogWarning` de truncamento sem PII | decidido e implementado (ADR 0015 proposto) | Spec `0012-my-matches`, 2026-12-10 | Evita vazamento horizontal entre usuários nas duas listas | — |
 | Rotas de edição/cancelamento por ocorrência e série só do organizador (`403 not-organizer`), `404` uniforme para partida/ocorrência inexistente ou alheia, `blockingOccurrences` sem PII, `MatchMutations` nos dois `PATCH` | decidido e implementado (ADR 0017 proposto) | Spec `0014-match-occurrence-independent-editing`, 2026-12-11 | Sem dado novo de terceiros exposto; mesma superfície de abuso do `PATCH` legado | Bruno (aceite do ADR) |
+| Notificações in-app: isolamento pelo claim, `404` uniforme para notificação alheia, payload só com ids, texto/link renderizados na leitura, links relativos | decidido e implementado (ADR 0019 proposto) | Spec `0018-in-app-notifications`, 2026-12-11 (P-1 vetável no ADR) | Sem nome de terceiro congelado no banco; anonimização preservada | Bruno (aceite do ADR) |

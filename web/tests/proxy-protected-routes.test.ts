@@ -17,3 +17,18 @@ describe("proxy: rotas protegidas", () => {
     );
   });
 });
+
+/**
+ * Spec 0018 (Fatia 4): `/notificacoes` é rota autenticada, como as demais.
+ */
+describe("proxy: /notificacoes (spec 0018)", () => {
+  it("/notificacoes está em PROTECTED_ROUTE_PREFIXES", () => {
+    expect(PROTECTED_ROUTE_PREFIXES).toContain("/notificacoes");
+  });
+
+  it("config.matcher cobre /notificacoes e subrotas", () => {
+    expect(config.matcher).toEqual(
+      expect.arrayContaining(["/notificacoes", "/notificacoes/:path*"]),
+    );
+  });
+});

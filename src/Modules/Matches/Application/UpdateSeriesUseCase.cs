@@ -1,5 +1,6 @@
 using Fecha11.Modules.Matches.Domain;
 using Fecha11.Shared.Contracts.Matches;
+using Fecha11.Shared.Contracts.Notifications;
 using Fecha11.Shared.Contracts.Reservations;
 using Microsoft.EntityFrameworkCore;
 using NetTopologySuite.Geometries;
@@ -143,6 +144,8 @@ public sealed class UpdateSeriesUseCase(
     DbContext dbContext,
     IAddressGeocoder addressGeocoder,
     IReservationStatusLookup reservationStatusLookup,
+    IOccurrenceRecipientsLookup recipientsLookup,
+    INotificationPublisher notificationPublisher,
     TimeProvider timeProvider)
 {
     private static readonly TimeSpan LocalOffset = TimeSpan.FromHours(-3);
@@ -293,6 +296,9 @@ public sealed class UpdateSeriesUseCase(
             return UpdateSeriesResult.Failed(UpdateSeriesOutcome.ConcurrentModification);
         }
 
+        var textChanged = MatchChangeDetection.FreeTextDiffers(match.Description, input.Description)
+            || MatchChangeDetection.FreeTextDiffers(match.AdditionalInstructions, input.AdditionalInstructions);
+
         ApplyMatchFields(match, location, input, approvalMode, normalizedState, newCoordinates);
 
         var results = evaluation.FutureOccurrences
@@ -308,6 +314,22 @@ public sealed class UpdateSeriesUseCase(
         }
         else
         {
+            // Spec 0018 R5: 1 notificação por usuário por operação, para quem tem
+            // reserva confirmada nas datas futuras afetadas (lidas sob a trava).
+            if (textChanged)
+            {
+                await MatchNotifications.PublishAsync(
+                    recipientsLookup,
+                    notificationPublisher,
+                    NotificationTypes.MatchUpdated,
+                    match.OrganizerId,
+                    match.Id,
+                    evaluation.FutureOccurrences.Select(o => o.Id).ToList(),
+                    MatchNotifications.ConfirmedOnly,
+                    includeCount: evaluation.FutureOccurrences.Count > 1,
+                    cancellationToken);
+            }
+
             await dbContext.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }

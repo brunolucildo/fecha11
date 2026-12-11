@@ -39,7 +39,7 @@ Descrição resumida de cada entidade (PRD §5, lista avaliada e aprovada):
 | `MatchLocation` | Endereço, coordenadas (`geography(point,4326)`, geocodificadas via Google Maps — spec 0006), bairro/cidade (visível antes da aprovação) vs. endereço completo (só após aprovação). |
 | `MatchReservation` | Reserva de um usuário numa ocorrência: estado (pendente/confirmada/rejeitada/cancelada/removida/em espera). A fila de espera de uma ocorrência lotada **é** o conjunto de reservas `Waitlisted` (spec 0017, ADR 0018; não existe tabela `MatchWaitlist`). **Implementada (spec 0010)**, módulo Reservations; ver "Reservas e capacidade (spec 0010)" abaixo. |
 | `MatchImage` | Imagem de capa da partida: upload próprio ou referência a imagem do Google Places. |
-| `Notification` | Notificação in-app/e-mail: tipo de evento, lida/não lida. |
+| `Notification` | Notificação in-app: tipo de evento (string extensível), payload só com ids, lida/não lida. **Implementada (spec 0018)**, módulo Notifications; ver "Notificações (spec 0018, ADR 0019)" abaixo. O canal e-mail (0019) reaproveitará esta linha como fonte do evento. |
 | `UserReport` | Denúncia de usuário ou partida, para moderação. |
 | `RefreshToken` | Sessão de refresh (spec 0003, implementada): `Id`, `UserId`, `FamilyId` (agrupa a cadeia de rotação nascida do mesmo login), `TokenHash` (SHA-256 do token opaco, nunca o valor em texto puro), `CreatedAt`, `ExpiresAt` (absoluto por família, 30 dias desde o login, não estende a cada rotação), `RevokedAt`, `ReplacedByTokenHash` (só auditoria). Índice único em `TokenHash`, índice em `FamilyId`. |
 
@@ -96,7 +96,7 @@ O banco de produção (PostgreSQL, via Supabase) é a fonte de verdade dos dados
 ## Retenção
 
 - Ao usuário solicitar exclusão de conta: dados pessoais (`UserProfile`) são **anonimizados** (nome, e-mail, telefone, endereço substituídos por um placeholder), mas o histórico de `Match`/`MatchReservation` permanece, para não quebrar o histórico de outros participantes (decidido, ver `BUSINESS.md` e `SECURITY.md`).
-- ⚠ A DEFINIR: prazo de retenção de notificações antigas e de reservas canceladas/rejeitadas (ex.: expurgo após N meses) — impacto: baixo, não bloqueante — dono: Bruno, a decidir quando a feature de exclusão de conta for especificada (P1/P2).
+- ⚠ A DEFINIR: prazo de retenção de notificações antigas (tabela `Notifications` existe desde a spec 0018, sem expurgo) e de reservas canceladas/rejeitadas (ex.: expurgo após N meses) — impacto: baixo, não bloqueante — dono: Bruno, a decidir quando a feature de exclusão de conta for especificada (P1/P2).
 - **Dívida aceita (spec 0003, ADR 0009):** linhas de `RefreshToken` expiradas/revogadas não são apagadas automaticamente ainda — fora de escopo, revisitar junto com o item acima.
 
 ## Volumes
@@ -135,6 +135,24 @@ Escala inicial esperada: **pequena** (premissa documentada, decidida pelo respon
 - **Retenção:** reservas não têm expurgo definido (prazo de retenção segue A DEFINIR, abaixo). Exclusão de conta mantém o histórico (anonimização, ver acima); a FK `Restrict` em `UserId` impede apagar usuário com reserva.
 - **`Down` da migration é destrutivo depois de haver uso real:** apaga a tabela inteira (todas as reservas reais). Só com confirmação explícita do responsável.
 
+## Notificações (spec 0018, ADR 0019)
+
+Tabela `Notifications` (migration aditiva `AddNotifications`, sem backfill), módulo Notifications:
+
+| Coluna | Tipo (Postgres) | Observação |
+|---|---|---|
+| `Id` | `uuid` | PK, gerado pela aplicação |
+| `UserId` | `uuid` | destinatário; FK para `AspNetUsers`, `Restrict`, declarada só em `CrossModuleRelationships.cs` (ADR 0008) |
+| `Type` | `character varying(64)` | string livre e extensível (um valor de `NotificationTypes`); sem enum, sem constraint |
+| `PayloadJson` | `jsonb` | **só ids e dados não pessoais**: `matchId`, `occurrenceId`, `actorUserId`, `occurrenceCount` (série). Sem `matchName`, sem nome de pessoa, sem texto: texto e link são renderizados na leitura (ADR 0019, P-1) |
+| `DedupeKey` | `character varying(128)`, `NULL` | idempotência do job de lembrete (`occurrenceId`); nulo nos gatilhos de negócio |
+| `ReadAt` | `timestamptz`, `NULL` | nulo = não lida |
+| `CreatedAt` | `timestamptz` | |
+
+Índices: `IX_Notifications_UserId_CreatedAt_Id` (`UserId`, `CreatedAt DESC`, `Id DESC`: o feed), `IX_Notifications_UserId_Unread` (parcial em `UserId` `WHERE "ReadAt" IS NULL`: contagem de não lidas) e `UX_Notifications_UserId_Type_DedupeKey` (único parcial em `UserId`, `Type`, `DedupeKey` `WHERE "DedupeKey" IS NOT NULL`: um lembrete por usuário e ocorrência).
+
+**Privacidade e retenção:** nenhum nome de terceiro é gravado; ao anonimizar um usuário, o nome nas notificações de quem o viu como ator some na leitura (fallback "Participante"), sem tocar na tabela. **Na futura exclusão de conta, as notificações do próprio titular (`UserId` = titular) podem ser apagadas** (a spec de exclusão decide). Retenção/expurgo de notificações antigas continua **A DEFINIR** (não bloqueante, dono Bruno): a tabela cresce sem limite até lá (dívida).
+
 ## Fuso horário e janelas de horário (canônico, spec 0008)
 
 Todo filtro de data/hora de `ListMatchesUseCase` (`startsOnDate`, `dayOfWeek`, `timeOfDay` — `GET /api/v1/matches`, ver `API.md`) interpreta `MatchOccurrence.StartsAt` (armazenado em UTC) no fuso fixo **America/São Paulo, offset -03:00**, sem horário de verão desde 2019 — Brasil é o único país atendido (ADR 0004, "single-tenant"), sem indício de outro fuso em nenhum documento. Janelas fixas do enum `MatchTimeOfDay` (hora local, `src/Modules/Matches/Application/ListMatchesUseCase.cs`):
@@ -163,3 +181,4 @@ Uma ocorrência às 01:00 de sábado (hora local) conta como **"sábado" + "Noit
 | Transições de status da reserva por `UPDATE` condicional sob o lock; sem migration; `Pending` de partida encerrada permanece `Pending` | implementado, ADR 0014 proposto | Spec `0011-reservation-manual-review-cancellation`, 2026-12-07 | Completa o ciclo de vida sem mudar schema; a 0012 precisa tratar `Pending` órfão | Bruno (ADR proposto, P-A/P-B/P-E vetáveis) |
 | Spec 0012 sem tabela, coluna ou índice novo; leitura de `/me/reservations` por `UserId` sem índice dedicado (scan sequencial aceito no MVP, teto de 1.000 reservas) | decidido e implementado, ADR 0015 proposto | Spec `0012-my-matches`, 2026-12-10 | Revisitar com tráfego real: `IX_MatchReservations_UserId` e paginação em SQL | Bruno (aceite do ADR) |
 | Cancelar ocorrência/série: `Occurrence.Status = Cancelled` com `Match` `Active`; `Match` `Cancelled` só quando todas as ocorrências cancelam; reservas e `ConfirmedCount` intactos; sem migration | decidido e implementado, ADR 0017 proposto | Spec `0014-match-occurrence-independent-editing`, 2026-12-11 (P-4 a P-6, vetáveis no ADR) | Estado "data cancelada em série ativa" passa a existir em produção; leituras já o tratavam | Bruno (aceite do ADR) |
+| `Notification` com payload só de ids, texto/link renderizados na leitura, FK `Restrict`, migration aditiva `AddNotifications`; notificações do titular podem ser apagadas na futura exclusão de conta; retenção continua A DEFINIR | decidido e implementado (código e testes concluídos; em implementação até o commit/PR); ADR 0019 proposto | Spec `0018-in-app-notifications`, 2026-12-11 (P-1, P-7 vetáveis no ADR) | Anonimização LGPD preservada sem tocar a tabela; a tabela cresce sem expurgo | Bruno (aceite do ADR; retenção) |

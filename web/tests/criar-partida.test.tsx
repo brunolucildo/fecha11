@@ -1,6 +1,7 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import CriarPartidaPage from "@/app/partidas/criar/page";
+import { routeApiFetch } from "./support/notification-bell";
 
 /**
  * Tester, Fatia 3 da `.plans/0006-match-creation-plan.md`: testes de
@@ -26,8 +27,10 @@ vi.mock("@/lib/auth-context", () => ({
   }),
 }));
 
+// O sino (spec 0018) consulta o unread-count ao montar: é respondido pelo
+// helper, sem consumir os mockResolvedValueOnce da tela.
 vi.mock("@/lib/session", () => ({
-  apiFetch: (...args: unknown[]) => apiFetchMock(...args),
+  apiFetch: (...args: unknown[]) => routeApiFetch(apiFetchMock, args),
 }));
 
 const MATCH_RESPONSE = {

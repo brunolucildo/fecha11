@@ -18,7 +18,7 @@
 
 ## Resend
 
-- **Propósito:** e-mail transacional — verificação de e-mail, recuperação de senha, notificações (reserva recebida/aprovada/rejeitada/cancelada, partida atualizada/cancelada, lembrete de partida, vaga de lista de espera disponível).
+- **Propósito:** e-mail transacional — verificação de e-mail, recuperação de senha, notificações (reserva recebida/aprovada/rejeitada/cancelada, partida atualizada/cancelada, lembrete de partida, vaga de lista de espera disponível). **Estado (spec 0018):** os oito eventos de negócio (mais o convite da lista de espera) já existem **in-app**, gerados dentro dos fluxos de reserva e de partida (`NotificationTypes`, ver `ARCHITECTURE.md` e ADR 0019); o **e-mail dessas notificações é a spec 0019** (ainda não implementada): reaproveitará os mesmos gatilhos, usando a linha de `Notification` como fonte do evento e enviando depois do commit por job com `notificationId`.
 - **Autenticação:** chave de API (variável de ambiente `RESEND_API_KEY`, sem seção aninhada).
 - **Limites:** free tier do Resend — ⚠ A DEFINIR: limite exato de envios/mês — impacto: pode exigir upgrade se o volume de notificações crescer — dono: Bruno, a confirmar ao provisionar a conta.
 - **Timeout/retry:** envio de e-mail é assíncrono via Hangfire (storage Postgres, `Hangfire.PostgreSql`); falha de envio é reenfileirada automaticamente, `[AutomaticRetry(Attempts = 3)]` (decidido na spec `0002-user-registration-email-verification`, aplicado primeiro ao e-mail de verificação — vale como padrão para as demais notificações transacionais, salvo exceção registrada por spec futura).
