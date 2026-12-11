@@ -27,7 +27,10 @@ public enum MyReservationReason
 /// <summary>Entrada de <see cref="ListMyReservationsUseCase.ExecuteAsync"/> — <c>UserId</c> sempre do claim do JWT.</summary>
 public sealed record ListMyReservationsInput(Guid UserId, MyReservationSection Section, int Page, int PageSize);
 
-/// <summary>Item de "Minhas Participações"; nunca carrega organizador, endereço, coordenadas nem dados de terceiros.</summary>
+/// <summary>
+/// Item de "Minhas Participações"; nunca carrega organizador, endereço, coordenadas nem dados de terceiros.
+/// <c>IsOrganizer</c> permanece no contrato, mas é sempre <c>false</c>: reservas do organizador nas próprias ocorrências não são listadas (spec 0013, P-6).
+/// </summary>
 public sealed record MyReservationItem(
     Guid ReservationId,
     MatchReservationStatus Status,
@@ -150,6 +153,13 @@ public sealed class ListMyReservationsUseCase(
                 continue;
             }
 
+            // O organizador não vê a reserva automática das próprias
+            // ocorrências aqui; elas aparecem em /me/matches (spec 0013, P-6).
+            if (summary.OrganizerId == input.UserId)
+            {
+                continue;
+            }
+
             var (section, reason) = Classify(row, summary, now);
 
             if (section == MyReservationSection.Cancelled
@@ -174,7 +184,7 @@ public sealed class ListMyReservationsUseCase(
 
         var items = window
             .Take(pageSize)
-            .Select(item => ToItem(item, input.UserId))
+            .Select(item => ToItem(item))
             .ToList();
 
         return new ListMyReservationsResult(items, page, pageSize, window.Count > pageSize);
@@ -217,7 +227,7 @@ public sealed class ListMyReservationsUseCase(
             : (MyReservationSection.Cancelled, MyReservationReason.Expired);
     }
 
-    private static MyReservationItem ToItem(Classified item, Guid userId) => new(
+    private static MyReservationItem ToItem(Classified item) => new(
         item.Row.Id,
         item.Row.Status,
         item.Reason,
@@ -230,7 +240,7 @@ public sealed class ListMyReservationsUseCase(
         item.Summary.State,
         item.Summary.MatchStatus,
         item.Summary.OccurrenceStatus,
-        item.Summary.OrganizerId == userId,
+        false,
         item.Summary.TotalCapacity - item.Summary.ConfirmedCount,
         item.Summary.TotalCapacity,
         item.Summary.ConfirmedCount);

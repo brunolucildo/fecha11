@@ -288,6 +288,7 @@ public sealed class ListMatchesUseCase(DbContext dbContext, TimeProvider timePro
         {
             (MatchSortOrder.Recent, _) => query
                 .OrderByDescending(x => x.match.CreatedAt)
+                .ThenBy(x => x.occurrence.StartsAt)
                 .ThenBy(x => x.occurrence.Id),
             (MatchSortOrder.Availability, _) => query
                 .OrderByDescending(x => x.occurrence.TotalCapacity - x.occurrence.ConfirmedCount)
@@ -295,6 +296,7 @@ public sealed class ListMatchesUseCase(DbContext dbContext, TimeProvider timePro
                 .ThenBy(x => x.occurrence.Id),
             (MatchSortOrder.Distance, not null) => query
                 .OrderBy(x => x.location.Coordinates.Distance(referencePoint))
+                .ThenBy(x => x.occurrence.StartsAt)
                 .ThenBy(x => x.occurrence.Id),
             _ => query
                 .OrderBy(x => x.occurrence.StartsAt)

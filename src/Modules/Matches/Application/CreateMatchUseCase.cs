@@ -39,7 +39,10 @@ public sealed record CreateMatchInput(
     string AddressNeighborhood,
     string AddressCity,
     string AddressState,
-    string AddressZipCode);
+    string AddressZipCode,
+    string? RecurrenceType = null,
+    string? RecurrenceEndDate = null,
+    int? RecurrenceCount = null);
 
 /// <summary>
 /// Resultado de <see cref="CreateMatchUseCase.ExecuteAsync"/> — carrega só os
@@ -51,13 +54,13 @@ public sealed class CreateMatchResult
     private CreateMatchResult(
         CreateMatchOutcome outcome,
         Match? match,
-        MatchOccurrence? occurrence,
+        IReadOnlyList<MatchOccurrence> occurrences,
         MatchLocation? location,
         IReadOnlyList<MatchValidationError> errors)
     {
         Outcome = outcome;
         Match = match;
-        Occurrence = occurrence;
+        Occurrences = occurrences;
         Location = location;
         Errors = errors;
     }
@@ -66,26 +69,27 @@ public sealed class CreateMatchResult
 
     public Match? Match { get; }
 
-    public MatchOccurrence? Occurrence { get; }
+    /// <summary>Ocorrências geradas, ordenadas por <c>StartsAt</c>; vazia fora de <see cref="CreateMatchOutcome.Created"/>.</summary>
+    public IReadOnlyList<MatchOccurrence> Occurrences { get; }
 
     public MatchLocation? Location { get; }
 
     public IReadOnlyList<MatchValidationError> Errors { get; }
 
-    public static CreateMatchResult Created(Match match, MatchOccurrence occurrence, MatchLocation location) =>
-        new(CreateMatchOutcome.Created, match, occurrence, location, []);
+    public static CreateMatchResult Created(Match match, IReadOnlyList<MatchOccurrence> occurrences, MatchLocation location) =>
+        new(CreateMatchOutcome.Created, match, occurrences, location, []);
 
     public static CreateMatchResult ValidationFailed(IReadOnlyList<MatchValidationError> errors) =>
-        new(CreateMatchOutcome.ValidationFailed, null, null, null, errors);
+        new(CreateMatchOutcome.ValidationFailed, null, [], null, errors);
 
     public static CreateMatchResult InvalidSportCategory() =>
-        new(CreateMatchOutcome.InvalidSportCategory, null, null, null, []);
+        new(CreateMatchOutcome.InvalidSportCategory, null, [], null, []);
 
     public static CreateMatchResult InvalidCompetitionLevel() =>
-        new(CreateMatchOutcome.InvalidCompetitionLevel, null, null, null, []);
+        new(CreateMatchOutcome.InvalidCompetitionLevel, null, [], null, []);
 
     public static CreateMatchResult AddressNotGeocoded() =>
-        new(CreateMatchOutcome.AddressNotGeocoded, null, null, null, []);
+        new(CreateMatchOutcome.AddressNotGeocoded, null, [], null, []);
 }
 
 /// <summary>
@@ -97,8 +101,10 @@ public sealed class CreateMatchResult
 /// <c>SportCategoryId</c>/<c>CompetitionLevelId</c> existem (R1), (c) depois a
 /// chamada a <see cref="IAddressGeocoder"/> para resolver <c>Coordinates</c> a
 /// partir do endereço (R11), e só então (d) grava
-/// <c>Match</c>+<c>MatchOccurrence</c>+<c>MatchLocation</c> numa só
-/// <c>SaveChangesAsync</c>.
+/// <c>Match</c>+N <c>MatchOccurrence</c>+<c>MatchLocation</c> numa só
+/// <c>SaveChangesAsync</c>. A recorrência (spec 0013) é validada e expandida
+/// em <see cref="RecurrenceValidation"/> logo depois das validações puras e
+/// antes de tocar o banco ou o geocodificador, que roda uma vez só.
 ///
 /// <see cref="GeocodingUnavailableException"/> lançada por
 /// <see cref="IAddressGeocoder.GeocodeAsync"/> não é capturada aqui — propaga
@@ -116,6 +122,18 @@ public sealed class CreateMatchUseCase(
         if (errors.Count > 0)
         {
             return CreateMatchResult.ValidationFailed(errors);
+        }
+
+        if (!RecurrenceValidation.TryBuild(
+                input.RecurrenceType,
+                input.RecurrenceEndDate,
+                input.RecurrenceCount,
+                input.StartsAt,
+                input.EndsAt,
+                out var windows,
+                out var recurrenceErrors))
+        {
+            return CreateMatchResult.ValidationFailed(recurrenceErrors);
         }
 
         if (!await MatchReferenceDataValidation.SportCategoryExistsAsync(dbContext, input.SportCategoryId, cancellationToken))
@@ -169,21 +187,23 @@ public sealed class CreateMatchUseCase(
             CreatedAt = now,
         };
 
-        var occurrence = new MatchOccurrence
-        {
-            Id = Guid.NewGuid(),
-            MatchId = matchId,
-            // R4: normalizado para UTC antes de persistir, mesmo quando o
-            // request chega com offset não-zero.
-            StartsAt = input.StartsAt.ToUniversalTime(),
-            EndsAt = input.EndsAt.ToUniversalTime(),
-            TotalCapacity = input.TotalCapacity,
-            MinimumPlayers = input.MinimumPlayers,
-            Status = MatchOccurrenceStatus.Active,
-            // Spec 0010 (D4/R12): o organizador é a primeira reserva
-            // confirmada da ocorrência (a reserva é adicionada abaixo).
-            ConfirmedCount = 1,
-        };
+        // R3/R4: uma ocorrência por janela, cada uma com a capacidade do
+        // template e o ConfirmedCount próprio (R5). Datas em UTC (R4, spec 0006).
+        var occurrences = windows
+            .Select(window => new MatchOccurrence
+            {
+                Id = Guid.NewGuid(),
+                MatchId = matchId,
+                StartsAt = window.StartsAt,
+                EndsAt = window.EndsAt,
+                TotalCapacity = input.TotalCapacity,
+                MinimumPlayers = input.MinimumPlayers,
+                Status = MatchOccurrenceStatus.Active,
+                // Spec 0010 (D4/R12): o organizador é a primeira reserva
+                // confirmada de cada ocorrência (a reserva é adicionada abaixo).
+                ConfirmedCount = 1,
+            })
+            .ToList();
 
         var location = new MatchLocation
         {
@@ -199,20 +219,23 @@ public sealed class CreateMatchUseCase(
         };
 
         dbContext.Set<Match>().Add(match);
-        dbContext.Set<MatchOccurrence>().Add(occurrence);
+        dbContext.Set<MatchOccurrence>().AddRange(occurrences);
         dbContext.Set<MatchLocation>().Add(location);
 
-        // Reserva Confirmed do organizador (contrato de Shared, implementado
-        // por Reservations): só adiciona ao DbContext, sem salvar — entra na
+        // Reservas Confirmed do organizador (contrato de Shared, implementado
+        // por Reservations): só adicionam ao DbContext, sem salvar — entram na
         // mesma SaveChangesAsync, junto com ConfirmedCount = 1.
-        organizerReservationInitializer.Add(occurrence.Id, input.OrganizerId);
+        foreach (var occurrence in occurrences)
+        {
+            organizerReservationInitializer.Add(occurrence.Id, input.OrganizerId);
+        }
 
-        // Match + MatchOccurrence + MatchLocation + reserva do organizador gravados numa única chamada
+        // Match + MatchOccurrence(s) + MatchLocation + reservas do organizador gravados numa única chamada
         // (atomicidade da transação implícita do EF Core) — nunca
         // parcialmente, só depois de a geocodificação ter sucesso.
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        return CreateMatchResult.Created(match, occurrence, location);
+        return CreateMatchResult.Created(match, occurrences, location);
     }
 
     /// <summary>

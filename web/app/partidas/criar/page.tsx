@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { useAuth } from "@/lib/auth-context";
@@ -9,6 +10,16 @@ import {
   COMPETITION_LEVELS,
   SPORT_CATEGORIES,
 } from "@/lib/match-reference-data";
+import {
+  MAX_RECURRENCE_COUNT,
+  MIN_RECURRENCE_COUNT,
+  RECURRENCE_TYPES,
+  buildRecurrencePreview,
+  recurrenceExceedsMax,
+  type RecurrenceInput,
+  formatOccurrenceWithWeekday,
+  type RecurrenceType,
+} from "@/lib/recurrence";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -92,6 +103,10 @@ type FormFields = {
   additionalInstructions: string;
   startsAt: string;
   endsAt: string;
+  recurrenceType: RecurrenceType;
+  recurrenceLimitKind: "endDate" | "count";
+  recurrenceEndDate: string;
+  recurrenceCount: string;
   totalCapacity: string;
   minimumPlayers: string;
   addressStreet: string;
@@ -114,6 +129,10 @@ const initialFields: FormFields = {
   additionalInstructions: "",
   startsAt: "",
   endsAt: "",
+  recurrenceType: "Single",
+  recurrenceLimitKind: "endDate",
+  recurrenceEndDate: "",
+  recurrenceCount: "",
   totalCapacity: "",
   minimumPlayers: "",
   addressStreet: "",
@@ -139,6 +158,9 @@ const FIELD_NAMES: (keyof FormFields)[] = [
   "additionalInstructions",
   "startsAt",
   "endsAt",
+  "recurrenceType",
+  "recurrenceEndDate",
+  "recurrenceCount",
   "totalCapacity",
   "minimumPlayers",
   "addressStreet",
@@ -171,6 +193,8 @@ type MatchResponse = {
   addressState: string;
   addressZipCode: string;
   coverImageUrl: string;
+  occurrenceCount: number;
+  occurrences: { occurrenceId: string; startsAt: string; endsAt: string }[];
 };
 
 type ProblemDetails = { type?: string; title?: string };
@@ -326,6 +350,8 @@ export default function CriarPartidaPage() {
 
     setState({ kind: "loading" });
 
+    const isRecurring = fields.recurrenceType !== "Single";
+
     const body = {
       name: fields.name,
       description: fields.description.trim() === "" ? null : fields.description,
@@ -345,6 +371,13 @@ export default function CriarPartidaPage() {
           : fields.additionalInstructions,
       startsAt: startsAtIso,
       endsAt: endsAtIso,
+      ...(isRecurring && {
+        recurrenceType: fields.recurrenceType,
+        // `YYYY-MM-DD` cru (data local): nunca passa por `toISOString()`.
+        ...(fields.recurrenceLimitKind === "endDate"
+          ? { recurrenceEndDate: fields.recurrenceEndDate }
+          : { recurrenceCount: Number(fields.recurrenceCount) }),
+      }),
       totalCapacity: Number(fields.totalCapacity),
       minimumPlayers: Number(fields.minimumPlayers),
       addressStreet: fields.addressStreet,
@@ -425,6 +458,27 @@ export default function CriarPartidaPage() {
   }
 
   const isLoading = state.kind === "loading";
+  const isRecurring = fields.recurrenceType !== "Single";
+  const recurrenceInput: RecurrenceInput = {
+    type: fields.recurrenceType,
+    startsAt: new Date(fields.startsAt),
+    endDate:
+      fields.recurrenceLimitKind === "endDate" &&
+      fields.recurrenceEndDate !== ""
+        ? fields.recurrenceEndDate
+        : null,
+    count:
+      fields.recurrenceLimitKind === "count" && fields.recurrenceCount !== ""
+        ? Number(fields.recurrenceCount)
+        : null,
+  };
+  const recurrencePreview = isRecurring
+    ? buildRecurrencePreview(recurrenceInput)
+    : null;
+  const recurrenceTooLong =
+    isRecurring &&
+    recurrencePreview === null &&
+    recurrenceExceedsMax(recurrenceInput);
   const fieldErrors =
     state.kind === "validation-error" ? state.fieldErrors : {};
   const generalMessages =
@@ -453,6 +507,7 @@ export default function CriarPartidaPage() {
 
   if (state.kind === "success") {
     const match = state.match;
+    const isSeries = match.occurrenceCount > 1;
 
     return (
       <main className="flex flex-1 flex-col items-center justify-center gap-6 bg-background px-6 py-16 text-foreground">
@@ -476,7 +531,9 @@ export default function CriarPartidaPage() {
           />
 
           <p className="text-sm font-medium text-[var(--color-success)]">
-            Partida criada com sucesso!
+            {isSeries
+              ? `Série criada com ${match.occurrenceCount} datas`
+              : "Partida criada com sucesso!"}
           </p>
 
           <p
@@ -490,6 +547,25 @@ export default function CriarPartidaPage() {
             {match.addressStreet}, {match.addressNeighborhood} —{" "}
             {match.addressCity}/{match.addressState}
           </p>
+
+          {isSeries && (
+            <ul
+              data-testid="criar-partida-success-occurrences"
+              className="flex w-full flex-col gap-1 text-sm"
+            >
+              {match.occurrences.map((occurrence) => (
+                <li key={occurrence.occurrenceId}>
+                  <Link
+                    href={`/matches/${match.id}?occurrenceId=${occurrence.occurrenceId}`}
+                    data-testid={`criar-partida-success-occurrence-${occurrence.occurrenceId}`}
+                    className="font-semibold text-primary underline-offset-4 hover:underline"
+                  >
+                    {formatOccurrenceWithWeekday(new Date(occurrence.startsAt))}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
 
           <Button
             type="button"
@@ -804,6 +880,121 @@ export default function CriarPartidaPage() {
                 message={fieldErrors.endsAt}
               />
             </div>
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="recurrenceType">Repetição</Label>
+            <select
+              id="recurrenceType"
+              name="recurrenceType"
+              aria-invalid={Boolean(fieldErrors.recurrenceType)}
+              value={fields.recurrenceType}
+              onChange={(event) =>
+                updateField(
+                  "recurrenceType",
+                  event.target.value as RecurrenceType,
+                )
+              }
+              data-testid="criar-partida-recurrence-type"
+              className={selectClassName}
+            >
+              {RECURRENCE_TYPES.map((type) => (
+                <option key={type.id} value={type.id}>
+                  {type.label}
+                </option>
+              ))}
+            </select>
+            <FieldError
+              testId="criar-partida-recurrence-type-error"
+              message={fieldErrors.recurrenceType}
+            />
+          </div>
+
+          {isRecurring && (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="recurrenceLimitKind">Terminar por</Label>
+                <select
+                  id="recurrenceLimitKind"
+                  name="recurrenceLimitKind"
+                  value={fields.recurrenceLimitKind}
+                  onChange={(event) =>
+                    updateField(
+                      "recurrenceLimitKind",
+                      event.target.value === "count" ? "count" : "endDate",
+                    )
+                  }
+                  data-testid="criar-partida-recurrence-limit-kind"
+                  className={selectClassName}
+                >
+                  <option value="endDate">Data final</option>
+                  <option value="count">Quantidade de datas</option>
+                </select>
+              </div>
+
+              {fields.recurrenceLimitKind === "endDate" ? (
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="recurrenceEndDate">Data final</Label>
+                  <Input
+                    id="recurrenceEndDate"
+                    name="recurrenceEndDate"
+                    type="date"
+                    required
+                    aria-invalid={Boolean(fieldErrors.recurrenceEndDate)}
+                    value={fields.recurrenceEndDate}
+                    onChange={(event) =>
+                      updateField("recurrenceEndDate", event.target.value)
+                    }
+                    data-testid="criar-partida-recurrence-end-date"
+                  />
+                  <FieldError
+                    testId="criar-partida-recurrence-end-date-error"
+                    message={fieldErrors.recurrenceEndDate}
+                  />
+                </div>
+              ) : (
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="recurrenceCount">Quantidade de datas</Label>
+                  <Input
+                    id="recurrenceCount"
+                    name="recurrenceCount"
+                    type="number"
+                    min={MIN_RECURRENCE_COUNT}
+                    max={MAX_RECURRENCE_COUNT}
+                    required
+                    aria-invalid={Boolean(fieldErrors.recurrenceCount)}
+                    value={fields.recurrenceCount}
+                    onChange={(event) =>
+                      updateField("recurrenceCount", event.target.value)
+                    }
+                    data-testid="criar-partida-recurrence-count"
+                  />
+                  <FieldError
+                    testId="criar-partida-recurrence-count-error"
+                    message={fieldErrors.recurrenceCount}
+                  />
+                </div>
+              )}
+            </div>
+          )}
+
+          <div aria-live="polite">
+            {recurrencePreview !== null && (
+              <p
+                data-testid="criar-partida-recurrence-preview"
+                className="text-sm text-muted-foreground"
+              >
+                {recurrencePreview}
+              </p>
+            )}
+            {recurrenceTooLong && (
+              <p
+                data-testid="criar-partida-recurrence-too-long"
+                className="text-sm text-destructive"
+              >
+                A série passa de 52 datas; escolha uma data final mais próxima.
+              </p>
+            )}
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">

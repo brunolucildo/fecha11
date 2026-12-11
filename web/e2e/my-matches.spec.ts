@@ -271,9 +271,13 @@ test.describe("fluxo completo de Minhas partidas", () => {
     );
 
     await card.getByRole("link").click();
-    await expect(organizerPage).toHaveURL(`/matches/${matchId}#pedidos`, {
-      timeout: 15_000,
-    });
+    // Spec 0013 (A5): o link de pedidos fixa a ocorrência (`?occurrenceId=…#pedidos`).
+    await expect(organizerPage).toHaveURL(
+      new RegExp(`/matches/${matchId}\\?occurrenceId=[0-9a-f-]{36}#pedidos$`),
+      {
+        timeout: 15_000,
+      },
+    );
 
     const panel = organizerPage.getByTestId("match-details-organizer-panel");
     await expect(panel).toBeVisible({ timeout: 15_000 });

@@ -25,14 +25,23 @@ vi.mock("@/app/matches/[id]/match-details-view", () => ({
 import { generateMetadata } from "@/app/matches/[id]/page";
 
 const MATCH_ID = "0f1e2d3c-aaaa-4bbb-8ccc-123456789abc";
+const OCCURRENCE_ID = "aaaaaaaa-0000-0000-0000-000000000001";
 const SITE_URL = "https://app.fecha11.test";
 const GENERIC_TITLE = "Fecha11";
 const BRAND_TAGLINE = "Faltou jogador? A gente fecha o time.";
 
 type Params = Parameters<typeof generateMetadata>[0];
 
-function paramsFor(id: string): Params {
-  return { params: Promise.resolve({ id }) } as unknown as Params;
+// Spec 0013 (A4): `generateMetadata` agora lê `searchParams` (`occurrenceId`),
+// então toda chamada precisa passar `searchParams` (Promise no Next 15+).
+function paramsFor(
+  id: string,
+  searchParams: Record<string, string | string[] | undefined> = {},
+): Params {
+  return {
+    params: Promise.resolve({ id }),
+    searchParams: Promise.resolve(searchParams),
+  } as unknown as Params;
 }
 
 function jsonResponse(body: unknown, status = 200) {
@@ -166,6 +175,61 @@ describe("generateMetadata /matches/[id] (R7)", () => {
     expect(og.url).toBe(`${SITE_URL}/matches/${MATCH_ID}`);
     expect(og.type).toBe("website");
     expect(og.siteName).toBe(GENERIC_TITLE);
+  });
+
+  // Spec 0013 (A4): `occurrenceId` escolhe a data no preview e entra no og:url.
+  it("(occ) occurrenceId válido vai como query para o preview e para o og:url", async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse(previewBody()));
+
+    const metadata = await generateMetadata(
+      paramsFor(MATCH_ID, { occurrenceId: OCCURRENCE_ID }),
+    );
+
+    const [url] = fetchMock.mock.calls[0] as [string];
+    expect(String(url)).toContain(
+      `/api/v1/matches/${MATCH_ID}/preview?occurrenceId=${OCCURRENCE_ID}`,
+    );
+    const og = metadata.openGraph as Record<string, unknown>;
+    expect(og.url).toBe(
+      `${SITE_URL}/matches/${MATCH_ID}?occurrenceId=${OCCURRENCE_ID}`,
+    );
+    expect(og.title).toBe("Pelada da Quarta");
+  });
+
+  it("(occ) occurrenceId sem valor (array ou vazio) é tratado como ausente", async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse(previewBody()));
+
+    const metadata = await generateMetadata(
+      paramsFor(MATCH_ID, { occurrenceId: ["x", "y"] }),
+    );
+
+    const [url] = fetchMock.mock.calls[0] as [string];
+    expect(String(url)).not.toContain("occurrenceId");
+    const og = metadata.openGraph as Record<string, unknown>;
+    expect(og.url).toBe(`${SITE_URL}/matches/${MATCH_ID}`);
+  });
+
+  it("(occ) og:url aceita Guid válido em maiúsculas (regex sem diferenciar caixa) e leva a data", async () => {
+    const upper = OCCURRENCE_ID.toUpperCase();
+    fetchMock.mockResolvedValueOnce(jsonResponse(previewBody()));
+
+    const metadata = await generateMetadata(
+      paramsFor(MATCH_ID, { occurrenceId: upper }),
+    );
+
+    const og = metadata.openGraph as Record<string, unknown>;
+    expect(og.url).toBe(
+      `${SITE_URL}/matches/${MATCH_ID}?occurrenceId=${upper}`,
+    );
+  });
+
+  it("(occ) occurrenceId não-Guid devolve genéricos e NÃO chama a API", async () => {
+    const metadata = await generateMetadata(
+      paramsFor(MATCH_ID, { occurrenceId: "nao-e-um-guid" }),
+    );
+
+    genericExpectations(metadata);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("(c) 404 devolve metadados genéricos (inexistente ou cancelada)", async () => {

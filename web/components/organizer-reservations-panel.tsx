@@ -173,9 +173,9 @@ export function OrganizerReservationsPanel({
   }, [router]);
   const redirectToLogin = useCallback(() => {
     routerRef.current.replace(
-      `/login?redirect=${encodeURIComponent(`/matches/${matchId}`)}`,
+      `/login?redirect=${encodeURIComponent(`/matches/${matchId}?occurrenceId=${occurrenceId}`)}`,
     );
-  }, [matchId]);
+  }, [matchId, occurrenceId]);
 
   // Carrega a página `page` da aba. Sem `append` troca a lista (página 1);
   // com `append` acrescenta. Resposta de uma chamada antiga é descartada.

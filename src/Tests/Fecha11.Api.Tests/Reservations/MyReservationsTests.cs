@@ -664,8 +664,10 @@ public sealed class MyReservationsTests
         }
     }
 
+    // P-6 da 0013: reservas do organizador nas próprias ocorrências são ocultadas em /me/reservations
+    // (ficam em /me/matches). Antes da 0013 este teste esperava o item com isOrganizer=true.
     [Fact]
-    public async Task Organizer_sees_own_match_as_isOrganizer_true_and_reason_is_null_outside_cancelled()
+    public async Task Organizer_own_match_reservation_is_hidden_from_every_section_p6()
     {
         await using var factory = new MatchTestFactory();
         using var client = factory.CreateClient();
@@ -676,12 +678,15 @@ public sealed class MyReservationsTests
             // Partida do organizador: a reserva Confirmed dele é criada pelo fixture.
             var fixture = await ReservationTestSupport.InsertOccurrenceAsync(factory, actors.OrganizerId, totalCapacity: 4, startsAt: Future());
 
-            var organizerItems = await ListSectionAsync(client, actors.OrganizerToken, "Confirmed");
+            foreach (var section in AllSections)
+            {
+                var items = await ListSectionAsync(client, actors.OrganizerToken, section);
+                Assert.DoesNotContain(items, i => i.OccurrenceId == fixture.OccurrenceId);
+            }
 
-            var item = Assert.Single(organizerItems);
-            Assert.True(item.IsOrganizer);
-            Assert.Equal(fixture.OccurrenceId, item.OccurrenceId);
-            Assert.Null(item.Reason);
+            var (status, raw) = await GetAsync(client, actors.OrganizerToken, "section=Confirmed&pageSize=50");
+            Assert.Equal(HttpStatusCode.OK, status);
+            Assert.Empty(ParseItems(raw));
         }
         finally
         {
@@ -816,10 +821,10 @@ public sealed class MyReservationsTests
             var bConfirmed = await ListSectionAsync(client, b.PlayerToken, "Confirmed");
             var bPending = await ListSectionAsync(client, b.PlayerToken, "Pending");
 
-            // A: só a própria reserva de organizador; nada de B.
-            var aItem = Assert.Single(aConfirmed);
-            Assert.True(aItem.IsOrganizer);
-            Assert.Equal(fixtureA.OccurrenceId, aItem.OccurrenceId);
+            // A: a própria reserva de organizador na partida de A fica oculta em /me/reservations
+            // (P-6 da 0013: reservas do organizador nas próprias ocorrências); nada de B.
+            Assert.DoesNotContain(fixtureA.OccurrenceId, aConfirmed.Select(i => i.OccurrenceId));
+            Assert.Empty(aConfirmed);
             Assert.DoesNotContain(bReservationId, aConfirmed.Select(i => i.ReservationId));
             Assert.DoesNotContain(bReservationId, aPending.Select(i => i.ReservationId));
             Assert.Equal(new[] { aPendingInBId }, aPending.Select(i => i.ReservationId).ToArray());

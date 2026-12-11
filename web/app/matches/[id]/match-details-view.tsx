@@ -28,7 +28,7 @@ import { Button } from "@/components/ui/button";
  * para `/login?redirect=/matches/{id}` e **nunca** chama a API de detalhes
  * (a API exige token; o shell não recebe dado sem sessão — D2).
  *
- * Consome `GET /api/v1/matches/{id}[?latitude=&longitude=]`: a coordenada
+ * Consome `GET /api/v1/matches/{id}[?occurrenceId=&latitude=&longitude=]`: a coordenada
  * vem de `lib/search-location.ts` (memória, só navegação client-side desde a
  * `/explorar`); sem ela, distância "—". Estados: carregando, detalhes, 404
  * (não encontrada), 410 (cancelada) e erro de rede/5xx com "Tentar
@@ -47,6 +47,12 @@ import { Button } from "@/components/ui/button";
  * com confirmação, escondido com a ocorrência encerrada); o organizador
  * (`isOrganizer`) ganha o painel de pedidos; `myLastOutcome` mostra aviso de
  * pedido rejeitado/removido quando não há reserva ativa.
+ *
+ * Spec 0013 (`.plans/0013-match-recurrence-creation-plan.md`, Fatia 3): a
+ * partida pode ter várias datas (ocorrências). `occurrenceId` (query da rota)
+ * fixa a data exibida em toda carga/recarga e nos redirects/compartilhamento;
+ * a página remonta o componente (`key`) ao trocar de data, o que reinicia o
+ * estado local. Com mais de uma data, "Datas da partida" lista as demais.
  */
 
 type MatchDetails = {
@@ -79,6 +85,15 @@ type MatchDetails = {
   state: string;
   distanceKm: number | null;
   coverImageUrl: string;
+  occurrenceCount: number;
+  occurrences: OccurrenceOption[];
+};
+
+type OccurrenceOption = {
+  occurrenceId: string;
+  startsAt: string;
+  status: string;
+  availableSlots: number;
 };
 
 type ViewState =
@@ -159,8 +174,32 @@ function formatApprovalMode(approvalMode: string): string {
     : "aprovação automática";
 }
 
-function buildDetailsPath(matchId: string): string {
+function buildPagePath(matchId: string, occurrenceId: string | null): string {
+  return occurrenceId === null
+    ? `/matches/${matchId}`
+    : `/matches/${matchId}?occurrenceId=${encodeURIComponent(occurrenceId)}`;
+}
+
+function formatOccurrenceStatus(option: OccurrenceOption): string {
+  if (option.status === "Cancelled") {
+    return "Cancelada";
+  }
+  if (option.availableSlots === 0) {
+    return "Time completo";
+  }
+  return option.availableSlots === 1
+    ? "1 vaga"
+    : `${option.availableSlots} vagas`;
+}
+
+function buildDetailsPath(
+  matchId: string,
+  occurrenceId: string | null,
+): string {
   const params = new URLSearchParams();
+  if (occurrenceId !== null) {
+    params.set("occurrenceId", occurrenceId);
+  }
   const location = getSearchLocation();
   if (location !== null) {
     params.set("latitude", String(location.latitude));
@@ -271,12 +310,21 @@ function CenteredMessage({
   );
 }
 
-export function MatchDetailsView({ matchId }: { matchId: string }) {
+export function MatchDetailsView({
+  matchId,
+  occurrenceId = null,
+}: {
+  matchId: string;
+  occurrenceId?: string | null;
+}) {
   const router = useRouter();
   const auth = useAuth();
   const [state, setState] = useState<ViewState>({ kind: "loading" });
   const [shareFeedback, setShareFeedback] = useState<string | null>(null);
   const requestIdRef = useRef(0);
+  // Sem `occurrenceId` na URL, a carga inicial usa a próxima data; depois dela a
+  // data exibida fica fixa (recargas, redirects e compartilhar não "pulam").
+  const pinnedOccurrenceRef = useRef<string | null>(null);
   const reservingRef = useRef(false);
   const cancellingRef = useRef(false);
   const statusBannerRef = useRef<HTMLDivElement>(null);
@@ -288,6 +336,11 @@ export function MatchDetailsView({ matchId }: { matchId: string }) {
   const [cancelling, setCancelling] = useState(false);
   const [confirmingCancel, setConfirmingCancel] = useState(false);
   const [panelReloadToken, setPanelReloadToken] = useState(0);
+  const effectiveOccurrenceId =
+    occurrenceId ??
+    (state.kind === "loaded" && state.match.occurrenceCount > 1
+      ? state.match.occurrenceId
+      : null);
 
   const load = useCallback(
     (signal?: AbortSignal, silent = false) => {
@@ -304,7 +357,10 @@ export function MatchDetailsView({ matchId }: { matchId: string }) {
         });
       }
 
-      apiFetch(buildDetailsPath(matchId), { signal })
+      apiFetch(
+        buildDetailsPath(matchId, occurrenceId ?? pinnedOccurrenceRef.current),
+        { signal },
+      )
         .then(async (response) => {
           if (requestId !== requestIdRef.current) {
             return;
@@ -326,6 +382,9 @@ export function MatchDetailsView({ matchId }: { matchId: string }) {
           }
           const match = (await response.json()) as MatchDetails;
           if (requestId === requestIdRef.current) {
+            // Partida de uma data só: URLs e recargas ficam como antes (sem parâmetro).
+            pinnedOccurrenceRef.current =
+              match.occurrenceCount > 1 ? match.occurrenceId : null;
             setState({ kind: "loaded", match, loadedAt: Date.now() });
           }
         })
@@ -338,7 +397,7 @@ export function MatchDetailsView({ matchId }: { matchId: string }) {
           }
         });
     },
-    [matchId],
+    [matchId, occurrenceId],
   );
 
   useEffect(() => {
@@ -353,10 +412,10 @@ export function MatchDetailsView({ matchId }: { matchId: string }) {
   useEffect(() => {
     if (auth.status === "anonymous") {
       router.replace(
-        `/login?redirect=${encodeURIComponent(`/matches/${matchId}`)}`,
+        `/login?redirect=${encodeURIComponent(buildPagePath(matchId, effectiveOccurrenceId))}`,
       );
     }
-  }, [auth.status, matchId, router]);
+  }, [auth.status, matchId, effectiveOccurrenceId, router]);
 
   const pedidosScrolledRef = useRef(false);
   const pedidosTarget =
@@ -415,7 +474,7 @@ export function MatchDetailsView({ matchId }: { matchId: string }) {
 
       if (response.status === 401) {
         router.replace(
-          `/login?redirect=${encodeURIComponent(`/matches/${matchId}`)}`,
+          `/login?redirect=${encodeURIComponent(buildPagePath(matchId, effectiveOccurrenceId))}`,
         );
         return;
       }
@@ -477,7 +536,7 @@ export function MatchDetailsView({ matchId }: { matchId: string }) {
 
       if (response.status === 401) {
         router.replace(
-          `/login?redirect=${encodeURIComponent(`/matches/${matchId}`)}`,
+          `/login?redirect=${encodeURIComponent(buildPagePath(matchId, effectiveOccurrenceId))}`,
         );
         return;
       }
@@ -526,7 +585,7 @@ export function MatchDetailsView({ matchId }: { matchId: string }) {
 
   async function handleShare(name: string) {
     // Sem latitude/longitude: só a origem + caminho da partida.
-    const url = `${window.location.origin}/matches/${matchId}`;
+    const url = `${window.location.origin}${buildPagePath(matchId, effectiveOccurrenceId)}`;
     const outcome = await shareMatch({ name, url });
     if (outcome === "copied") {
       setShareFeedback("Link copiado");
@@ -836,6 +895,49 @@ export function MatchDetailsView({ matchId }: { matchId: string }) {
           </div>
         </dl>
 
+        {match.occurrenceCount > 1 && (
+          <section
+            aria-labelledby="match-details-occurrences-title"
+            data-testid="match-occurrence-picker"
+            className="flex flex-col gap-3"
+          >
+            <h2
+              id="match-details-occurrences-title"
+              className="font-display text-xl font-bold uppercase"
+            >
+              Datas da partida
+            </h2>
+            <ul className="flex flex-col gap-2">
+              {match.occurrences.map((option) => {
+                const optionStart = new Date(option.startsAt);
+                const isCurrent = option.occurrenceId === match.occurrenceId;
+                return (
+                  <li key={option.occurrenceId}>
+                    <Link
+                      href={buildPagePath(match.matchId, option.occurrenceId)}
+                      aria-current={isCurrent ? "date" : undefined}
+                      data-testid={`match-occurrence-link-${option.occurrenceId}`}
+                      className={`flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50 ${
+                        isCurrent
+                          ? "border-primary bg-card font-semibold"
+                          : "border-border hover:bg-muted"
+                      }`}
+                    >
+                      <span>
+                        {capitalize(weekdayDateFormatter.format(optionStart))} ·{" "}
+                        {timeFormatter.format(optionStart)}
+                      </span>
+                      <span className="text-xs font-semibold text-muted-foreground">
+                        {formatOccurrenceStatus(option)}
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
+
         <section
           aria-labelledby="match-details-lineup-title"
           className="flex flex-col gap-3"
@@ -907,6 +1009,7 @@ export function MatchDetailsView({ matchId }: { matchId: string }) {
 
         {match.isOrganizer && (
           <OrganizerReservationsPanel
+            key={match.occurrenceId}
             matchId={match.matchId}
             occurrenceId={match.occurrenceId}
             closed={isClosed}

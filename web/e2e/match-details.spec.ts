@@ -207,12 +207,19 @@ test.describe("tela de detalhes — caminho feliz", () => {
       await loadMore.click();
       await page.waitForLoadState("networkidle");
     }
-    await expect(card).toHaveAttribute("href", `/matches/${matchId}`);
+    // Spec 0013 (A5): o card leva à data do card (`?occurrenceId=`).
+    await expect(card).toHaveAttribute(
+      "href",
+      new RegExp(`^/matches/${matchId}\\?occurrenceId=[0-9a-f-]{36}$`),
+    );
 
     await card.click();
-    await expect(page).toHaveURL(`${FRONT_ORIGIN}/matches/${matchId}`, {
-      timeout: 15_000,
-    });
+    await expect(page).toHaveURL(
+      new RegExp(`^${FRONT_ORIGIN}/matches/${matchId}\\?occurrenceId=`),
+      {
+        timeout: 15_000,
+      },
+    );
 
     await expect(page.getByTestId("match-details-name")).toHaveText(matchName);
     await expect(page.getByTestId("match-details-category")).toHaveText(

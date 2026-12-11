@@ -15,7 +15,7 @@ import { MatchDetailsView } from "./match-details-view";
  * **Cache Components (`cacheComponents: true`):** `params` é dado de
  * requisição e `generateMetadata` não pode lançar nem depender de dado sem
  * cache. A busca ao back fica isolada em `fetchPreview` (`'use cache'` +
- * `cacheLife('minutes')`), chave = `id`; assim o rate limit anônimo do
+ * `cacheLife('minutes')`), chave = `id` + `occurrenceId`; assim o rate limit anônimo do
  * `preview` não é esgotado por bots e o cold start do Render é absorvido.
  * `generateMetadata` em si NÃO usa `'use cache'` (devolve `metadataBase`
  * como `URL`, que o cache não serializa). O `await params` do corpo fica
@@ -41,13 +41,20 @@ type MatchPreview = {
 // e cancelada respondem igual). Falha de rede/timeout/5xx **lança** — o que
 // lança dentro de `'use cache'` não é guardado em cache, então uma queda
 // momentânea da API não fica "presa" por minutos.
-async function fetchPreview(id: string): Promise<MatchPreview | null> {
+async function fetchPreview(
+  id: string,
+  occurrenceId: string | null,
+): Promise<MatchPreview | null> {
   "use cache";
   cacheLife("minutes");
 
   const apiOrigin = process.env.API_ORIGIN ?? DEFAULT_API_ORIGIN;
+  const query =
+    occurrenceId === null
+      ? ""
+      : `?occurrenceId=${encodeURIComponent(occurrenceId)}`;
   const response = await fetch(
-    `${apiOrigin}/api/v1/matches/${encodeURIComponent(id)}/preview`,
+    `${apiOrigin}/api/v1/matches/${encodeURIComponent(id)}/preview${query}`,
     { signal: AbortSignal.timeout(PREVIEW_TIMEOUT_MS) },
   );
 
@@ -62,12 +69,18 @@ async function fetchPreview(id: string): Promise<MatchPreview | null> {
 }
 
 // Nunca lança (R7): falha ou 404 -> `null` -> metadados genéricos da marca.
-async function getPreview(id: string): Promise<MatchPreview | null> {
+async function getPreview(
+  id: string,
+  occurrenceId: string | null,
+): Promise<MatchPreview | null> {
   if (!GUID_PATTERN.test(id)) {
     return null;
   }
+  if (occurrenceId !== null && !GUID_PATTERN.test(occurrenceId)) {
+    return null;
+  }
   try {
-    return await fetchPreview(id);
+    return await fetchPreview(id, occurrenceId);
   } catch {
     return null;
   }
@@ -82,6 +95,19 @@ const previewDateFormatter = new Intl.DateTimeFormat("pt-BR", {
   timeZone: "America/Sao_Paulo",
 });
 
+// `?occurrenceId=` (spec 0013): só um valor string conta; repetido/ausente = sem data escolhida.
+function readOccurrenceId(value: string | string[] | undefined): string | null {
+  return typeof value === "string" && value !== "" ? value : null;
+}
+
+function buildPagePath(id: string, occurrenceId: string | null): string {
+  const base = `/matches/${encodeURIComponent(id)}`;
+  // `og:url` só leva a data quando ela é um Guid válido.
+  return occurrenceId === null || !GUID_PATTERN.test(occurrenceId)
+    ? base
+    : `${base}?occurrenceId=${encodeURIComponent(occurrenceId)}`;
+}
+
 function resolveSiteUrl(): URL {
   try {
     return new URL(process.env.SITE_URL ?? DEFAULT_SITE_URL);
@@ -92,10 +118,12 @@ function resolveSiteUrl(): URL {
 
 export async function generateMetadata({
   params,
+  searchParams,
 }: PageProps<"/matches/[id]">): Promise<Metadata> {
   const { id } = await params;
+  const occurrenceId = readOccurrenceId((await searchParams).occurrenceId);
   const siteUrl = resolveSiteUrl();
-  const preview = await getPreview(id);
+  const preview = await getPreview(id, occurrenceId);
 
   const base: Metadata = {
     metadataBase: siteUrl,
@@ -110,7 +138,7 @@ export async function generateMetadata({
       openGraph: {
         title: GENERIC_TITLE,
         description: BRAND_TAGLINE,
-        url: new URL(`/matches/${encodeURIComponent(id)}`, siteUrl).toString(),
+        url: new URL(buildPagePath(id, occurrenceId), siteUrl).toString(),
         siteName: GENERIC_TITLE,
         images: [new URL("/icon-512.png", siteUrl).toString()],
       },
@@ -125,10 +153,7 @@ export async function generateMetadata({
   const title = `${preview.name} | ${GENERIC_TITLE}`;
   // og:image e og:url precisam ser URLs absolutas.
   const imageUrl = new URL(preview.coverImageUrl, siteUrl).toString();
-  const pageUrl = new URL(
-    `/matches/${encodeURIComponent(id)}`,
-    siteUrl,
-  ).toString();
+  const pageUrl = new URL(buildPagePath(id, occurrenceId), siteUrl).toString();
 
   return {
     ...base,
@@ -147,15 +172,26 @@ export async function generateMetadata({
 
 async function MatchDetailsLoader({
   params,
+  searchParams,
 }: {
   params: PageProps<"/matches/[id]">["params"];
+  searchParams: PageProps<"/matches/[id]">["searchParams"];
 }) {
   const { id } = await params;
-  return <MatchDetailsView matchId={id} />;
+  const occurrenceId = readOccurrenceId((await searchParams).occurrenceId);
+  // `key`: trocar de data remonta a tela e reinicia todo o estado local.
+  return (
+    <MatchDetailsView
+      key={occurrenceId ?? "default"}
+      matchId={id}
+      occurrenceId={occurrenceId}
+    />
+  );
 }
 
 export default function MatchDetailsPage({
   params,
+  searchParams,
 }: PageProps<"/matches/[id]">) {
   return (
     <Suspense
@@ -165,7 +201,7 @@ export default function MatchDetailsPage({
         </main>
       }
     >
-      <MatchDetailsLoader params={params} />
+      <MatchDetailsLoader params={params} searchParams={searchParams} />
     </Suspense>
   );
 }

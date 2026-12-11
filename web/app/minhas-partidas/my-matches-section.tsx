@@ -306,7 +306,7 @@ export function ReservationCard({
 }) {
   return (
     <CardShell
-      href={`/matches/${item.matchId}`}
+      href={`/matches/${item.matchId}?occurrenceId=${item.occurrenceId}`}
       testId={`my-reservation-${item.reservationId}`}
       name={item.matchName}
       sportCategoryId={item.sportCategoryId}
@@ -347,8 +347,8 @@ export function OrganizedCard({
     <CardShell
       href={
         hasPending
-          ? `/matches/${item.matchId}#pedidos`
-          : `/matches/${item.matchId}`
+          ? `/matches/${item.matchId}?occurrenceId=${item.occurrenceId}#pedidos`
+          : `/matches/${item.matchId}?occurrenceId=${item.occurrenceId}`
       }
       testId={`my-organized-${item.occurrenceId}`}
       name={item.name}

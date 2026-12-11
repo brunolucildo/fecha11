@@ -12,8 +12,24 @@ namespace Fecha11.Modules.Matches.Application;
 /// controller (os dois ou nenhum), mesma regra da listagem (spec 0008).
 /// <c>UserId</c> é sempre o do claim do JWT (spec 0010: decide
 /// <c>myReservationStatus</c> e a liberação do endereço).
+/// <c>OccurrenceId</c> (spec 0013) chega como texto: inválido, inexistente ou de
+/// outra partida resulta em <see cref="GetMatchDetailsOutcome.NotFound"/>;
+/// ausente escolhe a ocorrência padrão (<see cref="OccurrenceSelection"/>).
 /// </summary>
-public sealed record GetMatchDetailsInput(Guid MatchId, Guid UserId, double? Latitude, double? Longitude);
+public sealed record GetMatchDetailsInput(
+    Guid MatchId,
+    Guid UserId,
+    double? Latitude,
+    double? Longitude,
+    string? OccurrenceId = null);
+
+/// <summary>Uma data da partida na lista de detalhes (spec 0013): sem dados de terceiros.</summary>
+/// <param name="AvailableSlots"><c>TotalCapacity - ConfirmedCount</c> da ocorrência.</param>
+public sealed record MatchDetailsOccurrence(
+    Guid OccurrenceId,
+    DateTimeOffset StartsAt,
+    MatchOccurrenceStatus Status,
+    int AvailableSlots);
 
 /// <summary>
 /// Endereço completo liberado só ao dono de reserva <c>Confirmed</c> (o
@@ -37,6 +53,8 @@ public sealed record MatchAddress(string Street, string ZipCode);
 /// <param name="Address">Rua e CEP; <c>null</c> quando o usuário não tem reserva <c>Confirmed</c> (nem é o organizador).</param>
 /// <param name="OrganizerDisplayName">Nome de exibição do organizador; texto "Organizador" quando o módulo Users não resolve um nome.</param>
 /// <param name="DistanceKm">Distância em km, 1 casa decimal; <c>null</c> sem localização de referência válida.</param>
+/// <param name="OccurrenceCount">Total de ocorrências da partida (1 na partida única).</param>
+/// <param name="Occurrences">Todas as ocorrências da partida, ordenadas por <c>StartsAt</c>.</param>
 public sealed record MatchDetails(
     Guid MatchId,
     Guid OccurrenceId,
@@ -65,7 +83,9 @@ public sealed record MatchDetails(
     string City,
     string State,
     MatchAddress? Address,
-    double? DistanceKm);
+    double? DistanceKm,
+    int OccurrenceCount,
+    IReadOnlyList<MatchDetailsOccurrence> Occurrences);
 
 public enum GetMatchDetailsOutcome { Found, NotFound, Cancelled }
 
@@ -74,8 +94,8 @@ public sealed record GetMatchDetailsResult(GetMatchDetailsOutcome Outcome, Match
 
 /// <summary>
 /// Caso de uso de detalhes da partida (R1–R3, R6, spec 0009 — fatia 1a).
-/// Carrega <see cref="Match"/> + a ocorrência de menor <c>StartsAt</c> +
-/// <see cref="MatchLocation"/> por joins no <see cref="DbContext"/> (só
+/// Carrega <see cref="Match"/> + a ocorrência escolhida
+/// (<see cref="OccurrenceSelection"/>) + <see cref="MatchLocation"/> por joins no <see cref="DbContext"/> (só
 /// entidades do próprio módulo) e resolve o nome do organizador pelo contrato
 /// <see cref="IUserDisplayNameLookup"/> (nunca referencia o módulo Users); o
 /// status da reserva do usuário vem de <see cref="IReservationStatusLookup"/>
@@ -87,7 +107,8 @@ public sealed record GetMatchDetailsResult(GetMatchDetailsOutcome Outcome, Match
 public sealed class GetMatchDetailsUseCase(
     DbContext dbContext,
     IUserDisplayNameLookup userDisplayNameLookup,
-    IReservationStatusLookup reservationStatusLookup)
+    IReservationStatusLookup reservationStatusLookup,
+    TimeProvider timeProvider)
 {
     private const string FallbackOrganizerName = "Organizador";
 
@@ -98,7 +119,13 @@ public sealed class GetMatchDetailsUseCase(
             ? new Point(x: longitude, y: latitude) { SRID = 4326 }
             : null;
 
-        // A ocorrência exibida é a de menor StartsAt (hoje só existe uma).
+        var occurrences = await OccurrenceSelection.LoadOrderedAsync(dbContext, input.MatchId, cancellationToken);
+        var occurrence = OccurrenceSelection.Choose(occurrences, input.OccurrenceId, timeProvider.GetUtcNow());
+        if (occurrence is null)
+        {
+            return new GetMatchDetailsResult(GetMatchDetailsOutcome.NotFound);
+        }
+
         // Rua/CEP entram na linha intermediária, mas só saem do caso de uso
         // para quem tem reserva Confirmed; Coordinates só entra na expressão
         // de distância (traduzida para ST_Distance), nunca no resultado.
@@ -113,72 +140,48 @@ public sealed class GetMatchDetailsUseCase(
 
         var row = referencePoint is not null
             ? await baseQuery
-                .SelectMany(
-                    x => dbContext.Set<MatchOccurrence>()
-                        .Where(occurrence => occurrence.MatchId == x.match.Id)
-                        .OrderBy(occurrence => occurrence.StartsAt)
-                        .ThenBy(occurrence => occurrence.Id)
-                        .Take(1),
-                    (x, occurrence) => new DetailsRow(
-                        x.match.Id,
-                        occurrence.Id,
-                        x.match.Name,
-                        x.match.Description,
-                        x.match.SportCategoryId,
-                        x.match.CompetitionLevelId,
-                        x.match.MinAge,
-                        x.match.MaxAge,
-                        x.match.IsFree,
-                        x.match.PricePerParticipant,
-                        x.match.ApprovalMode,
-                        x.match.AdditionalInstructions,
-                        x.match.Status,
-                        x.match.OrganizerId,
-                        occurrence.StartsAt,
-                        occurrence.EndsAt,
-                        occurrence.TotalCapacity,
-                        occurrence.MinimumPlayers,
-                        occurrence.ConfirmedCount,
-                        x.location.AddressStreet,
-                        x.location.AddressNeighborhood,
-                        x.location.AddressCity,
-                        x.location.AddressState,
-                        x.location.AddressZipCode,
-                        x.location.Coordinates.Distance(referencePoint) / 1000.0))
+                .Select(x => new DetailsRow(
+                    x.match.Id,
+                    x.match.Name,
+                    x.match.Description,
+                    x.match.SportCategoryId,
+                    x.match.CompetitionLevelId,
+                    x.match.MinAge,
+                    x.match.MaxAge,
+                    x.match.IsFree,
+                    x.match.PricePerParticipant,
+                    x.match.ApprovalMode,
+                    x.match.AdditionalInstructions,
+                    x.match.Status,
+                    x.match.OrganizerId,
+                    x.location.AddressStreet,
+                    x.location.AddressNeighborhood,
+                    x.location.AddressCity,
+                    x.location.AddressState,
+                    x.location.AddressZipCode,
+                    x.location.Coordinates.Distance(referencePoint) / 1000.0))
                 .FirstOrDefaultAsync(cancellationToken)
             : await baseQuery
-                .SelectMany(
-                    x => dbContext.Set<MatchOccurrence>()
-                        .Where(occurrence => occurrence.MatchId == x.match.Id)
-                        .OrderBy(occurrence => occurrence.StartsAt)
-                        .ThenBy(occurrence => occurrence.Id)
-                        .Take(1),
-                    (x, occurrence) => new DetailsRow(
-                        x.match.Id,
-                        occurrence.Id,
-                        x.match.Name,
-                        x.match.Description,
-                        x.match.SportCategoryId,
-                        x.match.CompetitionLevelId,
-                        x.match.MinAge,
-                        x.match.MaxAge,
-                        x.match.IsFree,
-                        x.match.PricePerParticipant,
-                        x.match.ApprovalMode,
-                        x.match.AdditionalInstructions,
-                        x.match.Status,
-                        x.match.OrganizerId,
-                        occurrence.StartsAt,
-                        occurrence.EndsAt,
-                        occurrence.TotalCapacity,
-                        occurrence.MinimumPlayers,
-                        occurrence.ConfirmedCount,
-                        x.location.AddressStreet,
-                        x.location.AddressNeighborhood,
-                        x.location.AddressCity,
-                        x.location.AddressState,
-                        x.location.AddressZipCode,
-                        (double?)null))
+                .Select(x => new DetailsRow(
+                    x.match.Id,
+                    x.match.Name,
+                    x.match.Description,
+                    x.match.SportCategoryId,
+                    x.match.CompetitionLevelId,
+                    x.match.MinAge,
+                    x.match.MaxAge,
+                    x.match.IsFree,
+                    x.match.PricePerParticipant,
+                    x.match.ApprovalMode,
+                    x.match.AdditionalInstructions,
+                    x.match.Status,
+                    x.match.OrganizerId,
+                    x.location.AddressStreet,
+                    x.location.AddressNeighborhood,
+                    x.location.AddressCity,
+                    x.location.AddressState,
+                    x.location.AddressZipCode,
+                    (double?)null))
                 .FirstOrDefaultAsync(cancellationToken);
 
         if (row is null)
@@ -193,7 +196,7 @@ public sealed class GetMatchDetailsUseCase(
 
         var myReservation = await reservationStatusLookup.GetMyReservationAsync(
             input.UserId,
-            row.OccurrenceId,
+            occurrence.Id,
             cancellationToken);
         var myReservationStatus = myReservation.ActiveStatus;
         var isOrganizer = row.OrganizerId == input.UserId;
@@ -217,7 +220,7 @@ public sealed class GetMatchDetailsUseCase(
             GetMatchDetailsOutcome.Found,
             new MatchDetails(
                 row.MatchId,
-                row.OccurrenceId,
+                occurrence.Id,
                 row.Name,
                 row.Description,
                 row.SportCategoryId,
@@ -228,12 +231,12 @@ public sealed class GetMatchDetailsUseCase(
                 row.PricePerParticipant,
                 row.ApprovalMode,
                 row.AdditionalInstructions,
-                row.StartsAt,
-                row.EndsAt,
-                row.TotalCapacity,
-                row.MinimumPlayers,
-                row.TotalCapacity - row.ConfirmedCount,
-                row.ConfirmedCount,
+                occurrence.StartsAt,
+                occurrence.EndsAt,
+                occurrence.TotalCapacity,
+                occurrence.MinimumPlayers,
+                occurrence.TotalCapacity - occurrence.ConfirmedCount,
+                occurrence.ConfirmedCount,
                 myReservationStatus,
                 myReservation.ActiveReservationId,
                 isOrganizer,
@@ -243,13 +246,16 @@ public sealed class GetMatchDetailsUseCase(
                 row.City,
                 row.State,
                 address,
-                distanceKm));
+                distanceKm,
+                occurrences.Count,
+                occurrences
+                    .Select(o => new MatchDetailsOccurrence(o.Id, o.StartsAt, o.Status, o.TotalCapacity - o.ConfirmedCount))
+                    .ToList()));
     }
 
     /// <summary>Linha intermediária da consulta; <c>OrganizerId</c>, <c>Status</c> e o endereço completo não saem do caso de uso sem a checagem de R10.</summary>
     private sealed record DetailsRow(
         Guid MatchId,
-        Guid OccurrenceId,
         string Name,
         string? Description,
         string SportCategoryId,
@@ -262,11 +268,6 @@ public sealed class GetMatchDetailsUseCase(
         string? AdditionalInstructions,
         MatchStatus Status,
         Guid OrganizerId,
-        DateTimeOffset StartsAt,
-        DateTimeOffset EndsAt,
-        int TotalCapacity,
-        int MinimumPlayers,
-        int ConfirmedCount,
         string AddressStreet,
         string Neighborhood,
         string City,
