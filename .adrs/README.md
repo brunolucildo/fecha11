@@ -24,3 +24,4 @@ Crie um ADR quando a decisão muda estrutura de pastas, adiciona dependência re
 | 0012 | Detalhes da partida: preview público (Open Graph), destino pós-autenticação e contrato de nome do organizador | proposto |
 | 0013 | Trava de capacidade: contador `ConfirmedCount` + `CHECK` + `UPDATE` condicional atômico sob lock de linha | proposto |
 | 0014 | Ciclo de vida da reserva: transições condicionais sob o lock da ocorrência | proposto |
+| 0015 | Minhas Partidas: leitura agregada entre módulos, paginação em memória e classificação das reservas | proposto |

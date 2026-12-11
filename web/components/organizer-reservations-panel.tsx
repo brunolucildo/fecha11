@@ -287,12 +287,14 @@ export function OrganizerReservationsPanel({
 
   return (
     <section
+      id="pedidos"
       aria-labelledby="match-details-organizer-panel-title"
       data-testid="match-details-organizer-panel"
       className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4"
     >
       <h2
         id="match-details-organizer-panel-title"
+        tabIndex={-1}
         className="font-display text-2xl font-bold uppercase"
       >
         Pedidos e jogadores

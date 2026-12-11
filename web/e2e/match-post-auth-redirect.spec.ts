@@ -18,7 +18,7 @@ import { expect, test, type BrowserContext, type Page } from "@playwright/test";
  */
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5047";
-const FRONT_ORIGIN = "http://localhost:3000";
+const FRONT_ORIGIN = `http://localhost:${process.env.E2E_WEB_PORT ?? "3000"}`;
 const PASSWORD = "Senha@123";
 const STORAGE_KEY = "fecha11_post_auth_redirect";
 const STREET = "Rua das Flores, 100";
@@ -280,7 +280,7 @@ test.describe("retorno pós-autenticação — destino malicioso", () => {
     await expect(page).toHaveURL(`${FRONT_ORIGIN}/perfil`, {
       timeout: 15_000,
     });
-    expect(new URL(page.url()).host).toBe("localhost:3000");
+    expect(new URL(page.url()).host).toBe(new URL(FRONT_ORIGIN).host);
 
     await context.close();
   });
@@ -297,7 +297,7 @@ test.describe("retorno pós-autenticação — destino malicioso", () => {
     await expect(page).toHaveURL(`${FRONT_ORIGIN}/perfil`, {
       timeout: 15_000,
     });
-    expect(new URL(page.url()).host).toBe("localhost:3000");
+    expect(new URL(page.url()).host).toBe(new URL(FRONT_ORIGIN).host);
 
     await context.close();
   });

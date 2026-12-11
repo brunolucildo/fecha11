@@ -472,6 +472,14 @@ export default function PerfilPage() {
           </Link>
 
           <Link
+            href="/minhas-partidas"
+            data-testid="minhas-partidas-link"
+            className="text-sm font-medium text-foreground underline underline-offset-4"
+          >
+            Minhas partidas
+          </Link>
+
+          <Link
             href="/explorar"
             data-testid="explorar-link"
             className="text-sm font-medium text-foreground underline underline-offset-4"

@@ -13,7 +13,7 @@ import { expect, test, type Page } from "@playwright/test";
  */
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5047";
-const FRONT_ORIGIN = "http://localhost:3000";
+const FRONT_ORIGIN = `http://localhost:${process.env.E2E_WEB_PORT ?? "3000"}`;
 const PASSWORD = "Senha@123";
 
 test.describe.configure({ mode: "serial", timeout: 90_000 });
@@ -179,7 +179,7 @@ test.describe("login — rewrite do Next.js está em uso de verdade", () => {
     const request = await requestPromise;
     const response = await responsePromise;
 
-    // Destino da chamada do navegador: a própria origem do front (porta 3000),
+    // Destino da chamada do navegador: a própria origem do front (porta do front),
     // nunca a porta do back (5047).
     expect(new URL(request.url()).origin).toBe(FRONT_ORIGIN);
     expect(request.url()).not.toContain(":5047");
