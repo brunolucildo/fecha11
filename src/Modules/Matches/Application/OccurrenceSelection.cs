@@ -6,8 +6,9 @@ namespace Fecha11.Modules.Matches.Application;
 /// <summary>
 /// Escolha da ocorrência exibida em detalhes/preview de uma partida com várias
 /// ocorrências (spec 0013). Sem <c>occurrenceId</c>: a ocorrência ativa e
-/// futura mais próxima; sem nenhuma, a de maior <c>StartsAt</c> (partida única,
-/// passada ou cancelada continua exibindo a única/última). Com
+/// futura mais próxima; sem nenhuma, a última não cancelada por <c>StartsAt</c> e, se todas
+/// estiverem canceladas, a última (partida única, passada ou cancelada continua
+/// exibindo a única/última). Com
 /// <c>occurrenceId</c> inválido ou de outra partida: nenhuma (o chamador
 /// responde "não encontrada", sem vazar existência).
 /// </summary>
@@ -42,6 +43,7 @@ internal static class OccurrenceSelection
         }
 
         return ordered.FirstOrDefault(occurrence => occurrence.Status == MatchOccurrenceStatus.Active && occurrence.StartsAt > now)
+            ?? ordered.LastOrDefault(occurrence => occurrence.Status != MatchOccurrenceStatus.Cancelled)
             ?? ordered[^1];
     }
 }

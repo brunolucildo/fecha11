@@ -20,7 +20,8 @@ public enum UpdateMatchOutcome
     AddressNotGeocoded,
     CapacityBelowConfirmed,
     MatchFrozen,
-    SeriesNotSupported,
+    SeriesScopeRequired,
+    ConcurrentModification,
 }
 
 /// <summary>
@@ -113,15 +114,18 @@ public sealed class UpdateMatchResult
     public static UpdateMatchResult MatchFrozen() =>
         new(UpdateMatchOutcome.MatchFrozen, null, null, null, []);
 
-    public static UpdateMatchResult SeriesNotSupported() =>
-        new(UpdateMatchOutcome.SeriesNotSupported, null, null, null, []);
+    public static UpdateMatchResult SeriesScopeRequired() =>
+        new(UpdateMatchOutcome.SeriesScopeRequired, null, null, null, []);
+
+    public static UpdateMatchResult ConcurrentModification() =>
+        new(UpdateMatchOutcome.ConcurrentModification, null, null, null, []);
 }
 
 /// <summary>
 /// Caso de uso de edição de partida (R8, R10, R11 — spec 0006, fatia 2; R13 —
 /// spec 0010). Ordem das checagens (plano, "Ordem das checagens em
 /// PATCH/cancel"): <c>404</c> (partida não existe) → <c>403</c> (chamador não é
-/// o organizador, R10) → <c>409</c> <c>series-not-supported</c> (spec 0013: mais
+/// o organizador, R10) → <c>409</c> <c>series-scope-required</c> (spec 0014: mais
 /// de uma ocorrência) → <c>409</c> (<c>match-cancelled</c>/
 /// <c>occurrence-already-started</c>) → <c>400</c> (validações de negócio —
 /// campo obrigatório ausente já é <c>400</c> antes disso, no model binding) →
@@ -169,11 +173,11 @@ public sealed class UpdateMatchUseCase(
             return UpdateMatchResult.Forbidden();
         }
 
-        // Spec 0013 (A1): série (mais de uma ocorrência) fica para a 0014;
-        // checada antes de validação, consultas de referência e geocoder.
+        // Spec 0014: com mais de uma ocorrência o escopo (data ou série) é
+        // explícito; checado antes de validação, consultas de referência e geocoder.
         if (await MatchSeriesGuard.HasMultipleOccurrencesAsync(dbContext, input.MatchId, cancellationToken))
         {
-            return UpdateMatchResult.SeriesNotSupported();
+            return UpdateMatchResult.SeriesScopeRequired();
         }
 
         var currentOccurrence = await dbContext.Set<MatchOccurrence>()
@@ -316,8 +320,17 @@ public sealed class UpdateMatchUseCase(
             return UpdateMatchResult.MatchFrozen();
         }
 
-        if (newCoordinates is not null)
+        // Endereço e coordenadas são gravados sempre como par: se o endereço
+        // persistido mudou desde a pré-checagem (ex.: PATCH /series concorrente),
+        // não há coordenadas para o endereço do corpo.
+        if (AddressDiffers(location, input, normalizedState))
         {
+            if (newCoordinates is null)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                return UpdateMatchResult.ConcurrentModification();
+            }
+
             location.Coordinates = newCoordinates;
         }
 
@@ -352,17 +365,18 @@ public sealed class UpdateMatchUseCase(
     }
 
     private static bool AddressDiffers(MatchLocation location, UpdateMatchInput input, string normalizedState) =>
-        !string.Equals(location.AddressStreet, input.AddressStreet, StringComparison.Ordinal)
-        || !string.Equals(location.AddressNeighborhood, input.AddressNeighborhood, StringComparison.Ordinal)
-        || !string.Equals(location.AddressCity, input.AddressCity, StringComparison.Ordinal)
-        || !string.Equals(location.AddressState, normalizedState, StringComparison.Ordinal)
-        || !string.Equals(location.AddressZipCode, input.AddressZipCode, StringComparison.Ordinal);
+        MatchChangeDetection.AddressDiffers(
+            location,
+            input.AddressStreet,
+            input.AddressNeighborhood,
+            input.AddressCity,
+            normalizedState,
+            input.AddressZipCode);
 
     /// <summary>
-    /// Compara cada campo congelável com o valor persistido, depois de
-    /// normalizar o que o salvamento normaliza (trim do nome, UF maiúscula,
-    /// horários em UTC, preço nulo se gratuita, modo sem diferenciar caixa):
-    /// reenviar o mesmo corpo nunca conta como mudança.
+    /// Compara cada campo congelável com o valor persistido (ver
+    /// <see cref="MatchChangeDetection"/>) e, além dos campos do
+    /// <see cref="Match"/>, início, fim e mínimo de jogadores da ocorrência.
     /// </summary>
     private static bool ChangesFrozenFields(
         Match match,
@@ -371,14 +385,16 @@ public sealed class UpdateMatchUseCase(
         UpdateMatchInput input,
         MatchApprovalMode approvalMode,
         string normalizedState) =>
-        !string.Equals(match.Name, input.Name.Trim(), StringComparison.Ordinal)
-        || !string.Equals(match.SportCategoryId, input.SportCategoryId, StringComparison.Ordinal)
-        || !string.Equals(match.CompetitionLevelId, input.CompetitionLevelId, StringComparison.Ordinal)
-        || match.MinAge != input.MinAge
-        || match.MaxAge != input.MaxAge
-        || match.IsFree != input.IsFree
-        || match.PricePerParticipant != (input.IsFree ? null : input.PricePerParticipant)
-        || match.ApprovalMode != approvalMode
+        MatchChangeDetection.FrozenMatchFieldsDiffer(
+            match,
+            input.Name,
+            input.SportCategoryId,
+            input.CompetitionLevelId,
+            input.MinAge,
+            input.MaxAge,
+            input.IsFree,
+            input.PricePerParticipant,
+            approvalMode)
         || occurrence.StartsAt != input.StartsAt.ToUniversalTime()
         || occurrence.EndsAt != input.EndsAt.ToUniversalTime()
         || occurrence.MinimumPlayers != input.MinimumPlayers

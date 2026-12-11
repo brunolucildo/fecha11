@@ -147,7 +147,6 @@ Cobertura: back-end `Matches/RecurrenceScheduleTests.cs` (função pura, sem ban
 
 **Dívidas e limites desta spec:**
 
-- **UI de edição/cancelamento de série na 0014:** não há tela de edição/cancelamento de partida no `web`; a guarda `409 series-not-supported` cobre só o back/API. Até a 0014, o organizador que errar a série não consegue cancelá-la nem editá-la.
 - **Atomicidade da criação:** testada com `MaxBatchSize(1)` só no teste (o EF envia vários comandos numa transação real) e interceptor que falha no INSERT de `MatchLocations`(1º), `MatchOccurrences`(1º) e `MatchReservations`(5º): comandos anteriores já rodaram e nada persiste. Não cobre queda de conexão no meio do commit. Em produção o EF agrupa os INSERTs (batch padrão), o que não altera a atomicidade.
 - **Mensal com duração de 28 dias** (piso do intervalo mínimo) **sem teste dedicado**.
 - **Reset de estado ao trocar de data** (`key={occurrenceId}` em `MatchDetailsView` e no painel do organizador) é provado só no E2E, não em Vitest.
@@ -156,6 +155,30 @@ Cobertura: back-end `Matches/RecurrenceScheduleTests.cs` (função pura, sem ban
 - **Observações da revisão final:** série de 52 datas vira 52 cards seguidos em `/explorar` (agrupar no feed é futuro); o erro "nenhum ou ambos os limites" vai sempre para `RecurrenceEndDate` (invisível se o campo estiver oculto; hoje o `required` previne); erros de recorrência só aparecem depois dos demais campos válidos (duas rodadas); detalhes/preview carregam até 52 ocorrências inteiras (projeção possível).
 - **Copy** do formulário e do seletor "Datas da partida" escrita pelo Dev e não conferida contra o `BRAND.md` (ADR 0016).
 - **Checklist manual:** criar uma série semanal pela UI, abrir a 2ª data pelo card e conferir que reservar nela não muda as demais (conferir contra a tela real; não substituível pelo E2E).
+
+## Testes da spec 0014 (edição e cancelamento por ocorrência e por série)
+
+Cobertura (detalhe em `TESTING.md`): back-end `Matches/MatchOccurrenceEditCancelTests.cs`, `MatchOccurrenceConcurrencyTests.cs`, `MatchSeriesEditCancelTests.cs`, `MatchSeriesConcurrencyTests.cs` (integração, Postgres real) e `MatchSeriesTests.cs` reescrito (guarda `series-scope-required`), mais ajustes em `MatchDetailsTests.cs` e `MatchLocationDiscoveryTests.cs`; front-end Vitest `web/tests/{organizer-match-actions,match-details-organizer-actions,edit-occurrence-form,edit-series-form,editar-partida-view,match-series-edit,match-schedule}*`; E2E Playwright `web/e2e/match-occurrence-edit.spec.ts`. ADR 0017 (proposto).
+
+- **Resultado da implementação:** código e testes concluídos; os números finais de testes, gates e E2E são registrados no plano `.plans/0014-match-occurrence-independent-editing-plan.md` (esta seção não repete contagens para não divergir).
+- **Comandos:** `dotnet test Fecha11.slnx` (em `/src`; `--filter "FullyQualifiedName~MatchOccurrence|FullyQualifiedName~MatchSeries"` roda só os da 0014), `npm run test` (em `/web`) e, por arquivo, `npx playwright test match-occurrence-edit` (e `match-series`, `match-details`, `match-creation`, `reservation-review`).
+- **Postgres temporário na 5440 quando a 5432 estiver ocupada por container alheio:** subir um Postgres+PostGIS em outra porta (a 0014 usou a 5440) e apontar a API (`ConnectionStrings__Fecha11Db`) e os testes de integração (`FECHA11_TEST_DB_CONNECTION`) para ele; banco de teste sempre vazio e dedicado (nunca `fecha11_dev`); depois de uma rodada de E2E, `TRUNCATE "AspNetUsers" CASCADE` só no banco de teste antes do próximo `dotnet test`; processo ou container alheio nunca é encerrado. O E2E também pode precisar de `E2E_WEB_PORT` (ver `web/e2e/README.md`).
+- **E2E por arquivo e fuso:** `match-occurrence-edit.spec.ts` cobre (i) editar só a 2ª data, (ii) editar a série toda pelo resumo do `dryRun`, (iii) série mista com `match-frozen` e capacidade abaixo dos confirmados, (iv) cancelar só a 2ª data e (v) cancelar a série pelo resumo do `dryRun`. Rodar cada arquivo isolado por causa do flake de `confirmar-email` (acima).
+- **Checklist manual:** abrir uma série, editar só a 2ª data e conferir que as outras não mudam; editar a série com e sem jogador confirmado; cancelar uma data e a série pela barra do organizador (conferir contra a tela real; não substituível pelo E2E).
+
+**Dívidas e limites desta spec:**
+
+- **Override por ocorrência (preço, aprovação, local, nome, idade) não existe:** editar uma data isolada só muda início, fim, capacidade e mínimo; o resto só "toda a série" (B1 opção A, ADR 0017). Spec futura, exige migration.
+- **Sem notificação aos afetados** por edição/cancelamento (spec 0018 depende da 0014).
+- **"Ficou de fora" só na resposta** (P-8): a lista não é persistida; fechar a tela a perde.
+- **Edição de data isolada sem checagem contra as irmãs:** é possível sobrepor ou reordenar datas da mesma partida.
+- **`concurrent-modification` sem teste determinístico:** a corrida endereço/coordenadas (A3) só tem o caminho de código; não há teste que a provoque.
+- **Mudança de categoria/nível congelados sem teste dedicado** de ponta a ponta (os campos congelados são cobertos por teste parametrizado, não cada um com cenário próprio de UI).
+- **Teto de 52 no lock em lote sem teste:** o lote nunca foi exercitado com 52 ocorrências sob concorrência.
+- **Sem `lock_timeout`** (herdado): disputa forte segura conexões do pool.
+- **Campos compartilhados alterados na série aparecem nas datas já realizadas** (limite aceito pelo responsável).
+- **Reservas de data cancelada permanecem** (`Pending`/`Confirmed`), lidas como `MatchCancelled`; sem rejeição em massa (ADR 0014 P-B).
+- **Copy** da barra do organizador, do resumo do `dryRun` e dos formulários escrita pelo Dev e não conferida contra o `BRAND.md` (ADR 0017).
 
 ## Template de evidência
 
@@ -186,3 +209,4 @@ Cobertura: back-end `Matches/RecurrenceScheduleTests.cs` (função pura, sem ban
 | E2E sempre Playwright | decidido (regra fixa do fluxo) | R7 rodada C, 2026-12-04 | Gate 8 | — |
 | Comandos exatos de cada gate | decidido | Spec de fundação, Fatia 4 (CI), 2026-12-05 | Gates 1–6 executáveis e rodando em `.github/workflows/ci.yml` | — |
 | Como subir o ambiente local | decidido | Spec de fundação, Fatia 4, 2026-12-05 | Passo a passo real documentado acima | — |
+| Edição/cancelamento por ocorrência e série: provas de concorrência por lock externo e `Task.WhenAll`, Postgres temporário na 5440, E2E por arquivo | decidido e implementado | Spec `0014-match-occurrence-independent-editing`, 2026-12-11 | Seção "Testes da spec 0014" acima; dívidas listadas nela | — |

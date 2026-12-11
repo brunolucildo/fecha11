@@ -46,4 +46,15 @@ public interface IReservationStatusLookup
     /// edição da partida (0006 R8).
     /// </summary>
     Task<bool> HasConfirmedOtherThanAsync(Guid occurrenceId, Guid userId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Das ocorrências informadas, quais têm reserva <c>Confirmed</c> de alguém
+    /// que não seja <paramref name="userId"/> (o organizador)? Versão em lote de
+    /// <see cref="HasConfirmedOtherThanAsync"/> (edição da série, spec 0014): uma
+    /// única consulta, sem tracking, chamada depois da trava das ocorrências.
+    /// </summary>
+    Task<IReadOnlySet<Guid>> GetOccurrencesWithConfirmedOtherThanAsync(
+        IReadOnlyCollection<Guid> occurrenceIds,
+        Guid userId,
+        CancellationToken cancellationToken);
 }

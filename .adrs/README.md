@@ -26,3 +26,4 @@ Crie um ADR quando a decisão muda estrutura de pastas, adiciona dependência re
 | 0014 | Ciclo de vida da reserva: transições condicionais sob o lock da ocorrência | proposto |
 | 0015 | Minhas Partidas: leitura agregada entre módulos, paginação em memória e classificação das reservas | proposto |
 | 0016 | Recorrência: série como `Match` com N `MatchOccurrence`, geração atômica na criação e guarda de série | proposto |
+| 0017 | Edição e cancelamento por ocorrência e por série: lock em lote, campo congelado recusa a série e resultado por campo | proposto |

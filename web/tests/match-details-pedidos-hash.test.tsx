@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { installDuplicateKeyGuard } from "./support/duplicate-key-guard";
 import { render, screen, waitFor } from "@testing-library/react";
 import { MatchDetailsView } from "@/app/matches/[id]/match-details-view";
 
@@ -117,6 +118,8 @@ afterEach(() => {
   setHash("");
   vi.unstubAllGlobals();
 });
+
+installDuplicateKeyGuard();
 
 describe("#pedidos em match-details", () => {
   it("organizador com #pedidos: rola ao painel uma vez e foca o título dele", async () => {

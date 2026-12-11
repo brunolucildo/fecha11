@@ -55,6 +55,7 @@ public sealed record MatchAddress(string Street, string ZipCode);
 /// <param name="DistanceKm">Distância em km, 1 casa decimal; <c>null</c> sem localização de referência válida.</param>
 /// <param name="OccurrenceCount">Total de ocorrências da partida (1 na partida única).</param>
 /// <param name="Occurrences">Todas as ocorrências da partida, ordenadas por <c>StartsAt</c>.</param>
+/// <param name="OccurrenceStatus">Status da ocorrência exibida (<c>Active</c> ou <c>Cancelled</c>).</param>
 public sealed record MatchDetails(
     Guid MatchId,
     Guid OccurrenceId,
@@ -85,7 +86,8 @@ public sealed record MatchDetails(
     MatchAddress? Address,
     double? DistanceKm,
     int OccurrenceCount,
-    IReadOnlyList<MatchDetailsOccurrence> Occurrences);
+    IReadOnlyList<MatchDetailsOccurrence> Occurrences,
+    MatchOccurrenceStatus OccurrenceStatus);
 
 public enum GetMatchDetailsOutcome { Found, NotFound, Cancelled }
 
@@ -250,7 +252,8 @@ public sealed class GetMatchDetailsUseCase(
                 occurrences.Count,
                 occurrences
                     .Select(o => new MatchDetailsOccurrence(o.Id, o.StartsAt, o.Status, o.TotalCapacity - o.ConfirmedCount))
-                    .ToList()));
+                    .ToList(),
+                occurrence.Status));
     }
 
     /// <summary>Linha intermediária da consulta; <c>OrganizerId</c>, <c>Status</c> e o endereço completo não saem do caso de uso sem a checagem de R10.</summary>

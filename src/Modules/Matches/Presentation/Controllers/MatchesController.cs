@@ -30,6 +30,10 @@ public sealed class MatchesController(
     CreateMatchUseCase createMatchUseCase,
     UpdateMatchUseCase updateMatchUseCase,
     CancelMatchUseCase cancelMatchUseCase,
+    UpdateOccurrenceUseCase updateOccurrenceUseCase,
+    CancelOccurrenceUseCase cancelOccurrenceUseCase,
+    UpdateSeriesUseCase updateSeriesUseCase,
+    CancelSeriesUseCase cancelSeriesUseCase,
     ListMatchesUseCase listMatchesUseCase,
     SearchMatchLocationUseCase searchMatchLocationUseCase,
     GetMatchDetailsUseCase getMatchDetailsUseCase,
@@ -507,8 +511,11 @@ public sealed class MatchesController(
             case UpdateMatchOutcome.MatchFrozen:
                 return MatchFrozenProblem();
 
-            case UpdateMatchOutcome.SeriesNotSupported:
-                return SeriesNotSupportedProblem();
+            case UpdateMatchOutcome.SeriesScopeRequired:
+                return SeriesScopeRequiredProblem("editar");
+
+            case UpdateMatchOutcome.ConcurrentModification:
+                return ConcurrentModificationProblem();
 
             default:
                 foreach (var error in result.Errors)
@@ -547,7 +554,276 @@ public sealed class MatchesController(
                 result.Match.Status.ToString(),
                 result.Occurrence!.Status.ToString())),
             CancelMatchOutcome.Forbidden => NotOrganizerProblem(),
-            CancelMatchOutcome.SeriesNotSupported => SeriesNotSupportedProblem(),
+            CancelMatchOutcome.SeriesScopeRequired => SeriesScopeRequiredProblem("cancelar"),
+            _ => MatchNotFoundProblem(),
+        };
+    }
+
+    /// <summary>
+    /// Editar uma única data (spec 0014, R1) — orquestração em
+    /// <see cref="UpdateOccurrenceUseCase"/>. Só <c>startsAt</c>, <c>endsAt</c>,
+    /// <c>totalCapacity</c> e <c>minimumPlayers</c> (todos obrigatórios); nenhum
+    /// outro campo nem outra data é tocado. Ordem: <c>404</c> → <c>403</c> →
+    /// <c>400</c> → <c>409</c> (sob trava).
+    /// </summary>
+    [HttpPatch("{id:guid}/occurrences/{occurrenceId:guid}")]
+    [EnableRateLimiting(RateLimiterPolicyNames.MatchMutations)]
+    [ProducesResponseType(typeof(OccurrenceUpdateResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> UpdateOccurrence(
+        Guid id,
+        Guid occurrenceId,
+        UpdateOccurrenceRequest request,
+        CancellationToken cancellationToken)
+    {
+        var organizerId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+
+        var result = await updateOccurrenceUseCase.ExecuteAsync(
+            new UpdateOccurrenceInput(
+                id,
+                occurrenceId,
+                organizerId,
+                request.StartsAt,
+                request.EndsAt,
+                request.TotalCapacity,
+                request.MinimumPlayers),
+            cancellationToken);
+
+        switch (result.Outcome)
+        {
+            case UpdateOccurrenceOutcome.Updated:
+                var occurrence = result.Occurrence!;
+                return Ok(new OccurrenceUpdateResponse(
+                    id,
+                    new OccurrenceResponse(
+                        occurrence.Id,
+                        occurrence.StartsAt,
+                        occurrence.EndsAt,
+                        occurrence.TotalCapacity,
+                        occurrence.MinimumPlayers,
+                        occurrence.ConfirmedCount,
+                        occurrence.Status.ToString())));
+
+            case UpdateOccurrenceOutcome.NotFound:
+                return MatchNotFoundProblem();
+
+            case UpdateOccurrenceOutcome.Forbidden:
+                return NotOrganizerProblem();
+
+            case UpdateOccurrenceOutcome.MatchCancelled:
+                return MatchCancelledProblem();
+
+            case UpdateOccurrenceOutcome.OccurrenceCancelled:
+                return OccurrenceCancelledProblem();
+
+            case UpdateOccurrenceOutcome.OccurrenceAlreadyStarted:
+                return OccurrenceAlreadyStartedProblem();
+
+            case UpdateOccurrenceOutcome.CapacityBelowConfirmed:
+                return CapacityBelowConfirmedProblem();
+
+            case UpdateOccurrenceOutcome.MatchFrozen:
+                return MatchFrozenProblem();
+
+            default:
+                foreach (var error in result.Errors)
+                {
+                    ModelState.AddModelError(error.Field, error.Message);
+                }
+
+                return ValidationProblem(ModelState);
+        }
+    }
+
+    /// <summary>
+    /// Cancelar uma única data (spec 0014, R5) — orquestração em
+    /// <see cref="CancelOccurrenceUseCase"/>. Idempotente, permitido também depois
+    /// do início; a partida só vira <c>Cancelled</c> quando todas as datas ficam
+    /// canceladas. Reservas não são tocadas. Sem rate limit: não chama o Google Maps.
+    /// </summary>
+    [HttpPost("{id:guid}/occurrences/{occurrenceId:guid}/cancel")]
+    [ProducesResponseType(typeof(OccurrenceCancelResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> CancelOccurrence(Guid id, Guid occurrenceId, CancellationToken cancellationToken)
+    {
+        var organizerId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+
+        var result = await cancelOccurrenceUseCase.ExecuteAsync(
+            new CancelOccurrenceInput(id, occurrenceId, organizerId),
+            cancellationToken);
+
+        return result.Outcome switch
+        {
+            CancelOccurrenceOutcome.Cancelled => Ok(new OccurrenceCancelResponse(
+                result.Match!.Id,
+                result.Match.Status.ToString(),
+                result.Occurrence!.Id,
+                result.Occurrence.Status.ToString())),
+            CancelOccurrenceOutcome.Forbidden => NotOrganizerProblem(),
+            _ => MatchNotFoundProblem(),
+        };
+    }
+
+    /// <summary>
+    /// Editar a série (spec 0014, R2/R3/R4/R6) — orquestração em
+    /// <see cref="UpdateSeriesUseCase"/>. Corpo: substituição completa dos campos
+    /// da partida e do endereço (todos obrigatórios, sem <c>startsAt</c>/<c>endsAt</c>)
+    /// mais, opcionais, <c>startTime</c> (<c>HH:mm</c>, horário de Brasília) com
+    /// <c>durationMinutes</c> (juntos), <c>totalCapacity</c> e <c>minimumPlayers</c>,
+    /// aplicados só às datas futuras ativas elegíveis. <c>?dryRun=true</c> roda a
+    /// mesma lógica sem persistir e sem geocodificar. Aceita partida de uma data.
+    /// Ordem: <c>404</c> → <c>403</c> → <c>400</c> → <c>409</c>. Problem types
+    /// <c>409</c>: <c>match-cancelled</c>, <c>no-future-occurrences</c>,
+    /// <c>concurrent-modification</c> (endereço mudou entre a geocodificação e a
+    /// trava; tente de novo) e <c>match-frozen</c> (campo congelado alterado com
+    /// jogador confirmado em alguma data futura; nada é aplicado e a extensão
+    /// <c>blockingOccurrences</c> lista <c>{ occurrenceId, startsAt }</c>).
+    /// </summary>
+    [HttpPatch("{id:guid}/series")]
+    [EnableRateLimiting(RateLimiterPolicyNames.MatchMutations)]
+    [ProducesResponseType(typeof(SeriesUpdateResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status503ServiceUnavailable)]
+    public async Task<IActionResult> UpdateSeries(
+        Guid id,
+        UpdateSeriesRequest request,
+        CancellationToken cancellationToken,
+        [FromQuery] bool dryRun = false)
+    {
+        var organizerId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+
+        UpdateSeriesResult result;
+
+        try
+        {
+            result = await updateSeriesUseCase.ExecuteAsync(
+                new UpdateSeriesInput(
+                    id,
+                    organizerId,
+                    request.Name,
+                    request.Description,
+                    request.SportCategoryId,
+                    request.CompetitionLevelId,
+                    request.MinAge,
+                    request.MaxAge,
+                    request.IsFree,
+                    request.PricePerParticipant,
+                    request.ApprovalMode,
+                    request.AdditionalInstructions,
+                    request.AddressStreet,
+                    request.AddressNeighborhood,
+                    request.AddressCity,
+                    request.AddressState,
+                    request.AddressZipCode,
+                    request.StartTime,
+                    request.DurationMinutes,
+                    request.TotalCapacity,
+                    request.MinimumPlayers,
+                    dryRun),
+                cancellationToken);
+        }
+        catch (GeocodingUnavailableException)
+        {
+            return GeocodingUnavailableProblem();
+        }
+
+        switch (result.Outcome)
+        {
+            case UpdateSeriesOutcome.Updated:
+                var match = result.Match!;
+                var location = result.Location!;
+                return Ok(new SeriesUpdateResponse(
+                    result.DryRun,
+                    new SeriesMatchResponse(
+                        match.Id,
+                        match.Name,
+                        match.Description,
+                        match.SportCategoryId,
+                        match.CompetitionLevelId,
+                        match.MinAge,
+                        match.MaxAge,
+                        match.IsFree,
+                        match.PricePerParticipant,
+                        match.ApprovalMode.ToString(),
+                        match.AdditionalInstructions,
+                        match.Status.ToString(),
+                        location.AddressStreet,
+                        location.AddressNeighborhood,
+                        location.AddressCity,
+                        location.AddressState,
+                        location.AddressZipCode),
+                    result.Results));
+
+            case UpdateSeriesOutcome.NotFound:
+                return MatchNotFoundProblem();
+
+            case UpdateSeriesOutcome.Forbidden:
+                return NotOrganizerProblem();
+
+            case UpdateSeriesOutcome.MatchCancelled:
+                return MatchCancelledProblem();
+
+            case UpdateSeriesOutcome.NoFutureOccurrences:
+                return NoFutureOccurrencesProblem();
+
+            case UpdateSeriesOutcome.ConcurrentModification:
+                return ConcurrentModificationProblem();
+
+            case UpdateSeriesOutcome.MatchFrozen:
+                return SeriesMatchFrozenProblem(result.BlockingOccurrences);
+
+            case UpdateSeriesOutcome.InvalidSportCategory:
+                return InvalidSportCategoryProblem();
+
+            case UpdateSeriesOutcome.InvalidCompetitionLevel:
+                return InvalidCompetitionLevelProblem();
+
+            case UpdateSeriesOutcome.AddressNotGeocoded:
+                return AddressNotGeocodedProblem();
+
+            default:
+                foreach (var error in result.Errors)
+                {
+                    ModelState.AddModelError(error.Field, error.Message);
+                }
+
+                return ValidationProblem(ModelState);
+        }
+    }
+
+    /// <summary>
+    /// Cancelar a série (spec 0014, R4/R6) — orquestração em
+    /// <see cref="CancelSeriesUseCase"/>. Cancela as datas futuras ativas; datas
+    /// passadas não mudam e a partida só vira <c>Cancelled</c> se todas as datas
+    /// ficarem canceladas. Idempotente; reservas não são tocadas.
+    /// <c>?dryRun=true</c> devolve o mesmo formato sem persistir. Sem rate limit:
+    /// não chama o Google Maps.
+    /// </summary>
+    [HttpPost("{id:guid}/series/cancel")]
+    [ProducesResponseType(typeof(SeriesCancelResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> CancelSeries(Guid id, CancellationToken cancellationToken, [FromQuery] bool dryRun = false)
+    {
+        var organizerId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+
+        var result = await cancelSeriesUseCase.ExecuteAsync(new CancelSeriesInput(id, organizerId, dryRun), cancellationToken);
+
+        return result.Outcome switch
+        {
+            CancelSeriesOutcome.Cancelled => Ok(new SeriesCancelResponse(
+                result.DryRun,
+                result.MatchStatus!.Value.ToString(),
+                result.Cancelled)),
+            CancelSeriesOutcome.Forbidden => NotOrganizerProblem(),
             _ => MatchNotFoundProblem(),
         };
     }
@@ -699,7 +975,8 @@ public sealed class MatchesController(
             details.OccurrenceCount,
             details.Occurrences
                 .Select(o => new MatchDetailsOccurrenceResponse(o.OccurrenceId, o.StartsAt, o.Status.ToString(), o.AvailableSlots))
-                .ToList());
+                .ToList(),
+            details.OccurrenceStatus.ToString());
     }
 
     /// <summary>
@@ -779,12 +1056,47 @@ public sealed class MatchesController(
         detail: "Esta partida foi cancelada.",
         statusCode: StatusCodes.Status410Gone);
 
-    /// <summary>409 "series-not-supported" (spec 0013) — editar/cancelar partida com mais de uma ocorrência chega na spec 0014.</summary>
-    private ObjectResult SeriesNotSupportedProblem() => Problem(
-        type: "https://fecha11.app/errors/series-not-supported",
-        title: "Séries ainda não suportadas",
-        detail: "Edição e cancelamento de séries chegam na próxima entrega.",
+    /// <summary>409 "series-scope-required" (spec 0014) — com mais de uma ocorrência, editar/cancelar exige escolher uma data ou a série.</summary>
+    private ObjectResult SeriesScopeRequiredProblem(string action) => Problem(
+        type: "https://fecha11.app/errors/series-scope-required",
+        title: "Escolha o escopo",
+        detail: $"Escolha uma data ou a série inteira para {action}.",
         statusCode: StatusCodes.Status409Conflict);
+
+    /// <summary>409 "occurrence-cancelled" (spec 0014) — não é possível editar uma data já cancelada.</summary>
+    private ObjectResult OccurrenceCancelledProblem() => Problem(
+        type: "https://fecha11.app/errors/occurrence-cancelled",
+        title: "Data cancelada",
+        detail: "Não é possível editar uma data cancelada.",
+        statusCode: StatusCodes.Status409Conflict);
+
+    /// <summary>409 "no-future-occurrences" (spec 0014) — a série não tem nenhuma data futura ativa para editar.</summary>
+    private ObjectResult NoFutureOccurrencesProblem() => Problem(
+        type: "https://fecha11.app/errors/no-future-occurrences",
+        title: "Sem datas futuras",
+        detail: "A série não tem nenhuma data futura ativa para editar.",
+        statusCode: StatusCodes.Status409Conflict);
+
+    /// <summary>409 "concurrent-modification" (spec 0014) — o endereço mudou entre a geocodificação e a gravação; repetir a edição.</summary>
+    private ObjectResult ConcurrentModificationProblem() => Problem(
+        type: "https://fecha11.app/errors/concurrent-modification",
+        title: "Partida alterada por outra requisição",
+        detail: "A partida foi alterada por outra requisição. Tente novamente.",
+        statusCode: StatusCodes.Status409Conflict);
+
+    /// <summary>409 "match-frozen" da série (spec 0014, opção A) — com a extensão <c>blockingOccurrences</c> das datas que bloqueiam.</summary>
+    private ObjectResult SeriesMatchFrozenProblem(IReadOnlyList<OccurrenceRef> blockingOccurrences)
+    {
+        var problem = ProblemDetailsFactory.CreateProblemDetails(
+            HttpContext,
+            statusCode: StatusCodes.Status409Conflict,
+            title: "Série com jogadores confirmados",
+            type: "https://fecha11.app/errors/match-frozen",
+            detail: "Com jogadores confirmados em alguma data futura, só a descrição e as instruções adicionais podem ser alteradas na série.");
+        problem.Extensions["blockingOccurrences"] = blockingOccurrences;
+
+        return new ObjectResult(problem) { StatusCode = StatusCodes.Status409Conflict };
+    }
 
     /// <summary>409 "occurrence-already-started" (R8) — não é possível editar uma partida cuja ocorrência já começou/passou.</summary>
     private ObjectResult OccurrenceAlreadyStartedProblem() => Problem(
@@ -906,6 +1218,110 @@ public sealed record MatchOccurrenceResponse(Guid OccurrenceId, DateTimeOffset S
 /// </summary>
 public sealed record MatchCancelResponse(Guid Id, string Status, string OccurrenceStatus);
 
+/// <summary>Corpo de <c>PATCH /api/v1/matches/{id}/occurrences/{occurrenceId}</c> (spec 0014): os quatro campos próprios da ocorrência, todos obrigatórios.</summary>
+public sealed record UpdateOccurrenceRequest
+{
+    public required DateTimeOffset StartsAt { get; init; }
+
+    public required DateTimeOffset EndsAt { get; init; }
+
+    public required int TotalCapacity { get; init; }
+
+    public required int MinimumPlayers { get; init; }
+}
+
+/// <summary>Uma ocorrência na resposta da edição de uma data (spec 0014).</summary>
+public sealed record OccurrenceResponse(
+    Guid OccurrenceId,
+    DateTimeOffset StartsAt,
+    DateTimeOffset EndsAt,
+    int TotalCapacity,
+    int MinimumPlayers,
+    int ConfirmedCount,
+    string Status);
+
+/// <summary>Corpo de sucesso de <c>PATCH /api/v1/matches/{id}/occurrences/{occurrenceId}</c> (200).</summary>
+public sealed record OccurrenceUpdateResponse(Guid MatchId, OccurrenceResponse Occurrence);
+
+/// <summary>Corpo de sucesso de <c>POST /api/v1/matches/{id}/occurrences/{occurrenceId}/cancel</c> (200, idempotente).</summary>
+public sealed record OccurrenceCancelResponse(Guid MatchId, string MatchStatus, Guid OccurrenceId, string OccurrenceStatus);
+
+/// <summary>
+/// Corpo de <c>PATCH /api/v1/matches/{id}/series</c> (spec 0014): campos da
+/// partida e do endereço (substituição completa, todos obrigatórios) e campos de
+/// ocorrência opcionais; <c>StartTime</c> (<c>HH:mm</c>) e <c>DurationMinutes</c>
+/// vêm juntos ou nenhum.
+/// </summary>
+public sealed record UpdateSeriesRequest
+{
+    public required string Name { get; init; }
+
+    public string? Description { get; init; }
+
+    public required string SportCategoryId { get; init; }
+
+    public required string CompetitionLevelId { get; init; }
+
+    public int? MinAge { get; init; }
+
+    public int? MaxAge { get; init; }
+
+    public required bool IsFree { get; init; }
+
+    public decimal? PricePerParticipant { get; init; }
+
+    public required string ApprovalMode { get; init; }
+
+    public string? AdditionalInstructions { get; init; }
+
+    public required string AddressStreet { get; init; }
+
+    public required string AddressNeighborhood { get; init; }
+
+    public required string AddressCity { get; init; }
+
+    public required string AddressState { get; init; }
+
+    public required string AddressZipCode { get; init; }
+
+    public string? StartTime { get; init; }
+
+    public int? DurationMinutes { get; init; }
+
+    public int? TotalCapacity { get; init; }
+
+    public int? MinimumPlayers { get; init; }
+}
+
+/// <summary>Campos da partida na resposta de <c>PATCH /api/v1/matches/{id}/series</c>.</summary>
+public sealed record SeriesMatchResponse(
+    Guid MatchId,
+    string Name,
+    string? Description,
+    string SportCategoryId,
+    string CompetitionLevelId,
+    int? MinAge,
+    int? MaxAge,
+    bool IsFree,
+    decimal? PricePerParticipant,
+    string ApprovalMode,
+    string? AdditionalInstructions,
+    string Status,
+    string AddressStreet,
+    string AddressNeighborhood,
+    string AddressCity,
+    string AddressState,
+    string AddressZipCode);
+
+/// <summary>Corpo de sucesso de <c>PATCH /api/v1/matches/{id}/series</c> (200); com <c>DryRun</c> nada foi persistido.</summary>
+public sealed record SeriesUpdateResponse(
+    bool DryRun,
+    SeriesMatchResponse Match,
+    IReadOnlyList<SeriesOccurrenceResult> Results);
+
+/// <summary>Corpo de sucesso de <c>POST /api/v1/matches/{id}/series/cancel</c> (200, idempotente); com <c>DryRun</c> nada foi persistido.</summary>
+public sealed record SeriesCancelResponse(bool DryRun, string MatchStatus, IReadOnlyList<OccurrenceRef> Cancelled);
+
 /// <summary>Corpo de <c>POST /api/v1/matches/search-location</c> (R2, spec 0008 — fatia 1b) — endereço de texto livre a geocodificar.</summary>
 public sealed record SearchLocationRequest(string Address);
 
@@ -936,6 +1352,7 @@ public sealed record ListMatchesResponse(
 /// <param name="DistanceKm">Distância em km, 1 casa decimal — <c>null</c> sem localização de referência válida.</param>
 /// <param name="OccurrenceCount">Total de ocorrências da partida (1 na partida única).</param>
 /// <param name="Occurrences">Todas as ocorrências, ordenadas por <c>StartsAt</c>, sem dados de terceiros.</param>
+/// <param name="OccurrenceStatus">Status da ocorrência exibida (<c>Active</c> ou <c>Cancelled</c>).</param>
 public sealed record MatchDetailsResponse(
     Guid MatchId,
     Guid OccurrenceId,
@@ -967,7 +1384,8 @@ public sealed record MatchDetailsResponse(
     double? DistanceKm,
     string CoverImageUrl,
     int OccurrenceCount,
-    IReadOnlyList<MatchDetailsOccurrenceResponse> Occurrences);
+    IReadOnlyList<MatchDetailsOccurrenceResponse> Occurrences,
+    string OccurrenceStatus);
 
 /// <summary>Uma data da partida em <see cref="MatchDetailsResponse"/> (spec 0013); <c>Status</c> é <c>Active</c> ou <c>Cancelled</c>.</summary>
 public sealed record MatchDetailsOccurrenceResponse(Guid OccurrenceId, DateTimeOffset StartsAt, string Status, int AvailableSlots);

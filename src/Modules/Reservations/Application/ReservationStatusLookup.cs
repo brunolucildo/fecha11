@@ -56,4 +56,26 @@ public sealed class ReservationStatusLookup(DbContext dbContext) : IReservationS
                     && reservation.Status == MatchReservationStatus.Confirmed
                     && reservation.UserId != userId,
                 cancellationToken);
+
+    public async Task<IReadOnlySet<Guid>> GetOccurrencesWithConfirmedOtherThanAsync(
+        IReadOnlyCollection<Guid> occurrenceIds,
+        Guid userId,
+        CancellationToken cancellationToken)
+    {
+        if (occurrenceIds.Count == 0)
+        {
+            return new HashSet<Guid>();
+        }
+
+        var withConfirmed = await dbContext.Set<MatchReservation>()
+            .AsNoTracking()
+            .Where(reservation => occurrenceIds.Contains(reservation.OccurrenceId)
+                && reservation.Status == MatchReservationStatus.Confirmed
+                && reservation.UserId != userId)
+            .Select(reservation => reservation.OccurrenceId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+
+        return withConfirmed.ToHashSet();
+    }
 }

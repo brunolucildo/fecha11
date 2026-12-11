@@ -10,7 +10,7 @@ public enum CancelMatchOutcome
     Cancelled,
     NotFound,
     Forbidden,
-    SeriesNotSupported,
+    SeriesScopeRequired,
 }
 
 /// <summary>Dados de entrada de <see cref="CancelMatchUseCase.ExecuteAsync"/> — <c>OrganizerId</c> sempre do claim do JWT (R10).</summary>
@@ -39,7 +39,7 @@ public sealed class CancelMatchResult
 
     public static CancelMatchResult Forbidden() => new(CancelMatchOutcome.Forbidden, null, null);
 
-    public static CancelMatchResult SeriesNotSupported() => new(CancelMatchOutcome.SeriesNotSupported, null, null);
+    public static CancelMatchResult SeriesScopeRequired() => new(CancelMatchOutcome.SeriesScopeRequired, null, null);
 }
 
 /// <summary>
@@ -77,10 +77,10 @@ public sealed class CancelMatchUseCase(DbContext dbContext, IOccurrenceSeatGate 
             return CancelMatchResult.Forbidden();
         }
 
-        // Spec 0013 (A1): cancelar série fica para a 0014.
+        // Spec 0014: com mais de uma ocorrência o escopo (data ou série) é explícito.
         if (await MatchSeriesGuard.HasMultipleOccurrencesAsync(dbContext, input.MatchId, cancellationToken))
         {
-            return CancelMatchResult.SeriesNotSupported();
+            return CancelMatchResult.SeriesScopeRequired();
         }
 
         var currentOccurrence = await dbContext.Set<MatchOccurrence>()

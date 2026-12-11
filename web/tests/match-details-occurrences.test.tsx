@@ -1,4 +1,5 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
+import { installDuplicateKeyGuard } from "./support/duplicate-key-guard";
 import {
   fireEvent,
   render,
@@ -227,6 +228,8 @@ afterEach(() => {
   vi.restoreAllMocks();
   clearSearchLocation();
 });
+
+installDuplicateKeyGuard();
 
 describe("seletor 'Datas da partida' (spec 0013, Fatia 3)", () => {
   it("partida com uma única data não mostra o seletor", async () => {

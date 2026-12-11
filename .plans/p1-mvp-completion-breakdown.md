@@ -24,7 +24,7 @@ Herdadas de `p0-core-mvp-breakdown.md` (stack, organização por módulo, conven
 | Ordem | Spec | Capacidade | Depende de | Paralelo com | Tamanho | Status |
 |---|---|---|---|---|---|---|
 | 0013 | `0013-match-recurrence-creation` | Configurar recorrência ao criar partida (diária/semanal/quinzenal/mensal), gerando N ocorrências independentes | 0006, 0010 | 0015, 0016, 0017 | G | implementada (código e testes concluídos; em implementação até o commit/PR; ADR 0016 `proposto`) |
-| 0014 | `0014-match-occurrence-independent-editing` | Editar uma ocorrência individual ou a série inteira, sem afetar as demais sem querer | 0013 | — | G | pronta |
+| 0014 | `0014-match-occurrence-independent-editing` | Editar uma ocorrência individual ou a série inteira, sem afetar as demais sem querer | 0013 | 0018 | G | implementada (código e testes concluídos; em implementação até o commit/PR; ADR 0017 `proposto`) |
 | 0015 | `0015-match-image-upload` | Upload de imagem própria + seleção de imagem do Google Places, substituindo o fallback | 0006 | 0013, 0014, 0016, 0017 | M | pronta |
 | 0016 | `0016-interactive-map` | Mapa com pins das partidas descobertas, reaproveitando filtros de `0008` | 0008 | 0013, 0014, 0015, 0017 | M | pronta |
 | 0017 | `0017-match-waitlist` | Entrar na lista de espera quando a partida está lotada; organizador convida manualmente quando libera vaga | 0010, 0011 | 0013, 0014, 0015, 0016 | G | pronta |
@@ -32,6 +32,8 @@ Herdadas de `p0-core-mvp-breakdown.md` (stack, organização por módulo, conven
 | 0019 | `0019-email-notifications` | Mesmos eventos de `0018`, entregues por e-mail (Resend) | 0018 | — | M | pronta |
 
 Nota (2026-12-10): a 0013 desbloqueia a 0014 (editar ocorrência/série; precisa tratar o `409 series-not-supported` e decidir se persiste o padrão de recorrência, ADR 0016) e a 0029 (`.plans/p2-future-breakdown.md`: a série é 1 `Match`, o que casa com a regra de contar por partida). As specs 0015, 0016 e 0017 já podiam andar em paralelo com a 0013.
+
+Nota (2026-12-11): a 0014 está implementada (código e testes concluídos; em implementação até o commit/PR; ADR 0017 `proposto`) e **desbloqueia a 0018** (as notificações de edição/cancelamento dependem da 0014 e da 0017). O `409 series-not-supported` da 0013 foi substituído por `series-scope-required`; o override por ocorrência (preço/aprovação/local por data) ficou como spec futura, sem item no mapa P1.
 
 ## 4. Dependências
 

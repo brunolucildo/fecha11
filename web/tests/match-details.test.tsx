@@ -1,4 +1,5 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
+import { installDuplicateKeyGuard } from "./support/duplicate-key-guard";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MatchDetailsView } from "@/app/matches/[id]/match-details-view";
 import { clearSearchLocation, setSearchLocation } from "@/lib/search-location";
@@ -148,6 +149,8 @@ function detailsCalls(): string[] {
 function renderView() {
   return render(<MatchDetailsView matchId={MATCH_ID} />);
 }
+
+installDuplicateKeyGuard();
 
 describe("MatchDetailsView (/matches/[id])", () => {
   beforeEach(() => {
