@@ -46,8 +46,8 @@ public sealed record MatchAddress(string Street, string ZipCode);
 /// </summary>
 /// <param name="AvailableSlots">Vagas reais: <c>TotalCapacity - ConfirmedCount</c> (R9/R11).</param>
 /// <param name="ConfirmedCount">Reservas confirmadas na ocorrência (a escalação mostra só a contagem).</param>
-/// <param name="MyReservationStatus">Status da reserva ativa do usuário autenticado; <c>null</c> sem reserva ativa.</param>
-/// <param name="MyReservationId">Id da reserva ativa do usuário; <c>null</c> sem reserva ativa.</param>
+/// <param name="MyReservationStatus">Status (<c>Pending</c>, <c>Confirmed</c> ou <c>Waitlisted</c>) da reserva vigente do usuário autenticado; <c>null</c> sem ela.</param>
+/// <param name="MyReservationId">Id da reserva vigente do usuário; <c>null</c> sem ela.</param>
 /// <param name="IsOrganizer">O usuário autenticado é o organizador da partida (nunca expõe o id).</param>
 /// <param name="MyLastOutcome">Desfecho (<c>Rejected</c>/<c>Removed</c>) da reserva mais recente quando não há reserva ativa; <c>null</c> caso contrário.</param>
 /// <param name="Address">Rua e CEP; <c>null</c> quando o usuário não tem reserva <c>Confirmed</c> (nem é o organizador).</param>
@@ -204,7 +204,7 @@ public sealed class GetMatchDetailsUseCase(
         var isOrganizer = row.OrganizerId == input.UserId;
 
         // R10: o organizador sempre vê o endereço; os demais só com reserva
-        // Confirmed (Pending não libera).
+        // Confirmed (Pending e Waitlisted não liberam).
         var address = isOrganizer || myReservationStatus == ActiveReservationStatus.Confirmed
             ? new MatchAddress(row.AddressStreet, row.AddressZipCode)
             : null;

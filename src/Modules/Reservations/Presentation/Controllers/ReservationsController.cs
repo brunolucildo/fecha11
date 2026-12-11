@@ -22,13 +22,15 @@ namespace Fecha11.Modules.Reservations.Presentation.Controllers;
 public sealed class ReservationsController(
     RequestReservationUseCase requestReservationUseCase,
     ReviewReservationUseCase reviewReservationUseCase,
-    ListReservationsUseCase listReservationsUseCase) : ControllerBase
+    ListReservationsUseCase listReservationsUseCase,
+    JoinWaitlistUseCase joinWaitlistUseCase) : ControllerBase
 {
     /// <summary>
     /// Organizador lista solicitações (<c>status=Pending</c>, padrão) ou
-    /// participantes (<c>status=Confirmed</c>) da ocorrência (spec 0011, R1),
+    /// participantes (<c>status=Confirmed</c>) ou a fila de espera
+    /// (<c>status=Waitlisted</c>, FIFO) da ocorrência (spec 0011, R1; spec 0017),
     /// paginado (<c>page</c>/<c>pageSize</c>, padrão 20, máx 50). <c>status</c> fora de
-    /// <c>Pending</c>/<c>Confirmed</c> é <c>400</c>; <c>page</c>/<c>pageSize</c>
+    /// <c>Pending</c>/<c>Confirmed</c>/<c>Waitlisted</c> é <c>400</c>; <c>page</c>/<c>pageSize</c>
     /// inválidos são normalizados como na listagem de partidas. Só o
     /// <c>displayName</c> do solicitante é exposto.
     /// </summary>
@@ -54,9 +56,13 @@ public sealed class ReservationsController(
         {
             parsedStatus = MatchReservationStatus.Confirmed;
         }
+        else if (status == nameof(MatchReservationStatus.Waitlisted))
+        {
+            parsedStatus = MatchReservationStatus.Waitlisted;
+        }
         else
         {
-            ModelState.AddModelError(nameof(status), "O status deve ser Pending ou Confirmed.");
+            ModelState.AddModelError(nameof(status), "O status deve ser Pending, Confirmed ou Waitlisted.");
             return ValidationProblem(ModelState);
         }
 
@@ -138,6 +144,32 @@ public sealed class ReservationsController(
     public Task<IActionResult> Remove(Guid id, Guid occurrenceId, Guid reservationId, CancellationToken cancellationToken) =>
         Review(ReviewReservationAction.Remove, id, occurrenceId, reservationId, cancellationToken);
 
+    /// <summary>
+    /// Organizador convida alguém da lista de espera (spec 0017, R4/R5):
+    /// <c>Waitlisted</c> para <c>Confirmed</c> com a mesma trava de capacidade
+    /// da aprovação; a escolha é livre (não precisa ser o primeiro da fila).
+    /// </summary>
+    [HttpPost("waitlist/{reservationId:guid}/invite")]
+    [ProducesResponseType(typeof(ReservationResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status422UnprocessableEntity)]
+    public Task<IActionResult> Invite(Guid id, Guid occurrenceId, Guid reservationId, CancellationToken cancellationToken) =>
+        Review(ReviewReservationAction.Invite, id, occurrenceId, reservationId, cancellationToken);
+
+    /// <summary>
+    /// Dono sai da lista de espera (spec 0017, R6); não altera vagas e vale
+    /// mesmo com a ocorrência encerrada. Repetir é idempotente (<c>200</c>).
+    /// </summary>
+    [HttpPost("waitlist/{reservationId:guid}/leave")]
+    [ProducesResponseType(typeof(ReservationResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public Task<IActionResult> Leave(Guid id, Guid occurrenceId, Guid reservationId, CancellationToken cancellationToken) =>
+        Review(ReviewReservationAction.Leave, id, occurrenceId, reservationId, cancellationToken);
+
     private async Task<IActionResult> Review(
         ReviewReservationAction action,
         Guid matchId,
@@ -160,6 +192,7 @@ public sealed class ReservationsController(
             ReviewReservationOutcome.ReservationNotPending => ReservationNotPendingProblem(),
             ReviewReservationOutcome.ReservationNotActive => ReservationNotActiveProblem(),
             ReviewReservationOutcome.ReservationNotConfirmed => ReservationNotConfirmedProblem(),
+            ReviewReservationOutcome.ReservationNotWaitlisted => ReservationNotWaitlistedProblem(),
             ReviewReservationOutcome.OccurrenceClosed => ReviewOccurrenceClosedProblem(action),
             ReviewReservationOutcome.OccurrenceFull => OccurrenceFullProblem(),
             ReviewReservationOutcome.AgeNotAllowed => AgeNotAllowedProblem(),
@@ -181,14 +214,16 @@ public sealed class ReservationsController(
         title: "Acesso negado",
         detail: action == ReviewReservationAction.Remove
             ? "Só o organizador da partida pode remover participantes."
-            : "Só o organizador da partida pode aprovar ou rejeitar reservas.",
+            : action == ReviewReservationAction.Invite
+                ? "Só o organizador da partida pode convidar da lista de espera."
+                : "Só o organizador da partida pode aprovar ou rejeitar reservas.",
         statusCode: StatusCodes.Status403Forbidden);
 
     /// <summary>403 "not-reservation-owner" (R8) — só o dono cancela a própria reserva.</summary>
     private ObjectResult NotReservationOwnerProblem() => Problem(
         type: "https://fecha11.app/errors/not-reservation-owner",
         title: "Acesso negado",
-        detail: "Só quem fez a reserva pode cancelá-la.",
+        detail: "Só quem fez a reserva pode cancelá-la ou sair da lista de espera.",
         statusCode: StatusCodes.Status403Forbidden);
 
     /// <summary>409 "cannot-remove-organizer" (R7) — o organizador não é removido da própria partida.</summary>
@@ -210,6 +245,13 @@ public sealed class ReservationsController(
         type: "https://fecha11.app/errors/reservation-not-confirmed",
         title: "Reserva não confirmada",
         detail: "Só dá pra remover uma reserva confirmada. Para um pedido pendente, use rejeitar.",
+        statusCode: StatusCodes.Status409Conflict);
+
+    /// <summary>409 "reservation-not-waitlisted" (spec 0017, R4/R6) — a reserva não está mais na lista de espera.</summary>
+    private ObjectResult ReservationNotWaitlistedProblem() => Problem(
+        type: "https://fecha11.app/errors/reservation-not-waitlisted",
+        title: "Reserva fora da lista de espera",
+        detail: "Essa reserva não está mais na lista de espera.",
         statusCode: StatusCodes.Status409Conflict);
 
     /// <summary>409 "reservation-not-pending" (R10) — a reserva já foi decidida.</summary>
@@ -254,12 +296,63 @@ public sealed class ReservationsController(
                 new ReservationResponse(result.Reservation!.Id, result.Reservation.Status.ToString())),
             RequestReservationOutcome.OccurrenceClosed => OccurrenceClosedProblem(),
             RequestReservationOutcome.AlreadyReserved => AlreadyReservedProblem(),
+            RequestReservationOutcome.AlreadyWaitlisted => AlreadyWaitlistedProblem(),
             RequestReservationOutcome.OccurrenceFull => OccurrenceFullProblem(),
             RequestReservationOutcome.AgeNotAllowed => AgeNotAllowedProblem(),
             RequestReservationOutcome.BirthDateRequired => BirthDateRequiredProblem(),
             _ => MatchNotFoundProblem(),
         };
     }
+
+    /// <summary>
+    /// Usuário entra na lista de espera de uma ocorrência lotada (spec 0017,
+    /// R1/R2/R7), em qualquer modo de aprovação. <c>201</c> com status
+    /// <c>Waitlisted</c>; não consome vaga. <c>404</c> para ids inexistentes ou
+    /// que não se pertencem; <c>409</c> para conflitos de estado (inclusive
+    /// <c>seats-available</c>: há vaga, peça normalmente); <c>422</c> para
+    /// idade/data de nascimento.
+    /// </summary>
+    [HttpPost("waitlist")]
+    [ProducesResponseType(typeof(ReservationResponse), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> JoinWaitlist(Guid id, Guid occurrenceId, CancellationToken cancellationToken)
+    {
+        var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+
+        var result = await joinWaitlistUseCase.ExecuteAsync(
+            new JoinWaitlistInput(id, occurrenceId, userId),
+            cancellationToken);
+
+        return result.Outcome switch
+        {
+            JoinWaitlistOutcome.Created => StatusCode(
+                StatusCodes.Status201Created,
+                new ReservationResponse(result.Reservation!.Id, result.Reservation.Status.ToString())),
+            JoinWaitlistOutcome.OccurrenceClosed => OccurrenceClosedProblem(),
+            JoinWaitlistOutcome.AlreadyReserved => AlreadyReservedProblem(),
+            JoinWaitlistOutcome.AlreadyWaitlisted => AlreadyWaitlistedProblem(),
+            JoinWaitlistOutcome.AgeNotAllowed => AgeNotAllowedProblem(),
+            JoinWaitlistOutcome.BirthDateRequired => BirthDateRequiredProblem(),
+            JoinWaitlistOutcome.SeatsAvailable => SeatsAvailableProblem(),
+            _ => MatchNotFoundProblem(),
+        };
+    }
+
+    /// <summary>409 "already-waitlisted" (spec 0017, R7) — o usuário já está na lista de espera.</summary>
+    private ObjectResult AlreadyWaitlistedProblem() => Problem(
+        type: "https://fecha11.app/errors/already-waitlisted",
+        title: "Você já está na lista de espera",
+        detail: "Você já está na lista de espera dessa partida. Saia da lista para pedir vaga ou aguarde o convite.",
+        statusCode: StatusCodes.Status409Conflict);
+
+    /// <summary>409 "seats-available" (spec 0017, R2) — há vaga, então não há por que esperar.</summary>
+    private ObjectResult SeatsAvailableProblem() => Problem(
+        type: "https://fecha11.app/errors/seats-available",
+        title: "Ainda há vaga",
+        detail: "Essa partida ainda tem vaga. Peça sua vaga normalmente.",
+        statusCode: StatusCodes.Status409Conflict);
 
     /// <summary>404 "match-not-found" — ids inexistentes ou que não se pertencem (mesmo tipo do módulo Matches).</summary>
     private ObjectResult MatchNotFoundProblem() => Problem(
@@ -282,7 +375,7 @@ public sealed class ReservationsController(
         detail: "Você já tem uma reserva nessa partida.",
         statusCode: StatusCodes.Status409Conflict);
 
-    /// <summary>409 "occurrence-full" (R6) — aprovação automática e sem vagas (sem lista de espera).</summary>
+    /// <summary>409 "occurrence-full" (R6) — aprovação automática e sem vagas (a espera é opt-in, em rota própria).</summary>
     private ObjectResult OccurrenceFullProblem() => Problem(
         type: "https://fecha11.app/errors/occurrence-full",
         title: "Partida lotada",

@@ -15,6 +15,7 @@ public enum RequestReservationOutcome
     NotFound,
     OccurrenceClosed,
     AlreadyReserved,
+    AlreadyWaitlisted,
     OccurrenceFull,
     AgeNotAllowed,
     BirthDateRequired,
@@ -34,7 +35,8 @@ public sealed record RequestReservationResult(RequestReservationOutcome Outcome,
 /// As checagens antes da transação (existência, encerramento, duplicada,
 /// idade) são só atalho. Dentro da transação, nos dois modos, o primeiro passo
 /// é travar a ocorrência (<c>FOR NO KEY UPDATE</c>) e revalidar modo de
-/// aprovação, faixa etária e abertura <b>sob a trava</b>; só então o
+/// aprovação, faixa etária, abertura e ausência de espera do usuário
+/// (<c>already-waitlisted</c>) <b>sob a trava</b>; só então o
 /// <c>UPDATE</c> condicional do <see cref="IOccurrenceSeatGate"/> consome a
 /// vaga e a reserva é inserida. O <c>CHECK</c> do banco é a última barreira.
 ///
@@ -73,6 +75,11 @@ public sealed class RequestReservationUseCase(
             return Failure(RequestReservationOutcome.AlreadyReserved);
         }
 
+        if (await HasWaitlistedReservationAsync(input, cancellationToken))
+        {
+            return Failure(RequestReservationOutcome.AlreadyWaitlisted);
+        }
+
         var birthDate = await userBirthDateLookup.GetBirthDateAsync(input.UserId, cancellationToken);
 
         var preAge = ReservationAgeRules.Evaluate(birthDate, preInfo.MinAge, preInfo.MaxAge, preInfo.StartsAt);
@@ -94,6 +101,12 @@ public sealed class RequestReservationUseCase(
         if (!info.IsOpen)
         {
             return await RollbackAsClosedOrAlreadyReservedAsync(transaction, input, cancellationToken);
+        }
+
+        if (await HasWaitlistedReservationAsync(input, cancellationToken))
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            return Failure(RequestReservationOutcome.AlreadyWaitlisted);
         }
 
         var age = ReservationAgeRules.Evaluate(birthDate, info.MinAge, info.MaxAge, info.StartsAt);
@@ -188,6 +201,15 @@ public sealed class RequestReservationUseCase(
                     && reservation.OccurrenceId == input.OccurrenceId
                     && (reservation.Status == MatchReservationStatus.Pending
                         || reservation.Status == MatchReservationStatus.Confirmed),
+                cancellationToken);
+
+    private Task<bool> HasWaitlistedReservationAsync(RequestReservationInput input, CancellationToken cancellationToken) =>
+        dbContext.Set<MatchReservation>()
+            .AsNoTracking()
+            .AnyAsync(
+                reservation => reservation.UserId == input.UserId
+                    && reservation.OccurrenceId == input.OccurrenceId
+                    && reservation.Status == MatchReservationStatus.Waitlisted,
                 cancellationToken);
 
     private static bool IsActiveReservationViolation(DbUpdateException exception) =>

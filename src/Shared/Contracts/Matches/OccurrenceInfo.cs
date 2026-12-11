@@ -10,6 +10,8 @@ namespace Fecha11.Shared.Contracts.Matches;
 /// <param name="MaxAge">Idade máxima da partida; <c>null</c> sem limite.</param>
 /// <param name="StartsAt">Início da ocorrência (UTC); a idade é calculada nessa data.</param>
 /// <param name="IsOpen">Partida e ocorrência ativas e <paramref name="StartsAt"/> no futuro.</param>
+/// <param name="TotalCapacity">Capacidade total da ocorrência.</param>
+/// <param name="ConfirmedCount">Vagas já consumidas; lido sob a trava quando obtido por <c>LockOccurrenceAsync</c>.</param>
 public sealed record OccurrenceInfo(
     Guid MatchId,
     Guid OccurrenceId,
@@ -18,4 +20,6 @@ public sealed record OccurrenceInfo(
     int? MinAge,
     int? MaxAge,
     DateTimeOffset StartsAt,
-    bool IsOpen);
+    bool IsOpen,
+    int TotalCapacity,
+    int ConfirmedCount);

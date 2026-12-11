@@ -30,6 +30,8 @@ public sealed class OccurrenceInfoProvider(DbContext dbContext, TimeProvider tim
                     MatchStatus = match.Status,
                     OccurrenceStatus = occurrence.Status,
                     occurrence.StartsAt,
+                    occurrence.TotalCapacity,
+                    occurrence.ConfirmedCount,
                 })
             .FirstOrDefaultAsync(cancellationToken);
 
@@ -50,6 +52,8 @@ public sealed class OccurrenceInfoProvider(DbContext dbContext, TimeProvider tim
             row.MinAge,
             row.MaxAge,
             row.StartsAt,
-            isOpen);
+            isOpen,
+            row.TotalCapacity,
+            row.ConfirmedCount);
     }
 }

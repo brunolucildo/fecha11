@@ -180,6 +180,25 @@ Cobertura (detalhe em `TESTING.md`): back-end `Matches/MatchOccurrenceEditCancel
 - **Reservas de data cancelada permanecem** (`Pending`/`Confirmed`), lidas como `MatchCancelled`; sem rejeição em massa (ADR 0014 P-B).
 - **Copy** da barra do organizador, do resumo do `dryRun` e dos formulários escrita pelo Dev e não conferida contra o `BRAND.md` (ADR 0017).
 
+## Testes da spec 0017 (lista de espera)
+
+Cobertura (detalhe em `TESTING.md`): back-end `Reservations/WaitlistTests.cs` (integração, Postgres real: entrar, fila FIFO, ordem das checagens, convidar, sair, regressões de `Request` e de detalhes) e `Reservations/WaitlistConcurrencyTests.cs` (concorrência); front-end Vitest em `web/tests/match-details.test.tsx` e no teste do painel do organizador e E2E Playwright da lista de espera em `web/e2e/` (ver o plano `.plans/0017-match-waitlist-plan.md` para os arquivos finais e as contagens).
+
+- **Resultado da implementação:** código e testes concluídos; os números finais de testes, gates e E2E são registrados no plano `.plans/0017-match-waitlist-plan.md`.
+- **Comandos:** `dotnet test Fecha11.slnx` (em `/src`; `--filter "FullyQualifiedName~Waitlist"` roda só os da 0017), `npm run test` (em `/web`) e, por arquivo, `npx playwright test <arquivo>` (em `/web`; o E2E da fila roda por arquivo por causa do flake `confirmar-email`).
+- **Postgres temporário na 5440 quando a 5432 estiver ocupada por container alheio:** subir um Postgres+PostGIS em outra porta e apontar a API (`ConnectionStrings__Fecha11Db`) e os testes de integração (`FECHA11_TEST_DB_CONNECTION`) para ele; banco de teste sempre vazio e dedicado, nunca `fecha11_dev`.
+- **Checklist manual:** lotar uma partida, entrar na espera com outro usuário, liberar uma vaga (cancelar um confirmado), convidar pelo painel e conferir o convidado em "Minhas Participações" e que sair da fila não altera o contador.
+
+**Dívidas e limites desta spec:**
+
+- **Índice único parcial sem `Waitlisted`:** a unicidade da espera por usuário e ocorrência depende da checagem sob o lock (todas as escritas em reservas de ocorrências existentes passam por ele; exceções seguras: `OrganizerReservationInitializer`, só na criação da partida com ocorrência nova e `Confirmed` do organizador, e `MatchReservationBackfill`, só na migration, `Confirmed`; coberta por `entrar x entrar`); incluir `Waitlisted` no filtro do índice (migration) é a evolução prevista, com gatilho verificável: qualquer código novo que grave `MatchReservation` sem o lock da ocorrência ou grave `Waitlisted` fora de `JoinWaitlistUseCase` (ADR 0018).
+- **Ocorrência encerrada:** a pessoa na fila não tem como sair pela interface (a API permite; P-3). Dívida de foco: ao abrir a confirmação de sair, o botão é desmontado e o foco vai para o body (mesmo padrão de "Cancelar vaga").
+- **Sem notificação** ao entrar, ser convidado ou quando abre vaga (0018/0019): o usuário só descobre ao abrir a tela.
+- **Sem limite de tamanho da fila nem posição persistida/exibida;** sem rejeitar ou remover alguém da fila pelo organizador.
+- **Testes de concorrência por timing nas corridas livres** (`entrar x entrar`, convite x aprovar, convite x solicitar, repetidos em laço): as repetições não provam por si só que uma corrida seria detectada; quem prova a serialização são os testes determinísticos com conexão externa segurando o lock (convite x convite, convite x sair nas duas ordens, cancelar ocorrência x entrar/convidar).
+- **E-mail do convidado não é revalidado no convite** (mesmo padrão da aprovação); `Waitlisted` de ocorrência encerrada fica órfã (como a P-B da 0011).
+- **Copy** da espera (botão, banner, aba, mensagens) escrita pelo Dev e não conferida contra o `BRAND.md`.
+
 ## Template de evidência
 
 ```markdown

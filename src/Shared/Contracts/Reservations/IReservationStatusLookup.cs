@@ -1,10 +1,14 @@
 namespace Fecha11.Shared.Contracts.Reservations;
 
-/// <summary>Status de uma reserva ativa (que ocupa a vaga ou a pede), como o módulo Matches precisa enxergar.</summary>
+/// <summary>
+/// Status da reserva vigente do usuário (que ocupa a vaga, a pede ou espera por
+/// ela), como o módulo Matches precisa enxergar. <c>Waitlisted</c> não ocupa vaga.
+/// </summary>
 public enum ActiveReservationStatus
 {
     Pending,
     Confirmed,
+    Waitlisted,
 }
 
 /// <summary>Desfecho terminal, não iniciado pelo próprio usuário, da última reserva dele na ocorrência.</summary>
@@ -15,12 +19,12 @@ public enum ReservationOutcome
 }
 
 /// <summary>
-/// Situação do usuário numa ocorrência: reserva ativa (id + status) ou, sem
-/// ativa, o desfecho da reserva mais recente quando foi <c>Rejected</c>/<c>Removed</c>.
+/// Situação do usuário numa ocorrência: reserva vigente (<c>Pending</c>,
+/// <c>Confirmed</c> ou <c>Waitlisted</c>; id + status) ou, sem vigente, o desfecho da reserva mais recente quando foi <c>Rejected</c>/<c>Removed</c>.
 /// </summary>
-/// <param name="ActiveReservationId">Id da reserva ativa; <c>null</c> sem reserva ativa.</param>
-/// <param name="ActiveStatus">Status da reserva ativa; <c>null</c> sem reserva ativa.</param>
-/// <param name="LastOutcome">Só preenchido sem reserva ativa e com a mais recente (por <c>UpdatedAt</c>) em <c>Rejected</c>/<c>Removed</c>; <c>Cancelled</c> e sem reserva dão <c>null</c>.</param>
+/// <param name="ActiveReservationId">Id da reserva vigente; <c>null</c> sem ela.</param>
+/// <param name="ActiveStatus">Status da reserva vigente; <c>null</c> sem ela.</param>
+/// <param name="LastOutcome">Só preenchido sem reserva vigente e com a mais recente (por <c>UpdatedAt</c>) em <c>Rejected</c>/<c>Removed</c>; <c>Cancelled</c> e sem reserva dão <c>null</c>.</param>
 public sealed record MyReservationInfo(
     Guid? ActiveReservationId,
     ActiveReservationStatus? ActiveStatus,

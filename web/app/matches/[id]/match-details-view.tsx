@@ -81,7 +81,7 @@ type MatchDetails = {
   minimumPlayers: number;
   availableSlots: number;
   confirmedCount: number;
-  myReservationStatus: "Pending" | "Confirmed" | null;
+  myReservationStatus: "Pending" | "Confirmed" | "Waitlisted" | null;
   myReservationId: string | null;
   isOrganizer: boolean;
   myLastOutcome: "Rejected" | "Removed" | null;
@@ -124,6 +124,12 @@ const GENERIC_RESERVATION_ERROR =
 
 const GENERIC_CANCEL_ERROR =
   "Não deu pra cancelar sua vaga agora. Tente de novo.";
+
+const GENERIC_JOIN_WAITLIST_ERROR =
+  "Não deu pra entrar na lista de espera agora. Tente de novo.";
+
+const GENERIC_LEAVE_WAITLIST_ERROR =
+  "Não deu pra sair da lista de espera agora. Tente de novo.";
 
 const OUTCOME_NOTICES = {
   Rejected: "Seu pedido não foi aceito desta vez.",
@@ -297,6 +303,73 @@ function buildCancelErrorFeedback(
   }
 }
 
+function buildJoinWaitlistErrorFeedback(
+  status: number,
+  code: string | null,
+  ageRange: string | null,
+): ReservationFeedback {
+  if (status === 403) {
+    return {
+      tone: "error",
+      message: "Confirme seu e-mail para entrar na lista de espera.",
+      link: { href: "/verifique-seu-email", label: "Confirmar e-mail" },
+    };
+  }
+  switch (code) {
+    case "seats-available":
+      return {
+        tone: "error",
+        message: "Abriu vaga! Peça a sua agora, sem precisar de fila.",
+      };
+    case "occurrence-closed":
+      return {
+        tone: "error",
+        message: "Essa partida já foi encerrada ou cancelada.",
+      };
+    case "age-not-allowed":
+      return {
+        tone: "error",
+        message:
+          ageRange !== null
+            ? `Essa partida é para jogadores de ${ageRange} anos. Você está fora da faixa.`
+            : "Você está fora da faixa de idade dessa partida.",
+      };
+    case "birth-date-required":
+      return {
+        tone: "error",
+        message:
+          "Essa partida tem faixa de idade. Informe sua data de nascimento no perfil para entrar na lista de espera.",
+        link: { href: "/perfil", label: "Completar perfil" },
+      };
+    default:
+      return { tone: "error", message: GENERIC_JOIN_WAITLIST_ERROR };
+  }
+}
+
+function buildLeaveWaitlistErrorFeedback(
+  status: number,
+  code: string | null,
+): ReservationFeedback {
+  if (status === 403 && code !== "not-reservation-owner") {
+    return {
+      tone: "error",
+      message: "Confirme seu e-mail para gerenciar sua vaga.",
+      link: { href: "/verifique-seu-email", label: "Confirmar e-mail" },
+    };
+  }
+  switch (code) {
+    case "not-reservation-owner":
+      return { tone: "error", message: "Essa reserva não é sua." };
+    case "reservation-not-found":
+      return {
+        tone: "error",
+        message: "Reserva não encontrada. Atualizamos a tela.",
+      };
+    default:
+      return { tone: "error", message: GENERIC_LEAVE_WAITLIST_ERROR };
+  }
+}
+
 function CenteredMessage({
   testId,
   title,
@@ -344,6 +417,10 @@ export function MatchDetailsView({
   const [cancelling, setCancelling] = useState(false);
   const [confirmingCancel, setConfirmingCancel] = useState(false);
   const [panelReloadToken, setPanelReloadToken] = useState(0);
+  const waitlistBusyRef = useRef(false);
+  const [joiningWaitlist, setJoiningWaitlist] = useState(false);
+  const [leavingWaitlist, setLeavingWaitlist] = useState(false);
+  const [confirmingLeave, setConfirmingLeave] = useState(false);
   const effectiveOccurrenceId =
     occurrenceId ??
     (state.kind === "loaded" && state.match.occurrenceCount > 1
@@ -566,8 +643,8 @@ export function MatchDetailsView({
 
       const code = await readErrorCode(response);
 
-      if (code === "already-reserved") {
-        // Retry de pedido que já tinha passado: é sucesso, só recarrega.
+      if (code === "already-reserved" || code === "already-waitlisted") {
+        // Retry de pedido que já tinha passado (ou usuário já na fila): só recarrega.
         setFocusBanner(true);
         load(undefined, true);
         return;
@@ -588,6 +665,129 @@ export function MatchDetailsView({
     } finally {
       reservingRef.current = false;
       setReserving(false);
+    }
+  }
+
+  async function handleJoinWaitlist(match: MatchDetails, loadedAt: number) {
+    if (waitlistBusyRef.current) {
+      return;
+    }
+    waitlistBusyRef.current = true;
+    setJoiningWaitlist(true);
+    setFeedback(null);
+    setConfirmingCancel(false);
+    setConfirmingLeave(false);
+
+    try {
+      const response = await apiFetch(
+        `/api/v1/matches/${encodeURIComponent(match.matchId)}/occurrences/${encodeURIComponent(match.occurrenceId)}/reservations/waitlist`,
+        { method: "POST" },
+      );
+
+      if (response.status === 401) {
+        redirectToLogin();
+        return;
+      }
+
+      if (response.status === 201) {
+        setState({
+          kind: "loaded",
+          match: { ...match, myReservationStatus: "Waitlisted" },
+          loadedAt,
+        });
+        setFocusBanner(true);
+        // Traz o id da reserva e as vagas atualizadas.
+        load(undefined, true);
+        return;
+      }
+
+      const code = await readErrorCode(response);
+
+      if (code === "already-waitlisted" || code === "already-reserved") {
+        setFocusBanner(true);
+        load(undefined, true);
+        return;
+      }
+
+      setFeedback(
+        buildJoinWaitlistErrorFeedback(
+          response.status,
+          code,
+          formatAgeRange(match.minAge, match.maxAge),
+        ),
+      );
+      setFocusFeedback(true);
+      if (code === "seats-available" || code === "occurrence-closed") {
+        load(undefined, true);
+      }
+    } catch {
+      setFeedback({ tone: "error", message: GENERIC_JOIN_WAITLIST_ERROR });
+      setFocusFeedback(true);
+    } finally {
+      waitlistBusyRef.current = false;
+      setJoiningWaitlist(false);
+    }
+  }
+
+  async function handleLeaveWaitlist(match: MatchDetails, loadedAt: number) {
+    const reservationId = match.myReservationId;
+    if (reservationId == null || waitlistBusyRef.current) {
+      return;
+    }
+    waitlistBusyRef.current = true;
+    setLeavingWaitlist(true);
+    setFeedback(null);
+    setConfirmingLeave(false);
+
+    try {
+      const response = await apiFetch(
+        `/api/v1/matches/${encodeURIComponent(match.matchId)}/occurrences/${encodeURIComponent(match.occurrenceId)}/reservations/waitlist/${encodeURIComponent(reservationId)}/leave`,
+        { method: "POST" },
+      );
+
+      if (response.status === 401) {
+        redirectToLogin();
+        return;
+      }
+
+      if (response.ok) {
+        setState({
+          kind: "loaded",
+          match: {
+            ...match,
+            myReservationStatus: null,
+            myReservationId: null,
+          },
+          loadedAt,
+        });
+        setFeedback({
+          tone: "success",
+          message: "Você saiu da lista de espera.",
+        });
+        setFocusFeedback(true);
+        setPanelReloadToken((token) => token + 1);
+        load(undefined, true);
+        return;
+      }
+
+      const code = await readErrorCode(response);
+      if (code === "reservation-not-waitlisted") {
+        // O convite ganhou a corrida: recarrega e mostra o estado real.
+        setFocusBanner(true);
+        load(undefined, true);
+        return;
+      }
+      setFeedback(buildLeaveWaitlistErrorFeedback(response.status, code));
+      setFocusFeedback(true);
+      if (code === "reservation-not-found") {
+        load(undefined, true);
+      }
+    } catch {
+      setFeedback({ tone: "error", message: GENERIC_LEAVE_WAITLIST_ERROR });
+      setFocusFeedback(true);
+    } finally {
+      waitlistBusyRef.current = false;
+      setLeavingWaitlist(false);
     }
   }
 
@@ -705,7 +905,16 @@ export function MatchDetailsView({
   const isOccurrenceCancelled = match.occurrenceStatus === "Cancelled";
   const isPast = startsAt.getTime() <= loadedAt;
   const isClosed = isPast || isOccurrenceCancelled;
-  const isFull = match.availableSlots === 0 && match.approvalMode !== "Manual";
+  const isSoldOut = match.availableSlots === 0;
+  const isManual = match.approvalMode === "Manual";
+  const isFull = isSoldOut && !isManual;
+  const isWaitlisted = reservationStatus === "Waitlisted";
+  const hasActiveReservation =
+    reservationStatus === "Pending" || reservationStatus === "Confirmed";
+  // Lotada e sem reserva ativa/na fila: a espera é o caminho (spec 0017).
+  const canJoinWaitlist = isSoldOut && reservationStatus == null && !isClosed;
+  // Modo manual lotado: só a espera (decisão do responsável); some "Quero jogar".
+  const showReserveButton = !(canJoinWaitlist && isManual);
   const reserveLabel = isOccurrenceCancelled
     ? "Data cancelada"
     : reservationStatus === "Confirmed"
@@ -714,19 +923,28 @@ export function MatchDetailsView({
         ? "Aguardando o organizador"
         : isClosed
           ? "Partida encerrada"
-          : isFull
-            ? "Time completo"
-            : reserving
-              ? "Enviando…"
-              : "Quero jogar";
+          : isWaitlisted
+            ? "Na lista de espera"
+            : isFull
+              ? "Time completo"
+              : reserving
+                ? "Enviando…"
+                : "Quero jogar";
   const canCancel =
-    reservationStatus != null && match.myReservationId != null && !isClosed;
+    hasActiveReservation && match.myReservationId != null && !isClosed;
+  const showWaitlistBanner = isWaitlisted && !isClosed;
+  const canLeaveWaitlist = showWaitlistBanner && match.myReservationId != null;
   const outcomeNotice =
     reservationStatus == null && match.myLastOutcome != null
       ? OUTCOME_NOTICES[match.myLastOutcome]
       : null;
   const reserveDisabled =
-    reservationStatus != null || isClosed || isFull || reserving;
+    reservationStatus != null ||
+    isClosed ||
+    isFull ||
+    reserving ||
+    joiningWaitlist ||
+    leavingWaitlist;
 
   return (
     <main className="flex flex-1 flex-col bg-background pb-28 text-foreground">
@@ -840,7 +1058,69 @@ export function MatchDetailsView({
           />
         )}
 
-        {reservationStatus != null && (
+        {showWaitlistBanner && (
+          <div className="flex flex-col gap-3">
+            <div
+              ref={statusBannerRef}
+              tabIndex={-1}
+              role="status"
+              data-testid="match-details-waitlist-banner"
+              className="flex items-start gap-3 rounded-2xl bg-[var(--color-warning-bg)] px-4 py-3 text-sm font-semibold text-[var(--color-warning)] outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+              <Clock aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
+              <p>Você está na lista de espera</p>
+            </div>
+            {!isSoldOut && (
+              <p
+                role="status"
+                data-testid="match-details-waitlist-open-notice"
+                className="text-sm text-muted-foreground"
+              >
+                Abriu vaga: saia da lista e peça, ou aguarde o convite.
+              </p>
+            )}
+            {canLeaveWaitlist &&
+              (confirmingLeave ? (
+                <div
+                  role="group"
+                  aria-label="Confirmar saída da lista de espera"
+                  className="flex flex-wrap items-center gap-2 text-sm"
+                >
+                  <span>Tem certeza? Você perde seu lugar na fila.</span>
+                  <Button
+                    type="button"
+                    disabled={leavingWaitlist}
+                    aria-busy={leavingWaitlist}
+                    onClick={() => void handleLeaveWaitlist(match, loadedAt)}
+                    data-testid="match-details-leave-waitlist-confirm"
+                  >
+                    {leavingWaitlist ? "Saindo…" : "Sim, sair da lista"}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setConfirmingLeave(false)}
+                    data-testid="match-details-leave-waitlist-dismiss"
+                  >
+                    Voltar
+                  </Button>
+                </div>
+              ) : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={leavingWaitlist}
+                  onClick={() => setConfirmingLeave(true)}
+                  data-testid="match-details-leave-waitlist"
+                  className="self-start"
+                >
+                  Sair da lista de espera
+                </Button>
+              ))}
+          </div>
+        )}
+
+        {hasActiveReservation && (
           <div className="flex flex-col gap-3">
             <div
               ref={statusBannerRef}
@@ -1067,6 +1347,7 @@ export function MatchDetailsView({
             matchId={match.matchId}
             occurrenceId={match.occurrenceId}
             closed={isClosed}
+            availableSlots={match.availableSlots}
             reloadToken={panelReloadToken}
             onChanged={() => load(undefined, true)}
           />
@@ -1141,16 +1422,33 @@ export function MatchDetailsView({
               <span className="text-xs text-muted-foreground">por pessoa</span>
             )}
           </div>
-          <Button
-            type="button"
-            disabled={reserveDisabled}
-            aria-busy={reserving}
-            onClick={() => void handleReserve(match, loadedAt)}
-            data-testid="match-details-reserve"
-            className="h-12 flex-1 rounded-full text-base font-semibold"
-          >
-            {reserveLabel}
-          </Button>
+          <div className="flex flex-1 flex-col gap-2">
+            {showReserveButton && (
+              <Button
+                type="button"
+                disabled={reserveDisabled}
+                aria-busy={reserving}
+                onClick={() => void handleReserve(match, loadedAt)}
+                data-testid="match-details-reserve"
+                className="h-12 w-full rounded-full text-base font-semibold"
+              >
+                {reserveLabel}
+              </Button>
+            )}
+            {canJoinWaitlist && (
+              <Button
+                type="button"
+                variant={isManual ? "default" : "outline"}
+                disabled={joiningWaitlist || reserving || leavingWaitlist}
+                aria-busy={joiningWaitlist}
+                onClick={() => void handleJoinWaitlist(match, loadedAt)}
+                data-testid="match-details-join-waitlist"
+                className="h-12 w-full rounded-full text-base font-semibold"
+              >
+                {joiningWaitlist ? "Entrando…" : "Entrar na lista de espera"}
+              </Button>
+            )}
+          </div>
         </div>
       </div>
     </main>

@@ -1343,11 +1343,11 @@ public sealed record ListMatchesResponse(
 /// </summary>
 /// <param name="AvailableSlots">Vagas reais: <c>TotalCapacity - ConfirmedCount</c> (reservas pendentes não consomem vaga).</param>
 /// <param name="ConfirmedCount">Reservas confirmadas na ocorrência (só a contagem; sem nomes).</param>
-/// <param name="MyReservationStatus"><c>Pending</c> ou <c>Confirmed</c> da reserva ativa do usuário autenticado; <c>null</c> sem reserva ativa.</param>
-/// <param name="MyReservationId">Id da reserva ativa do usuário autenticado; <c>null</c> sem reserva ativa.</param>
+/// <param name="MyReservationStatus"><c>Pending</c>, <c>Confirmed</c> ou <c>Waitlisted</c> da reserva vigente do usuário autenticado; <c>null</c> sem ela.</param>
+/// <param name="MyReservationId">Id da reserva vigente do usuário autenticado (inclusive <c>Waitlisted</c>); <c>null</c> sem ela.</param>
 /// <param name="IsOrganizer">O usuário autenticado é o organizador (só o booleano; o id nunca é serializado).</param>
 /// <param name="MyLastOutcome"><c>Rejected</c> ou <c>Removed</c> quando a reserva mais recente do usuário terminou assim e não há reserva ativa; <c>null</c> caso contrário (inclui <c>Cancelled</c>).</param>
-/// <param name="Address">Rua e CEP só para o dono de reserva <c>Confirmed</c> (organizador sempre); <c>null</c> para os demais.</param>
+/// <param name="Address">Rua e CEP só para o dono de reserva <c>Confirmed</c> (organizador sempre); <c>null</c> para os demais, inclusive <c>Waitlisted</c>.</param>
 /// <param name="OrganizerDisplayName">Nome de exibição do organizador (ex. "Rafa M."), ou "Organizador" quando não resolvido.</param>
 /// <param name="DistanceKm">Distância em km, 1 casa decimal — <c>null</c> sem localização de referência válida.</param>
 /// <param name="OccurrenceCount">Total de ocorrências da partida (1 na partida única).</param>
