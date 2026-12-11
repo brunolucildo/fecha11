@@ -18,7 +18,7 @@ import { expect, test, type BrowserContext, type Page } from "@playwright/test";
  */
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5047";
-const FRONT_ORIGIN = "http://localhost:3000";
+const FRONT_ORIGIN = `http://localhost:${process.env.E2E_WEB_PORT ?? "3000"}`;
 const PASSWORD = "Senha@123";
 const BOT_UA = "WhatsApp/2";
 const ORGANIZER_FULL_NAME = "Organizador Detalhes";

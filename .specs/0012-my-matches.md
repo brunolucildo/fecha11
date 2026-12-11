@@ -3,10 +3,10 @@
 > Spec executável. Preencha todas as seções; `TODO` é lacuna, não requisito.
 > Use `create-spec` para criar, `refine-spec` para auditar e `implement-me` para executar.
 
-- **Status:** pronta
+- **Status:** em implementação (ver plano)
 - **Slug:** my-matches
 - **Data:** 2026-12-05
-- **Atualizado em:** 2026-12-05
+- **Atualizado em:** 2026-12-10
 - **Owner:** Bruno Silva
 - **Relacionados:** `.plans/p0-core-mvp-breakdown.md`; `.specs/0006-match-creation.md`, `.specs/0010-reservation-request-auto-approval-capacity.md`, `.specs/0011-reservation-manual-review-cancellation.md`; `.docs/BUSINESS.md` (§3.13)
 
@@ -105,3 +105,7 @@ Como validar que a spec foi atendida:
 |---|---|---|
 | 2026-12-05 | Spec criada via `breakdown-specs` (modo lote) | Décima segunda e última spec do épico `p0-core-mvp` |
 | 2026-12-05 | Auditada via `refine-spec`; sem achados que exigissem mudança (a reserva automática do organizador, de `0010` R12, já é coberta por R1 sem necessidade de exceção) | Checklist já estava satisfeito |
+| 2026-12-07 | Decisões da implementação registradas (plano `.plans/0012-my-matches-plan.md`, ADR 0015 `proposto`): unidade = ocorrência; classificação das reservas em ordem de prioridade (o status da reserva vence); premissas vetáveis **P-A** (reserva ativa de partida/ocorrência cancelada em `cancelled`/`MatchCancelled`), **P-B** (`Pending` passada em `cancelled`/`Expired`), **P-C** (`Confirmed` passada de partida cancelada em `cancelled`, não em `history`), **P-F** (só a reserva terminal mais recente por ocorrência, nenhuma se há reserva ativa); `Waitlisted` ignorada | A spec não cobre essas combinações; só decidem em que seção o item aparece; Advisor I1/I2/I3 |
+| 2026-12-07 | Paginação `page`/`pageSize` (padrão 20, máx. 50, `hasNextPage`, sem `totalCount`) nas duas listas; `/me/reservations` pagina em memória sobre as reservas do usuário (teto de 1.000, mais recentes) e `/me/matches` no SQL; sem migration nem índice novo (scan sequencial aceito no MVP); `pendingCount` só em `active`; `section` em PascalCase exato, inválida `400` | Padrão do projeto (ADR 0011); a classificação depende de dados de Matches (fronteira de módulos, contratos `IOccurrenceSummaryLookup` e `IOccurrencePendingCountLookup`); Advisor I4/I6/N1 |
+| 2026-12-07 | **N8 (vetável):** a "lista de participantes confirmados" por partida do escopo fica como contagem (`confirmedCount`) no card; a lista nominal já existe no painel do organizador da 0011, para onde o card navega (`#pedidos` abre a aba de pendentes) | Evita duplicar a lista e expor nomes numa listagem; Advisor N8 |
+| 2026-12-10 | Implementação concluída (código e testes; ADR 0015 `proposto`). Desvio de configuração: E2E em porta configurável (`E2E_WEB_PORT`) e CORS de desenvolvimento por `FRONTEND_URL` em `src/Api/Program.cs`, sem mudar o comportamento padrão. Recorrência (0013) deve decidir entre agrupar por série ou ocultar as reservas do organizador | A porta 3000 estava ocupada por processo alheio (I10); registrado no ADR 0015 |

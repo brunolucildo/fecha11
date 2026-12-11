@@ -22,11 +22,15 @@ public static class MatchesModuleExtensions
         services.AddScoped<SearchMatchLocationUseCase>();
         services.AddScoped<GetMatchDetailsUseCase>();
         services.AddScoped<GetMatchPreviewUseCase>();
+        services.AddScoped<ListMyMatchesUseCase>();
 
         // Contratos consumidos pelo módulo Reservations (spec 0010).
         services.AddScoped<OccurrenceInfoProvider>();
         services.AddScoped<IOccurrenceInfoProvider>(sp => sp.GetRequiredService<OccurrenceInfoProvider>());
         services.AddScoped<IOccurrenceSeatGate, OccurrenceSeatGate>();
+
+        // Contrato consumido por Reservations em "Minhas Partidas" (spec 0012).
+        services.AddScoped<IOccurrenceSummaryLookup, OccurrenceSummaryLookup>();
 
         return services;
     }

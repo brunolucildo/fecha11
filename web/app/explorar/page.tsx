@@ -8,6 +8,7 @@ import {
   type ChangeEvent,
   type FormEvent,
 } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { apiFetch } from "@/lib/session";
@@ -645,6 +646,14 @@ export default function ExplorarPage() {
       <h1 className="font-display text-2xl font-semibold uppercase tracking-tight">
         Explorar partidas
       </h1>
+
+      <Link
+        href="/minhas-partidas"
+        data-testid="explorar-minhas-partidas-link"
+        className="text-sm font-medium text-foreground underline underline-offset-4"
+      >
+        Minhas partidas
+      </Link>
 
       <div className="flex w-full max-w-2xl flex-col gap-6">
         <section

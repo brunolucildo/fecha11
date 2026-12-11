@@ -438,7 +438,7 @@ public sealed class MatchCreationTests
     // ---------------------------------------------------------------------
 
     /// <summary>Host de integração: Development (FakeAddressGeocoder), Hangfire sem servidor e geocodificador opcionalmente substituído.</summary>
-    internal sealed class MatchTestFactory(IAddressGeocoder? geocoderOverride = null) : WebApplicationFactory<Program>
+    internal sealed class MatchTestFactory(IAddressGeocoder? geocoderOverride = null, TimeProvider? timeProvider = null) : WebApplicationFactory<Program>
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
@@ -455,7 +455,23 @@ public sealed class MatchCreationTests
                     services.AddSingleton(geocoderOverride);
                 });
             }
+
+            if (timeProvider is not null)
+            {
+                // Relógio fixo só para testes que dependem da fronteira StartsAt == now.
+                builder.ConfigureTestServices(services =>
+                {
+                    services.RemoveAll<TimeProvider>();
+                    services.AddSingleton(timeProvider);
+                });
+            }
         }
+    }
+
+    /// <summary>Relógio fixo para testes de fronteira (<c>StartsAt == now</c>); não avança sozinho.</summary>
+    internal sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
     }
 
     internal sealed class StubAddressGeocoder(Func<GeocodingAddress, GeocodingResult?> resolve) : IAddressGeocoder

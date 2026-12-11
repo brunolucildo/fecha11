@@ -24,6 +24,7 @@ export const PROTECTED_ROUTE_PREFIXES = [
   "/perfil",
   "/partidas/criar",
   "/explorar",
+  "/minhas-partidas",
 ];
 
 const REFRESH_TOKEN_COOKIE_NAME = "fecha11_refresh";
@@ -62,5 +63,7 @@ export const config = {
     "/partidas/criar",
     "/explorar",
     "/explorar/:path*",
+    "/minhas-partidas",
+    "/minhas-partidas/:path*",
   ],
 };

@@ -358,6 +358,31 @@ export function MatchDetailsView({ matchId }: { matchId: string }) {
     }
   }, [auth.status, matchId, router]);
 
+  const pedidosScrolledRef = useRef(false);
+  const pedidosTarget =
+    state.kind === "loaded" && state.match.isOrganizer
+      ? state.match.matchId
+      : null;
+
+  // `#pedidos` (spec 0012, I8): vindo de "Minhas partidas", leva o organizador
+  // ao painel de pedidos, uma única vez, e move o foco para o título dele.
+  useEffect(() => {
+    if (
+      pedidosTarget === null ||
+      pedidosScrolledRef.current ||
+      window.location.hash !== "#pedidos"
+    ) {
+      return;
+    }
+    const section = document.getElementById("pedidos");
+    if (!section) {
+      return;
+    }
+    pedidosScrolledRef.current = true;
+    section.scrollIntoView();
+    document.getElementById("match-details-organizer-panel-title")?.focus();
+  }, [pedidosTarget]);
+
   useEffect(() => {
     if (focusBanner && statusBannerRef.current) {
       statusBannerRef.current.focus();

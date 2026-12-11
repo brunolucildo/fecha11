@@ -17,6 +17,11 @@ import { defineConfig, devices } from "@playwright/test";
  * para rodar localmente: `docker compose up -d` (raiz do repositório) antes
  * de `npx playwright test` — ver `web/e2e/README.md`.
  */
+// Porta do front nos E2E (padrão 3000). Permite rodar a suíte quando a 3000 já
+// está ocupada por outro processo, sem reaproveitar um servidor alheio.
+const webPort = process.env.E2E_WEB_PORT ?? "3000";
+const webOrigin = `http://localhost:${webPort}`;
+
 export default defineConfig({
   testDir: "./e2e",
   fullyParallel: true,
@@ -24,7 +29,7 @@ export default defineConfig({
   retries: process.env.CI ? 2 : 0,
   reporter: "html",
   use: {
-    baseURL: "http://localhost:3000",
+    baseURL: webOrigin,
     trace: "on-first-retry",
   },
   projects: [
@@ -35,10 +40,15 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: "npm run dev",
-      url: "http://localhost:3000",
+      command: `npm run dev -- -p ${webPort}`,
+      url: webOrigin,
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
+      env: {
+        SITE_URL: webOrigin,
+        FRONTEND_URL: webOrigin,
+        NEXT_PUBLIC_API_URL: "http://localhost:5047",
+      },
     },
     {
       // Precisa do Postgres local já no ar (`docker compose up -d` na raiz
@@ -49,6 +59,8 @@ export default defineConfig({
       url: "http://localhost:5047/api/v1/health",
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
+      // O back usa FRONTEND_URL para CORS e links de e-mail.
+      env: { FRONTEND_URL: webOrigin },
     },
   ],
 });

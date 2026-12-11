@@ -26,6 +26,23 @@ npx playwright test
 Se o front ou o back já estiverem no ar (`reuseExistingServer: true` fora de
 CI), o Playwright reaproveita os processos existentes em vez de subir novos.
 
+## Porta do front (`E2E_WEB_PORT`)
+
+Por padrão o front sobe na 3000. Se a 3000 estiver ocupada por outro processo
+(que nunca deve ser encerrado nem reaproveitado: um servidor alheio invalida o
+resultado), defina `E2E_WEB_PORT`:
+
+```bash
+E2E_WEB_PORT=3100 npx playwright test          # bash
+$env:E2E_WEB_PORT = "3100"; npx playwright test  # PowerShell
+```
+
+A variável controla `use.baseURL`, `webServer[0].url`, o comando
+`next dev -p <porta>`, `SITE_URL`/`FRONTEND_URL`/`NEXT_PUBLIC_API_URL` do front
+e `FRONTEND_URL` do back (CORS e links de e-mail), além das origens usadas
+nos specs. A API continua na 5047. Antes de rodar, confira que a porta da API
+responde o Fecha11 (`/api/v1/health`).
+
 ## Pensando na Fatia 4 (CI)
 
 Em CI, o workflow vai subir um service container `postgis/postgis` antes do

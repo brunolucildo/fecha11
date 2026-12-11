@@ -89,7 +89,7 @@ Comandos: `dotnet test Fecha11.slnx` (em `/src`), `npm run test` e `npx playwrig
 
 ## Testes da spec 0011 (revisão manual, cancelamento e remoção de reservas)
 
-Back-end (xUnit, Postgres real; rodar em banco vazio e nunca em `fecha11_dev`; último resultado em banco vazio: 493 aprovados, 0 falhas, `dotnet format` só com os 5 `WHITESPACE` pré-existentes de `Program.cs`):
+Back-end (xUnit, Postgres real; rodar em banco vazio e nunca em `fecha11_dev`; último resultado em banco vazio: 493 aprovados, 0 falhas, `dotnet format` só com os 5 `WHITESPACE` pré-existentes de `Program.cs`): Na 0012 (final): 559 aprovados, 0 falhas; `dotnet format` sem nenhum `WHITESPACE` (os 5 antigos de `Program.cs` não reapareceram após a edição do CORS; causa não investigada). Com a 5432 ocupada por container alheio, exporte também `FECHA11_TEST_DB_CONNECTION` (usado por `PostgisConnectionTests`) junto com `ConnectionStrings__Fecha11Db`.
 
 | Arquivo (`src/Tests/Fecha11.Api.Tests`) | O que prova |
 |---|---|
@@ -111,11 +111,29 @@ Comandos: `dotnet test Fecha11.slnx` (em `/src`), `npm run test` e `npx playwrig
 **Dívidas e limites desta spec:**
 
 - **E2E da 0011 não foi reexecutado na porta oficial 3000:** a porta estava ocupada por um processo alheio (`bun`, projeto não relacionado), e `playwright.config.ts` e os specs fixam `localhost:3000`. O Tester rodou os E2E numa cópia temporária em outra porta (removida; specs commitados intactos): `reservation-review` 5/5, `reservation-request` 6/6, `match-details` 6/6; na suíte completa, 27 passaram, 4 falharam (3 na flake `confirmar-email` abaixo; `health.spec` por causa da configuração temporária de porta) e 10 não rodaram. A rodada oficial na porta 3000 segue pendente.
-- **Dívida: parametrizar `baseURL`/porta** do Playwright (e dos specs, que hoje têm `localhost:3000` fixo) por variável de ambiente, para rodar E2E sem depender da porta 3000 livre.
+- **Dívida: parametrizar `baseURL`/porta** do Playwright (e dos specs, que hoje têm `localhost:3000` fixo) por variável de ambiente, para rodar E2E sem depender da porta 3000 livre. **Resolvida na spec 0012** (`E2E_WEB_PORT`, ver abaixo e `web/e2e/README.md`).
 - **Limite do teste negativo da trava (igual à 0010):** a rodada local "sem a trava a corrida aparece" **não foi executada**; as repetições (20) não provam por si só que uma corrida seria detectada, e quem prova a serialização são os testes determinísticos com conexão externa segurando o lock.
 - **Flake `confirmar-email`** (ver acima) continua derrubando testes na suíte E2E completa; pré-existente, não relacionada.
 - **P-B sem teste dedicado de "cancelar a partida mantém as pendentes":** só `ListReservationsTests` afirma que a `Pending` continua listada com a partida cancelada; aprovar/rejeitar nesse caso são cobertos por `occurrence-closed`.
 - **Sem `lock_timeout`** (herdado da 0010): conexões esperam a trava indefinidamente sob disputa forte.
+
+## Testes da spec 0012 (Minhas Partidas)
+
+Cobertura: `MyReservationsTests` (38) e `MyMatchesTests` (26) no back; Vitest `minhas-partidas*.test.tsx` e `match-details-pedidos-hash.test.tsx` (30 novos) no front; E2E Playwright `web/e2e/my-matches.spec.ts`. Detalhe em `TESTING.md`.
+
+- **Resultado da implementação:** back 557 testes verdes; Vitest 326 verdes; lint, `tsc` e build ok; E2E 47/47 verdes rodados por arquivo.
+- **E2E em porta configurável (`E2E_WEB_PORT`):** `web/playwright.config.ts` lê `E2E_WEB_PORT` (padrão `3000`) e propaga a porta em `baseURL`, `webServer`, `next dev -p`, `FRONTEND_URL`/`SITE_URL`/`NEXT_PUBLIC_API_URL` e nos specs; o back usa `FRONTEND_URL` no CORS de desenvolvimento (`src/Api/Program.cs`, normalizado sem `/` final; `*` ignorado). `/minhas-partidas` está protegida também no `web/proxy.ts`. Isso **resolve** a dívida de parametrizar a porta registrada na 0011. Uso e cuidados em `web/e2e/README.md`. Nunca encerrar processo alheio na porta; antes do E2E, confirmar que a porta responde o Fecha11 e a 5047 responde `/api/v1/health`.
+- **Postgres do E2E em outra porta:** com a 5432 ocupada por container alheio, o E2E da 0012 usou um Postgres temporário na 5440. Banco de teste sempre vazio (`TRUNCATE "AspNetUsers" CASCADE`, só no banco de teste) antes de cada `dotnet test` se um E2E tiver rodado.
+- **Aviso: `/minhas-partidas` foi coberta** por Vitest e E2E (criar partida, solicitar vaga com outro usuário, ver nas seções, aprovar e ver mudar, navegar para detalhes/`#pedidos`); o item "minhas partidas" do checklist manual deve ser conferido contra a tela real.
+- **Flake `confirmar-email`** (acima) segue derrubando testes na suíte E2E completa em paralelo/serial; pré-existente, não relacionada (cada arquivo passa isolado).
+
+**Dívidas e limites desta spec:**
+
+- **Teto de 1.000 reservas** lidas por requisição em `/me/reservations` (ADR 0015): a fronteira do teto e o `LogWarning` **não** têm teste automatizado; usuário acima do teto vê a lista sem as reservas mais antigas.
+- **Fronteira `StartsAt == agora`** (conta como passada) sem teste dedicado.
+- **Scan sequencial por `UserId`** em `MatchReservations` (sem índice dedicado): aceito no MVP; ver `DATA.md`.
+- **Navegação inferior do `DESIGN.md` (Explorar, Mapa, Criar, Minhas Partidas, Perfil) segue como dívida:** a entrada na tela é por links em `/perfil` e no cabeçalho de `/explorar`.
+- **Copy da tela** escrita pelo Dev e não conferida contra o `BRAND.md` (ADR 0015).
 
 ## Template de evidência
 

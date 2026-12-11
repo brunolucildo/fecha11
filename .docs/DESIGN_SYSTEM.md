@@ -55,6 +55,8 @@ Regra geral (decidida): todo componente interativo tem estado de foco visível (
 
 `Button`, `Input`, `Label` (shadcn/ui, `web/components/ui/`, spec 0003 em diante), `MatchCard` (composto específico do produto, `web/components/match-card.tsx`, spec 0007, estendido com `distanceKm` na spec 0008) e `MatchFilters` (composto específico do produto, `web/components/match-filters.tsx`, spec 0008).
 
+**`ReservationCard`/`OrganizedCard` (spec 0012):** cartões da tela `/minhas-partidas` (`web/app/minhas-partidas/my-matches-section.tsx`), reaproveitando o visual do `MatchCard`. Mostram "X/Y confirmados", selo "Você organiza" (participações do organizador), selos textuais por motivo (`Expired` → "Pedido sem resposta", `MatchCancelled` → "Partida cancelada") e, nas organizadas com `pendingCount > 0`, o aviso de pedidos pendentes com link `#pedidos`. Não são componentes de `web/components/`. Tela com abas acessíveis (`role="tablist"`/`tab`/`tabpanel`, setas do teclado, aba na URL `?aba=organizadas`) e cada subseção com skeleton, vazio, erro com "Tentar de novo" e "Carregar mais".
+
 ## Receita para adicionar um componente
 
 1. Verificar se o shadcn/ui já tem um componente base equivalente (`npx shadcn add <componente>`).

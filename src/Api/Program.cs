@@ -53,7 +53,10 @@ const string DevelopmentCorsPolicy = "DevelopmentCors";
 builder.Services.AddCors(options =>
 {
     options.AddPolicy(DevelopmentCorsPolicy, policy =>
-        policy.WithOrigins("http://localhost:3000")
+        policy.WithOrigins(
+                builder.Configuration["FRONTEND_URL"]?.Trim().TrimEnd('/') is { Length: > 0 } frontendUrl && frontendUrl != "*"
+                    ? frontendUrl
+                    : "http://localhost:3000")
             .AllowAnyHeader()
             .AllowAnyMethod());
 });
