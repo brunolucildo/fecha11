@@ -26,6 +26,7 @@ A fundação do projeto (spec `0001-project-foundation`: scaffold de `/web` e `/
 | E-mail transacional | Resend | — | Verificação de e-mail, recuperação de senha, notificações |
 | Testes back-end | xUnit + testes de integração | xUnit 2.9.3 — confirmado em `src/Tests/Fecha11.Api.Tests/Fecha11.Api.Tests.csproj` (Fatia 2/3) | Regras de negócio críticas |
 | Testes front-end | Vitest | 5.1.2 — confirmado em `web/package.json` (Fatia 1) | Unitário/componente |
+| Mapa (navegador) | MapLibre GL JS + supercluster, tiles OpenStreetMap sem chave | ⚠ versões a confirmar no `web/package.json` quando a spec `0016-interactive-map` for implementada | Visualização em mapa de `/explorar` (ADR 0021); o Google Maps fica só no back-end |
 | Testes E2E | Playwright | 1.65.2 (`@playwright/test`) — confirmado em `web/package.json` (Fatia 3) | Jornadas críticas (regra fixa do fluxo) |
 | Verificação de arquitetura | NetArchTest | ⚠ A DEFINIR: ainda não implementado (não há gate de arquitetura no código nem no CI) — dono: Bruno, quando houver código suficiente para auditar | Gate automático da regra de dependência entre módulos |
 | Documentação de API | OpenAPI/Swagger | — | Contrato publicado da API REST |
@@ -117,7 +118,8 @@ Entidades principais (detalhamento completo em `DATA.md`): `User`, `UserProfile`
 
 Detalhamento completo em `INTEGRATIONS.md`. Resumo:
 
-- **Google Maps Platform** — geocodificação, busca de endereço, imagens de local (Google Places), respeitando termos de atribuição.
+- **Google Maps Platform** — **só no back-end**: geocodificação, busca de endereço, imagens de local (Google Places), respeitando termos de atribuição.
+- **MapLibre GL JS + supercluster + tiles OpenStreetMap** — mapa exibido no navegador, sem chave (ADR 0021; alvo, spec `0016-interactive-map`).
 - **Resend** — envio de e-mail transacional.
 - **Supabase Storage** — upload de imagens de partida (S3-compatível).
 
@@ -133,6 +135,7 @@ Detalhamento completo em `INTEGRATIONS.md`. Resumo:
 | Padrão de testes (pirâmide pragmática, Playwright, sem TDD obrigatório) | `.adrs/0006-padrao-de-testes.md` |
 | Esquema de sessão: JWT de acesso + refresh rotativo, mesma origem front/back via rewrite do Next.js | `.adrs/0009-esquema-de-sessao-jwt.md` |
 | Capacidade (`TotalCapacity`/`MinimumPlayers`) mora em `MatchOccurrence`, não em `Match` | `.adrs/0010-capacidade-na-ocorrencia.md` |
+| Mapa no navegador: MapLibre GL JS + supercluster, tiles OpenStreetMap sem chave | `.adrs/0021-mapa-no-navegador-maplibre-supercluster.md` |
 
 ## Dívidas e lacunas conhecidas
 

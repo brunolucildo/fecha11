@@ -6,9 +6,9 @@
 - **Status:** pronta
 - **Slug:** interactive-map
 - **Data:** 2026-12-05
-- **Atualizado em:** 2026-12-05
+- **Atualizado em:** 2026-12-11
 - **Owner:** Bruno Silva
-- **Relacionados:** `.plans/p1-mvp-completion-breakdown.md`; `.specs/0008-location-discovery-filters.md`; `.docs/BUSINESS.md`, `.docs/DESIGN.md` (navegação principal)
+- **Relacionados:** `.plans/p1-mvp-completion-breakdown.md`; `.specs/0008-location-discovery-filters.md`; `.docs/BUSINESS.md`, `.docs/DESIGN.md` (navegação principal); `.adrs/0021-mapa-no-navegador-maplibre-supercluster.md`; `.plans/0016-interactive-map-plan.md`
 
 ## 1. Escopo
 
@@ -41,7 +41,7 @@
 
 | ID | Requisito | Prioridade | Critério de aceite |
 |---|---|---|---|
-| R1 | Pins no mapa | Must | Given os resultados filtrados de `0008`, When abrir "Mapa", Then cada partida aparece como um pin na posição geográfica correta |
+| R1 | Pins no mapa | Must | Given os resultados filtrados de `0008`, When abrir "Mapa", Then cada partida aparece como um pin na posição geográfica **aproximada** correta (coordenada arredondada a 2 casas, ≈ 1 km, por regra de privacidade do `SECURITY.md`; plano 0016, B1) |
 | R2 | Filtros compartilhados com a lista | Must | Given um filtro aplicado na aba Mapa, When voltar para Explorar (ou vice-versa), Then o mesmo filtro continua aplicado |
 | R3 | Mini-card ao tocar um pin | Must | Given um pin tocado, Then aparece um resumo (nome, categoria, horário, vagas) com atalho para os detalhes completos |
 | R4 | Múltiplos pins próximos | Must | Given duas ou mais partidas muito próximas entre si, Then os pins continuam individualmente tocáveis (agrupamento/cluster visual, se necessário, sem esconder nenhuma partida) |
@@ -53,7 +53,7 @@
 - **Caminho feliz:** usuário aplica filtros em "Explorar" → muda para "Mapa" → vê as mesmas partidas como pins → toca um pin → vê o resumo → acessa os detalhes.
 - **Vazio:** nenhum resultado — mapa sem pins, com a mensagem de `0008`.
 - **Carregando:** mapa mostra carregando enquanto busca/renderiza os pins.
-- **Erro:** falha ao carregar o mapa (ex.: API do Google Maps indisponível) — mensagem clara, com opção de voltar à lista.
+- **Erro:** falha ao carregar o mapa (ex.: provedor de tiles indisponível, navegador sem WebGL ou estilo do mapa não configurado) — mensagem clara, com opção de voltar à lista.
 - **Sucesso parcial:** não se aplica.
 - **Cancelamento/retry:** botão de tentar de novo no estado de erro.
 
@@ -66,7 +66,7 @@
 
 ## 7. O que fazer
 
-1. Tela "Mapa" no front, usando a API de mapas do Google Maps Platform (já decidida em `ARCHITECTURE.md`/`INTEGRATIONS.md`).
+1. Tela "Mapa" no front, usando **MapLibre GL JS** com tiles do OpenStreetMap, sem chave de API (ADR 0021, decisão do Bruno em 2026-12-11; substitui o Google Maps Platform que `ARCHITECTURE.md`/`INTEGRATIONS.md` previam para o mapa do navegador — o Google segue só no back-end).
 2. Reaproveitar o endpoint de busca de `0008` (mesmos parâmetros de filtro/raio), sem criar um endpoint de busca paralelo.
 3. Componente de pin + mini-card, com clustering visual para pins próximos.
 4. Estado compartilhado de filtros entre a aba Explorar e a aba Mapa (mesmo contexto/estado do front, não dois estados independentes).
@@ -81,7 +81,7 @@
 | Tipo | Descrição | Mitigação |
 |---|---|---|
 | Dependência | Depende inteiramente dos filtros/busca de `0008` já existirem | Ordem do mapa já garante isso |
-| Dependência | Google Maps Platform precisa estar provisionado | Em teste automatizado, usar fake/stub do carregamento do mapa quando possível; o teste de integração foca na lógica de dados (pins corretos para os resultados), não na renderização visual do mapa em si |
+| Dependência | O provedor de tiles configurado precisa estar acessível e com termos de uso confirmados (sem chave) | Em teste automatizado, usar fake/stub do carregamento do mapa quando possível; o teste de integração foca na lógica de dados (pins corretos para os resultados), não na renderização visual do mapa em si |
 
 ## 10. Resultado
 
@@ -95,7 +95,7 @@ Como validar que a spec foi atendida:
 
 | Pergunta/Premissa | Impacto | Bloqueante? | Quem decide |
 |---|---|---|---|
-| Biblioteca de clustering de pins (premissa: a solução nativa do SDK do Google Maps, sem lib de terceiro adicional) | Baixo | Não | Bruno |
+| ~~Biblioteca de clustering de pins~~ **Resolvida em 2026-12-11:** `supercluster` (agrupamento por dados, usado com o MapLibre). A premissa original ("clustering nativo do SDK do Google Maps") não procedia: o Maps JavaScript não tem clustering nativo | Baixo | Não | Bruno |
 
 ## 12. Refinamento
 
@@ -103,3 +103,4 @@ Como validar que a spec foi atendida:
 |---|---|---|
 | 2026-12-05 | Spec criada via `breakdown-specs` (modo lote) | Quarta spec do épico `p1-mvp-completion` |
 | 2026-12-05 | Auditada via `refine-spec`; sem achados que exigissem mudança | Checklist já estava satisfeito |
+| 2026-12-11 | R1 passa a exigir posição **aproximada** (2 casas); tecnologia do mapa trocada de Google Maps Platform para MapLibre GL JS + supercluster, com tiles OpenStreetMap sem chave (§7, §9, §11) | Conflito entre R1 e a regra de coordenadas do `SECURITY.md` (decisão B1 do Bruno) e decisão técnica do Bruno em 2026-12-11 (ADR 0021) |
