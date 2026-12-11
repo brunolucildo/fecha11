@@ -1,6 +1,6 @@
 # 0012 — Detalhes da partida: preview público (Open Graph), destino pós-autenticação e contrato de nome do organizador
 
-- **Status:** proposto
+- **Status:** aceito (por Bruno Silva em 2026-12-11)
 - **Data:** 2026-12-07
 
 ## Contexto

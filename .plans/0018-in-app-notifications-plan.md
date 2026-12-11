@@ -1,6 +1,6 @@
 # Plano — In-app Notifications
 
-- **Status:** em implementação (código e testes concluídos; revisão final do Advisor: APROVADO COM AJUSTES, aplicados; PR a abrir). Advisor do plano: APROVADO COM AJUSTES; ajustes incorporados em "Revisão do Advisor", que prevalece sobre o texto acima quando divergir
+- **Status:** concluído — mesclado na `main` (PR #24); histórico anterior: em implementação (código e testes concluídos; revisão final do Advisor: APROVADO COM AJUSTES, aplicados; PR a abrir). Advisor do plano: APROVADO COM AJUSTES; ajustes incorporados em "Revisão do Advisor", que prevalece sobre o texto acima quando divergir
 - **Slug:** in-app-notifications
 - **Spec:** `.specs/0018-in-app-notifications.md`
 - **Data:** 2026-12-11
@@ -118,7 +118,7 @@ Integração com Postgres real em banco vazio dedicado (`fecha11_test0008`, nunc
 
 ## Critério de pronto
 
-Acceptance Criteria da spec §6 atendidos e testados; regressões verdes; ADR 0019 `proposto`; docs atualizados (inclusive dívidas "sem notificação" de `QA.md`); revisão final do Advisor; PR aberto (sem merge).
+Acceptance Criteria da spec §6 atendidos e testados; regressões verdes; ADR 0019 aceito; docs atualizados (inclusive dívidas "sem notificação" de `QA.md`); revisão final do Advisor; PR aberto (sem merge).
 
 ## Perguntas abertas
 

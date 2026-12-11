@@ -1,6 +1,6 @@
 # Plano — Email Notifications
 
-- **Status:** em implementação (código, testes e docs concluídos; revisão final do Advisor: APROVADO COM AJUSTES, aplicados; PR a abrir). Advisor do plano: APROVADO COM AJUSTES, incorporados em "Revisão do Advisor", que prevalece sobre o texto acima quando divergir
+- **Status:** concluído — mesclado na `main` (PR #25); histórico anterior: em implementação (código, testes e docs concluídos; revisão final do Advisor: APROVADO COM AJUSTES, aplicados; PR a abrir). Advisor do plano: APROVADO COM AJUSTES, incorporados em "Revisão do Advisor", que prevalece sobre o texto acima quando divergir
 - **Slug:** email-notifications
 - **Spec:** `.specs/0019-email-notifications.md`
 - **Data:** 2026-12-11
@@ -83,7 +83,7 @@ Resend `POST /emails` com `HttpClient` tipado (mesma `BaseAddress`/`Bearer` de 0
 | 1 | Back: migration + `EmailStatus`, publisher e lembrete gravam `Pending`, `IUserEmailLookup`, sender (Resend + fake + endpoint dev), config | R1 (base) | Integração: publisher e job de lembrete criam `Pending`; linhas antigas `None`; lookup (anonimizado → `null`); migration aplicável; DI resolve | concluída — migration + outbox, lookup, sender; 14 testes novos |
 | 2 | Back: templates por tipo + `SendNotificationEmailsJob` + registro recorrente + falha isolada | R1–R6 | Integração (fake sender): 1 e-mail por cada um dos 9 tipos com destinatário/assunto/link corretos; não duplica em 2 execuções; falha do sender (R4: ação de origem ok, outros itens enviados, 3 tentativas → `Failed`); anonimizado → `Skipped`; tipo desconhecido → `Skipped`; HTML escapado (nome com `<script>`); nenhuma PII em log | concluída — job, templates, 23+ testes (9 tipos, concorrência, R4, XSS, logs) |
 | 3 | Fim a fim: aprovar reserva gera notificação in-app e e-mail (Playwright, via endpoint dev) | R1, R6 | E2E Playwright: solicitante é aprovado → após rodar o job (endpoint de dev de disparo, só `Development`) `last-notification-email` traz o link da partida | concluída — Playwright `notificacoes-email.spec.ts` 2/2 (2 rodadas) + `notifications.spec.ts` 5/5 |
-| 4 | Docs + ADR 0020 + mapa P1 + revisão final do Advisor | — | Gates completos | concluída — ADR 0020 (`proposto`), docs, revisão final do Advisor (A1–A3, O1–O4 aplicados); gates: `dotnet test` 896/896, `dotnet format` limpo, web lint/tsc/Vitest 669/build verdes |
+| 4 | Docs + ADR 0020 + mapa P1 + revisão final do Advisor | — | Gates completos | concluída — ADR 0020 (aceito), docs, revisão final do Advisor (A1–A3, O1–O4 aplicados); gates: `dotnet test` 896/896, `dotnet format` limpo, web lint/tsc/Vitest 669/build verdes |
 
 ## Arquivos previstos
 
@@ -102,7 +102,7 @@ Integração com Postgres real em banco vazio dedicado (`fecha11_test0008`, nunc
 
 ## Critério de pronto
 
-Gates de `QA.md` verdes; 9 tipos com e-mail testado; R4 provado; E2E verde; ADR 0020 `proposto`; PR aberto contra `feat/0018-in-app-notifications` sem merge.
+Gates de `QA.md` verdes; 9 tipos com e-mail testado; R4 provado; E2E verde; ADR 0020 aceito; PR aberto contra `feat/0018-in-app-notifications` sem merge.
 
 ## Perguntas abertas
 
@@ -129,7 +129,7 @@ Colunas finais do outbox: `EmailStatus smallint`, `EmailAttempts smallint`, `Ema
 
 ## Pendências e verificação manual
 
-Fatia 4 (documentação) registrada em ADR 0020 (`proposto`) e nos `.docs/` (`INTEGRATIONS`, `INFRASTRUCTURE`, `SECURITY`, `DATA`, `OBSERVABILITY`, `API`, `QA`, `TESTING`, `ARCHITECTURE`). Nenhuma pendência bloqueante (`RULES.md` §8).
+Fatia 4 (documentação) registrada em ADR 0020 (aceito) e nos `.docs/` (`INTEGRATIONS`, `INFRASTRUCTURE`, `SECURITY`, `DATA`, `OBSERVABILITY`, `API`, `QA`, `TESTING`, `ARCHITECTURE`). Nenhuma pendência bloqueante (`RULES.md` §8).
 
 - **Verificação manual do responsável (evidência da spec §10, "e-mail real recebido"):** não é automatizável nem foi feita pelo agente. Depois de provisionar o Resend (conta e `RESEND_API_KEY` reais) e **verificar o domínio `fecha11.app`** (remetente `Fecha11 <notificacoes@fecha11.app>`, premissa P-5), com `FRONTEND_URL` https e a migration `AddNotificationEmailOutbox` aplicada, o responsável pede vaga numa partida com dois usuários reais e confirma que o e-mail chega à caixa de entrada com assunto, tom e link corretos. Registrar o resultado no PR. Os testes automatizados usam o sender fake.
 - **Dívida: opt-out/preferência.** Sem descadastro nem preferência por tipo ou canal (não-objetivo da spec); rodapé sem link de opt-out. Risco LGPD/UX; decisão de produto futura (`SECURITY.md`, `DATA.md`).

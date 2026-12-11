@@ -3,7 +3,7 @@
 > Spec executável. Preencha todas as seções; `TODO` é lacuna, não requisito.
 > Use `create-spec` para criar, `refine-spec` para auditar e `implement-me` para executar.
 
-- **Status:** em implementação (ver plano)
+- **Status:** concluída — mesclada na `main` (PR #19)
 - **Slug:** reservation-manual-review-cancellation
 - **Data:** 2026-12-05
 - **Atualizado em:** 2026-12-07
@@ -118,7 +118,7 @@ Como validar que a spec foi atendida:
 |---|---|---|
 | 2026-12-05 | Spec criada via `breakdown-specs` (modo lote) | Décima primeira spec do épico `p0-core-mvp`, Fase 2 |
 | 2026-12-05 | R7 esclarecido: organizador não remove a própria reserva por esta ação, usa cancelamento (R6) | Gap descoberto durante o refinamento de `0010`/`0011`: desde que o organizador conta como participante confirmado (`0010` R12), era preciso deixar claro qual ação ele usa para deixar de jogar na própria partida |
-| 2026-12-07 | Decisões da implementação registradas (plano `.plans/0011-reservation-manual-review-cancellation-plan.md`, ADR 0014 `proposto`): **P-A** cancelar e remover só com a ocorrência aberta (`409 occurrence-closed`; cancelar reserva já `Cancelled` segue idempotente); **P-B** pendentes de partida cancelada ficam `Pending` (resposta à pergunta §11); **P-C** a lista mostra só nome de exibição; **P-D** sem rate limit nas ações; **P-E** removido ou rejeitado pode pedir de novo (índice único parcial da 0010; no modo automático volta a `Confirmed`) | Premissas vetáveis pelo Bruno, destacadas na PR; nenhuma exige migration |
+| 2026-12-07 | Decisões da implementação registradas (plano `.plans/0011-reservation-manual-review-cancellation-plan.md`, ADR 0014 aceito): **P-A** cancelar e remover só com a ocorrência aberta (`409 occurrence-closed`; cancelar reserva já `Cancelled` segue idempotente); **P-B** pendentes de partida cancelada ficam `Pending` (resposta à pergunta §11); **P-C** a lista mostra só nome de exibição; **P-D** sem rate limit nas ações; **P-E** removido ou rejeitado pode pedir de novo (índice único parcial da 0010; no modo automático volta a `Confirmed`) | Premissas vetáveis pelo Bruno, destacadas na PR; nenhuma exige migration |
 | 2026-12-07 | Ordem fixa das checagens: aprovar/rejeitar `404 reservation-not-found` → `403 not-organizer` → `409 reservation-not-pending` → `409 occurrence-closed` → (aprovar) `422` de idade → `409 occurrence-full`; cancelar `404` → `403 not-reservation-owner` → já `Cancelled` `200` → `409 reservation-not-active` → `409 occurrence-closed`; remover `404` → `403 not-organizer` → `409 cannot-remove-organizer` → `409 reservation-not-confirmed` → `occurrence-closed`. Aprovar revalida a faixa etária e não confere o `ApprovalMode` atual | Plano, revisão do Advisor (I3/I5); reflete o código |
 | 2026-12-07 | `GET /api/v1/matches/{id}` ganha `myReservationId`, `isOrganizer` e `myLastOutcome` (`Rejected`/`Removed`/`null`) | Necessário para o botão de cancelar, o painel do organizador e o aviso da §5 sem expor `userId` (Advisor B1) |
 | 2026-12-07 | Lista de solicitações/participantes paginada com `page`/`pageSize` (padrão 20, máx. 50, `hasNextPage`, sem `totalCount`), no lugar de `offset`/`limit` e do teto de 100 itens do plano inicial; `status=` vazio equivale a `Pending`; `IUserDisplayNameLookup.GetDisplayNamesAsync` em lote (sem N+1) | Seguir o padrão de paginação do projeto (ADR 0011); Advisor I1 |

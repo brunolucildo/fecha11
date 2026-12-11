@@ -1,6 +1,6 @@
 # 0019 — Notificações in-app: contrato de publicação transacional, texto renderizado na leitura e lembrete por job recorrente
 
-- **Status:** proposto (aguarda decisão explícita de Bruno Silva; nunca `aceito` sem ela)
+- **Status:** aceito (por Bruno Silva em 2026-12-11)
 - **Data:** 2026-12-11
 
 ## Contexto

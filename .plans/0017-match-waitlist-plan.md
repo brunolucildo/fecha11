@@ -1,6 +1,6 @@
 # Plano — Match Waitlist
 
-- **Status:** em implementação (código e testes concluídos; revisão final do Advisor: APROVADO COM AJUSTES, aplicados; PR a abrir). B1 resolvida pelo responsável; Advisor: ajustes incorporados em "Revisão do Advisor", que prevalece sobre o texto acima quando divergir
+- **Status:** concluído — mesclado na `main` (PR #23); histórico anterior: em implementação (código e testes concluídos; revisão final do Advisor: APROVADO COM AJUSTES, aplicados; PR a abrir). B1 resolvida pelo responsável; Advisor: ajustes incorporados em "Revisão do Advisor", que prevalece sobre o texto acima quando divergir
 - **Slug:** match-waitlist
 - **Spec:** `.specs/0017-match-waitlist.md`
 - **Data:** 2026-12-11
@@ -94,7 +94,7 @@ Integração com Postgres real em banco vazio dedicado (`fecha11_test0008`, nunc
 
 ## Critério de pronto
 
-Acceptance Criteria da spec §6 atendidos e testados; regressões verdes; ADR 0018 `proposto`; docs atualizados (inclusive correção do `MatchWaitlist` em `DATA.md`); revisão final do Advisor; PR aberto (sem merge).
+Acceptance Criteria da spec §6 atendidos e testados; regressões verdes; ADR 0018 aceito; docs atualizados (inclusive correção do `MatchWaitlist` em `DATA.md`); revisão final do Advisor; PR aberto (sem merge).
 
 ## Perguntas abertas
 

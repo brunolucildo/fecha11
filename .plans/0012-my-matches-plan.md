@@ -1,6 +1,6 @@
 # Plano — My Matches
 
-- **Status:** em implementação (código e testes concluídos; revisão final do Advisor: APROVADO COM AJUSTES, aplicados)
+- **Status:** concluído — mesclado na `main` (PR #20); histórico anterior: em implementação (código e testes concluídos; revisão final do Advisor: APROVADO COM AJUSTES, aplicados)
 - **Slug:** my-matches
 - **Nota (2026-12-11):** a exclusão de `Waitlisted` em `/me/reservations` vale só para a espera **ativa**; com a spec 0017 (ADR 0018), quem sai da fila vira `Cancelled` e aparece em Canceladas (`reason: Cancelled`).
 - **Spec:** `.specs/0012-my-matches.md`
@@ -99,7 +99,7 @@ Banco de teste: sempre `fecha11_test0008` vazio (`ConnectionStrings__Fecha11Db`)
 
 ## Critério de pronto
 
-Critérios de aceite da spec atendidos; gates de `QA.md` verdes (flakes conhecidas registradas, não mascaradas); ADR 0015 `proposto`; PR aberta sem merge.
+Critérios de aceite da spec atendidos; gates de `QA.md` verdes (flakes conhecidas registradas, não mascaradas); ADR 0015 aceito; PR aberta sem merge.
 
 ## Perguntas abertas
 

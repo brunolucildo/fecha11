@@ -1,6 +1,6 @@
 # 0016 — Recorrência: série como `Match` com N `MatchOccurrence`, geração atômica na criação e guarda de série
 
-- **Status:** proposto (aguarda decisão explícita de Bruno Silva; nunca `aceito` sem ela)
+- **Status:** aceito (por Bruno Silva em 2026-12-11)
 - **Data:** 2026-12-10
 - **Nota (2026-12-11, spec 0014, ADR 0017):** a guarda do item 5 foi revista e a P-5 está **resolvida**: `409 series-not-supported` foi substituído por `409 series-scope-required` (editar/cancelar com mais de uma ocorrência exige escolher uma data ou a série) e a spec 0014 entregou as rotas `/occurrences/{occId}` e `/series`. A guarda (`MatchSeriesGuard`) permanece segura porque o conjunto de ocorrências continua imutável depois da criação. O texto abaixo é o histórico da decisão original, mantido sem reescrever.
 
