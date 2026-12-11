@@ -51,7 +51,7 @@ public sealed class MatchDetailsTests
         "matchId", "occurrenceId", "name", "description", "sportCategoryId", "competitionLevelId",
         "minAge", "maxAge", "isFree", "pricePerParticipant", "approvalMode", "additionalInstructions",
         "startsAt", "endsAt", "totalCapacity", "minimumPlayers", "availableSlots", "confirmedCount",
-        "myReservationStatus", "myReservationId", "isOrganizer", "myLastOutcome",
+        "myReservationStatus", "myReservationId", "isOrganizer", "myLastOutcome", "occurrenceStatus",
         "organizerDisplayName", "neighborhood", "city", "state", "address", "distanceKm",
         "coverImageUrl",
         // Spec 0013 (R4): lista de ocorrências e contagem, sempre presentes (1 item na partida única).

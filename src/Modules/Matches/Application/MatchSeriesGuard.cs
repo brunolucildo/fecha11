@@ -4,8 +4,9 @@ using Microsoft.EntityFrameworkCore;
 namespace Fecha11.Modules.Matches.Application;
 
 /// <summary>
-/// Guarda de série (spec 0013, A1): editar e cancelar partidas com mais de uma
-/// ocorrência chegam na spec 0014. O conjunto de ocorrências de um
+/// Guarda de escopo (specs 0013/0014): editar ou cancelar a partida inteira só
+/// vale com uma ocorrência; com mais de uma, o chamador escolhe uma data ou a
+/// série (<c>series-scope-required</c>). O conjunto de ocorrências de um
 /// <see cref="Match"/> só muda na criação; se alguma spec passar a adicionar
 /// ocorrências a uma partida existente, esta guarda precisa ser revista.
 /// </summary>

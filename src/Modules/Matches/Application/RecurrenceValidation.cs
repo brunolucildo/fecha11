@@ -12,7 +12,7 @@ namespace Fecha11.Modules.Matches.Application;
 internal static class RecurrenceValidation
 {
     // Margem para o deslocamento ao fuso local e os 53 passos nunca estourarem o ano 9999 (vale também para Single).
-    private const int MaxSupportedStartYear = 9990;
+    internal const int MaxSupportedStartYear = 9990;
 
     private static readonly TimeSpan LocalOffset = TimeSpan.FromHours(-3);
 

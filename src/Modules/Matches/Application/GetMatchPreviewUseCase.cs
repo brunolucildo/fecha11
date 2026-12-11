@@ -24,7 +24,7 @@ public sealed record GetMatchPreviewResult(GetMatchPreviewOutcome Outcome, Match
 /// inexistente <b>e</b> partida cancelada voltam o mesmo
 /// <see cref="GetMatchPreviewOutcome.NotFound"/>, sem diferenciar: um
 /// endpoint anônimo não deve revelar o estado de uma partida (enumeração).
-/// A ocorrência usada segue <see cref="OccurrenceSelection"/> (spec 0013); <c>OccurrenceId</c> inválido ou de outra partida também é <see cref="GetMatchPreviewOutcome.NotFound"/>. Sem lista nem contagens de ocorrências.
+/// A ocorrência usada segue <see cref="OccurrenceSelection"/> (spec 0013); <c>OccurrenceId</c> inválido, de outra partida ou de ocorrência cancelada (spec 0014) também é <see cref="GetMatchPreviewOutcome.NotFound"/>. Sem lista nem contagens de ocorrências.
 /// </summary>
 public sealed class GetMatchPreviewUseCase(DbContext dbContext, TimeProvider timeProvider)
 {
@@ -44,7 +44,7 @@ public sealed class GetMatchPreviewUseCase(DbContext dbContext, TimeProvider tim
         var occurrences = await OccurrenceSelection.LoadOrderedAsync(dbContext, input.MatchId, cancellationToken);
         var occurrence = OccurrenceSelection.Choose(occurrences, input.OccurrenceId, timeProvider.GetUtcNow());
 
-        return occurrence is null
+        return occurrence is null || occurrence.Status == MatchOccurrenceStatus.Cancelled
             ? new GetMatchPreviewResult(GetMatchPreviewOutcome.NotFound)
             : new GetMatchPreviewResult(
                 GetMatchPreviewOutcome.Found,

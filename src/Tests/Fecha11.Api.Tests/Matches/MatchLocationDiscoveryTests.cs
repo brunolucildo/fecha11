@@ -192,13 +192,15 @@ public sealed class MatchLocationDiscoveryTests
             var tieA = await InsertAsync(factory, userId, AtLocal(day, 11), Offset(0, 5));
             var east3 = await InsertAsync(factory, userId, AtLocal(day, 12), Offset(0, 3));
             var batata = await InsertAsync(factory, userId, AtLocal(day, 13), Batata);
-            var tieB = await InsertAsync(factory, userId, AtLocal(day, 14), Offset(0, 5));
+            // Mesmo ponto e mesmo StartsAt: o único critério que sobra é o OccurrenceId.
+            // (Com StartsAt diferente, o desempate por StartsAt viria antes do Id.)
+            var tieB = await InsertAsync(factory, userId, AtLocal(day, 11), Offset(0, 5));
 
             var items = await CollectAsync(client, token, Near(day, "radiusKm=30&sortBy=Distance"));
 
-            // Empate exato (mesmo ponto): desempate por OccurrenceId ascendente.
-            // Postgres compara uuid pelos bytes, o que coincide com a ordem
-            // lexicográfica da forma "D" (minúscula) — por isso a comparação ordinal.
+            // Desempate por OccurrenceId ascendente na ordem do Postgres: uuid compara os 16 bytes
+            // em ordem, o que coincide com a ordem ordinal do texto hexadecimal minúsculo ("D").
+            // Não usar Guid.CompareTo: o .NET compara os 3 primeiros campos em little-endian.
             var ties = new[] { tieA, tieB }.OrderBy(id => id.ToString("D"), StringComparer.Ordinal).ToArray();
 
             Assert.Equal(new[] { east3, batata, ties[0], ties[1], mid, far }, Ids(items));

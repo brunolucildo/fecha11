@@ -1,4 +1,5 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
+import { installDuplicateKeyGuard } from "./support/duplicate-key-guard";
 import {
   fireEvent,
   render,
@@ -239,6 +240,8 @@ afterEach(() => {
 // ---------------------------------------------------------------------------
 // Painel do organizador
 // ---------------------------------------------------------------------------
+
+installDuplicateKeyGuard();
 
 describe("painel do organizador (spec 0011, Fatia 3)", () => {
   it("não aparece nem busca a lista quando isOrganizer é false", async () => {

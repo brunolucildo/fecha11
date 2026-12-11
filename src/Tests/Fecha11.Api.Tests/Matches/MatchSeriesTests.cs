@@ -20,28 +20,28 @@ namespace Fecha11.Api.Tests.Matches;
 /// Partidas com várias ocorrências (spec 0013, fatia 2) contra Postgres real:
 /// escolha da ocorrência em detalhes/preview (<c>occurrenceId</c>), lista
 /// <c>occurrences</c>, independência de vagas entre datas (O8), guarda
-/// <c>series-not-supported</c> em PATCH/cancel (A1), ordenação da listagem
+/// <c>series-scope-required</c> em PATCH/cancel (spec 0014; antes <c>series-not-supported</c>), ordenação da listagem
 /// com série (A8) e ocultação das reservas do organizador em
 /// <c>/me/reservations</c> (P-6). Séries são criadas pelo <c>POST</c> real.
 /// </summary>
 public sealed class MatchSeriesTests
 {
-    private const string SeriesNotSupportedType = "https://fecha11.app/errors/series-not-supported";
-    private const string MatchNotFoundType = "https://fecha11.app/errors/match-not-found";
-    private const string NotOrganizerType = "https://fecha11.app/errors/not-organizer";
-    private const string MatchCancelledType = "https://fecha11.app/errors/match-cancelled";
-    private const string OccurrenceFullType = "https://fecha11.app/errors/occurrence-full";
-    private const string MyReservationsPath = "/api/v1/me/reservations";
-    private const string MyMatchesPath = "/api/v1/me/matches";
+    internal const string SeriesScopeRequiredType = "https://fecha11.app/errors/series-scope-required";
+    internal const string MatchNotFoundType = "https://fecha11.app/errors/match-not-found";
+    internal const string NotOrganizerType = "https://fecha11.app/errors/not-organizer";
+    internal const string MatchCancelledType = "https://fecha11.app/errors/match-cancelled";
+    internal const string OccurrenceFullType = "https://fecha11.app/errors/occurrence-full";
+    internal const string MyReservationsPath = "/api/v1/me/reservations";
+    internal const string MyMatchesPath = "/api/v1/me/matches";
     private const int SeriesSize = 4;
 
-    private static readonly string[] ReservationSections = ["Confirmed", "Pending", "History", "Cancelled"];
+    internal static readonly string[] ReservationSections = ["Confirmed", "Pending", "History", "Cancelled"];
 
-    private sealed record Occ(Guid Id, DateTimeOffset StartsAt, DateTimeOffset EndsAt);
+    internal sealed record Occ(Guid Id, DateTimeOffset StartsAt, DateTimeOffset EndsAt);
 
-    private sealed record Series(Guid MatchId, IReadOnlyList<Occ> Occurrences);
+    internal sealed record Series(Guid MatchId, IReadOnlyList<Occ> Occurrences);
 
-    private sealed record Actor(Guid UserId, string Token, string Email);
+    internal sealed record Actor(Guid UserId, string Token, string Email);
 
     // ---------------------------------------------------------------------
     // (a) Detalhes — escolha da ocorrência, occurrences e regressão
@@ -298,7 +298,7 @@ public sealed class MatchSeriesTests
                 "address", "additionalInstructions", "approvalMode", "availableSlots", "city", "competitionLevelId",
                 "confirmedCount", "coverImageUrl", "description", "distanceKm", "endsAt", "isFree", "isOrganizer",
                 "matchId", "maxAge", "minAge", "minimumPlayers", "myLastOutcome", "myReservationId",
-                "myReservationStatus", "name", "neighborhood", "occurrenceCount", "occurrenceId", "occurrences",
+                "myReservationStatus", "name", "neighborhood", "occurrenceCount", "occurrenceId", "occurrenceStatus", "occurrences",
                 "organizerDisplayName", "pricePerParticipant", "sportCategoryId", "startsAt", "state", "totalCapacity",
             };
             Assert.Equal(expectedKeys.OrderBy(k => k, StringComparer.Ordinal).ToArray(), withoutParam.EnumerateObject().Select(p => p.Name).OrderBy(n => n, StringComparer.Ordinal).ToArray());
@@ -523,11 +523,11 @@ public sealed class MatchSeriesTests
     }
 
     // ---------------------------------------------------------------------
-    // (d) Guarda series-not-supported (A1) e regressão de partida única
+    // (d) Guarda series-scope-required (spec 0014, substitui series-not-supported da 0013) e regressão de partida única
     // ---------------------------------------------------------------------
 
     [Fact]
-    public async Task Patch_of_series_returns_409_series_not_supported()
+    public async Task Patch_of_series_returns_409_series_scope_required()
     {
         var email = UniqueEmail("ser-g-patch");
         await using var factory = new MatchTestFactory();
@@ -542,7 +542,7 @@ public sealed class MatchSeriesTests
             body["name"] = "Nome novo da série";
             using var response = await SendAsync(client, HttpMethod.Patch, $"{MatchesPath}/{series.MatchId}", body, token);
 
-            await AssertProblemAsync(response, HttpStatusCode.Conflict, SeriesNotSupportedType);
+            await AssertProblemAsync(response, HttpStatusCode.Conflict, SeriesScopeRequiredType);
             await AssertNameUnchangedAsync(factory, series.MatchId, "  Pelada da Quarta  ");
         }
         finally
@@ -563,12 +563,15 @@ public sealed class MatchSeriesTests
             var (_, token) = await CreateVerifiedUserAsync(factory, client, email);
             var series = await CreateSeriesAsync(client, token, SeriesBody("Weekly", count: SeriesSize));
 
-            // Corpo com regra de negócio violada (capacidade zero): sem a guarda seria 400.
+            // Corpo com regra de negócio violada (capacidade zero). Justificativa (spec 0014,
+            // O1): a guarda series-scope-required roda ANTES de validação e geocoder, então
+            // uma partida com várias datas responde 409 mesmo com corpo inválido, e não 400.
+            // Isso impede que o organizador descubra a regra da série só depois de corrigir o corpo.
             var body = ValidBody();
             body["totalCapacity"] = 0;
             using var response = await SendAsync(client, HttpMethod.Patch, $"{MatchesPath}/{series.MatchId}", body, token);
 
-            await AssertProblemAsync(response, HttpStatusCode.Conflict, SeriesNotSupportedType);
+            await AssertProblemAsync(response, HttpStatusCode.Conflict, SeriesScopeRequiredType);
         }
         finally
         {
@@ -598,7 +601,7 @@ public sealed class MatchSeriesTests
             body["addressZipCode"] = "22021001";
             using var response = await SendAsync(client, HttpMethod.Patch, $"{MatchesPath}/{series.MatchId}", body, token);
 
-            await AssertProblemAsync(response, HttpStatusCode.Conflict, SeriesNotSupportedType);
+            await AssertProblemAsync(response, HttpStatusCode.Conflict, SeriesScopeRequiredType);
             Assert.Equal(callsBefore, geocoder.Calls);
         }
         finally
@@ -621,7 +624,7 @@ public sealed class MatchSeriesTests
 
             using var response = await SendAsync(client, HttpMethod.Post, $"{MatchesPath}/{series.MatchId}/cancel", null, token);
 
-            await AssertProblemAsync(response, HttpStatusCode.Conflict, SeriesNotSupportedType);
+            await AssertProblemAsync(response, HttpStatusCode.Conflict, SeriesScopeRequiredType);
 
             using var scope = factory.Services.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<Fecha11DbContext>();
@@ -857,17 +860,125 @@ public sealed class MatchSeriesTests
     }
 
     // ---------------------------------------------------------------------
+    // (f) Leituras após cancelar uma data (spec 0014, R5/A10/O3/O4)
+    // ---------------------------------------------------------------------
+
+    [Fact]
+    public async Task Preview_of_cancelled_occurrence_returns_404_identical_to_unknown_occurrence()
+    {
+        var email = UniqueEmail("ser-prev-canc");
+        await using var factory = new MatchTestFactory();
+        using var client = factory.CreateClient();
+
+        try
+        {
+            var (_, token) = await CreateVerifiedUserAsync(factory, client, email);
+            var series = await CreateSeriesAsync(client, token, SeriesBody("Weekly", count: SeriesSize));
+            var cancelled = series.Occurrences[1].Id;
+
+            using (var cancel = await SendAsync(client, HttpMethod.Post, $"{MatchesPath}/{series.MatchId}/occurrences/{cancelled}/cancel", null, token))
+            {
+                Assert.Equal(HttpStatusCode.OK, cancel.StatusCode);
+            }
+
+            // Data cancelada de série ativa responde igual a uma data inexistente (sem vazar que ela existiu).
+            using var cancelledPreview = await GetRawAsync(client, token, $"{MatchesPath}/{series.MatchId}/preview?occurrenceId={cancelled}");
+            using var unknownPreview = await GetRawAsync(client, token, $"{MatchesPath}/{series.MatchId}/preview?occurrenceId={Guid.NewGuid()}");
+
+            Assert.Equal(HttpStatusCode.NotFound, cancelledPreview.StatusCode);
+            Assert.Equal(unknownPreview.StatusCode, cancelledPreview.StatusCode);
+            Assert.Equal(await ProblemShapeAsync(unknownPreview), await ProblemShapeAsync(cancelledPreview));
+        }
+        finally
+        {
+            await CleanupAsync(factory, email);
+        }
+    }
+
+    [Fact]
+    public async Task Details_expose_occurrenceStatus_and_a_cancelled_date_still_returns_200()
+    {
+        var email = UniqueEmail("ser-det-status");
+        await using var factory = new MatchTestFactory();
+        using var client = factory.CreateClient();
+
+        try
+        {
+            var (_, token) = await CreateVerifiedUserAsync(factory, client, email);
+            var series = await CreateSeriesAsync(client, token, SeriesBody("Weekly", count: SeriesSize));
+            var cancelled = series.Occurrences[1].Id;
+
+            using (var cancel = await SendAsync(client, HttpMethod.Post, $"{MatchesPath}/{series.MatchId}/occurrences/{cancelled}/cancel", null, token))
+            {
+                Assert.Equal(HttpStatusCode.OK, cancel.StatusCode);
+            }
+
+            var active = await GetDetailsJsonAsync(client, token, series.MatchId, $"occurrenceId={series.Occurrences[0].Id}");
+            Assert.Equal("Active", active.GetProperty("occurrenceStatus").GetString());
+
+            // Detalhes da data cancelada seguem acessíveis (200), com o status dela.
+            var cancelledDetails = await GetDetailsJsonAsync(client, token, series.MatchId, $"occurrenceId={cancelled}");
+            Assert.Equal("Cancelled", cancelledDetails.GetProperty("occurrenceStatus").GetString());
+            Assert.Equal(cancelled, cancelledDetails.GetProperty("occurrenceId").GetGuid());
+        }
+        finally
+        {
+            await CleanupAsync(factory, email);
+        }
+    }
+
+    [Fact]
+    public async Task Details_without_occurrenceId_fall_back_to_last_not_cancelled_when_every_future_date_is_cancelled()
+    {
+        var email = UniqueEmail("ser-det-fallback");
+        await using var factory = new MatchTestFactory();
+        using var client = factory.CreateClient();
+
+        try
+        {
+            var (_, token) = await CreateVerifiedUserAsync(factory, client, email);
+            var series = await CreateSeriesAsync(client, token, SeriesBody("Weekly", count: SeriesSize));
+
+            // Duas datas passadas ainda Active (a 2ª é a última não cancelada); as duas futuras canceladas.
+            await SetStartsAtAsync(factory, series.Occurrences[0].Id, DateTimeOffset.UtcNow.AddDays(-3));
+            await SetStartsAtAsync(factory, series.Occurrences[1].Id, DateTimeOffset.UtcNow.AddDays(-2));
+            foreach (var future in series.Occurrences.Skip(2))
+            {
+                using var cancel = await SendAsync(client, HttpMethod.Post, $"{MatchesPath}/{series.MatchId}/occurrences/{future.Id}/cancel", null, token);
+                Assert.Equal(HttpStatusCode.OK, cancel.StatusCode);
+            }
+
+            // OccurrenceSelection.Choose (spec 0014, O4): sem futura ativa, cai na última não cancelada.
+            var json = await GetDetailsJsonAsync(client, token, series.MatchId, null);
+            Assert.Equal(series.Occurrences[1].Id, json.GetProperty("occurrenceId").GetGuid());
+            Assert.Equal("Active", json.GetProperty("occurrenceStatus").GetString());
+        }
+        finally
+        {
+            await CleanupAsync(factory, email);
+        }
+    }
+
+    internal static async Task<string> ProblemShapeAsync(HttpResponseMessage response)
+    {
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var root = json.RootElement;
+        return string.Join("|", new[] { "type", "title", "status" }
+            .Select(property => root.TryGetProperty(property, out var value) ? value.ToString() : "-"));
+    }
+
+    // ---------------------------------------------------------------------
     // Helpers
     // ---------------------------------------------------------------------
 
-    private static async Task<Actor> CreateActorAsync(MatchTestFactory factory, HttpClient client, string email)
+    internal static async Task<Actor> CreateActorAsync(MatchTestFactory factory, HttpClient client, string email)
     {
         var (userId, token) = await CreateVerifiedUserAsync(factory, client, email);
         await SetBirthDateAsync(factory, userId, new DateOnly(1990, 1, 1));
         return new Actor(userId, token, email);
     }
 
-    private static async Task<Series> CreateSeriesAsync(HttpClient client, string token, Dictionary<string, object?> body)
+    internal static async Task<Series> CreateSeriesAsync(HttpClient client, string token, Dictionary<string, object?> body)
     {
         using var response = await PostMatchAsync(client, body, token);
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
@@ -883,7 +994,7 @@ public sealed class MatchSeriesTests
         return new Series(root.GetProperty("id").GetGuid(), occurrences);
     }
 
-    private static Task<HttpResponseMessage> SendAsync(
+    internal static Task<HttpResponseMessage> SendAsync(
         HttpClient client,
         HttpMethod method,
         string url,
@@ -904,10 +1015,10 @@ public sealed class MatchSeriesTests
         return client.SendAsync(request);
     }
 
-    private static Task<HttpResponseMessage> GetRawAsync(HttpClient client, string token, string url) =>
+    internal static Task<HttpResponseMessage> GetRawAsync(HttpClient client, string token, string url) =>
         SendAsync(client, HttpMethod.Get, url, null, token);
 
-    private static async Task<JsonElement> GetDetailsJsonAsync(HttpClient client, string token, Guid matchId, string? query)
+    internal static async Task<JsonElement> GetDetailsJsonAsync(HttpClient client, string token, Guid matchId, string? query)
     {
         var url = $"{MatchesPath}/{matchId}" + (query is null ? string.Empty : "?" + query);
         using var response = await GetRawAsync(client, token, url);
@@ -917,7 +1028,7 @@ public sealed class MatchSeriesTests
         return document.RootElement.Clone();
     }
 
-    private static async Task<(HttpStatusCode Status, string? ProblemType, string? ReservationStatus, Guid ReservationId)> ReserveAsync(
+    internal static async Task<(HttpStatusCode Status, string? ProblemType, string? ReservationStatus, Guid ReservationId)> ReserveAsync(
         HttpClient client,
         Guid matchId,
         Guid occurrenceId,
@@ -928,7 +1039,7 @@ public sealed class MatchSeriesTests
         return (outcome.Status, outcome.ProblemType, outcome.ReservationStatus, outcome.ReservationId ?? Guid.Empty);
     }
 
-    private static async Task<Guid> ReadReservationIdAsync(MatchTestFactory factory, Guid occurrenceId, Guid userId)
+    internal static async Task<Guid> ReadReservationIdAsync(MatchTestFactory factory, Guid occurrenceId, Guid userId)
     {
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<Fecha11DbContext>();
@@ -939,7 +1050,7 @@ public sealed class MatchSeriesTests
             .SingleAsync();
     }
 
-    private static async Task SetStartsAtAsync(MatchTestFactory factory, Guid occurrenceId, DateTimeOffset startsAt)
+    internal static async Task SetStartsAtAsync(MatchTestFactory factory, Guid occurrenceId, DateTimeOffset startsAt)
     {
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<Fecha11DbContext>();
@@ -949,7 +1060,7 @@ public sealed class MatchSeriesTests
         Assert.Equal(1, updated);
     }
 
-    private static async Task AssertNameUnchangedAsync(MatchTestFactory factory, Guid matchId, string expectedName)
+    internal static async Task AssertNameUnchangedAsync(MatchTestFactory factory, Guid matchId, string expectedName)
     {
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<Fecha11DbContext>();
@@ -962,7 +1073,7 @@ public sealed class MatchSeriesTests
     /// <c>availableSlots</c> (pela API) e o invariante do banco: só
     /// <paramref name="changedOccurrenceId"/> tem <paramref name="expectedConfirmed"/>.
     /// </summary>
-    private static async Task AssertOnlyOccurrenceChangedAsync(
+    internal static async Task AssertOnlyOccurrenceChangedAsync(
         MatchTestFactory factory,
         HttpClient client,
         string organizerToken,
@@ -983,7 +1094,7 @@ public sealed class MatchSeriesTests
         }
     }
 
-    private static async Task<List<(Guid OccurrenceId, DateTimeOffset StartsAt)>> ReadListingForSeriesAsync(
+    internal static async Task<List<(Guid OccurrenceId, DateTimeOffset StartsAt)>> ReadListingForSeriesAsync(
         HttpClient client,
         string token,
         string sortBy,
@@ -1023,7 +1134,7 @@ public sealed class MatchSeriesTests
         return all;
     }
 
-    private static async Task<List<JsonElement>> ReadMyReservationsAsync(HttpClient client, string token, string section)
+    internal static async Task<List<JsonElement>> ReadMyReservationsAsync(HttpClient client, string token, string section)
     {
         using var response = await GetRawAsync(client, token, $"{MyReservationsPath}?section={section}&pageSize=50");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -1032,7 +1143,7 @@ public sealed class MatchSeriesTests
         return json.RootElement.GetProperty("items").EnumerateArray().Select(item => item.Clone()).ToList();
     }
 
-    private static async Task<List<JsonElement>> ReadMyMatchesAsync(HttpClient client, string token, string section)
+    internal static async Task<List<JsonElement>> ReadMyMatchesAsync(HttpClient client, string token, string section)
     {
         using var response = await GetRawAsync(client, token, $"{MyMatchesPath}?section={section}&pageSize=50");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);

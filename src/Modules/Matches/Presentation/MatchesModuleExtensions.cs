@@ -18,6 +18,10 @@ public static class MatchesModuleExtensions
         services.AddScoped<CreateMatchUseCase>();
         services.AddScoped<UpdateMatchUseCase>();
         services.AddScoped<CancelMatchUseCase>();
+        services.AddScoped<UpdateOccurrenceUseCase>();
+        services.AddScoped<CancelOccurrenceUseCase>();
+        services.AddScoped<UpdateSeriesUseCase>();
+        services.AddScoped<CancelSeriesUseCase>();
         services.AddScoped<ListMatchesUseCase>();
         services.AddScoped<SearchMatchLocationUseCase>();
         services.AddScoped<GetMatchDetailsUseCase>();

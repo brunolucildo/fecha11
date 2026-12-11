@@ -1,15 +1,11 @@
 "use client";
 
-import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { useAuth } from "@/lib/auth-context";
 import { apiFetch } from "@/lib/session";
-import {
-  COMPETITION_LEVELS,
-  SPORT_CATEGORIES,
-} from "@/lib/match-reference-data";
 import {
   MAX_RECURRENCE_COUNT,
   MIN_RECURRENCE_COUNT,
@@ -20,6 +16,19 @@ import {
   formatOccurrenceWithWeekday,
   type RecurrenceType,
 } from "@/lib/recurrence";
+import {
+  buildMatchFormBody,
+  extractFieldErrors,
+  initialMatchFormValues,
+  type MatchFormValues,
+} from "@/lib/match-form";
+import {
+  FieldError,
+  MatchAddressFieldset,
+  MatchBasicsFieldset,
+  MatchPricingFieldset,
+  selectClassName,
+} from "@/components/match-form-fields";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -55,52 +64,7 @@ import { Label } from "@/components/ui/label";
  * específicas, não genéricas.
  */
 
-const APPROVAL_MODES = [
-  { id: "Manual", label: "Manual" },
-  { id: "Automatic", label: "Automática" },
-] as const;
-
-const BRAZILIAN_STATES = [
-  ["AC", "Acre"],
-  ["AL", "Alagoas"],
-  ["AP", "Amapá"],
-  ["AM", "Amazonas"],
-  ["BA", "Bahia"],
-  ["CE", "Ceará"],
-  ["DF", "Distrito Federal"],
-  ["ES", "Espírito Santo"],
-  ["GO", "Goiás"],
-  ["MA", "Maranhão"],
-  ["MT", "Mato Grosso"],
-  ["MS", "Mato Grosso do Sul"],
-  ["MG", "Minas Gerais"],
-  ["PA", "Pará"],
-  ["PB", "Paraíba"],
-  ["PR", "Paraná"],
-  ["PE", "Pernambuco"],
-  ["PI", "Piauí"],
-  ["RJ", "Rio de Janeiro"],
-  ["RN", "Rio Grande do Norte"],
-  ["RS", "Rio Grande do Sul"],
-  ["RO", "Rondônia"],
-  ["RR", "Roraima"],
-  ["SC", "Santa Catarina"],
-  ["SP", "São Paulo"],
-  ["SE", "Sergipe"],
-  ["TO", "Tocantins"],
-] as const;
-
-type FormFields = {
-  name: string;
-  description: string;
-  sportCategoryId: string;
-  competitionLevelId: string;
-  minAge: string;
-  maxAge: string;
-  isFree: boolean;
-  pricePerParticipant: string;
-  approvalMode: string;
-  additionalInstructions: string;
+type FormFields = MatchFormValues & {
   startsAt: string;
   endsAt: string;
   recurrenceType: RecurrenceType;
@@ -109,24 +73,10 @@ type FormFields = {
   recurrenceCount: string;
   totalCapacity: string;
   minimumPlayers: string;
-  addressStreet: string;
-  addressNeighborhood: string;
-  addressCity: string;
-  addressState: string;
-  addressZipCode: string;
 };
 
 const initialFields: FormFields = {
-  name: "",
-  description: "",
-  sportCategoryId: "",
-  competitionLevelId: "",
-  minAge: "",
-  maxAge: "",
-  isFree: false,
-  pricePerParticipant: "",
-  approvalMode: "",
-  additionalInstructions: "",
+  ...initialMatchFormValues,
   startsAt: "",
   endsAt: "",
   recurrenceType: "Single",
@@ -135,11 +85,6 @@ const initialFields: FormFields = {
   recurrenceCount: "",
   totalCapacity: "",
   minimumPlayers: "",
-  addressStreet: "",
-  addressNeighborhood: "",
-  addressCity: "",
-  addressState: "",
-  addressZipCode: "",
 };
 
 // Nomes (camelCase) dos campos editáveis de `CreateMatchRequest` (back) —
@@ -233,34 +178,6 @@ const GEOCODING_UNAVAILABLE_MESSAGE =
 const GENERIC_VALIDATION_MESSAGE =
   "Não foi possível criar a partida. Confira os dados informados.";
 
-/**
- * Mapeia `ValidationProblemDetails.errors` para o campo local correspondente
- * por sufixo, case-insensitive — ver comentário no topo do arquivo. Chaves
- * sem campo correspondente (não deveria acontecer, mas é tratado em
- * segurança) caem em `general`, mostradas num alerta genérico.
- */
-function extractFieldErrors(errors: Record<string, string[]>): {
-  fieldErrors: Partial<Record<keyof FormFields, string>>;
-  general: string[];
-} {
-  const fieldErrors: Partial<Record<keyof FormFields, string>> = {};
-  const general: string[] = [];
-
-  for (const [key, messages] of Object.entries(errors)) {
-    const matchedField = FIELD_NAMES.find((field) =>
-      key.toLowerCase().endsWith(field.toLowerCase()),
-    );
-
-    if (matchedField) {
-      fieldErrors[matchedField] = messages[0] ?? GENERIC_VALIDATION_MESSAGE;
-    } else {
-      general.push(...messages);
-    }
-  }
-
-  return { fieldErrors, general };
-}
-
 /** Converte o valor de um `<input type="datetime-local">` (hora local, sem
  * timezone) para ISO 8601 em UTC — `Date` interpreta esse valor como hora
  * local do navegador, então `toISOString()` já normaliza para UTC (R4). */
@@ -278,28 +195,6 @@ function toIsoString(datetimeLocalValue: string): string | null {
   return date.toISOString();
 }
 
-const selectClassName =
-  "h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-base transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30";
-
-const textareaClassName =
-  "w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-2 text-base transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30";
-
-function FieldError({ testId, message }: { testId: string; message?: string }) {
-  if (!message) {
-    return null;
-  }
-
-  return (
-    <p
-      role="alert"
-      data-testid={testId}
-      className="text-sm font-medium text-[var(--color-danger)]"
-    >
-      {message}
-    </p>
-  );
-}
-
 export default function CriarPartidaPage() {
   const router = useRouter();
   const auth = useAuth();
@@ -312,20 +207,15 @@ export default function CriarPartidaPage() {
     }
   }, [auth.status, router]);
 
+  function updateFields(patch: Partial<FormFields>) {
+    setFields((previous) => ({ ...previous, ...patch }));
+  }
+
   function updateField<K extends keyof FormFields>(
     key: K,
     value: FormFields[K],
   ) {
-    setFields((previous) => ({ ...previous, [key]: value }));
-  }
-
-  function handleIsFreeChange(event: ChangeEvent<HTMLInputElement>) {
-    const checked = event.target.checked;
-    setFields((previous) => ({
-      ...previous,
-      isFree: checked,
-      pricePerParticipant: checked ? "" : previous.pricePerParticipant,
-    }));
+    updateFields({ [key]: value } as Partial<FormFields>);
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -353,22 +243,7 @@ export default function CriarPartidaPage() {
     const isRecurring = fields.recurrenceType !== "Single";
 
     const body = {
-      name: fields.name,
-      description: fields.description.trim() === "" ? null : fields.description,
-      sportCategoryId: fields.sportCategoryId,
-      competitionLevelId: fields.competitionLevelId,
-      minAge: fields.minAge === "" ? null : Number(fields.minAge),
-      maxAge: fields.maxAge === "" ? null : Number(fields.maxAge),
-      isFree: fields.isFree,
-      pricePerParticipant:
-        fields.isFree || fields.pricePerParticipant === ""
-          ? null
-          : Number(fields.pricePerParticipant),
-      approvalMode: fields.approvalMode,
-      additionalInstructions:
-        fields.additionalInstructions.trim() === ""
-          ? null
-          : fields.additionalInstructions,
+      ...buildMatchFormBody(fields),
       startsAt: startsAtIso,
       endsAt: endsAtIso,
       ...(isRecurring && {
@@ -380,11 +255,6 @@ export default function CriarPartidaPage() {
       }),
       totalCapacity: Number(fields.totalCapacity),
       minimumPlayers: Number(fields.minimumPlayers),
-      addressStreet: fields.addressStreet,
-      addressNeighborhood: fields.addressNeighborhood,
-      addressCity: fields.addressCity,
-      addressState: fields.addressState,
-      addressZipCode: fields.addressZipCode.replace(/\D/g, ""),
     };
 
     try {
@@ -422,6 +292,8 @@ export default function CriarPartidaPage() {
 
         const { fieldErrors, general } = extractFieldErrors(
           problem?.errors ?? {},
+          FIELD_NAMES,
+          GENERIC_VALIDATION_MESSAGE,
         );
         setState({
           kind: "validation-error",
@@ -496,6 +368,13 @@ export default function CriarPartidaPage() {
             : state.kind === "network-error"
               ? NETWORK_ERROR_MESSAGE
               : null;
+
+  const matchSectionProps = {
+    values: fields,
+    fieldErrors,
+    onChange: updateFields,
+    testIdPrefix: "criar-partida",
+  };
 
   if (auth.status !== "authenticated") {
     return (
@@ -594,248 +473,9 @@ export default function CriarPartidaPage() {
         data-testid="criar-partida-form"
         className="flex w-full max-w-2xl flex-col gap-6 rounded-lg border border-border bg-card p-6 text-card-foreground"
       >
-        <fieldset className="flex flex-col gap-4">
-          <legend className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-            Informações básicas
-          </legend>
+        <MatchBasicsFieldset {...matchSectionProps} />
 
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="name">Nome da partida</Label>
-            <Input
-              id="name"
-              name="name"
-              type="text"
-              required
-              maxLength={100}
-              aria-invalid={Boolean(fieldErrors.name)}
-              value={fields.name}
-              onChange={(event) => updateField("name", event.target.value)}
-              data-testid="criar-partida-name-input"
-            />
-            <FieldError
-              testId="criar-partida-name-error"
-              message={fieldErrors.name}
-            />
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="description">Descrição (opcional)</Label>
-            <textarea
-              id="description"
-              name="description"
-              maxLength={2000}
-              rows={3}
-              aria-invalid={Boolean(fieldErrors.description)}
-              value={fields.description}
-              onChange={(event) =>
-                updateField("description", event.target.value)
-              }
-              data-testid="criar-partida-description-textarea"
-              className={textareaClassName}
-            />
-            <FieldError
-              testId="criar-partida-description-error"
-              message={fieldErrors.description}
-            />
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="sportCategoryId">Categoria esportiva</Label>
-              <select
-                id="sportCategoryId"
-                name="sportCategoryId"
-                required
-                aria-invalid={Boolean(fieldErrors.sportCategoryId)}
-                value={fields.sportCategoryId}
-                onChange={(event) =>
-                  updateField("sportCategoryId", event.target.value)
-                }
-                data-testid="criar-partida-sport-category-select"
-                className={selectClassName}
-              >
-                <option value="" disabled>
-                  Selecione a categoria
-                </option>
-                {SPORT_CATEGORIES.map((category) => (
-                  <option key={category.id} value={category.id}>
-                    {category.label}
-                  </option>
-                ))}
-              </select>
-              <FieldError
-                testId="criar-partida-sport-category-error"
-                message={fieldErrors.sportCategoryId}
-              />
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="competitionLevelId">Nível de competição</Label>
-              <select
-                id="competitionLevelId"
-                name="competitionLevelId"
-                required
-                aria-invalid={Boolean(fieldErrors.competitionLevelId)}
-                value={fields.competitionLevelId}
-                onChange={(event) =>
-                  updateField("competitionLevelId", event.target.value)
-                }
-                data-testid="criar-partida-competition-level-select"
-                className={selectClassName}
-              >
-                <option value="" disabled>
-                  Selecione o nível
-                </option>
-                {COMPETITION_LEVELS.map((level) => (
-                  <option key={level.id} value={level.id}>
-                    {level.label}
-                  </option>
-                ))}
-              </select>
-              <FieldError
-                testId="criar-partida-competition-level-error"
-                message={fieldErrors.competitionLevelId}
-              />
-            </div>
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="minAge">Idade mínima (opcional)</Label>
-              <Input
-                id="minAge"
-                name="minAge"
-                type="number"
-                min={0}
-                max={120}
-                aria-invalid={Boolean(fieldErrors.minAge)}
-                value={fields.minAge}
-                onChange={(event) => updateField("minAge", event.target.value)}
-                data-testid="criar-partida-min-age-input"
-              />
-              <FieldError
-                testId="criar-partida-min-age-error"
-                message={fieldErrors.minAge}
-              />
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="maxAge">Idade máxima (opcional)</Label>
-              <Input
-                id="maxAge"
-                name="maxAge"
-                type="number"
-                min={0}
-                max={120}
-                aria-invalid={Boolean(fieldErrors.maxAge)}
-                value={fields.maxAge}
-                onChange={(event) => updateField("maxAge", event.target.value)}
-                data-testid="criar-partida-max-age-input"
-              />
-              <FieldError
-                testId="criar-partida-max-age-error"
-                message={fieldErrors.maxAge}
-              />
-            </div>
-          </div>
-        </fieldset>
-
-        <fieldset className="flex flex-col gap-4">
-          <legend className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-            Preço e aprovação
-          </legend>
-
-          <div className="flex items-center gap-2">
-            <input
-              id="isFree"
-              name="isFree"
-              type="checkbox"
-              checked={fields.isFree}
-              onChange={handleIsFreeChange}
-              data-testid="criar-partida-is-free-checkbox"
-              className="h-4 w-4 rounded border-input accent-[var(--color-accent)]"
-            />
-            <Label htmlFor="isFree">Partida gratuita</Label>
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="pricePerParticipant">
-              Preço por participante (R$)
-            </Label>
-            <Input
-              id="pricePerParticipant"
-              name="pricePerParticipant"
-              type="number"
-              step="0.01"
-              min="0.01"
-              max="100000"
-              disabled={fields.isFree}
-              required={!fields.isFree}
-              aria-invalid={Boolean(fieldErrors.pricePerParticipant)}
-              value={fields.pricePerParticipant}
-              onChange={(event) =>
-                updateField("pricePerParticipant", event.target.value)
-              }
-              data-testid="criar-partida-price-input"
-            />
-            <FieldError
-              testId="criar-partida-price-error"
-              message={fieldErrors.pricePerParticipant}
-            />
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="approvalMode">Modo de aprovação</Label>
-            <select
-              id="approvalMode"
-              name="approvalMode"
-              required
-              aria-invalid={Boolean(fieldErrors.approvalMode)}
-              value={fields.approvalMode}
-              onChange={(event) =>
-                updateField("approvalMode", event.target.value)
-              }
-              data-testid="criar-partida-approval-mode-select"
-              className={selectClassName}
-            >
-              <option value="" disabled>
-                Selecione o modo de aprovação
-              </option>
-              {APPROVAL_MODES.map((mode) => (
-                <option key={mode.id} value={mode.id}>
-                  {mode.label}
-                </option>
-              ))}
-            </select>
-            <FieldError
-              testId="criar-partida-approval-mode-error"
-              message={fieldErrors.approvalMode}
-            />
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="additionalInstructions">
-              Instruções adicionais (opcional)
-            </Label>
-            <textarea
-              id="additionalInstructions"
-              name="additionalInstructions"
-              maxLength={500}
-              rows={3}
-              aria-invalid={Boolean(fieldErrors.additionalInstructions)}
-              value={fields.additionalInstructions}
-              onChange={(event) =>
-                updateField("additionalInstructions", event.target.value)
-              }
-              data-testid="criar-partida-additional-instructions-textarea"
-              className={textareaClassName}
-            />
-            <FieldError
-              testId="criar-partida-additional-instructions-error"
-              message={fieldErrors.additionalInstructions}
-            />
-          </div>
-        </fieldset>
+        <MatchPricingFieldset {...matchSectionProps} />
 
         <fieldset className="flex flex-col gap-4">
           <legend className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
@@ -1043,130 +683,7 @@ export default function CriarPartidaPage() {
           </div>
         </fieldset>
 
-        <fieldset className="flex flex-col gap-4">
-          <legend className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-            Endereço
-          </legend>
-
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="addressStreet">Rua e número</Label>
-            <Input
-              id="addressStreet"
-              name="addressStreet"
-              type="text"
-              required
-              maxLength={200}
-              aria-invalid={Boolean(fieldErrors.addressStreet)}
-              value={fields.addressStreet}
-              onChange={(event) =>
-                updateField("addressStreet", event.target.value)
-              }
-              data-testid="criar-partida-address-street-input"
-            />
-            <FieldError
-              testId="criar-partida-address-street-error"
-              message={fieldErrors.addressStreet}
-            />
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="addressNeighborhood">Bairro</Label>
-              <Input
-                id="addressNeighborhood"
-                name="addressNeighborhood"
-                type="text"
-                required
-                maxLength={100}
-                aria-invalid={Boolean(fieldErrors.addressNeighborhood)}
-                value={fields.addressNeighborhood}
-                onChange={(event) =>
-                  updateField("addressNeighborhood", event.target.value)
-                }
-                data-testid="criar-partida-address-neighborhood-input"
-              />
-              <FieldError
-                testId="criar-partida-address-neighborhood-error"
-                message={fieldErrors.addressNeighborhood}
-              />
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="addressCity">Cidade</Label>
-              <Input
-                id="addressCity"
-                name="addressCity"
-                type="text"
-                required
-                maxLength={100}
-                aria-invalid={Boolean(fieldErrors.addressCity)}
-                value={fields.addressCity}
-                onChange={(event) =>
-                  updateField("addressCity", event.target.value)
-                }
-                data-testid="criar-partida-address-city-input"
-              />
-              <FieldError
-                testId="criar-partida-address-city-error"
-                message={fieldErrors.addressCity}
-              />
-            </div>
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="addressState">UF</Label>
-              <select
-                id="addressState"
-                name="addressState"
-                required
-                aria-invalid={Boolean(fieldErrors.addressState)}
-                value={fields.addressState}
-                onChange={(event) =>
-                  updateField("addressState", event.target.value)
-                }
-                data-testid="criar-partida-address-state-select"
-                className={selectClassName}
-              >
-                <option value="" disabled>
-                  Selecione a UF
-                </option>
-                {BRAZILIAN_STATES.map(([code, name]) => (
-                  <option key={code} value={code}>
-                    {code} — {name}
-                  </option>
-                ))}
-              </select>
-              <FieldError
-                testId="criar-partida-address-state-error"
-                message={fieldErrors.addressState}
-              />
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="addressZipCode">CEP</Label>
-              <Input
-                id="addressZipCode"
-                name="addressZipCode"
-                type="text"
-                inputMode="numeric"
-                required
-                maxLength={9}
-                placeholder="00000000"
-                aria-invalid={Boolean(fieldErrors.addressZipCode)}
-                value={fields.addressZipCode}
-                onChange={(event) =>
-                  updateField("addressZipCode", event.target.value)
-                }
-                data-testid="criar-partida-address-zip-code-input"
-              />
-              <FieldError
-                testId="criar-partida-address-zip-code-error"
-                message={fieldErrors.addressZipCode}
-              />
-            </div>
-          </div>
-        </fieldset>
+        <MatchAddressFieldset {...matchSectionProps} />
 
         {topLevelMessage && (
           <p

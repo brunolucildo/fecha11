@@ -18,6 +18,7 @@ import {
   MatchLocation,
   type MatchLocationAddress,
 } from "@/components/match-location";
+import { OrganizerMatchActions } from "@/components/organizer-match-actions";
 import { OrganizerReservationsPanel } from "@/components/organizer-reservations-panel";
 import { Button } from "@/components/ui/button";
 
@@ -53,6 +54,12 @@ import { Button } from "@/components/ui/button";
  * fixa a data exibida em toda carga/recarga e nos redirects/compartilhamento;
  * a página remonta o componente (`key`) ao trocar de data, o que reinicia o
  * estado local. Com mais de uma data, "Datas da partida" lista as demais.
+ *
+ * Spec 0014 (`.plans/0014-match-occurrence-independent-editing-plan.md`,
+ * Fatia 3b): data cancelada de série ativa (`occurrenceStatus`) conta como
+ * encerrada ("Data cancelada") e mostra uma faixa; o organizador ganha a barra
+ * de ações (editar, cancelar só esta data ou a série toda). Cancelar a última
+ * data ativa cancela a partida (`matchStatus`) e a tela mostra o estado 410.
  */
 
 type MatchDetails = {
@@ -85,6 +92,7 @@ type MatchDetails = {
   state: string;
   distanceKm: number | null;
   coverImageUrl: string;
+  occurrenceStatus: string;
   occurrenceCount: number;
   occurrences: OccurrenceOption[];
 };
@@ -583,6 +591,21 @@ export function MatchDetailsView({
     }
   }
 
+  function redirectToLogin() {
+    router.replace(
+      `/login?redirect=${encodeURIComponent(buildPagePath(matchId, effectiveOccurrenceId))}`,
+    );
+  }
+
+  function handleOrganizerCancelled(matchStatus: string) {
+    if (matchStatus === "Cancelled") {
+      setState({ kind: "cancelled" });
+      return;
+    }
+    // Série segue ativa: recarrega mantendo a data (`occurrenceId` fixado).
+    load();
+  }
+
   async function handleShare(name: string) {
     // Sem latitude/longitude: só a origem + caminho da partida.
     const url = `${window.location.origin}${buildPagePath(matchId, effectiveOccurrenceId)}`;
@@ -679,10 +702,13 @@ export function MatchDetailsView({
   const endsAt = new Date(match.endsAt);
   const price = formatPrice(match);
   const reservationStatus = match.myReservationStatus;
-  const isClosed = startsAt.getTime() <= loadedAt;
+  const isOccurrenceCancelled = match.occurrenceStatus === "Cancelled";
+  const isPast = startsAt.getTime() <= loadedAt;
+  const isClosed = isPast || isOccurrenceCancelled;
   const isFull = match.availableSlots === 0 && match.approvalMode !== "Manual";
-  const reserveLabel =
-    reservationStatus === "Confirmed"
+  const reserveLabel = isOccurrenceCancelled
+    ? "Data cancelada"
+    : reservationStatus === "Confirmed"
       ? "Vaga confirmada"
       : reservationStatus === "Pending"
         ? "Aguardando o organizador"
@@ -784,6 +810,34 @@ export function MatchDetailsView({
           >
             {outcomeNotice}
           </p>
+        )}
+
+        {isOccurrenceCancelled && (
+          <p
+            role="status"
+            data-testid="match-details-occurrence-cancelled"
+            className="rounded-2xl bg-[var(--color-danger-bg)] px-4 py-3 text-sm font-semibold text-[var(--color-danger)]"
+          >
+            Esta data foi cancelada.
+            {match.occurrences.some(
+              (o) =>
+                o.occurrenceId !== match.occurrenceId &&
+                o.status !== "Cancelled",
+            ) && " As outras datas da partida seguem de pé."}
+          </p>
+        )}
+
+        {match.isOrganizer && !isOccurrenceCancelled && (
+          <OrganizerMatchActions
+            key={`actions-${match.occurrenceId}`}
+            matchId={match.matchId}
+            occurrenceId={match.occurrenceId}
+            occurrenceCount={match.occurrenceCount}
+            isPast={isPast}
+            onCancelled={handleOrganizerCancelled}
+            onUnauthorized={redirectToLogin}
+            onStale={() => load(undefined, true)}
+          />
         )}
 
         {reservationStatus != null && (
@@ -1009,7 +1063,7 @@ export function MatchDetailsView({
 
         {match.isOrganizer && (
           <OrganizerReservationsPanel
-            key={match.occurrenceId}
+            key={`panel-${match.occurrenceId}`}
             matchId={match.matchId}
             occurrenceId={match.occurrenceId}
             closed={isClosed}
