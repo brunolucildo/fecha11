@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
+import { NotificationBell } from "@/components/notification-bell";
 import {
   MySection,
   OrganizedCard,
@@ -102,9 +103,12 @@ export function MyMatchesView() {
 
   return (
     <main className="flex flex-1 flex-col items-center gap-6 bg-background px-6 py-16 text-foreground">
-      <h1 className="font-display text-2xl font-semibold uppercase tracking-tight">
-        Minhas partidas
-      </h1>
+      <div className="flex items-center gap-4">
+        <h1 className="font-display text-2xl font-semibold uppercase tracking-tight">
+          Minhas partidas
+        </h1>
+        <NotificationBell />
+      </div>
 
       <div className="flex w-full max-w-2xl flex-col gap-6">
         <div

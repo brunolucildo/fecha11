@@ -1,5 +1,6 @@
 using Fecha11.Modules.Identity.Domain;
 using Fecha11.Modules.Matches.Domain;
+using Fecha11.Modules.Notifications.Domain;
 using Fecha11.Modules.Reservations.Domain;
 using Fecha11.Modules.Users.Domain;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
@@ -38,6 +39,7 @@ public sealed class Fecha11DbContext(DbContextOptions<Fecha11DbContext> options)
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(UserProfile).Assembly);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(Match).Assembly);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(MatchReservation).Assembly);
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(Notification).Assembly);
 
         CrossModuleRelationships.Configure(modelBuilder);
     }

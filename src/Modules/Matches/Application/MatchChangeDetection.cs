@@ -24,6 +24,13 @@ internal static class MatchChangeDetection
         || !string.Equals(location.AddressState, normalizedState, StringComparison.Ordinal)
         || !string.Equals(location.AddressZipCode, zipCode, StringComparison.Ordinal);
 
+    /// <summary>Texto livre mudou de fato: null, vazio e só espaços são equivalentes (spec 0018, R5).</summary>
+    public static bool FreeTextDiffers(string? current, string? incoming) =>
+        !string.Equals(
+            string.IsNullOrWhiteSpace(current) ? string.Empty : current.Trim(),
+            string.IsNullOrWhiteSpace(incoming) ? string.Empty : incoming.Trim(),
+            StringComparison.Ordinal);
+
     public static bool FrozenMatchFieldsDiffer(
         Match match,
         string name,

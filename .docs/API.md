@@ -171,7 +171,7 @@ A coordenada devolvida não é persistida pelo back; o front a usa (arredondada 
 
 | Rota | Sucesso | Erros |
 |---|---|---|
-| `POST /api/v1/matches/{id}/occurrences/{occurrenceId}/reservations` | `201 Created` `{ reservationId, status }` — `status` = `"Confirmed"` (aprovação automática com vaga) ou `"Pending"` (manual; não consome vaga) | `401`; `403` e-mail não verificado; `404 match-not-found` (ids inexistentes ou que não se pertencem); `409 occurrence-closed` (partida/ocorrência cancelada ou já iniciada); `409 already-reserved` (reserva `Pending`/`Confirmed` do mesmo usuário; inclui o organizador, que já é reserva confirmada); `409 occurrence-full` (automático sem vaga, sem lista de espera); `422 age-not-allowed` (idade na data da ocorrência, fuso America/Sao_Paulo, fora de `minAge`/`maxAge`); `422 birth-date-required` (partida com faixa etária e usuário sem data de nascimento) |
+| `POST /api/v1/matches/{id}/occurrences/{occurrenceId}/reservations` | `201 Created` `{ reservationId, status }` — `status` = `"Confirmed"` (aprovação automática com vaga) ou `"Pending"` (manual; não consome vaga) | `401`; `403` e-mail não verificado; `404 match-not-found` (ids inexistentes ou que não se pertencem); `409 occurrence-closed` (partida/ocorrência cancelada ou já iniciada); `409 already-reserved` (reserva `Pending`/`Confirmed` do mesmo usuário; inclui o organizador, que já é reserva confirmada); `409 already-waitlisted` (o usuário já está na lista de espera; spec 0017, R7); `409 occurrence-full` (automático sem vaga; a espera é opt-in, em rota própria: ver "Lista de espera"); `422 age-not-allowed` (idade na data da ocorrência, fuso America/Sao_Paulo, fora de `minAge`/`maxAge`); `422 birth-date-required` (partida com faixa etária e usuário sem data de nascimento) |
 
 Sob a trava da ocorrência (`FOR NO KEY UPDATE`), nos dois modos de aprovação (ver ADR 0013), refazem-se a abertura (partida/ocorrência ativas, início no futuro), o `ApprovalMode` e `MinAge`/`MaxAge`; a duplicidade fica com o índice único parcial (`23505` vira `already-reserved`) e a data de nascimento é lida antes da transação. Se o mesmo usuário disputa a última vaga em paralelo, a resposta é `already-reserved`, nunca `occurrence-full`.
 
@@ -192,11 +192,32 @@ Base: `/api/v1/matches/{id}/occurrences/{occurrenceId}/reservations`. Todas aute
 - **Aprovar/rejeitar:** `404 reservation-not-found` (reserva inexistente ou de outra ocorrência/partida) → `403 not-organizer` → `409 reservation-not-pending` → `409 occurrence-closed` (partida cancelada ou ocorrência iniciada) → só ao aprovar: `422 age-not-allowed`/`422 birth-date-required` (faixa etária revalidada na data da ocorrência) → `409 occurrence-full` (sem vaga; a reserva continua `Pending`). Aprovar **não** confere o `ApprovalMode` atual da partida.
 - **Cancelar:** `404` → `403 not-reservation-owner` → reserva já `Cancelled` é `200` idempotente (vale mesmo com a ocorrência fechada) → `Rejected`/`Removed` é `409 reservation-not-active` → `409 occurrence-closed`.
 - **Remover:** `404` → `403 not-organizer` → reserva do próprio organizador `409 cannot-remove-organizer` (ele usa cancelar) → não `Confirmed` `409 reservation-not-confirmed` (para `Pending`, usar rejeitar) → `409 occurrence-closed`.
-- **Listar:** `400` (`ValidationProblemDetails`) para `status` diferente de `Pending`/`Confirmed` exatos → `404 match-not-found` (ocorrência inexistente ou de outra partida) → `403 not-organizer`.
+- **Listar:** `400` (`ValidationProblemDetails`) para `status` diferente de `Pending`/`Confirmed`/`Waitlisted` exatos (spec 0017) → `404 match-not-found` (ocorrência inexistente ou de outra partida) → `403 not-organizer`.
 
 Cancelar e remover só valem com a ocorrência aberta (premissa P-A, vetável); a decisão de abertura e de estado é tomada sob o lock da ocorrência. Divergência de contador (`ConfirmedCount` já em 0 ao devolver vaga de uma reserva `Confirmed`) desfaz a operação e responde `500` (bug, não resposta de negócio).
 
-**Lista (`GET`):** `status` padrão `Pending` (ausente ou vazio equivale a `Pending`; `Confirmed` lista os participantes); ordenada por `createdAt` do pedido ascendente, desempate por `reservationId`. Paginação `page` (1-based) e `pageSize` (padrão 20, máximo 50), mesma normalização da listagem de partidas (inválido nunca é `400`), com `hasNextPage` e **sem** `totalCount`. `displayName` vem de `IUserDisplayNameLookup.GetDisplayNamesAsync` (uma consulta por página; `"Participante"` sem perfil ou nome); `isOrganizer` é `true` na reserva do organizador (o front não oferece remover nela). A leitura é permitida com a ocorrência fechada. Nunca e-mail, telefone, data de nascimento nem `userId`.
+**Lista (`GET`):** `status` padrão `Pending` (ausente ou vazio equivale a `Pending`; `Confirmed` lista os participantes; `Waitlisted` lista a fila de espera, spec 0017); ordenada por `createdAt` do pedido ascendente, desempate por `reservationId`. Paginação `page` (1-based) e `pageSize` (padrão 20, máximo 50), mesma normalização da listagem de partidas (inválido nunca é `400`), com `hasNextPage` e **sem** `totalCount`. `displayName` vem de `IUserDisplayNameLookup.GetDisplayNamesAsync` (uma consulta por página; `"Participante"` sem perfil ou nome); `isOrganizer` é `true` na reserva do organizador (o front não oferece remover nela). A leitura é permitida com a ocorrência fechada. Nunca e-mail, telefone, data de nascimento nem `userId`.
+
+### Lista de espera (spec 0017, ADR 0018)
+
+Base: `/api/v1/matches/{id}/occurrences/{occurrenceId}/reservations`. Todas autenticadas (policy `EmailVerified`); `userId` sempre do claim; **sem corpo**; sem rate limit dedicado. A espera é a reserva com status `Waitlisted` (sem entidade nova, sem migration) e **não consome vaga** (`confirmedCount` não muda ao entrar nem ao sair).
+
+| Rota | Quem | Sucesso | Efeito |
+|---|---|---|---|
+| `POST .../waitlist` | usuário (qualquer modo de aprovação) | `201` `{ reservationId, status: "Waitlisted" }` | cria `Waitlisted`; só com a ocorrência lotada |
+| `POST .../waitlist/{reservationId}/invite` | organizador | `200` `status: "Confirmed"` | `Waitlisted → Confirmed`; consome 1 vaga; a escolha é livre (não precisa ser o primeiro) |
+| `POST .../waitlist/{reservationId}/leave` | dono da reserva | `200` `status: "Cancelled"` | `Waitlisted → Cancelled`; não toca o contador; vale mesmo com a ocorrência fechada |
+| `GET .../?status=Waitlisted` | organizador | mesma forma da lista da 0011 | fila FIFO (`createdAt`, desempate por `reservationId`) |
+
+**Problem types novos (409):** `already-waitlisted` (usuário já na fila), `seats-available` (há vaga: peça normalmente), `reservation-not-waitlisted` (a reserva não está mais na fila). Reaproveitados: `occurrence-closed`, `already-reserved`, `occurrence-full`, `not-organizer`, `not-reservation-owner`, `reservation-not-found`, `age-not-allowed`, `birth-date-required`.
+
+**Ordem das checagens (fixa, testada):**
+
+- **Entrar:** `404 match-not-found` → (sob o lock) `409 occurrence-closed` → `409 already-reserved` (`Pending`/`Confirmed`) → `409 already-waitlisted` → `422 age-not-allowed`/`birth-date-required` → `409 seats-available`.
+- **Convidar:** `404 reservation-not-found` → `403 not-organizer` → (sob o lock) `409 reservation-not-waitlisted` → `409 occurrence-closed` → `422` idade/nascimento do convidado (ele continua na fila) → `409 occurrence-full` (sem vaga; ele continua na fila).
+- **Sair:** `404 reservation-not-found` → `403 not-reservation-owner` → reserva já `Cancelled` é `200` idempotente → não `Waitlisted` `409 reservation-not-waitlisted` (se o convite ganhou a corrida, sair **não** cancela a vaga confirmada).
+
+O `cancel` da 0011 **não** aceita `Waitlisted`: devolve `409 reservation-not-active`. Convidar não revalida o e-mail verificado do convidado nem o `ApprovalMode`. `GET /matches/{id}` devolve `myReservationStatus: "Waitlisted"` e `myReservationId` ao dono da espera (sem `address`, sem `lastOutcome`). A lista do organizador expõe só `displayName` (nunca e-mail, telefone, nascimento nem `userId`).
 
 ### Minhas Participações e Minhas Organizadas (spec 0012, ADR 0015)
 
@@ -207,11 +228,49 @@ Duas listas de leitura, só do próprio usuário. Autenticadas (policy `EmailVer
 | `GET /api/v1/me/reservations?section=&page=&pageSize=` | `200` `{ items: [{ reservationId, status, reason, matchId, occurrenceId, matchName, sportCategoryId, startsAt, city, state, matchStatus, occurrenceStatus, isOrganizer, availableSlots, totalCapacity, confirmedCount }], page, pageSize, hasNextPage }` | `400` (`ValidationProblemDetails`) para `section` fora de `Confirmed`/`Pending`/`History`/`Cancelled` (comparação exata, maiúsculas e minúsculas); `401`; `403` |
 | `GET /api/v1/me/matches?section=&page=&pageSize=` | `200` `{ items: [{ matchId, occurrenceId, name, sportCategoryId, startsAt, city, state, matchStatus, occurrenceStatus, totalCapacity, confirmedCount, availableSlots, pendingCount }], page, pageSize, hasNextPage }` | `400` para `section` fora de `Active`/`Past`; `401`; `403` |
 
-**Regras comuns:** `section` ausente ou vazio usa o padrão (`Confirmed` em `/me/reservations`, `Active` em `/me/matches`). `page` (1-based, limitado a 10.000) e `pageSize` (padrão 20, máximo 50) são normalizados como em `GET /matches` e na lista da 0011. **Sem `totalCount`**; `hasNextPage` vem de `pageSize + 1` linhas. Seção vazia é `200` com `items: []`. Ordem estável com desempate por id. `availableSlots = totalCapacity - confirmedCount`; `confirmedCount` inclui o organizador (como em toda a 0010). Os itens trazem só `city` e `state` do endereço: **nunca** `userId`, `organizerId`, nome de terceiros, rua, CEP, bairro nem coordenadas.
+**Regras comuns:** `section` ausente ou vazio usa o padrão (`Confirmed` em `/me/reservations`, `Active` em `/me/matches`). `page` (1-based, limitado a 10.000) e `pageSize` (padrão 20, máximo 50) são normalizados como em `GET /matches` e na lista da 0011. **Sem `totalCount`**; `hasNextPage` vem de `pageSize + 1` linhas. Seção vazia é `200` com `items: []`. Quem tem `Waitlisted` ativa numa ocorrência não vê em `Cancelled` desfecho terminal antigo (`Cancelled`/`Rejected`/`Removed`) dessa mesma ocorrência; a `Waitlisted` ativa em si não é listada. Ordem estável com desempate por id. `availableSlots = totalCapacity - confirmedCount`; `confirmedCount` inclui o organizador (como em toda a 0010). Os itens trazem só `city` e `state` do endereço: **nunca** `userId`, `organizerId`, nome de terceiros, rua, CEP, bairro nem coordenadas.
 
-**`/me/reservations` (classificação em ordem de prioridade; cada reserva cai em uma seção; ADR 0015):** `Waitlisted` é ignorada; reserva `Rejected`/`Cancelled`/`Removed` vai para `Cancelled` com `reason` igual ao status; `Pending`/`Confirmed` de partida ou ocorrência cancelada vai para `Cancelled` com `reason: MatchCancelled` (premissa P-A); `Confirmed` de ocorrência aberta (partida e ocorrência `Active`, `StartsAt` no futuro) vai para `Confirmed`, e com `StartsAt <= agora` para `History`; `Pending` aberta vai para `Pending`, e `Pending` de ocorrência já passada vai para `Cancelled` com `reason: Expired` (P-B). Em `Cancelled` aparece só a reserva terminal mais recente de cada ocorrência, e nenhuma quando o usuário tem reserva ativa nela (P-F). Ordem: `Confirmed` e `Pending` por `startsAt` ascendente; `History` e `Cancelled` por `startsAt` descendente (desempate por `reservationId`). `reason` só é preenchido na seção `Cancelled` (`Cancelled|Rejected|Removed|MatchCancelled|Expired`). **Spec 0013 (P-6, ADR 0016):** reservas do organizador nas ocorrências da própria partida **não aparecem** aqui (ele as vê em `/me/matches`); por isso `isOrganizer` permanece no contrato, mas é sempre `false` (o `GET /matches/{id}` continua devolvendo `isOrganizer: true` ao organizador). Lê no máximo as 1.000 reservas mais recentes do usuário (ADR 0015).
+**`/me/reservations` (classificação em ordem de prioridade; cada reserva cai em uma seção; ADR 0015):** `Waitlisted` **ativa** é ignorada (a espera aparece na tela da partida; quem sai da fila vira `Cancelled` e aparece em `Cancelled` com `reason: Cancelled`, spec 0017; quem é convidado vira `Confirmed` e aparece em `Confirmed`); reserva `Rejected`/`Cancelled`/`Removed` vai para `Cancelled` com `reason` igual ao status; `Pending`/`Confirmed` de partida ou ocorrência cancelada vai para `Cancelled` com `reason: MatchCancelled` (premissa P-A); `Confirmed` de ocorrência aberta (partida e ocorrência `Active`, `StartsAt` no futuro) vai para `Confirmed`, e com `StartsAt <= agora` para `History`; `Pending` aberta vai para `Pending`, e `Pending` de ocorrência já passada vai para `Cancelled` com `reason: Expired` (P-B). Em `Cancelled` aparece só a reserva terminal mais recente de cada ocorrência, e nenhuma quando o usuário tem reserva ativa nela (P-F). Ordem: `Confirmed` e `Pending` por `startsAt` ascendente; `History` e `Cancelled` por `startsAt` descendente (desempate por `reservationId`). `reason` só é preenchido na seção `Cancelled` (`Cancelled|Rejected|Removed|MatchCancelled|Expired`). **Spec 0013 (P-6, ADR 0016):** reservas do organizador nas ocorrências da própria partida **não aparecem** aqui (ele as vê em `/me/matches`); por isso `isOrganizer` permanece no contrato, mas é sempre `false` (o `GET /matches/{id}` continua devolvendo `isOrganizer: true` ao organizador). Lê no máximo as 1.000 reservas mais recentes do usuário (ADR 0015).
 
 **`/me/matches`:** `Active` = partida e ocorrência `Active` e `startsAt` no futuro, ordem `startsAt` ascendente; `Past` = partida ou ocorrência `Cancelled`, ou `startsAt <= agora`, ordem `startsAt` descendente. **`pendingCount`** (reservas `Pending` da ocorrência) só é calculado em `Active`; em `Past` vem sempre `0`. O card leva a `/matches/{id}` (onde está o painel do organizador da 0011); com `pendingCount > 0` o link usa `#pedidos`.
+
+### Notificações in-app (spec 0018, ADR 0019)
+
+Quatro rotas sob `/api/v1/me/notifications`, só do próprio usuário. Autenticadas (policy `EmailVerified`): `401` sem token, `403 email-not-verified` sem e-mail verificado. `userId` vem sempre do claim; nenhum parâmetro o aceita. Sem rate limit dedicado (como os demais `/me/*`). O rewrite `/api/v1/me/:path*` do front já cobre as rotas.
+
+| Rota | Sucesso | Erros |
+|---|---|---|
+| `GET /api/v1/me/notifications?page=&pageSize=` | `200` `{ items: [{ id, type, text, link, createdAt, isRead }], unreadCount, page, pageSize, hasNextPage }` | `401`; `403` |
+| `GET /api/v1/me/notifications/unread-count` | `200` `{ unreadCount }` (leve, para polling) | `401`; `403` |
+| `POST /api/v1/me/notifications/{id}/read` | `204` (idempotente: repetir devolve `204` e mantém o primeiro `readAt`) | `401`; `403`; `404` para id inexistente **ou de outro usuário** (indistinguíveis; nada muda) |
+| `POST /api/v1/me/notifications/read-all` | `204`; marca só as não lidas do próprio usuário | `401`; `403` |
+
+**Paginação:** `page` (1-based, limitado a 10.000) e `pageSize` (padrão 20, máximo 50), normalizados como nas demais listas (inválido nunca é `400`); `hasNextPage` vem de ler `pageSize + 1` linhas; **sem `totalCount`**. Ordem: `createdAt` descendente, desempate por `id` descendente. `unreadCount` é o total de não lidas do usuário (não só da página). Paginação por offset: quem chega notificação nova entre duas páginas pode ver item repetido; o front deduplica por `id` (ADR 0011).
+
+**Forma do item:** `text` (pt-BR) e `link` são **renderizados na leitura** a partir de um payload que guarda só ids (ADR 0019, P-1); o payload bruto e ids de terceiros nunca são devolvidos. Nomes vêm de `IUserDisplayNameLookup` ("Participante" sem perfil ou anonimizado) e partida/data de `IOccurrenceSummaryLookup` ("uma partida" se a ocorrência sumiu). `link` é sempre **relativo** (`/matches/{id}` com `?occurrenceId=...` quando há ocorrência; `#pedidos` no pedido de reserva) ou `null` (tipo desconhecido ou sem partida).
+
+| `type` | Texto (exemplo) | Link |
+|---|---|---|
+| `ReservationRequested` | "{nome} pediu vaga em {partida}" | `/matches/{id}?occurrenceId={occ}#pedidos` |
+| `ReservationApproved` | "Sua vaga em {partida} foi confirmada" | `/matches/{id}?occurrenceId={occ}` |
+| `ReservationRejected` | "Seu pedido de vaga em {partida} não foi aceito" | idem |
+| `ReservationCancelledByParticipant` | "{nome} cancelou a vaga em {partida}" | idem |
+| `ReservationRemoved` | "Você foi removido de {partida}" | idem |
+| `MatchUpdated` | "A partida {partida} foi atualizada" | idem (série: `/matches/{id}` sem `occurrenceId`) |
+| `MatchCancelled` | "A partida {partida} foi cancelada" (série: "A série de {partida} foi cancelada ({N} datas)") | idem |
+| `MatchReminder` | "{Partida} começa em breve" | idem |
+| `WaitlistInvited` | "Abriu vaga em {partida}: você foi convidado" | idem |
+
+`type` é string extensível; tipo desconhecido devolve "Você tem uma nova notificação" sem link.
+
+**Quem gera as notificações:** nenhuma rota cria notificação. Elas nascem **dentro dos fluxos de reserva e de partida** (solicitar, aprovar, rejeitar, cancelar, remover e convidar em Reservations; editar e cancelar partida, ocorrência e série em Matches), na mesma transação do evento, e do job recorrente de lembrete. Regras de destinatário, ator e premissas P-2 a P-10 em `.adrs/0019-notificacoes-in-app-contrato-e-publicacao-transacional.md`.
+
+**E-mail das notificações (spec 0019, ADR 0020):** não há rota nova de produção; o envio é do job recorrente `notification-emails`. **Endpoints de desenvolvimento, mapeados só em `Development` (inexistentes em `Production`, coberto por teste), sem autenticação:**
+
+| Endpoint | Resposta | Uso |
+|---|---|---|
+| `GET /api/v1/dev/last-notification-email?to=<email>` | `200` `{ to, subject, html, text }` do último e-mail capturado pelo `FakeNotificationEmailSender`; `404` se não houver | E2E e conferência manual |
+| `POST /api/v1/dev/run-notification-emails` | `204`; executa uma rodada de `SendNotificationEmailsJob` num escopo novo | E2E (não depender do minuto do recorrente) |
 
 ## Formato de erro
 
@@ -233,7 +292,7 @@ Duas listas de leitura, só do próprio usuário. Autenticadas (policy `EmailVer
 ## Idempotência
 
 - Solicitar reserva duas vezes para a mesma ocorrência não cria duas reservas (regra de negócio, `BUSINESS.md`): **implementado (spec 0010)** — a segunda chamada devolve `409 already-reserved` (índice único parcial + checagem sob a trava), nunca um estado inconsistente; o front trata `already-reserved` num retry como sucesso e recarrega os detalhes.
-- **Spec 0011:** aprovar/rejeitar/remover a mesma reserva duas vezes não altera o estado além da primeira aplicação: a segunda devolve `409` do estado (`reservation-not-pending`/`reservation-not-confirmed`), nunca um estado inconsistente nem um `500` de concorrência (a transição é condicional ao status esperado, sob o lock). **Cancelar** é idempotente de fato: repetir sobre reserva `Cancelled` devolve `200` sem tocar o contador; dois cancelamentos simultâneos da mesma reserva `Confirmed` devolvem `200` e decrementam uma vez só.
+- **Spec 0011:** aprovar/rejeitar/remover a mesma reserva duas vezes não altera o estado além da primeira aplicação: a segunda devolve `409` do estado (`reservation-not-pending`/`reservation-not-confirmed`), nunca um estado inconsistente nem um `500` de concorrência (a transição é condicional ao status esperado, sob o lock). **Spec 0017:** entrar duas vezes na espera devolve `409 already-waitlisted` (checagem sob o lock; sem `500`), convidar/sair de reserva que não está na fila devolve `409 reservation-not-waitlisted`, e `leave` repetido devolve `200`. **Cancelar** é idempotente de fato: repetir sobre reserva `Cancelled` devolve `200` sem tocar o contador; dois cancelamentos simultâneos da mesma reserva `Confirmed` devolvem `200` e decrementam uma vez só.
 
 ## Rate limit
 
@@ -248,7 +307,7 @@ Duas listas de leitura, só do próprio usuário. Autenticadas (policy `EmailVer
 
 ## Contrato de eventos/webhooks
 
-Não há webhooks expostos a terceiros no MVP. Eventos de domínio internos (ex.: `ReservaConfirmada`, `VagaLiberada`) circulam só dentro do monólito, entre módulos, via contratos públicos (ver `ARCHITECTURE.md`) — não são expostos como API pública.
+Não há webhooks expostos a terceiros no MVP. Eventos de domínio internos (ex.: `ReservaConfirmada`, `VagaLiberada`) circulam só dentro do monólito, entre módulos, via contratos públicos (ver `ARCHITECTURE.md`) — não são expostos como API pública. **Spec 0018:** a publicação interna é o contrato `INotificationPublisher` (`src/Shared/Contracts/Notifications`), que grava a linha de `Notification` na mesma transação do evento (ADR 0019); não há mediator nem evento de domínio genérico.
 
 ## Documentação publicada
 
@@ -269,3 +328,5 @@ OpenAPI/Swagger será publicado pelo próprio back-end ASP.NET Core quando o pro
 | Minhas Participações e Minhas Organizadas (`GET /api/v1/me/reservations?section=`, `GET /api/v1/me/matches?section=`), `section` em PascalCase exato, sem `totalCount`, `pendingCount` só em `Active`, sem dados de terceiros | decidido e implementado (ADR 0015 proposto) | Spec `0012-my-matches`, 2026-12-10 | Contrato das duas listas e da tela `/minhas-partidas`; premissas vetáveis P-A/P-B/P-C/P-F no ADR | Bruno (confirmação das premissas) |
 | Recorrência na criação (`recurrenceType`/`recurrenceEndDate`/`recurrenceCount`, 2 a 52 ocorrências), `occurrenceId` em detalhes/preview (`404` se inválido), `occurrences`/`occurrenceCount` nas respostas, `409 series-not-supported` em `PATCH`/`cancel` de série (ordem `404` → `403` → `409`; **renomeado para `series-scope-required` pela spec 0014**), `/me/reservations` sem reservas do organizador nas próprias ocorrências | decidido e implementado, ADR 0016 (proposto) | Spec `0013-match-recurrence-creation`, 2026-12-10 (premissas P-1 a P-7, vetáveis no ADR) | Aditivo: partida única inalterada; edição/cancelamento de série entregues na 0014 | Bruno (confirmação não bloqueante) |
 | Editar/cancelar por ocorrência e por série (`PATCH`/`POST` em `/occurrences/{occurrenceId}` e `/series`, `?dryRun=`), `series-scope-required` (substitui `series-not-supported`), `occurrence-cancelled`, `no-future-occurrences`, `concurrent-modification`, `match-frozen` com `blockingOccurrences`, resultado por campo (`appliedFields`/`skipped`), `occurrenceStatus` nos detalhes, preview `404` para data cancelada, `MatchMutations` nos dois `PATCH` | decidido e implementado (código e testes concluídos; em implementação até o commit/PR); ADR 0017 proposto | Spec `0014-match-occurrence-independent-editing`, 2026-12-11 (B1 opção A decidida pelo responsável; premissas P-2 a P-8 vetáveis no ADR) | Desvio do texto literal de R3: campo congelado do `Match` com terceiro confirmado recusa a série inteira; sem override por ocorrência (spec futura) | Bruno (aceite do ADR) |
+| E-mail das notificações: sem rota de produção; `GET /api/v1/dev/last-notification-email` e `POST /api/v1/dev/run-notification-emails` só em `Development` | decidido e implementado (ADR 0020 proposto) | Spec `0019-email-notifications`, 2026-12-11 | Rotas de dev nunca em produção | Bruno |
+| Notificações in-app (`GET /api/v1/me/notifications`, `GET .../unread-count`, `POST .../{id}/read`, `POST .../read-all`), `404` uniforme para notificação de outro usuário, `text`/`link` renderizados na leitura, sem `totalCount`, sem rate limit dedicado | decidido e implementado (código e testes concluídos; em implementação até o commit/PR); ADR 0019 proposto | Spec `0018-in-app-notifications`, 2026-12-11 (premissas P-1 a P-10 vetáveis no ADR) | Contrato do feed e do sino; desvio P-1 da letra da spec (texto/link na leitura) | Bruno (aceite do ADR) |

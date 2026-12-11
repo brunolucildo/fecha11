@@ -1,5 +1,6 @@
 using Fecha11.Modules.Identity.Domain;
 using Fecha11.Modules.Matches.Domain;
+using Fecha11.Modules.Notifications.Domain;
 using Fecha11.Modules.Reservations.Domain;
 using Fecha11.Modules.Users.Domain;
 using Microsoft.EntityFrameworkCore;
@@ -54,6 +55,14 @@ internal static class CrossModuleRelationships
             .HasOne<ApplicationUser>()
             .WithMany()
             .HasForeignKey(reservation => reservation.UserId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // Notification.UserId -> AspNetUsers.Id (spec 0018): Restrict, usuários
+        // são anonimizados, nunca apagados fisicamente.
+        modelBuilder.Entity<Notification>()
+            .HasOne<ApplicationUser>()
+            .WithMany()
+            .HasForeignKey(notification => notification.UserId)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

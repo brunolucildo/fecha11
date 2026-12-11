@@ -1,5 +1,6 @@
 using Fecha11.Modules.Reservations.Domain;
 using Fecha11.Shared.Contracts.Matches;
+using Fecha11.Shared.Contracts.Notifications;
 using Fecha11.Shared.Contracts.Users;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -12,6 +13,8 @@ public enum ReviewReservationAction
     Reject,
     Cancel,
     Remove,
+    Invite,
+    Leave,
 }
 
 public enum ReviewReservationOutcome
@@ -24,6 +27,7 @@ public enum ReviewReservationOutcome
     ReservationNotPending,
     ReservationNotActive,
     ReservationNotConfirmed,
+    ReservationNotWaitlisted,
     OccurrenceClosed,
     OccurrenceFull,
     AgeNotAllowed,
@@ -42,7 +46,8 @@ public sealed record ReviewReservationInput(
 public sealed record ReviewReservationResult(ReviewReservationOutcome Outcome, MatchReservationStatus? Status = null);
 
 /// <summary>
-/// Aprovar, rejeitar, cancelar ou remover uma reserva (spec 0011, R2–R11).
+/// Aprovar, rejeitar, cancelar ou remover uma reserva (spec 0011, R2–R11) e
+/// convidar da lista de espera ou sair dela (spec 0017, R4–R6).
 /// Só leituras <c>AsNoTracking</c> antes da transação (404/403). Dentro dela,
 /// o primeiro passo é travar a ocorrência (mesmo lock da 0010); depois vêm
 /// estado, abertura, idade (aprovar) e <c>TryConsume</c> (aprovar). A
@@ -53,6 +58,10 @@ public sealed record ReviewReservationResult(ReviewReservationOutcome Outcome, M
 /// liberam a vaga com <c>ReleaseAsync</c> quando a reserva estava
 /// <c>Confirmed</c>; cancelar uma reserva já <c>Cancelled</c> é idempotente
 /// (<c>Completed</c>, sem tocar o contador, mesmo com a ocorrência fechada).
+/// Convidar (organizador) é o aprovar com estado esperado <c>Waitlisted</c>:
+/// mesma idade, mesmo <c>TryConsume</c>, mesma transição condicional. Sair
+/// (dono) leva <c>Waitlisted</c> a <c>Cancelled</c> sem checar a abertura da
+/// ocorrência e sem tocar o contador (a espera não consome vaga).
 /// Transação via <c>BeginTransactionAsync</c> direto, como
 /// <see cref="RequestReservationUseCase"/>.
 /// </summary>
@@ -61,6 +70,7 @@ public sealed class ReviewReservationUseCase(
     IOccurrenceInfoProvider occurrenceInfoProvider,
     IOccurrenceSeatGate occurrenceSeatGate,
     IUserBirthDateLookup userBirthDateLookup,
+    INotificationPublisher notificationPublisher,
     TimeProvider timeProvider,
     ILogger<ReviewReservationUseCase> logger)
 {
@@ -85,7 +95,7 @@ public sealed class ReviewReservationUseCase(
             return Failure(ReviewReservationOutcome.ReservationNotFound);
         }
 
-        if (input.Action == ReviewReservationAction.Cancel)
+        if (input.Action is ReviewReservationAction.Cancel or ReviewReservationAction.Leave)
         {
             if (requesterId != input.ActingUserId)
             {
@@ -105,8 +115,8 @@ public sealed class ReviewReservationUseCase(
             }
         }
 
-        // Lida antes da transação (como na 0010); só é usada ao aprovar.
-        var birthDate = input.Action == ReviewReservationAction.Approve
+        // Lida antes da transação (como na 0010); só é usada ao aprovar ou convidar.
+        var birthDate = input.Action is ReviewReservationAction.Approve or ReviewReservationAction.Invite
             ? await userBirthDateLookup.GetBirthDateAsync(requesterId.Value, cancellationToken)
             : null;
 
@@ -134,7 +144,8 @@ public sealed class ReviewReservationUseCase(
 
         var expected = currentStatus.Value;
 
-        if (input.Action == ReviewReservationAction.Cancel && expected == MatchReservationStatus.Cancelled)
+        if (input.Action is ReviewReservationAction.Cancel or ReviewReservationAction.Leave
+            && expected == MatchReservationStatus.Cancelled)
         {
             // Idempotente: vale mesmo com a ocorrência fechada; não toca o contador.
             await transaction.RollbackAsync(cancellationToken);
@@ -147,7 +158,7 @@ public sealed class ReviewReservationUseCase(
             return Failure(InvalidStateOutcome(input.Action));
         }
 
-        if (!info.IsOpen)
+        if (input.Action != ReviewReservationAction.Leave && !info.IsOpen)
         {
             await transaction.RollbackAsync(cancellationToken);
             return Failure(ReviewReservationOutcome.OccurrenceClosed);
@@ -155,13 +166,13 @@ public sealed class ReviewReservationUseCase(
 
         var target = input.Action switch
         {
-            ReviewReservationAction.Approve => MatchReservationStatus.Confirmed,
+            ReviewReservationAction.Approve or ReviewReservationAction.Invite => MatchReservationStatus.Confirmed,
             ReviewReservationAction.Reject => MatchReservationStatus.Rejected,
-            ReviewReservationAction.Cancel => MatchReservationStatus.Cancelled,
+            ReviewReservationAction.Cancel or ReviewReservationAction.Leave => MatchReservationStatus.Cancelled,
             _ => MatchReservationStatus.Removed,
         };
 
-        if (input.Action == ReviewReservationAction.Approve)
+        if (input.Action is ReviewReservationAction.Approve or ReviewReservationAction.Invite)
         {
             var age = ReservationAgeRules.Evaluate(birthDate, info.MinAge, info.MaxAge, info.StartsAt);
             if (age != AgeCheckResult.Allowed)
@@ -217,6 +228,15 @@ public sealed class ReviewReservationUseCase(
             }
         }
 
+        var notification = BuildNotification(input, expected, requesterId.Value, info.OrganizerId);
+        if (notification is not null)
+        {
+            // A transição usou ExecuteUpdate (sem SaveChanges): só a linha de
+            // Notification está rastreada aqui.
+            notificationPublisher.Publish(notification);
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
+
         await transaction.CommitAsync(cancellationToken);
 
         // Fora da transação (OBSERVABILITY.md): só ids, nunca PII.
@@ -231,10 +251,36 @@ public sealed class ReviewReservationUseCase(
         return new ReviewReservationResult(ReviewReservationOutcome.Completed, target);
     }
 
+    /// <summary>
+    /// Notificação da ação concluída (spec 0018). Cancelar reserva Pending e sair
+    /// da espera não notificam; o organizador cancelando a própria não se notifica.
+    /// </summary>
+    private NotificationRequest? BuildNotification(
+        ReviewReservationInput input,
+        MatchReservationStatus previous,
+        Guid requesterId,
+        Guid organizerId)
+    {
+        NotificationRequest Create(string type, Guid recipientId, Guid actorId) =>
+            new(type, recipientId, actorId, input.MatchId, input.OccurrenceId, null);
+
+        return input.Action switch
+        {
+            ReviewReservationAction.Approve => Create(NotificationTypes.ReservationApproved, requesterId, input.ActingUserId),
+            ReviewReservationAction.Reject => Create(NotificationTypes.ReservationRejected, requesterId, input.ActingUserId),
+            ReviewReservationAction.Remove => Create(NotificationTypes.ReservationRemoved, requesterId, input.ActingUserId),
+            ReviewReservationAction.Invite => Create(NotificationTypes.WaitlistInvited, requesterId, input.ActingUserId),
+            ReviewReservationAction.Cancel when previous == MatchReservationStatus.Confirmed && requesterId != organizerId =>
+                Create(NotificationTypes.ReservationCancelledByParticipant, organizerId, input.ActingUserId),
+            _ => null,
+        };
+    }
+
     /// <summary>Estado de partida exigido por cada ação (R10).</summary>
     private static bool IsExpectedStatus(ReviewReservationAction action, MatchReservationStatus status) => action switch
     {
         ReviewReservationAction.Approve or ReviewReservationAction.Reject => status == MatchReservationStatus.Pending,
+        ReviewReservationAction.Invite or ReviewReservationAction.Leave => status == MatchReservationStatus.Waitlisted,
         ReviewReservationAction.Cancel => status is MatchReservationStatus.Pending or MatchReservationStatus.Confirmed,
         _ => status == MatchReservationStatus.Confirmed,
     };
@@ -244,6 +290,7 @@ public sealed class ReviewReservationUseCase(
     {
         ReviewReservationAction.Approve or ReviewReservationAction.Reject => ReviewReservationOutcome.ReservationNotPending,
         ReviewReservationAction.Cancel => ReviewReservationOutcome.ReservationNotActive,
+        ReviewReservationAction.Invite or ReviewReservationAction.Leave => ReviewReservationOutcome.ReservationNotWaitlisted,
         _ => ReviewReservationOutcome.ReservationNotConfirmed,
     };
 

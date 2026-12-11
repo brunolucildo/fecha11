@@ -169,7 +169,7 @@ Cobertura (detalhe em `TESTING.md`): back-end `Matches/MatchOccurrenceEditCancel
 **Dívidas e limites desta spec:**
 
 - **Override por ocorrência (preço, aprovação, local, nome, idade) não existe:** editar uma data isolada só muda início, fim, capacidade e mínimo; o resto só "toda a série" (B1 opção A, ADR 0017). Spec futura, exige migration.
-- **Sem notificação aos afetados** por edição/cancelamento (spec 0018 depende da 0014).
+- **Notificação aos afetados por edição/cancelamento:** entregue pela spec 0018 (in-app; ver "Testes da spec 0018" abaixo): cancelar partida/ocorrência/série notifica `Confirmed`/`Pending`; editar notifica só quando `description`/`additionalInstructions` mudam (P-3). Continua sem e-mail (0019).
 - **"Ficou de fora" só na resposta** (P-8): a lista não é persistida; fechar a tela a perde.
 - **Edição de data isolada sem checagem contra as irmãs:** é possível sobrepor ou reordenar datas da mesma partida.
 - **`concurrent-modification` sem teste determinístico:** a corrida endereço/coordenadas (A3) só tem o caminho de código; não há teste que a provoque.
@@ -179,6 +179,56 @@ Cobertura (detalhe em `TESTING.md`): back-end `Matches/MatchOccurrenceEditCancel
 - **Campos compartilhados alterados na série aparecem nas datas já realizadas** (limite aceito pelo responsável).
 - **Reservas de data cancelada permanecem** (`Pending`/`Confirmed`), lidas como `MatchCancelled`; sem rejeição em massa (ADR 0014 P-B).
 - **Copy** da barra do organizador, do resumo do `dryRun` e dos formulários escrita pelo Dev e não conferida contra o `BRAND.md` (ADR 0017).
+
+## Testes da spec 0017 (lista de espera)
+
+Cobertura (detalhe em `TESTING.md`): back-end `Reservations/WaitlistTests.cs` (integração, Postgres real: entrar, fila FIFO, ordem das checagens, convidar, sair, regressões de `Request` e de detalhes) e `Reservations/WaitlistConcurrencyTests.cs` (concorrência); front-end Vitest em `web/tests/match-details.test.tsx` e no teste do painel do organizador e E2E Playwright da lista de espera em `web/e2e/` (ver o plano `.plans/0017-match-waitlist-plan.md` para os arquivos finais e as contagens).
+
+- **Resultado da implementação:** código e testes concluídos; os números finais de testes, gates e E2E são registrados no plano `.plans/0017-match-waitlist-plan.md`.
+- **Comandos:** `dotnet test Fecha11.slnx` (em `/src`; `--filter "FullyQualifiedName~Waitlist"` roda só os da 0017), `npm run test` (em `/web`) e, por arquivo, `npx playwright test <arquivo>` (em `/web`; o E2E da fila roda por arquivo por causa do flake `confirmar-email`).
+- **Postgres temporário na 5440 quando a 5432 estiver ocupada por container alheio:** subir um Postgres+PostGIS em outra porta e apontar a API (`ConnectionStrings__Fecha11Db`) e os testes de integração (`FECHA11_TEST_DB_CONNECTION`) para ele; banco de teste sempre vazio e dedicado, nunca `fecha11_dev`.
+- **Checklist manual:** lotar uma partida, entrar na espera com outro usuário, liberar uma vaga (cancelar um confirmado), convidar pelo painel e conferir o convidado em "Minhas Participações" e que sair da fila não altera o contador.
+
+**Dívidas e limites desta spec:**
+
+- **Índice único parcial sem `Waitlisted`:** a unicidade da espera por usuário e ocorrência depende da checagem sob o lock (todas as escritas em reservas de ocorrências existentes passam por ele; exceções seguras: `OrganizerReservationInitializer`, só na criação da partida com ocorrência nova e `Confirmed` do organizador, e `MatchReservationBackfill`, só na migration, `Confirmed`; coberta por `entrar x entrar`); incluir `Waitlisted` no filtro do índice (migration) é a evolução prevista, com gatilho verificável: qualquer código novo que grave `MatchReservation` sem o lock da ocorrência ou grave `Waitlisted` fora de `JoinWaitlistUseCase` (ADR 0018).
+- **Ocorrência encerrada:** a pessoa na fila não tem como sair pela interface (a API permite; P-3). Dívida de foco: ao abrir a confirmação de sair, o botão é desmontado e o foco vai para o body (mesmo padrão de "Cancelar vaga").
+- **Notificação do convite:** o convidado recebe notificação in-app `WaitlistInvited` (spec 0018, R8); entrar e sair da fila não notificam, **nem quando abre vaga** (não há promoção nem aviso à fila). O e-mail do convite segue o outbox da spec 0019 (`QA.md`, "Testes da spec 0019").
+- **Sem limite de tamanho da fila nem posição persistida/exibida;** sem rejeitar ou remover alguém da fila pelo organizador.
+- **Testes de concorrência por timing nas corridas livres** (`entrar x entrar`, convite x aprovar, convite x solicitar, repetidos em laço): as repetições não provam por si só que uma corrida seria detectada; quem prova a serialização são os testes determinísticos com conexão externa segurando o lock (convite x convite, convite x sair nas duas ordens, cancelar ocorrência x entrar/convidar).
+- **E-mail do convidado não é revalidado no convite** (mesmo padrão da aprovação); `Waitlisted` de ocorrência encerrada fica órfã (como a P-B da 0011).
+- **Copy** da espera (botão, banner, aba, mensagens) escrita pelo Dev e não conferida contra o `BRAND.md`.
+
+## Testes da spec 0018 (notificações in-app)
+
+Cobertura (detalhe em `TESTING.md`): back-end em `src/Tests/Fecha11.Api.Tests/Notifications/` (`NotificationsApiTests.cs`, `NotificationTriggersReservationsTests.cs`, `NotificationTriggersMatchesTests.cs`, `MatchReminderJobTests.cs`, mais `NotificationTestSupport.cs`), integração com Postgres real; front-end Vitest (sino, feed, `/notificacoes`, hooks de `web/lib/notifications.ts`) e E2E Playwright em `web/e2e/` (ver o plano `.plans/0018-in-app-notifications-plan.md` para os arquivos finais e as contagens).
+
+- **Resultado da implementação:** código e testes concluídos; os números finais de testes, gates e E2E são registrados no plano `.plans/0018-in-app-notifications-plan.md` (back verificado com 850 testes verdes, 55 deles novos em `Notifications/`).
+- **Comandos:** `dotnet test Fecha11.slnx` (em `/src`; `--filter "FullyQualifiedName~Notifications"` roda só os da 0018), `npm run test` (em `/web`) e, por arquivo, `npx playwright test <arquivo>` (em `/web`; E2E por arquivo por causa do flake de `confirmar-email`).
+- **Banco de teste:** vazio e dedicado (nunca `fecha11_dev`). Se a 5432 estiver ocupada por container alheio, subir um Postgres+PostGIS temporário na **5440** e apontar a API (`ConnectionStrings__Fecha11Db`) e os testes (`FECHA11_TEST_DB_CONNECTION`) para ele. **A migration `AddNotifications` precisa estar aplicada nesse banco** (`dotnet ef database update --project Api` com a connection string do banco de teste; o CI já a aplica no banco do job); sem ela, qualquer gatilho falha com `500`/tabela inexistente. Depois de uma rodada de E2E, `TRUNCATE "AspNetUsers" CASCADE` só no banco de teste antes do próximo `dotnet test`; processo ou container alheio nunca é encerrado. A limpeza dos testes (`RegistrationTestCleanup`) apaga as `Notifications` dos usuários antes deles, por causa da FK `Restrict`.
+- **Checklist manual:** com dois usuários, pedir vaga (o organizador vê a notificação com o link para `#pedidos`), aprovar (o solicitante vê no sino e, ao clicar, vai à partida e a notificação vira lida), cancelar a partida e conferir os destinatários; conferir o sino nos cabeçalhos de `/explorar`, `/perfil`, `/minhas-partidas`, `/matches/[id]` e `/partidas/criar` e a página `/notificacoes` (celular e teclado). O lembrete exige o servidor Hangfire ligado: conferir no log `SendMatchRemindersJob concluído` com uma partida a menos de 3 h.
+
+**Dívidas e limites desta spec:**
+
+- **O registro do recorrente `match-reminders` não é coberto por teste:** os testes usam `Hangfire:StartServer=false`, então o `AddOrUpdate` de `Program.cs` nunca roda na suíte; só a resolução do job pelo container e o `ExecuteAsync` (com `TimeProvider` fixo) são testados. Verificar à mão ao subir com o servidor ligado.
+- **Lembrete depende do servidor Hangfire acordado:** hibernação do Render free (ADR 0005) pode atrasar ou impedir o lembrete (ver `INFRASTRUCTURE.md`).
+- **Renderer:** o payload sempre leva a ocorrência representante; só o link omite `occurrenceId` na série. O ramo "(1 data)" do texto é inalcançável para `MatchCancelled` (no `MatchUpdated` a contagem não aparece no texto); a contagem de série só é gravada com 2+ datas (cancelamento e edição de série); a contagem é por operação, não por usuário.
+- **Retenção A DEFINIR e sem expurgo:** a tabela `Notifications` cresce sem limite (`DATA.md`); sem preferências por tipo/canal.
+- **Sem cabeçalho global (P-8):** o sino aparece só nas páginas listadas e em `/notificacoes`; dívida de design.
+- **Polling, não tempo real:** a contagem atualiza a cada 60 s e ao voltar o foco da aba; o E2E recarrega a página em vez de esperar o intervalo.
+- **Lembrete extra** possível a quem cancelou entre a leitura e o `INSERT` (sem lock) e lembrete não revogado se a partida for cancelada depois de gerado.
+- **Falha do `INSERT` da notificação reverte a operação de negócio** (P-5): coberto por teste de atomicidade, aceito como premissa.
+- **Copy** das notificações e da UI escrita pelo Dev e não conferida contra o `BRAND.md`.
+
+## Testes da spec 0019 (notificações por e-mail)
+
+Cobertura (detalhe em `TESTING.md`): back-end em `src/Tests/Fecha11.Api.Tests/Notifications/` (`NotificationEmailOutboxFoundationTests.cs`, `SendNotificationEmailsJobTests.cs`) e E2E Playwright `web/e2e/notificacoes-email.spec.ts`.
+
+- **Comandos:** `dotnet test Fecha11.slnx` (em `/src`; `--filter "FullyQualifiedName~Notifications"` roda os da 0018 e da 0019), `npm run test` (em `/web`) e `npx playwright test e2e/notificacoes-email.spec.ts` (em `/web`, por arquivo). Banco de teste vazio e dedicado, com **todas** as migrations aplicadas (inclui `AddNotificationEmailOutbox`); sender fake, sem Resend real.
+- **Resultado da implementação:** números finais de testes, gates e E2E registrados no plano `.plans/0019-email-notifications-plan.md`.
+- **Passo manual (responsável, depois de provisionar o Resend e verificar o domínio `fecha11.app`):** em ambiente com `RESEND_API_KEY` real, `FRONTEND_URL` https e a migration aplicada, pedir vaga numa partida com dois usuários reais e conferir que o organizador **recebe o e-mail na caixa de entrada** (remetente `notificacoes@fecha11.app`, assunto e tom corretos, link abre `/matches/{id}` após login, não cai em spam). Essa evidência (spec §10, "e-mail real recebido") **não é automatizável** e fica por conta do responsável; registrar no PR.
+
+**Dívidas e limites desta spec:** sem opt-out/preferência (LGPD/UX); cota do Resend A DEFINIR; hibernação do Render atrasa e-mails e lembretes; retenção das colunas `Email*` A DEFINIR; o registro do recorrente `notification-emails` não é coberto (só que não é registrado com `StartServer=false`); `Sent` = aceito pelo Resend, sem webhook de bounce; copy dos e-mails não conferida contra o `BRAND.md`.
 
 ## Template de evidência
 
@@ -210,3 +260,4 @@ Cobertura (detalhe em `TESTING.md`): back-end `Matches/MatchOccurrenceEditCancel
 | Comandos exatos de cada gate | decidido | Spec de fundação, Fatia 4 (CI), 2026-12-05 | Gates 1–6 executáveis e rodando em `.github/workflows/ci.yml` | — |
 | Como subir o ambiente local | decidido | Spec de fundação, Fatia 4, 2026-12-05 | Passo a passo real documentado acima | — |
 | Edição/cancelamento por ocorrência e série: provas de concorrência por lock externo e `Task.WhenAll`, Postgres temporário na 5440, E2E por arquivo | decidido e implementado | Spec `0014-match-occurrence-independent-editing`, 2026-12-11 | Seção "Testes da spec 0014" acima; dívidas listadas nela | — |
+| Notificações in-app: Postgres temporário na 5440 com a migration `AddNotifications` aplicada, E2E por arquivo, registro do recorrente não coberto por teste | decidido e implementado (código e testes concluídos; em implementação até o commit/PR) | Spec `0018-in-app-notifications`, 2026-12-11 | Seção "Testes da spec 0018" acima; dívidas listadas nela | — |

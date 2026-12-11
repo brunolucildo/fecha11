@@ -729,16 +729,24 @@ describe("MatchDetailsView (/matches/[id])", () => {
       expect(reserveButton()).toBeDisabled();
     });
 
-    it('lotada manual: continua "Quero jogar" habilitado (pedido pendente não consome vaga)', async () => {
+    // Spec 0017 (decisão do responsável): manual lotado mostra SÓ a lista de
+    // espera. A API continua aceitando `Pending` no manual lotado (contrato da
+    // 0010), mas a tela deixou de oferecer "Quero jogar" nesse caso, então o
+    // teste antigo ("continua Quero jogar habilitado") passou a ser legado.
+    it("lotada manual: mostra só a lista de espera (sem Quero jogar)", async () => {
       await renderLoaded({
         approvalMode: "Manual",
         availableSlots: 0,
         confirmedCount: 10,
       });
 
-      expect(reserveButton()).toHaveTextContent("Quero jogar");
-      expect(reserveButton()).toBeEnabled();
+      expect(screen.queryByTestId("match-details-reserve")).toBeNull();
+      expect(screen.queryByText("Quero jogar")).toBeNull();
       expect(screen.queryByText("Time completo")).toBeNull();
+      expect(
+        screen.getByTestId("match-details-join-waitlist"),
+      ).toHaveTextContent("Entrar na lista de espera");
+      expect(screen.getByTestId("match-details-join-waitlist")).toBeEnabled();
     });
 
     it('encerrada: "Partida encerrada" desabilitado quando startsAt já passou', async () => {

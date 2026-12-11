@@ -1,5 +1,7 @@
 using Fecha11.Modules.Matches.Domain;
 using Fecha11.Shared.Contracts.Matches;
+using Fecha11.Shared.Contracts.Notifications;
+using Fecha11.Shared.Contracts.Reservations;
 using Microsoft.EntityFrameworkCore;
 
 namespace Fecha11.Modules.Matches.Application;
@@ -59,7 +61,12 @@ public sealed class CancelMatchResult
 /// cancelamento serializa com pedidos de reserva e edições. Reservas e
 /// <c>ConfirmedCount</c> permanecem como estão (sem efeito colateral).
 /// </summary>
-public sealed class CancelMatchUseCase(DbContext dbContext, IOccurrenceSeatGate occurrenceSeatGate)
+public sealed class CancelMatchUseCase(
+    DbContext dbContext,
+    IOccurrenceSeatGate occurrenceSeatGate,
+    IOccurrenceRecipientsLookup recipientsLookup,
+    INotificationPublisher notificationPublisher,
+    TimeProvider timeProvider)
 {
     public async Task<CancelMatchResult> ExecuteAsync(CancelMatchInput input, CancellationToken cancellationToken)
     {
@@ -114,8 +121,27 @@ public sealed class CancelMatchUseCase(DbContext dbContext, IOccurrenceSeatGate 
         // devolver sucesso de novo.
         if (match.Status != MatchStatus.Cancelled || occurrence.Status != MatchOccurrenceStatus.Cancelled)
         {
+            var notifies = occurrence.Status == MatchOccurrenceStatus.Active
+                && occurrence.StartsAt > timeProvider.GetUtcNow();
+
             match.Status = MatchStatus.Cancelled;
             occurrence.Status = MatchOccurrenceStatus.Cancelled;
+
+            // Spec 0018 R6: só com mudança real e jogo futuro; confirmados e
+            // pendentes lidos sob a trava, gravados na mesma transação.
+            if (notifies)
+            {
+                await MatchNotifications.PublishAsync(
+                    recipientsLookup,
+                    notificationPublisher,
+                    NotificationTypes.MatchCancelled,
+                    match.OrganizerId,
+                    match.Id,
+                    [occurrence.Id],
+                    MatchNotifications.ConfirmedAndPending,
+                    includeCount: false,
+                    cancellationToken);
+            }
 
             await dbContext.SaveChangesAsync(cancellationToken);
         }

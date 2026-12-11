@@ -15,7 +15,9 @@ public static class ReservationsModuleExtensions
         services.AddScoped<IOrganizerReservationInitializer, OrganizerReservationInitializer>();
         services.AddScoped<IReservationStatusLookup, ReservationStatusLookup>();
         services.AddScoped<IOccurrencePendingCountLookup, OccurrencePendingCountLookup>();
+        services.AddScoped<IOccurrenceRecipientsLookup, OccurrenceRecipientsLookup>();
         services.AddScoped<RequestReservationUseCase>();
+        services.AddScoped<JoinWaitlistUseCase>();
         services.AddScoped<ReviewReservationUseCase>();
         services.AddScoped<ListReservationsUseCase>();
         services.AddScoped<ListMyReservationsUseCase>();

@@ -5,6 +5,7 @@ using Fecha11.Modules.Identity.Infrastructure.Authentication;
 using Fecha11.Modules.Identity.Infrastructure.Authorization;
 using Fecha11.Modules.Identity.Infrastructure.EmailSending;
 using Fecha11.Shared.Authorization;
+using Fecha11.Shared.Contracts.Users;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authorization.Policy;
 using Microsoft.AspNetCore.Identity;
@@ -84,6 +85,9 @@ public static class IdentityModuleExtensions
         services.AddScoped<RefreshSessionUseCase>();
         services.AddScoped<LogoutUseCase>();
         services.AddScoped<RequestPasswordResetUseCase>();
+
+        // Lookup de e-mail entregável para o módulo Notifications (spec 0019).
+        services.AddScoped<IUserEmailLookup, UserEmailLookup>();
 
         // Revogação em massa de refresh tokens por usuário (R7 — spec 0004,
         // Fatia 2), compartilhada por ResetPasswordUseCase e

@@ -22,8 +22,7 @@ Match           1─1 MatchLocation
 Match           1─N MatchOccurrence
 Match           1─N MatchImage
 
-MatchOccurrence 1─N MatchReservation
-MatchOccurrence 1─N MatchWaitlist
+MatchOccurrence 1─N MatchReservation   (a lista de espera é o status `Waitlisted` de MatchReservation; não há entidade própria, ADR 0018)
 ```
 
 Descrição resumida de cada entidade (PRD §5, lista avaliada e aprovada):
@@ -38,10 +37,9 @@ Descrição resumida de cada entidade (PRD §5, lista avaliada e aprovada):
 | `Match` | Série de partida: nome, descrição, categoria, nível, faixa etária, preço, instruções do organizador, modo de aprovação. **Série = `Match` com N `MatchOccurrence`** (spec 0013): o padrão de recorrência **não é persistido** (sem coluna; ADR 0016), só o conjunto de ocorrências geradas na criação, que não muda depois (a 0014 não precisou de coluna: editar/cancelar opera sobre as ocorrências existentes, sem migration). Capacidade mora em `MatchOccurrence`, não aqui (ADR 0010). |
 | `MatchOccurrence` | Uma data/horário específico: capacidade (`TotalCapacity`/`MinimumPlayers`) e vagas próprias, participantes, status próprio (ADR 0010). Desde a spec 0010 também guarda `ConfirmedCount` (reservas `Confirmed`), com `CHECK`; vagas disponíveis = `TotalCapacity - ConfirmedCount` (ADR 0013). |
 | `MatchLocation` | Endereço, coordenadas (`geography(point,4326)`, geocodificadas via Google Maps — spec 0006), bairro/cidade (visível antes da aprovação) vs. endereço completo (só após aprovação). |
-| `MatchReservation` | Reserva de um usuário numa ocorrência: estado (pendente/confirmada/rejeitada/cancelada/removida/em espera). **Implementada (spec 0010)**, módulo Reservations; ver "Reservas e capacidade (spec 0010)" abaixo. |
-| `MatchWaitlist` | Fila de espera de uma ocorrência lotada. |
+| `MatchReservation` | Reserva de um usuário numa ocorrência: estado (pendente/confirmada/rejeitada/cancelada/removida/em espera). A fila de espera de uma ocorrência lotada **é** o conjunto de reservas `Waitlisted` (spec 0017, ADR 0018; não existe tabela `MatchWaitlist`). **Implementada (spec 0010)**, módulo Reservations; ver "Reservas e capacidade (spec 0010)" abaixo. |
 | `MatchImage` | Imagem de capa da partida: upload próprio ou referência a imagem do Google Places. |
-| `Notification` | Notificação in-app/e-mail: tipo de evento, lida/não lida. |
+| `Notification` | Notificação in-app: tipo de evento (string extensível), payload só com ids, lida/não lida. **Implementada (spec 0018)**, módulo Notifications; ver "Notificações (spec 0018, ADR 0019)" abaixo. O canal e-mail (spec 0019, ADR 0020) usa esta mesma linha como outbox: colunas `Email*` (ver abaixo). |
 | `UserReport` | Denúncia de usuário ou partida, para moderação. |
 | `RefreshToken` | Sessão de refresh (spec 0003, implementada): `Id`, `UserId`, `FamilyId` (agrupa a cadeia de rotação nascida do mesmo login), `TokenHash` (SHA-256 do token opaco, nunca o valor em texto puro), `CreatedAt`, `ExpiresAt` (absoluto por família, 30 dias desde o login, não estende a cada rotação), `RevokedAt`, `ReplacedByTokenHash` (só auditoria). Índice único em `TokenHash`, índice em `FamilyId`. |
 
@@ -98,7 +96,7 @@ O banco de produção (PostgreSQL, via Supabase) é a fonte de verdade dos dados
 ## Retenção
 
 - Ao usuário solicitar exclusão de conta: dados pessoais (`UserProfile`) são **anonimizados** (nome, e-mail, telefone, endereço substituídos por um placeholder), mas o histórico de `Match`/`MatchReservation` permanece, para não quebrar o histórico de outros participantes (decidido, ver `BUSINESS.md` e `SECURITY.md`).
-- ⚠ A DEFINIR: prazo de retenção de notificações antigas e de reservas canceladas/rejeitadas (ex.: expurgo após N meses) — impacto: baixo, não bloqueante — dono: Bruno, a decidir quando a feature de exclusão de conta for especificada (P1/P2).
+- ⚠ A DEFINIR: prazo de retenção de notificações antigas (tabela `Notifications` existe desde a spec 0018, sem expurgo) e de reservas canceladas/rejeitadas (ex.: expurgo após N meses) — impacto: baixo, não bloqueante — dono: Bruno, a decidir quando a feature de exclusão de conta for especificada (P1/P2).
 - **Dívida aceita (spec 0003, ADR 0009):** linhas de `RefreshToken` expiradas/revogadas não são apagadas automaticamente ainda — fora de escopo, revisitar junto com o item acima.
 
 ## Volumes
@@ -122,11 +120,12 @@ Escala inicial esperada: **pequena** (premissa documentada, decidida pelo respon
 | `Id` | `uuid` | gerado pela aplicação |
 | `OccurrenceId` | `uuid` | FK para `MatchOccurrences`, `Cascade` (a ocorrência nunca é apagada fisicamente; cancelar só muda status); declarada só no host (`CrossModuleRelationships`) |
 | `UserId` | `uuid` | FK para `AspNetUsers`, `Restrict`; declarada só no host |
-| `Status` | `varchar(20)` | texto: `Pending`, `Confirmed`, `Rejected`, `Cancelled`, `Removed`, `Waitlisted`; a spec 0010 produz `Pending` e `Confirmed`; a spec 0011 produz `Rejected`, `Cancelled` e `Removed`; `Waitlisted` ainda não tem produtor |
+| `Status` | `varchar(20)` | texto: `Pending`, `Confirmed`, `Rejected`, `Cancelled`, `Removed`, `Waitlisted`; a spec 0010 produz `Pending` e `Confirmed`; a spec 0011 produz `Rejected`, `Cancelled` e `Removed`; a spec 0017 produz `Waitlisted` (entrar na espera, ADR 0018) |
 | `CreatedAt`, `UpdatedAt` | `timestamptz` | |
 
 - **Pendente não consome vaga:** só `Confirmed` entra em `ConfirmedCount`.
 - **Transições de status (spec 0011, ADR 0014):** `Pending → Confirmed` (aprovar, consome vaga), `Pending → Rejected` (rejeitar), `Pending | Confirmed → Cancelled` (o dono cancela), `Confirmed → Removed` (o organizador remove outro usuário). `Rejected`, `Cancelled` e `Removed` são finais; quem quiser voltar faz um novo pedido (o índice único parcial só barra `Pending`/`Confirmed`). Sair de `Confirmed` (cancelar ou remover) decrementa `ConfirmedCount` na mesma transação; rejeitar não toca o contador. Cada transição é um `UPDATE` condicional (`WHERE Id = ? AND Status = esperado`) que atualiza `UpdatedAt` e exige 1 linha afetada, sob o lock da ocorrência. Invariante: toda escrita em `MatchReservations` e em `ConfirmedCount` exige o lock da ocorrência.
+- **Lista de espera (spec 0017, ADR 0018):** `Waitlisted` **não consome vaga** e não entra em `ConfirmedCount`. Novas transições: criada direto em `Waitlisted` (entrar, só com a ocorrência lotada), `Waitlisted → Confirmed` (o organizador convida; consome vaga com a mesma trava da aprovação) e `Waitlisted → Cancelled` (o dono sai; não toca o contador). A ordem da fila é `CreatedAt` (lido depois do lock da ocorrência) e depois `Id`. **Índice:** o índice único parcial `UX_MatchReservations_UserId_OccurrenceId_Active` continua cobrindo só `Pending`/`Confirmed` (sem migration); a unicidade da espera por usuário e ocorrência vem da checagem sob o lock (toda escrita em reserva passa por ele). Evolução registrada no ADR 0018: incluir `Waitlisted` no filtro do índice por migration, como defesa em profundidade, quando surgir escritor fora do lock.
 - **Sem migration na spec 0011:** nenhuma tabela, coluna ou índice novo; `Status` e `UpdatedAt` já existiam.
 - **`UpdatedAt`** muda em toda transição de status; é ele que ordena o histórico do usuário na ocorrência para decidir o último desfecho exibido em `myLastOutcome` (`Rejected`/`Removed`; `Cancelled` não gera aviso). `CreatedAt` continua sendo o horário do pedido e ordena a lista do organizador.
 - **Organizador:** é uma reserva `Confirmed` da própria ocorrência desde a criação da partida (mesma `SaveChanges`), consumindo 1 vaga. A migration `AddMatchReservations` faz o backfill (idempotente, SQL em `MatchReservationBackfill.Sql`) para as ocorrências já existentes e recalcula `ConfirmedCount` pela contagem real.
@@ -135,6 +134,38 @@ Escala inicial esperada: **pequena** (premissa documentada, decidida pelo respon
 - **Leituras da spec 0012 (sem mudança de esquema, ADR 0015):** `GET /me/reservations` consulta `MatchReservations` por `UserId` (e `Status <> 'Waitlisted'`), ordenada por `CreatedAt` e `Id` com teto de 1.000 linhas; `GET /me/matches` junta ocorrência e partida por `Match.OrganizerId` (índice existente) e conta `Pending` por ocorrência. **Não há índice por `UserId` em `MatchReservations`** (o índice único parcial `(UserId, OccurrenceId)` só cobre `Pending`/`Confirmed`): a consulta é scan sequencial, aceito na escala do MVP. Evolução, quando houver tráfego real: `IX_MatchReservations_UserId` (migration) e paginar em SQL.
 - **Retenção:** reservas não têm expurgo definido (prazo de retenção segue A DEFINIR, abaixo). Exclusão de conta mantém o histórico (anonimização, ver acima); a FK `Restrict` em `UserId` impede apagar usuário com reserva.
 - **`Down` da migration é destrutivo depois de haver uso real:** apaga a tabela inteira (todas as reservas reais). Só com confirmação explícita do responsável.
+
+## Notificações (spec 0018, ADR 0019)
+
+Tabela `Notifications` (migration aditiva `AddNotifications`, sem backfill), módulo Notifications:
+
+| Coluna | Tipo (Postgres) | Observação |
+|---|---|---|
+| `Id` | `uuid` | PK, gerado pela aplicação |
+| `UserId` | `uuid` | destinatário; FK para `AspNetUsers`, `Restrict`, declarada só em `CrossModuleRelationships.cs` (ADR 0008) |
+| `Type` | `character varying(64)` | string livre e extensível (um valor de `NotificationTypes`); sem enum, sem constraint |
+| `PayloadJson` | `jsonb` | **só ids e dados não pessoais**: `matchId`, `occurrenceId`, `actorUserId`, `occurrenceCount` (série). Sem `matchName`, sem nome de pessoa, sem texto: texto e link são renderizados na leitura (ADR 0019, P-1) |
+| `DedupeKey` | `character varying(128)`, `NULL` | idempotência do job de lembrete (`occurrenceId`); nulo nos gatilhos de negócio |
+| `ReadAt` | `timestamptz`, `NULL` | nulo = não lida |
+| `CreatedAt` | `timestamptz` | |
+
+Índices: `IX_Notifications_UserId_CreatedAt_Id` (`UserId`, `CreatedAt DESC`, `Id DESC`: o feed), `IX_Notifications_UserId_Unread` (parcial em `UserId` `WHERE "ReadAt" IS NULL`: contagem de não lidas) e `UX_Notifications_UserId_Type_DedupeKey` (único parcial em `UserId`, `Type`, `DedupeKey` `WHERE "DedupeKey" IS NOT NULL`: um lembrete por usuário e ocorrência).
+
+**Privacidade e retenção:** nenhum nome de terceiro é gravado; ao anonimizar um usuário, o nome nas notificações de quem o viu como ator some na leitura (fallback "Participante"), sem tocar na tabela. **Na futura exclusão de conta, as notificações do próprio titular (`UserId` = titular) podem ser apagadas** (a spec de exclusão decide). Retenção/expurgo de notificações antigas continua **A DEFINIR** (não bloqueante, dono Bruno): a tabela cresce sem limite até lá (dívida).
+
+### Outbox de e-mail em `Notifications` (spec 0019, ADR 0020)
+
+Migration aditiva `AddNotificationEmailOutbox`, **sem backfill**:
+
+| Coluna | Tipo (Postgres) | Observação |
+|---|---|---|
+| `EmailStatus` | `smallint NOT NULL DEFAULT 0` | `0 None` (legado: nunca enviado), `1 Pending`, `2 Sending`, `3 Sent`, `4 Skipped`, `5 Failed` (enum `NotificationEmailStatus`). Linhas anteriores à migration ficam em `0` (nenhum e-mail retroativo); só código novo grava `1` |
+| `EmailAttempts` | `smallint NOT NULL DEFAULT 0` | tentativas já reivindicadas (máx. 3) |
+| `EmailClaimedAt` | `timestamptz NULL` | quando o job reivindicou o item (base da detecção de órfão: `Sending` há mais de 15 min vira `Failed`) |
+| `EmailNextAttemptAt` | `timestamptz NULL` | não reenviar antes deste instante (espera de 1 e 5 min entre as 3 tentativas) |
+| `EmailSentAt` | `timestamptz NULL` | quando o Resend aceitou |
+
+Índice parcial `IX_Notifications_EmailOutbox` em `CreatedAt` `WHERE "EmailStatus" IN (1, 2)` (a varredura do job). **O endereço de e-mail do destinatário nunca é gravado** nesta tabela: é lido do Identity no envio. **Critério de "entregável":** `Email != null && EmailConfirmed`; a futura anonimização de usuário deve deixar o placeholder não entregável (senão o job tentaria enviar ao placeholder). **Privacidade:** o e-mail enviado carrega ao Resend o nome de exibição de terceiros e o nome da partida (`SECURITY.md`). **Retenção:** as colunas `Email*` acompanham a retenção da `Notification` (A DEFINIR, sem expurgo). **Dívida:** sem opt-out/preferência por tipo ou canal (LGPD/UX).
 
 ## Fuso horário e janelas de horário (canônico, spec 0008)
 
@@ -164,3 +195,5 @@ Uma ocorrência às 01:00 de sábado (hora local) conta como **"sábado" + "Noit
 | Transições de status da reserva por `UPDATE` condicional sob o lock; sem migration; `Pending` de partida encerrada permanece `Pending` | implementado, ADR 0014 proposto | Spec `0011-reservation-manual-review-cancellation`, 2026-12-07 | Completa o ciclo de vida sem mudar schema; a 0012 precisa tratar `Pending` órfão | Bruno (ADR proposto, P-A/P-B/P-E vetáveis) |
 | Spec 0012 sem tabela, coluna ou índice novo; leitura de `/me/reservations` por `UserId` sem índice dedicado (scan sequencial aceito no MVP, teto de 1.000 reservas) | decidido e implementado, ADR 0015 proposto | Spec `0012-my-matches`, 2026-12-10 | Revisitar com tráfego real: `IX_MatchReservations_UserId` e paginação em SQL | Bruno (aceite do ADR) |
 | Cancelar ocorrência/série: `Occurrence.Status = Cancelled` com `Match` `Active`; `Match` `Cancelled` só quando todas as ocorrências cancelam; reservas e `ConfirmedCount` intactos; sem migration | decidido e implementado, ADR 0017 proposto | Spec `0014-match-occurrence-independent-editing`, 2026-12-11 (P-4 a P-6, vetáveis no ADR) | Estado "data cancelada em série ativa" passa a existir em produção; leituras já o tratavam | Bruno (aceite do ADR) |
+| Outbox de e-mail nas colunas `Email*` de `Notification` (`EmailStatus` 0-5, sem backfill, e-mail do destinatário nunca gravado, entregável = `Email != null && EmailConfirmed`), migration aditiva `AddNotificationEmailOutbox` | decidido e implementado (ADR 0020 proposto) | Spec `0019-email-notifications`, 2026-12-11 | Linhas legadas ficam `None`; anonimização futura deve deixar o placeholder não entregável | Bruno |
+| `Notification` com payload só de ids, texto/link renderizados na leitura, FK `Restrict`, migration aditiva `AddNotifications`; notificações do titular podem ser apagadas na futura exclusão de conta; retenção continua A DEFINIR | decidido e implementado (código e testes concluídos; em implementação até o commit/PR); ADR 0019 proposto | Spec `0018-in-app-notifications`, 2026-12-11 (P-1, P-7 vetáveis no ADR) | Anonimização LGPD preservada sem tocar a tabela; a tabela cresce sem expurgo | Bruno (aceite do ADR; retenção) |

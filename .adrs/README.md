@@ -27,3 +27,6 @@ Crie um ADR quando a decisão muda estrutura de pastas, adiciona dependência re
 | 0015 | Minhas Partidas: leitura agregada entre módulos, paginação em memória e classificação das reservas | proposto |
 | 0016 | Recorrência: série como `Match` com N `MatchOccurrence`, geração atômica na criação e guarda de série | proposto |
 | 0017 | Edição e cancelamento por ocorrência e por série: lock em lote, campo congelado recusa a série e resultado por campo | proposto |
+| 0018 | Lista de espera como status `Waitlisted` de `MatchReservation`: checagem sob o lock da ocorrência, convite como aprovação com estado esperado e sem migration | proposto |
+| 0019 | Notificações in-app: contrato de publicação transacional, texto renderizado na leitura e lembrete por job recorrente | proposto |
+| 0020 | Notificações por e-mail: outbox na própria `Notification` e job recorrente de envio | proposto |

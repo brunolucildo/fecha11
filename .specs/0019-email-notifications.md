@@ -3,7 +3,7 @@
 > Spec executável. Preencha todas as seções; `TODO` é lacuna, não requisito.
 > Use `create-spec` para criar, `refine-spec` para auditar e `implement-me` para executar.
 
-- **Status:** pronta
+- **Status:** em implementação (ver plano `.plans/0019-email-notifications-plan.md`; PR a abrir)
 - **Slug:** email-notifications
 - **Data:** 2026-12-05
 - **Atualizado em:** 2026-12-05
@@ -101,3 +101,5 @@ Como validar que a spec foi atendida:
 |---|---|---|
 | 2026-12-05 | Spec criada via `breakdown-specs` (modo lote) | Sétima e última spec do épico `p1-mvp-completion` |
 | 2026-12-05 | Auditada via `refine-spec`; sem achados que exigissem mudança | Checklist já estava satisfeito |
+| 2026-12-11 | Planejada e implementada em `.plans/0019-email-notifications-plan.md`; ADR 0020 `proposto`. **Desvio da letra da spec ("Job Hangfire de envio"):** em vez de um job por e-mail, a linha de `Notification` funciona como outbox e um job recorrente (1 min) a envia, para cobrir os nove tipos (inclusive o lembrete, gravado por SQL cru) com uma fonte única do evento | Publisher síncrono sem hook "depois do commit"; ver ADR 0020 |
+| 2026-12-11 | Premissas registradas: um e-mail por evento sem digest (P-1); sem opt-out (P-2, dívida LGPD/UX); sem backfill, linhas legadas `None` (P-3); hibernação do Render atrasa e-mails (P-4); remetente `Fecha11 <notificacoes@fecha11.app>` ainda a verificar no Resend (P-5); `FRONTEND_URL` https obrigatória fora de `Development`; retry com espera de 1 e 5 min entre as 3 tentativas, TTL 24 h, órfão 15 min. **Evidência "e-mail real recebido" (§10) é verificação manual do responsável** após provisionar o Resend e o domínio | Decisões do Advisor/Dev; cota do Resend continua A DEFINIR |

@@ -17,8 +17,8 @@ import { Button } from "@/components/ui/button";
  * (`confirmedCount`/`availableSlots` mudam).
  */
 
-type ReservationTab = "Pending" | "Confirmed";
-type ReservationAction = "approve" | "reject" | "remove";
+type ReservationTab = "Pending" | "Confirmed" | "Waitlisted";
+type ReservationAction = "approve" | "reject" | "remove" | "invite";
 
 type ReservationItem = {
   reservationId: string;
@@ -52,17 +52,20 @@ const PAGE_SIZE = 20;
 const TAB_LABELS: Record<ReservationTab, string> = {
   Pending: "Pedidos pendentes",
   Confirmed: "Confirmados",
+  Waitlisted: "Lista de espera",
 };
 
 const EMPTY_LABELS: Record<ReservationTab, string> = {
   Pending: "Nenhum pedido no momento.",
   Confirmed: "Nenhum jogador confirmado ainda.",
+  Waitlisted: "Ninguém na espera ainda.",
 };
 
 const ACTION_SUCCESS: Record<ReservationAction, string> = {
   approve: "Pedido aprovado. A vaga foi confirmada.",
   reject: "Pedido rejeitado.",
   remove: "Jogador removido. A vaga voltou a ficar livre.",
+  invite: "Convite feito. A vaga foi confirmada.",
 };
 
 const GENERIC_ACTION_ERROR = "Não deu pra concluir agora. Tente de novo.";
@@ -71,12 +74,18 @@ const GENERIC_ACTION_ERROR = "Não deu pra concluir agora. Tente de novo.";
 const STALE_CODES = new Set([
   "reservation-not-pending",
   "reservation-not-confirmed",
+  "reservation-not-waitlisted",
   "reservation-not-found",
   "occurrence-full",
   "occurrence-closed",
 ]);
 
-function buildActionError(status: number, code: string | null): ActionFeedback {
+function buildActionError(
+  status: number,
+  code: string | null,
+  action: ReservationAction,
+): ActionFeedback {
+  const isInvite = action === "invite";
   if (status === 403 && code !== "not-organizer") {
     return {
       tone: "error",
@@ -100,6 +109,12 @@ function buildActionError(status: number, code: string | null): ActionFeedback {
         tone: "error",
         message: "Esse jogador não está mais confirmado. Atualizamos a lista.",
       };
+    case "reservation-not-waitlisted":
+      return {
+        tone: "error",
+        message:
+          "Essa pessoa já não está na lista de espera. Atualizamos a lista.",
+      };
     case "reservation-not-found":
       return {
         tone: "error",
@@ -108,7 +123,9 @@ function buildActionError(status: number, code: string | null): ActionFeedback {
     case "occurrence-full":
       return {
         tone: "error",
-        message: "Time completo. Não há vaga livre para aprovar esse pedido.",
+        message: isInvite
+          ? "Não há vaga agora. Libere uma vaga para convidar."
+          : "Time completo. Não há vaga livre para aprovar esse pedido.",
       };
     case "occurrence-closed":
       return {
@@ -123,13 +140,16 @@ function buildActionError(status: number, code: string | null): ActionFeedback {
     case "age-not-allowed":
       return {
         tone: "error",
-        message: "Esse jogador está fora da faixa de idade da partida.",
+        message: isInvite
+          ? "Essa pessoa não atende à faixa de idade da partida."
+          : "Esse jogador está fora da faixa de idade da partida.",
       };
     case "birth-date-required":
       return {
         tone: "error",
-        message:
-          "Esse jogador ainda não informou a data de nascimento, exigida por essa partida.",
+        message: isInvite
+          ? "Essa pessoa precisa completar o perfil (data de nascimento) para ser convidada."
+          : "Esse jogador ainda não informou a data de nascimento, exigida por essa partida.",
       };
     default:
       return { tone: "error", message: GENERIC_ACTION_ERROR };
@@ -140,12 +160,14 @@ export function OrganizerReservationsPanel({
   matchId,
   occurrenceId,
   closed,
+  availableSlots,
   reloadToken,
   onChanged,
 }: {
   matchId: string;
   occurrenceId: string;
   closed: boolean;
+  availableSlots: number;
   reloadToken: number;
   onChanged: () => void;
 }) {
@@ -255,7 +277,9 @@ export function OrganizerReservationsPanel({
 
     try {
       const response = await apiFetch(
-        `${basePath}/${encodeURIComponent(item.reservationId)}/${action}`,
+        action === "invite"
+          ? `${basePath}/waitlist/${encodeURIComponent(item.reservationId)}/invite`
+          : `${basePath}/${encodeURIComponent(item.reservationId)}/${action}`,
         { method: "POST" },
       );
 
@@ -272,7 +296,7 @@ export function OrganizerReservationsPanel({
       }
 
       const code = await readErrorCode(response);
-      setFeedback(buildActionError(response.status, code));
+      setFeedback(buildActionError(response.status, code, action));
       if (code !== null && STALE_CODES.has(code)) {
         void fetchPage(tab, 1, false);
         onChanged();
@@ -379,6 +403,20 @@ export function OrganizerReservationsPanel({
         </p>
       )}
 
+      {tab === "Waitlisted" &&
+        list.phase !== "loading" &&
+        list.items.length > 0 &&
+        (closed || availableSlots === 0) && (
+          <p
+            data-testid="organizer-invite-hint"
+            className="text-sm text-muted-foreground"
+          >
+            {closed
+              ? "Partida encerrada: não dá mais pra convidar."
+              : "Sem vaga livre agora. Libere uma vaga para convidar alguém da fila."}
+          </p>
+        )}
+
       {list.phase !== "loading" && list.items.length > 0 && (
         <ul className="flex flex-col divide-y divide-border">
           {list.items.map((item) => {
@@ -438,6 +476,18 @@ export function OrganizerReservationsPanel({
                         </Button>
                       )}
                     </div>
+                  )}
+                  {tab === "Waitlisted" && (
+                    <Button
+                      type="button"
+                      disabled={busy !== null || closed || availableSlots === 0}
+                      aria-busy={rowBusy}
+                      aria-label={`Convidar ${item.displayName} para a partida`}
+                      onClick={() => void runAction(item, "invite")}
+                      data-testid={`reservation-invite-${id}`}
+                    >
+                      {rowBusy ? "Enviando…" : "Convidar"}
+                    </Button>
                   )}
                 </div>
                 {confirmRemoveId === id && (

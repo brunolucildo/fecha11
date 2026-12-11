@@ -1,4 +1,6 @@
 using Fecha11.Modules.Matches.Domain;
+using Fecha11.Shared.Contracts.Notifications;
+using Fecha11.Shared.Contracts.Reservations;
 using Microsoft.EntityFrameworkCore;
 
 namespace Fecha11.Modules.Matches.Application;
@@ -52,7 +54,11 @@ public sealed class CancelSeriesResult
 /// Idempotente (série já cancelada devolve lista vazia). Reservas e
 /// <c>ConfirmedCount</c> não mudam. <c>dryRun</c> faz rollback.
 /// </summary>
-public sealed class CancelSeriesUseCase(DbContext dbContext, TimeProvider timeProvider)
+public sealed class CancelSeriesUseCase(
+    DbContext dbContext,
+    IOccurrenceRecipientsLookup recipientsLookup,
+    INotificationPublisher notificationPublisher,
+    TimeProvider timeProvider)
 {
     public async Task<CancelSeriesResult> ExecuteAsync(CancelSeriesInput input, CancellationToken cancellationToken)
     {
@@ -110,6 +116,19 @@ public sealed class CancelSeriesUseCase(DbContext dbContext, TimeProvider timePr
         }
         else
         {
+            // Spec 0018 R6: 1 notificação por usuário por operação, só pelas datas
+            // futuras realmente canceladas (toCancel já filtra Active e StartsAt > now).
+            await MatchNotifications.PublishAsync(
+                recipientsLookup,
+                notificationPublisher,
+                NotificationTypes.MatchCancelled,
+                match.OrganizerId,
+                match.Id,
+                toCancel.Select(o => o.Id).ToList(),
+                MatchNotifications.ConfirmedAndPending,
+                includeCount: toCancel.Count > 1,
+                cancellationToken);
+
             await dbContext.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }

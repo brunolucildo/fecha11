@@ -1,0 +1,69 @@
+using System.Text.Json;
+using Fecha11.Modules.Notifications.Domain;
+using Fecha11.Shared.Contracts.Notifications;
+using Microsoft.EntityFrameworkCore;
+
+namespace Fecha11.Modules.Notifications.Application;
+
+/// <summary>
+/// Implementação de <see cref="INotificationPublisher"/> (spec 0018). Só
+/// adiciona ao <see cref="DbContext"/> compartilhado; não salva, para entrar na
+/// mesma transação do evento de negócio. O payload guarda só ids e as chaves de
+/// <see cref="NotificationRequest.Data"/>, nunca nomes.
+/// </summary>
+public sealed class NotificationPublisher(DbContext dbContext, TimeProvider timeProvider) : INotificationPublisher
+{
+    public void Publish(NotificationRequest request)
+    {
+        if (request.ActorUserId is { } actor && actor == request.RecipientUserId)
+        {
+            return;
+        }
+
+        var payload = new Dictionary<string, string>(request.Data ?? new Dictionary<string, string>());
+        SetOrRemove(payload, NotificationPayload.MatchId, request.MatchId);
+        SetOrRemove(payload, NotificationPayload.OccurrenceId, request.OccurrenceId);
+        SetOrRemove(payload, NotificationPayload.ActorUserId, request.ActorUserId);
+
+        var payloadJson = JsonSerializer.Serialize(payload);
+
+        if (IsPendingDuplicate(request))
+        {
+            return;
+        }
+
+        dbContext.Set<Notification>().Add(new Notification
+        {
+            Id = Guid.NewGuid(),
+            UserId = request.RecipientUserId,
+            Type = request.Type,
+            PayloadJson = payloadJson,
+            CreatedAt = timeProvider.GetUtcNow(),
+            EmailStatus = NotificationEmailStatus.Pending,
+        });
+    }
+
+    private bool IsPendingDuplicate(NotificationRequest request) =>
+        dbContext.ChangeTracker.Entries<Notification>()
+            .Where(entry => entry.State == EntityState.Added
+                && entry.Entity.UserId == request.RecipientUserId
+                && entry.Entity.Type == request.Type)
+            .Any(entry =>
+            {
+                var existing = NotificationPayload.Parse(entry.Entity.PayloadJson);
+                return existing.GetValueOrDefault(NotificationPayload.MatchId) == request.MatchId?.ToString()
+                    && existing.GetValueOrDefault(NotificationPayload.OccurrenceId) == request.OccurrenceId?.ToString();
+            });
+
+    private static void SetOrRemove(Dictionary<string, string> payload, string key, Guid? value)
+    {
+        if (value is { } id)
+        {
+            payload[key] = id.ToString();
+        }
+        else
+        {
+            payload.Remove(key);
+        }
+    }
+}
