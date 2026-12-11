@@ -520,6 +520,9 @@ describe("badges e cartões de participações", () => {
     expect(screen.queryByTestId("my-matches-reason")).toBeNull();
   });
 
+  // P-6 da 0013: o back nunca devolve isOrganizer=true em /me/reservations (reservas do organizador
+  // nas próprias ocorrências são ocultadas), então o selo não tem caminho real pela API hoje.
+  // Este teste cobre só o contrato de renderização do componente, que permanece.
   it("selo 'Você organiza' aparece só quando isOrganizer é verdadeiro", async () => {
     reply(
       `${RES_PATH}|Confirmed|1`,
@@ -563,9 +566,10 @@ describe("badges e cartões de participações", () => {
     expect(within(card).getByTestId("my-matches-confirmed")).toHaveTextContent(
       "4/10 confirmados",
     );
+    // Spec 0013 (A5): link leva à ocorrência da própria reserva.
     expect(within(card).getByRole("link")).toHaveAttribute(
       "href",
-      "/matches/match-r1",
+      "/matches/match-r1?occurrenceId=occ-r1",
     );
   });
 });
@@ -597,7 +601,7 @@ describe("subseções de organizadas", () => {
     );
     expect(within(first).getByRole("link")).toHaveAttribute(
       "href",
-      "/matches/match-o1#pedidos",
+      "/matches/match-o1?occurrenceId=o1#pedidos",
     );
 
     const second = screen.getByTestId("my-organized-o2");
@@ -606,7 +610,7 @@ describe("subseções de organizadas", () => {
     );
     expect(within(second).getByRole("link")).toHaveAttribute(
       "href",
-      "/matches/match-o2#pedidos",
+      "/matches/match-o2?occurrenceId=o2#pedidos",
     );
   });
 
@@ -623,7 +627,7 @@ describe("subseções de organizadas", () => {
     expect(within(card).queryByTestId("my-matches-pending")).toBeNull();
     expect(within(card).getByRole("link")).toHaveAttribute(
       "href",
-      "/matches/match-o1",
+      "/matches/match-o1?occurrenceId=o1",
     );
   });
 
@@ -646,7 +650,7 @@ describe("subseções de organizadas", () => {
     expect(within(card).queryByTestId("my-matches-pending")).toBeNull();
     expect(within(card).getByRole("link")).toHaveAttribute(
       "href",
-      "/matches/match-p1",
+      "/matches/match-p1?occurrenceId=p1",
     );
     expect(within(card).getByRole("link").getAttribute("href")).not.toContain(
       "#pedidos",

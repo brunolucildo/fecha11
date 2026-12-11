@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Fecha11.Modules.Matches.Application;
 
 /// <summary>Entrada de <see cref="GetMatchPreviewUseCase.ExecuteAsync"/>.</summary>
-public sealed record GetMatchPreviewInput(Guid MatchId);
+public sealed record GetMatchPreviewInput(Guid MatchId, string? OccurrenceId = null);
 
 /// <summary>
 /// Prévia pública de uma partida (R7, spec 0009) — registro de Application,
@@ -24,26 +24,30 @@ public sealed record GetMatchPreviewResult(GetMatchPreviewOutcome Outcome, Match
 /// inexistente <b>e</b> partida cancelada voltam o mesmo
 /// <see cref="GetMatchPreviewOutcome.NotFound"/>, sem diferenciar: um
 /// endpoint anônimo não deve revelar o estado de uma partida (enumeração).
-/// A ocorrência usada é a de menor <c>StartsAt</c>.
+/// A ocorrência usada segue <see cref="OccurrenceSelection"/> (spec 0013); <c>OccurrenceId</c> inválido ou de outra partida também é <see cref="GetMatchPreviewOutcome.NotFound"/>. Sem lista nem contagens de ocorrências.
 /// </summary>
-public sealed class GetMatchPreviewUseCase(DbContext dbContext)
+public sealed class GetMatchPreviewUseCase(DbContext dbContext, TimeProvider timeProvider)
 {
     public async Task<GetMatchPreviewResult> ExecuteAsync(GetMatchPreviewInput input, CancellationToken cancellationToken)
     {
-        var preview = await dbContext.Set<Match>()
+        var match = await dbContext.Set<Match>()
             .AsNoTracking()
-            .Where(match => match.Id == input.MatchId && match.Status != MatchStatus.Cancelled)
-            .SelectMany(
-                match => dbContext.Set<MatchOccurrence>()
-                    .Where(occurrence => occurrence.MatchId == match.Id)
-                    .OrderBy(occurrence => occurrence.StartsAt)
-                    .ThenBy(occurrence => occurrence.Id)
-                    .Take(1),
-                (match, occurrence) => new MatchPreview(match.Name, match.SportCategoryId, occurrence.StartsAt))
+            .Where(m => m.Id == input.MatchId && m.Status != MatchStatus.Cancelled)
+            .Select(m => new { m.Name, m.SportCategoryId })
             .FirstOrDefaultAsync(cancellationToken);
 
-        return preview is null
+        if (match is null)
+        {
+            return new GetMatchPreviewResult(GetMatchPreviewOutcome.NotFound);
+        }
+
+        var occurrences = await OccurrenceSelection.LoadOrderedAsync(dbContext, input.MatchId, cancellationToken);
+        var occurrence = OccurrenceSelection.Choose(occurrences, input.OccurrenceId, timeProvider.GetUtcNow());
+
+        return occurrence is null
             ? new GetMatchPreviewResult(GetMatchPreviewOutcome.NotFound)
-            : new GetMatchPreviewResult(GetMatchPreviewOutcome.Found, preview);
+            : new GetMatchPreviewResult(
+                GetMatchPreviewOutcome.Found,
+                new MatchPreview(match.Name, match.SportCategoryId, occurrence.StartsAt));
     }
 }

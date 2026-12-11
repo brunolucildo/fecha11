@@ -65,7 +65,7 @@ function formatDistance(distanceKm: number): string {
  * Card de partida da listagem (`/explorar`). Campos de 0007 (R4) + distância
  * (0008, `distanceKm`, só exibida quando a busca tem localização de
  * referência conhecida). Desde a spec 0009 o conteúdo inteiro do card é um `Link` para
- * `/matches/{matchId}` (tela de detalhes) — sem nenhum elemento interativo
+ * `/matches/{matchId}?occurrenceId={occurrenceId}` (tela de detalhes) — sem nenhum elemento interativo
  * aninhado dentro do link.
  */
 export function MatchCard({ item }: { item: MatchListItem }) {
@@ -81,7 +81,7 @@ export function MatchCard({ item }: { item: MatchListItem }) {
       className="overflow-hidden rounded-lg border border-border bg-card text-card-foreground transition-colors hover:bg-muted"
     >
       <Link
-        href={`/matches/${item.matchId}`}
+        href={`/matches/${item.matchId}?occurrenceId=${item.occurrenceId}`}
         className="flex flex-col outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
       >
         <Image

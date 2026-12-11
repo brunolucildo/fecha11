@@ -32,12 +32,16 @@ function makeItem(overrides: Partial<MatchListItem> = {}): MatchListItem {
 }
 
 describe("MatchCard como link para a tela de detalhes (spec 0009)", () => {
-  it("é um único link para /matches/{matchId}", () => {
+  // Spec 0013 (A5/O5): o link fixa a ocorrência do card (`?occurrenceId=`).
+  it("é um único link para /matches/{matchId}?occurrenceId={occurrenceId}", () => {
     render(<MatchCard item={makeItem()} />);
 
     const links = screen.getAllByRole("link");
     expect(links).toHaveLength(1);
-    expect(links[0]).toHaveAttribute("href", `/matches/${MATCH_ID}`);
+    expect(links[0]).toHaveAttribute(
+      "href",
+      `/matches/${MATCH_ID}?occurrenceId=${OCCURRENCE_ID}`,
+    );
   });
 
   it("o link contém o conteúdo do card (nome, categoria, nível, data, preço, vagas)", () => {

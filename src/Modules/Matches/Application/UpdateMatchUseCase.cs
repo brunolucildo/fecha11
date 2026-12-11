@@ -20,6 +20,7 @@ public enum UpdateMatchOutcome
     AddressNotGeocoded,
     CapacityBelowConfirmed,
     MatchFrozen,
+    SeriesNotSupported,
 }
 
 /// <summary>
@@ -111,13 +112,17 @@ public sealed class UpdateMatchResult
 
     public static UpdateMatchResult MatchFrozen() =>
         new(UpdateMatchOutcome.MatchFrozen, null, null, null, []);
+
+    public static UpdateMatchResult SeriesNotSupported() =>
+        new(UpdateMatchOutcome.SeriesNotSupported, null, null, null, []);
 }
 
 /// <summary>
 /// Caso de uso de edição de partida (R8, R10, R11 — spec 0006, fatia 2; R13 —
 /// spec 0010). Ordem das checagens (plano, "Ordem das checagens em
 /// PATCH/cancel"): <c>404</c> (partida não existe) → <c>403</c> (chamador não é
-/// o organizador, R10) → <c>409</c> (<c>match-cancelled</c>/
+/// o organizador, R10) → <c>409</c> <c>series-not-supported</c> (spec 0013: mais
+/// de uma ocorrência) → <c>409</c> (<c>match-cancelled</c>/
 /// <c>occurrence-already-started</c>) → <c>400</c> (validações de negócio —
 /// campo obrigatório ausente já é <c>400</c> antes disso, no model binding) →
 /// <c>409</c> da spec 0010 (R13: <c>capacity-below-confirmed</c> primeiro,
@@ -162,6 +167,13 @@ public sealed class UpdateMatchUseCase(
         if (currentMatch.OrganizerId != input.OrganizerId)
         {
             return UpdateMatchResult.Forbidden();
+        }
+
+        // Spec 0013 (A1): série (mais de uma ocorrência) fica para a 0014;
+        // checada antes de validação, consultas de referência e geocoder.
+        if (await MatchSeriesGuard.HasMultipleOccurrencesAsync(dbContext, input.MatchId, cancellationToken))
+        {
+            return UpdateMatchResult.SeriesNotSupported();
         }
 
         var currentOccurrence = await dbContext.Set<MatchOccurrence>()

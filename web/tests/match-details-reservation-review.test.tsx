@@ -871,7 +871,8 @@ describe("aviso de desfecho do pedido (spec 0011, Fatia 3)", () => {
 // ---------------------------------------------------------------------------
 
 describe("painel do organizador: 401 e confirmações (spec 0011, Fatia 3 — tester)", () => {
-  const LOGIN_RETURN = `/login?redirect=${encodeURIComponent(`/matches/${MATCH_ID}`)}`;
+  // Spec 0013 (A3): o painel do organizador agora devolve à ocorrência exibida.
+  const LOGIN_RETURN = `/login?redirect=${encodeURIComponent(`/matches/${MATCH_ID}?occurrenceId=${OCCURRENCE_ID}`)}`;
   const unauthorized: Factory = () => new Response("", { status: 401 });
 
   it("401 na lista do organizador manda para /login com retorno à partida", async () => {

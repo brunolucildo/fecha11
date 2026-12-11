@@ -135,6 +135,28 @@ Cobertura: `MyReservationsTests` (38) e `MyMatchesTests` (26) no back; Vitest `m
 - **Navegação inferior do `DESIGN.md` (Explorar, Mapa, Criar, Minhas Partidas, Perfil) segue como dívida:** a entrada na tela é por links em `/perfil` e no cabeçalho de `/explorar`.
 - **Copy da tela** escrita pelo Dev e não conferida contra o `BRAND.md` (ADR 0015).
 
+## Testes da spec 0013 (recorrência na criação da partida)
+
+Cobertura: back-end `Matches/RecurrenceScheduleTests.cs` (função pura, sem banco), `Matches/MatchRecurrenceCreationTests.cs` e `Matches/MatchSeriesTests.cs` (integração, Postgres real); front-end Vitest `web/tests/{recurrence.test.ts,criar-partida-recorrencia.test.tsx,match-details-occurrences.test.tsx}` mais ajustes em `match-card-link`, `match-details-reservation-review`, `match-preview-metadata` e `minhas-partidas`; E2E Playwright `web/e2e/match-series.spec.ts` (e ajustes em `match-details.spec.ts` e `my-matches.spec.ts`). O que cada arquivo prova e o que não cobre: `TESTING.md`.
+
+- **Resultado da implementação:** back 651 testes verdes (63 novos na fatia 1 e 30 na fatia 2, mais ajustes justificados em `MyReservationsTests`/`MatchDetailsTests`; a variante "falha no INSERT de `Matches`" do teste de atomicidade foi removida por ser o primeiro comando); Vitest 406 verdes; lint, `tsc` e build ok; `dotnet format --verify-no-changes` só com os 5 `WHITESPACE` pré-existentes de `Program.cs`; E2E 55 testes em 14 arquivos (inclui `match-series`, 8), rodados por arquivo. Revisão final do Advisor: APROVADO COM AJUSTES, aplicados.
+- **Comandos:** `dotnet test Fecha11.slnx` (em `/src`; `--filter "FullyQualifiedName~Recurrence|FullyQualifiedName~MatchSeries"` roda só os da 0013), `npm run test` (em `/web`) e, por arquivo, `npx playwright test match-series` (e `match-details`, `my-matches`, `match-creation`).
+- **Banco de teste:** sempre vazio e dedicado (nunca `fecha11_dev`); depois de uma rodada de E2E, `TRUNCATE "AspNetUsers" CASCADE` só no banco de teste antes do próximo `dotnet test`.
+- **Postgres temporário quando a 5432 estiver ocupada por container alheio:** subir um Postgres+PostGIS em outra porta (a fatia 3 usou a 5440) e apontar a API (`ConnectionStrings__Fecha11Db`) e os testes de integração (`FECHA11_TEST_DB_CONNECTION`) para ele; processo ou container alheio nunca é encerrado. O E2E também pode precisar de `E2E_WEB_PORT` (ver `web/e2e/README.md`).
+- **E2E por arquivo e fuso:** `match-series.spec.ts` usa `test.use({ timezoneId: "America/Sao_Paulo" })` (a prévia e as datas exibidas dependem do fuso; o back é fixo em -03:00) e roda em série. Rodar cada arquivo isolado por causa do flake de `confirmar-email` (acima). Anônimo em `?occurrenceId=` inexistente vai ao login antes do `404` (comportamento existente de `/matches/*`; o E2E reflete isso).
+
+**Dívidas e limites desta spec:**
+
+- **UI de edição/cancelamento de série na 0014:** não há tela de edição/cancelamento de partida no `web`; a guarda `409 series-not-supported` cobre só o back/API. Até a 0014, o organizador que errar a série não consegue cancelá-la nem editá-la.
+- **Atomicidade da criação:** testada com `MaxBatchSize(1)` só no teste (o EF envia vários comandos numa transação real) e interceptor que falha no INSERT de `MatchLocations`(1º), `MatchOccurrences`(1º) e `MatchReservations`(5º): comandos anteriores já rodaram e nada persiste. Não cobre queda de conexão no meio do commit. Em produção o EF agrupa os INSERTs (batch padrão), o que não altera a atomicidade.
+- **Mensal com duração de 28 dias** (piso do intervalo mínimo) **sem teste dedicado**.
+- **Reset de estado ao trocar de data** (`key={occurrenceId}` em `MatchDetailsView` e no painel do organizador) é provado só no E2E, não em Vitest.
+- **Prévia do front** (`web/lib/recurrence.ts`) é uma réplica do cálculo do back só para exibição; não há teste de contrato que compare as duas.
+- **`/me/reservations` sem reservas do organizador (P-6):** `isOrganizer` segue no contrato, sempre `false`; o selo "Você organiza" das participações deixou de existir (testes da 0012 invertidos com justificativa). A ocultação melhora "Confirmadas", mas o descarte é em memória após o `Take(ReadCap+1)`: essas reservas ainda ocupam o teto de 1.000 (cerca de 20 séries de 52 datas empurram participações reais antigas e disparam o `LogWarning`). Dívida ligada ao ADR 0015 item 4; evolução: filtrar no SQL por `OccurrenceId` via contrato em `Shared`.
+- **Observações da revisão final:** série de 52 datas vira 52 cards seguidos em `/explorar` (agrupar no feed é futuro); o erro "nenhum ou ambos os limites" vai sempre para `RecurrenceEndDate` (invisível se o campo estiver oculto; hoje o `required` previne); erros de recorrência só aparecem depois dos demais campos válidos (duas rodadas); detalhes/preview carregam até 52 ocorrências inteiras (projeção possível).
+- **Copy** do formulário e do seletor "Datas da partida" escrita pelo Dev e não conferida contra o `BRAND.md` (ADR 0016).
+- **Checklist manual:** criar uma série semanal pela UI, abrir a 2ª data pelo card e conferir que reservar nela não muda as demais (conferir contra a tela real; não substituível pelo E2E).
+
 ## Template de evidência
 
 ```markdown

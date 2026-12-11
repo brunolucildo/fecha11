@@ -26,6 +26,11 @@
     <PackageReference Include="NetTopologySuite" Version="2.6.0" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Testes chamam RecurrenceSchedule/OccurrenceWindow (internal) diretamente. -->
+    <InternalsVisibleTo Include="Fecha11.Api.Tests" />
+  </ItemGroup>
+
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>

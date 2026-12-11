@@ -42,8 +42,11 @@ public sealed class MatchesController(
     /// <c>[Authorize(Policy = ...)]</c> da classe. Só nome, categoria, data e
     /// capa (alimenta as meta tags Open Graph); nunca descrição, organizador,
     /// nível, preço nem localização. <c>404</c> para inexistente <b>e</b>
-    /// cancelada, com corpo idêntico (evita enumeração de estado). Rate limit
-    /// por IP (<see cref="RateLimiterPolicyNames.MatchPreview"/>).
+    /// cancelada, com corpo idêntico (evita enumeração de estado). Aceita
+    /// <c>occurrenceId</c> (spec 0013; <c>string?</c>: inválido ou de outra
+    /// partida também é <c>404</c>) e devolve o início da ocorrência escolhida,
+    /// sem lista de datas. Rate limit por IP
+    /// (<see cref="RateLimiterPolicyNames.MatchPreview"/>).
     /// </summary>
     [HttpGet("{id:guid}/preview")]
     [AllowAnonymous]
@@ -51,9 +54,12 @@ public sealed class MatchesController(
     [ProducesResponseType(typeof(MatchPreviewResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
-    public async Task<IActionResult> GetPreview(Guid id, CancellationToken cancellationToken)
+    public async Task<IActionResult> GetPreview(
+        Guid id,
+        [FromQuery] string? occurrenceId = null,
+        CancellationToken cancellationToken = default)
     {
-        var result = await getMatchPreviewUseCase.ExecuteAsync(new GetMatchPreviewInput(id), cancellationToken);
+        var result = await getMatchPreviewUseCase.ExecuteAsync(new GetMatchPreviewInput(id, RequestedOccurrenceId(occurrenceId)), cancellationToken);
 
         return result.Outcome == GetMatchPreviewOutcome.Found
             ? Ok(new MatchPreviewResponse(
@@ -75,7 +81,10 @@ public sealed class MatchesController(
     /// seguem a regra da listagem (só valem os dois juntos e válidos; caso
     /// contrário são ignorados, nunca <c>400</c> — rota de leitura), por isso
     /// chegam como <c>string?</c>. <c>404</c> inexistente, <c>410</c>
-    /// cancelada (a tela distingue os dois textos).
+    /// cancelada (a tela distingue os dois textos). <c>occurrenceId</c> (spec
+    /// 0013, também <c>string?</c>) escolhe a data; inválido, inexistente ou de
+    /// outra partida é <c>404</c> <c>match-not-found</c>; ausente, vale a
+    /// próxima ocorrência ativa (ou a última).
     /// </summary>
     [HttpGet("{id:guid}")]
     [ProducesResponseType(typeof(MatchDetailsResponse), StatusCodes.Status200OK)]
@@ -85,13 +94,14 @@ public sealed class MatchesController(
         Guid id,
         [FromQuery] string? latitude = null,
         [FromQuery] string? longitude = null,
+        [FromQuery] string? occurrenceId = null,
         CancellationToken cancellationToken = default)
     {
         var (parsedLatitude, parsedLongitude) = ParseLocation(latitude, longitude);
         var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
         var result = await getMatchDetailsUseCase.ExecuteAsync(
-            new GetMatchDetailsInput(id, userId, parsedLatitude, parsedLongitude),
+            new GetMatchDetailsInput(id, userId, parsedLatitude, parsedLongitude, RequestedOccurrenceId(occurrenceId)),
             cancellationToken);
 
         return result.Outcome switch
@@ -370,7 +380,10 @@ public sealed class MatchesController(
                     request.AddressNeighborhood,
                     request.AddressCity,
                     request.AddressState,
-                    request.AddressZipCode),
+                    request.AddressZipCode,
+                    request.RecurrenceType,
+                    request.RecurrenceEndDate,
+                    request.RecurrenceCount),
                 cancellationToken);
         }
         catch (GeocodingUnavailableException)
@@ -381,7 +394,7 @@ public sealed class MatchesController(
         switch (result.Outcome)
         {
             case CreateMatchOutcome.Created:
-                return StatusCode(StatusCodes.Status201Created, ToResponse(result.Match!, result.Occurrence!, result.Location!));
+                return StatusCode(StatusCodes.Status201Created, ToResponse(result.Match!, result.Occurrences, result.Location!));
 
             case CreateMatchOutcome.InvalidSportCategory:
                 return InvalidSportCategoryProblem();
@@ -404,9 +417,11 @@ public sealed class MatchesController(
 
     /// <summary>
     /// Editar partida (R8, R10, R11) — orquestração em
-    /// <see cref="UpdateMatchUseCase"/>. Reaproveita <see cref="CreateMatchRequest"/>
+    /// <see cref="UpdateMatchUseCase"/>. Usa <see cref="MatchFieldsRequest"/>
     /// como corpo (mesmos campos editáveis <c>required</c> do plano,
-    /// "Semântica do PATCH") — campo obrigatório ausente já é <c>400</c>
+    /// "Semântica do PATCH"), sem os campos de recorrência — que só existem na
+    /// criação e, se enviados, são ignorados como qualquer propriedade
+    /// desconhecida — campo obrigatório ausente já é <c>400</c>
     /// automático via model binding, antes mesmo deste método rodar. Ordem
     /// das checagens (plano, "Ordem das checagens em PATCH/cancel"):
     /// <c>404</c> → <c>403</c> → <c>409</c>
@@ -422,7 +437,7 @@ public sealed class MatchesController(
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status503ServiceUnavailable)]
-    public async Task<IActionResult> Update(Guid id, CreateMatchRequest request, CancellationToken cancellationToken)
+    public async Task<IActionResult> Update(Guid id, MatchFieldsRequest request, CancellationToken cancellationToken)
     {
         var organizerId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
@@ -463,7 +478,7 @@ public sealed class MatchesController(
         switch (result.Outcome)
         {
             case UpdateMatchOutcome.Updated:
-                return Ok(ToResponse(result.Match!, result.Occurrence!, result.Location!));
+                return Ok(ToResponse(result.Match!, [result.Occurrence!], result.Location!));
 
             case UpdateMatchOutcome.NotFound:
                 return MatchNotFoundProblem();
@@ -492,6 +507,9 @@ public sealed class MatchesController(
             case UpdateMatchOutcome.MatchFrozen:
                 return MatchFrozenProblem();
 
+            case UpdateMatchOutcome.SeriesNotSupported:
+                return SeriesNotSupportedProblem();
+
             default:
                 foreach (var error in result.Errors)
                 {
@@ -515,6 +533,7 @@ public sealed class MatchesController(
     [ProducesResponseType(typeof(MatchCancelResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Cancel(Guid id, CancellationToken cancellationToken)
     {
         var organizerId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
@@ -528,6 +547,7 @@ public sealed class MatchesController(
                 result.Match.Status.ToString(),
                 result.Occurrence!.Status.ToString())),
             CancelMatchOutcome.Forbidden => NotOrganizerProblem(),
+            CancelMatchOutcome.SeriesNotSupported => SeriesNotSupportedProblem(),
             _ => MatchNotFoundProblem(),
         };
     }
@@ -581,8 +601,10 @@ public sealed class MatchesController(
         };
     }
 
-    private static MatchResponse ToResponse(Match match, MatchOccurrence occurrence, MatchLocation location)
+    private static MatchResponse ToResponse(Match match, IReadOnlyList<MatchOccurrence> occurrences, MatchLocation location)
     {
+        var occurrence = occurrences[0];
+
         return new MatchResponse(
             match.Id,
             match.Name,
@@ -605,12 +627,17 @@ public sealed class MatchesController(
             location.AddressCity,
             location.AddressState,
             location.AddressZipCode,
-            MatchCoverImage.FallbackUrl);
+            MatchCoverImage.FallbackUrl,
+            occurrences.Count,
+            occurrences
+                .OrderBy(o => o.StartsAt)
+                .Select(o => new MatchOccurrenceResponse(o.Id, o.StartsAt, o.EndsAt))
+                .ToList());
     }
 
     /// <summary>
     /// <c>CoverImageUrl</c> vem da mesma constante de fallback de
-    /// <see cref="ToResponse(Match, MatchOccurrence, MatchLocation)"/> (R7,
+    /// <see cref="ToResponse(Match, IReadOnlyList{MatchOccurrence}, MatchLocation)"/> (R7,
     /// spec 0006) — o caso de uso (Application) não toca
     /// <see cref="MatchCoverImage"/>, só o controller.
     /// </summary>
@@ -668,8 +695,19 @@ public sealed class MatchesController(
             details.State,
             details.Address is { } address ? new MatchAddressResponse(address.Street, address.ZipCode) : null,
             details.DistanceKm,
-            MatchCoverImage.FallbackUrl);
+            MatchCoverImage.FallbackUrl,
+            details.OccurrenceCount,
+            details.Occurrences
+                .Select(o => new MatchDetailsOccurrenceResponse(o.OccurrenceId, o.StartsAt, o.Status.ToString(), o.AvailableSlots))
+                .ToList());
     }
+
+    /// <summary>
+    /// O binding de <c>string?</c> transforma <c>?occurrenceId=</c> em <c>null</c>;
+    /// parâmetro presente mas vazio é inválido (404), não "ausente" (spec 0013, A9).
+    /// </summary>
+    private string? RequestedOccurrenceId(string? bound) =>
+        Request.Query.ContainsKey("occurrenceId") ? bound ?? string.Empty : null;
 
     /// <summary>400 "invalid-sport-category" — categoria esportiva não existe no banco (R1/contratos de dados).</summary>
     private ObjectResult InvalidSportCategoryProblem() => Problem(
@@ -741,6 +779,13 @@ public sealed class MatchesController(
         detail: "Esta partida foi cancelada.",
         statusCode: StatusCodes.Status410Gone);
 
+    /// <summary>409 "series-not-supported" (spec 0013) — editar/cancelar partida com mais de uma ocorrência chega na spec 0014.</summary>
+    private ObjectResult SeriesNotSupportedProblem() => Problem(
+        type: "https://fecha11.app/errors/series-not-supported",
+        title: "Séries ainda não suportadas",
+        detail: "Edição e cancelamento de séries chegam na próxima entrega.",
+        statusCode: StatusCodes.Status409Conflict);
+
     /// <summary>409 "occurrence-already-started" (R8) — não é possível editar uma partida cuja ocorrência já começou/passou.</summary>
     private ObjectResult OccurrenceAlreadyStartedProblem() => Problem(
         type: "https://fecha11.app/errors/occurrence-already-started",
@@ -750,9 +795,8 @@ public sealed class MatchesController(
 }
 
 /// <summary>
-/// Corpo de <c>POST /api/v1/matches</c> e, reaproveitado sem alteração (mesmos
-/// campos editáveis, plano "Semântica do PATCH"), de
-/// <c>PATCH /api/v1/matches/{id}</c>. Campos obrigatórios marcados com
+/// Campos editáveis de uma partida: corpo de <c>PATCH /api/v1/matches/{id}</c>
+/// (plano 0006, "Semântica do PATCH") e base de <see cref="CreateMatchRequest"/>. Campos obrigatórios marcados com
 /// <c>required</c> (C#): a ausência no JSON vira <c>JsonException</c> na
 /// desserialização, que o <c>[ApiController]</c> converte automaticamente em
 /// <c>400 ValidationProblemDetails</c> — mesmo mecanismo vale para os dois
@@ -761,7 +805,7 @@ public sealed class MatchesController(
 /// <see cref="MatchFieldValidation"/>, compartilhado por
 /// <see cref="CreateMatchUseCase"/> e <see cref="UpdateMatchUseCase"/>.
 /// </summary>
-public sealed record CreateMatchRequest
+public record MatchFieldsRequest
 {
     public required string Name { get; init; }
 
@@ -803,9 +847,28 @@ public sealed record CreateMatchRequest
 }
 
 /// <summary>
+/// Corpo de <c>POST /api/v1/matches</c>: os campos da partida mais a
+/// recorrência opcional (spec 0013). <c>RecurrenceType</c> ausente vale
+/// <c>Single</c>; chega como <c>string</c> (validado em
+/// <see cref="RecurrenceValidation"/>, sem texto numérico). <c>RecurrenceEndDate</c>
+/// é uma data local <c>yyyy-MM-dd</c> inclusiva; <c>RecurrenceCount</c> inclui a
+/// primeira ocorrência. Numa série, exatamente um dos dois limites.
+/// </summary>
+public sealed record CreateMatchRequest : MatchFieldsRequest
+{
+    public string? RecurrenceType { get; init; }
+
+    public string? RecurrenceEndDate { get; init; }
+
+    public int? RecurrenceCount { get; init; }
+}
+
+/// <summary>
 /// Corpo de sucesso de <c>POST /api/v1/matches</c> (201) e de
-/// <c>PATCH /api/v1/matches/{id}</c> (200). <c>CoverImageUrl</c> é a
-/// constante de fallback (R7) — nunca uma coluna persistida.
+/// <c>PATCH /api/v1/matches/{id}</c> (200). Os campos de data/capacidade são da
+/// primeira ocorrência; <c>Occurrences</c> traz todas, ordenadas por
+/// <c>StartsAt</c>. <c>CoverImageUrl</c> é a constante de fallback (R7) —
+/// nunca uma coluna persistida.
 /// </summary>
 public sealed record MatchResponse(
     Guid Id,
@@ -829,7 +892,12 @@ public sealed record MatchResponse(
     string AddressCity,
     string AddressState,
     string AddressZipCode,
-    string CoverImageUrl);
+    string CoverImageUrl,
+    int OccurrenceCount,
+    IReadOnlyList<MatchOccurrenceResponse> Occurrences);
+
+/// <summary>Uma ocorrência da série em <see cref="MatchResponse"/>.</summary>
+public sealed record MatchOccurrenceResponse(Guid OccurrenceId, DateTimeOffset StartsAt, DateTimeOffset EndsAt);
 
 /// <summary>
 /// Corpo de sucesso de <c>POST /api/v1/matches/{id}/cancel</c> (200, R9) —
@@ -866,6 +934,8 @@ public sealed record ListMatchesResponse(
 /// <param name="Address">Rua e CEP só para o dono de reserva <c>Confirmed</c> (organizador sempre); <c>null</c> para os demais.</param>
 /// <param name="OrganizerDisplayName">Nome de exibição do organizador (ex. "Rafa M."), ou "Organizador" quando não resolvido.</param>
 /// <param name="DistanceKm">Distância em km, 1 casa decimal — <c>null</c> sem localização de referência válida.</param>
+/// <param name="OccurrenceCount">Total de ocorrências da partida (1 na partida única).</param>
+/// <param name="Occurrences">Todas as ocorrências, ordenadas por <c>StartsAt</c>, sem dados de terceiros.</param>
 public sealed record MatchDetailsResponse(
     Guid MatchId,
     Guid OccurrenceId,
@@ -895,7 +965,12 @@ public sealed record MatchDetailsResponse(
     string State,
     MatchAddressResponse? Address,
     double? DistanceKm,
-    string CoverImageUrl);
+    string CoverImageUrl,
+    int OccurrenceCount,
+    IReadOnlyList<MatchDetailsOccurrenceResponse> Occurrences);
+
+/// <summary>Uma data da partida em <see cref="MatchDetailsResponse"/> (spec 0013); <c>Status</c> é <c>Active</c> ou <c>Cancelled</c>.</summary>
+public sealed record MatchDetailsOccurrenceResponse(Guid OccurrenceId, DateTimeOffset StartsAt, string Status, int AvailableSlots);
 
 /// <summary>Endereço completo de <see cref="MatchDetailsResponse"/> — sem coordenadas.</summary>
 public sealed record MatchAddressResponse(string Street, string ZipCode);
