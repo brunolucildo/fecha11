@@ -15,6 +15,7 @@ using Fecha11.Modules.Matches.Application;
 using Fecha11.Modules.Matches.Presentation;
 using Fecha11.Modules.Media.Presentation;
 using Fecha11.Modules.Notifications.Application;
+using Fecha11.Modules.Notifications.Infrastructure.EmailSending;
 using Fecha11.Modules.Notifications.Presentation;
 using Fecha11.Modules.Reservations.Presentation;
 using Fecha11.Modules.Users.Presentation;
@@ -288,6 +289,50 @@ else
     });
 }
 
+// E-mail de notificações (spec 0019): fake só em Development; fora disso,
+// Resend real com a mesma chave já validada acima (`RESEND_API_KEY`, sem
+// credencial nova). `FRONTEND_URL` monta os links dos e-mails: fora de
+// Development é obrigatória, absoluta, https, sem barra final, query nem fragmento (fail-closed,
+// depois dos demais blocos fail-closed); em Development o padrão é o front local.
+if (builder.Environment.IsDevelopment())
+{
+    builder.Services.AddSingleton<FakeNotificationEmailSender>();
+    builder.Services.AddSingleton<INotificationEmailSender>(
+        sp => sp.GetRequiredService<FakeNotificationEmailSender>());
+
+    builder.Services.AddSingleton(new NotificationEmailOptions(
+        builder.Configuration["FRONTEND_URL"]?.Trim().TrimEnd('/') is { Length: > 0 } developmentFrontendUrl
+            ? developmentFrontendUrl
+            : "http://localhost:3000"));
+}
+else
+{
+    var frontendUrl = builder.Configuration["FRONTEND_URL"]?.Trim();
+    if (string.IsNullOrWhiteSpace(frontendUrl)
+        || !Uri.TryCreate(frontendUrl, UriKind.Absolute, out var frontendUri)
+        || frontendUri.Scheme != Uri.UriSchemeHttps
+        || frontendUrl.EndsWith('/')
+        || frontendUri.Query.Length > 0
+        || frontendUri.Fragment.Length > 0
+        || frontendUrl.Contains('?')
+        || frontendUrl.Contains('#'))
+    {
+        throw new InvalidOperationException(
+            "FRONTEND_URL ausente ou inválida. Fora de Development, o host não pode subir sem uma URL " +
+            "absoluta https, sem barra final, query nem fragmento, para os links dos e-mails (fail-closed, ver .docs/INFRASTRUCTURE.md).");
+    }
+
+    builder.Services.AddSingleton(new NotificationEmailOptions(frontendUrl));
+
+    var resendApiKeyForNotifications = builder.Configuration["RESEND_API_KEY"]!;
+    builder.Services.AddHttpClient<INotificationEmailSender, ResendNotificationEmailSender>(client =>
+    {
+        client.BaseAddress = new Uri("https://api.resend.com/");
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", resendApiKeyForNotifications);
+        client.Timeout = TimeSpan.FromSeconds(10);
+    });
+}
+
 // Rate limiting nativo (`Microsoft.AspNetCore.RateLimiting`, sem pacote
 // novo): janela fixa por IP, com dois orçamentos separados (spec 0003, ADR
 // 0009) — `AuthEndpoints` (mais restrito, força bruta: `register`,
@@ -433,6 +478,19 @@ if (app.Configuration.GetValue("Hangfire:StartServer", true))
     {
         app.Logger.LogError(ex, "Falha ao registrar o job recorrente match-reminders na subida.");
     }
+
+    // E-mail das notificações (spec 0019): recorrente a cada minuto sobre o outbox.
+    try
+    {
+        app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<SendNotificationEmailsJob>(
+            "notification-emails",
+            job => job.ExecuteAsync(CancellationToken.None),
+            Cron.Minutely());
+    }
+    catch (Exception ex)
+    {
+        app.Logger.LogError(ex, "Falha ao registrar o job recorrente notification-emails na subida.");
+    }
 }
 
 // Render fica atrás de proxy reverso — sem isso, o rate limiter e o log
@@ -533,6 +591,29 @@ if (app.Environment.IsDevelopment())
         sender.TryGetLastLink(to, out var resetLink)
             ? Results.Ok(new { to, resetLink })
             : Results.NotFound());
+
+    // Endpoint de desenvolvimento (spec 0019): expõe o último e-mail de
+    // notificação capturado pelo `FakeNotificationEmailSender`.
+    app.Logger.LogWarning(
+        "Endpoint de desenvolvimento mapeado: GET /api/v1/dev/last-notification-email (só disponível em Development).");
+
+    app.MapGet("/api/v1/dev/last-notification-email", (string to, FakeNotificationEmailSender sender) =>
+        sender.TryGetLast(to, out var email)
+            ? Results.Ok(new { to, subject = email.Subject, html = email.HtmlBody, text = email.TextBody })
+            : Results.NotFound());
+
+    // Endpoint de desenvolvimento (spec 0019): roda uma rodada do job de e-mail
+    // de notificações no lugar do recorrente, para os testes E2E.
+    app.Logger.LogWarning(
+        "Endpoint de desenvolvimento mapeado: POST /api/v1/dev/run-notification-emails (só disponível em Development).");
+
+    app.MapPost("/api/v1/dev/run-notification-emails", async (IServiceScopeFactory scopeFactory, CancellationToken cancellationToken) =>
+    {
+        await using var scope = scopeFactory.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<SendNotificationEmailsJob>().ExecuteAsync(cancellationToken);
+
+        return Results.NoContent();
+    });
 }
 
 app.Run();

@@ -67,6 +67,11 @@ public sealed class VerificationTestFactory(
         builder.UseSetting(
             "GOOGLE_MAPS_API_KEY",
             googleMapsApiKey ?? VerificationTestHelpers.DefaultTestGoogleMapsApiKey);
+        if (!string.Equals(environment, "Development", StringComparison.OrdinalIgnoreCase))
+        {
+            builder.UseSetting("FRONTEND_URL", VerificationTestHelpers.DefaultTestFrontendUrl);
+        }
+
         if (resendApiKey is not null)
         {
             builder.UseSetting("RESEND_API_KEY", resendApiKey);
@@ -102,6 +107,9 @@ public static class VerificationTestHelpers
     /// <c>ConfigureTestServices</c>, nunca chamam o Google de verdade.
     /// </summary>
     public const string DefaultTestGoogleMapsApiKey = "fecha11-test-only-google-maps-api-key";
+
+    /// <summary>URL de front de teste (https, sem barra final) para satisfazer o fail-closed de <c>FRONTEND_URL</c> (spec 0019).</summary>
+    public const string DefaultTestFrontendUrl = "https://fecha11.test";
 
     public static string UniqueEmail(string prefix = "verif") =>
         $"{prefix}.{Guid.NewGuid():N}@exemplo.com";

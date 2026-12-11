@@ -193,7 +193,7 @@ Cobertura (detalhe em `TESTING.md`): back-end `Reservations/WaitlistTests.cs` (i
 
 - **Índice único parcial sem `Waitlisted`:** a unicidade da espera por usuário e ocorrência depende da checagem sob o lock (todas as escritas em reservas de ocorrências existentes passam por ele; exceções seguras: `OrganizerReservationInitializer`, só na criação da partida com ocorrência nova e `Confirmed` do organizador, e `MatchReservationBackfill`, só na migration, `Confirmed`; coberta por `entrar x entrar`); incluir `Waitlisted` no filtro do índice (migration) é a evolução prevista, com gatilho verificável: qualquer código novo que grave `MatchReservation` sem o lock da ocorrência ou grave `Waitlisted` fora de `JoinWaitlistUseCase` (ADR 0018).
 - **Ocorrência encerrada:** a pessoa na fila não tem como sair pela interface (a API permite; P-3). Dívida de foco: ao abrir a confirmação de sair, o botão é desmontado e o foco vai para o body (mesmo padrão de "Cancelar vaga").
-- **Notificação do convite:** o convidado recebe notificação in-app `WaitlistInvited` (spec 0018, R8); entrar e sair da fila não notificam, **nem quando abre vaga** (não há promoção nem aviso à fila). Sem e-mail (0019).
+- **Notificação do convite:** o convidado recebe notificação in-app `WaitlistInvited` (spec 0018, R8); entrar e sair da fila não notificam, **nem quando abre vaga** (não há promoção nem aviso à fila). O e-mail do convite segue o outbox da spec 0019 (`QA.md`, "Testes da spec 0019").
 - **Sem limite de tamanho da fila nem posição persistida/exibida;** sem rejeitar ou remover alguém da fila pelo organizador.
 - **Testes de concorrência por timing nas corridas livres** (`entrar x entrar`, convite x aprovar, convite x solicitar, repetidos em laço): as repetições não provam por si só que uma corrida seria detectada; quem prova a serialização são os testes determinísticos com conexão externa segurando o lock (convite x convite, convite x sair nas duas ordens, cancelar ocorrência x entrar/convidar).
 - **E-mail do convidado não é revalidado no convite** (mesmo padrão da aprovação); `Waitlisted` de ocorrência encerrada fica órfã (como a P-B da 0011).
@@ -219,6 +219,16 @@ Cobertura (detalhe em `TESTING.md`): back-end em `src/Tests/Fecha11.Api.Tests/No
 - **Lembrete extra** possível a quem cancelou entre a leitura e o `INSERT` (sem lock) e lembrete não revogado se a partida for cancelada depois de gerado.
 - **Falha do `INSERT` da notificação reverte a operação de negócio** (P-5): coberto por teste de atomicidade, aceito como premissa.
 - **Copy** das notificações e da UI escrita pelo Dev e não conferida contra o `BRAND.md`.
+
+## Testes da spec 0019 (notificações por e-mail)
+
+Cobertura (detalhe em `TESTING.md`): back-end em `src/Tests/Fecha11.Api.Tests/Notifications/` (`NotificationEmailOutboxFoundationTests.cs`, `SendNotificationEmailsJobTests.cs`) e E2E Playwright `web/e2e/notificacoes-email.spec.ts`.
+
+- **Comandos:** `dotnet test Fecha11.slnx` (em `/src`; `--filter "FullyQualifiedName~Notifications"` roda os da 0018 e da 0019), `npm run test` (em `/web`) e `npx playwright test e2e/notificacoes-email.spec.ts` (em `/web`, por arquivo). Banco de teste vazio e dedicado, com **todas** as migrations aplicadas (inclui `AddNotificationEmailOutbox`); sender fake, sem Resend real.
+- **Resultado da implementação:** números finais de testes, gates e E2E registrados no plano `.plans/0019-email-notifications-plan.md`.
+- **Passo manual (responsável, depois de provisionar o Resend e verificar o domínio `fecha11.app`):** em ambiente com `RESEND_API_KEY` real, `FRONTEND_URL` https e a migration aplicada, pedir vaga numa partida com dois usuários reais e conferir que o organizador **recebe o e-mail na caixa de entrada** (remetente `notificacoes@fecha11.app`, assunto e tom corretos, link abre `/matches/{id}` após login, não cai em spam). Essa evidência (spec §10, "e-mail real recebido") **não é automatizável** e fica por conta do responsável; registrar no PR.
+
+**Dívidas e limites desta spec:** sem opt-out/preferência (LGPD/UX); cota do Resend A DEFINIR; hibernação do Render atrasa e-mails e lembretes; retenção das colunas `Email*` A DEFINIR; o registro do recorrente `notification-emails` não é coberto (só que não é registrado com `StartServer=false`); `Sent` = aceito pelo Resend, sem webhook de bounce; copy dos e-mails não conferida contra o `BRAND.md`.
 
 ## Template de evidência
 

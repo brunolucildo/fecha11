@@ -29,7 +29,7 @@ Herdadas de `p0-core-mvp-breakdown.md` (stack, organização por módulo, conven
 | 0016 | `0016-interactive-map` | Mapa com pins das partidas descobertas, reaproveitando filtros de `0008` | 0008 | 0013, 0014, 0015, 0017 | M | pronta |
 | 0017 | `0017-match-waitlist` | Entrar na lista de espera quando a partida está lotada; organizador convida manualmente quando libera vaga | 0010, 0011 | 0013, 0014, 0015, 0016 | G | implementada (código e testes concluídos; em implementação até o commit/PR; ADR 0018 `proposto`); desbloqueia a 0018 (notificação de vaga na lista de espera) |
 | 0018 | `0018-in-app-notifications` | Feed de notificações in-app para os 8 eventos de `BUSINESS.md`/PRD §3.14 | 0006, 0010, 0011, 0014, 0017 | — | G | implementada (código e testes concluídos; em implementação até o commit/PR; ADR 0019 `proposto`); desbloqueia a 0019 (o e-mail reaproveita os gatilhos; a linha de `Notification` é a fonte única do evento) |
-| 0019 | `0019-email-notifications` | Mesmos eventos de `0018`, entregues por e-mail (Resend) | 0018 | — | M | pronta |
+| 0019 | `0019-email-notifications` | Mesmos eventos de `0018`, entregues por e-mail (Resend) | 0018 | — | M | implementada (código e testes concluídos; em implementação até o commit/PR; ADR 0020 `proposto`; evidência de e-mail real recebido é verificação manual do responsável, ver o plano) |
 
 Nota (2026-12-10): a 0013 desbloqueia a 0014 (editar ocorrência/série; precisa tratar o `409 series-not-supported` e decidir se persiste o padrão de recorrência, ADR 0016) e a 0029 (`.plans/p2-future-breakdown.md`: a série é 1 `Match`, o que casa com a regra de contar por partida). As specs 0015, 0016 e 0017 já podiam andar em paralelo com a 0013.
 
