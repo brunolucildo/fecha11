@@ -14,6 +14,7 @@ using Fecha11.Modules.Identity.Presentation;
 using Fecha11.Modules.Matches.Application;
 using Fecha11.Modules.Matches.Presentation;
 using Fecha11.Modules.Media.Presentation;
+using Fecha11.Modules.Notifications.Application;
 using Fecha11.Modules.Notifications.Presentation;
 using Fecha11.Modules.Reservations.Presentation;
 using Fecha11.Modules.Users.Presentation;
@@ -39,7 +40,8 @@ builder.Services.AddControllers()
     .AddApplicationPart(typeof(IdentityModuleExtensions).Assembly)
     .AddApplicationPart(typeof(UsersModuleExtensions).Assembly)
     .AddApplicationPart(typeof(MatchesModuleExtensions).Assembly)
-    .AddApplicationPart(typeof(ReservationsModuleExtensions).Assembly);
+    .AddApplicationPart(typeof(ReservationsModuleExtensions).Assembly)
+    .AddApplicationPart(typeof(NotificationsModuleExtensions).Assembly);
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
 
@@ -415,6 +417,23 @@ builder.Services
     .AddAdministrationModule();
 
 var app = builder.Build();
+
+// Lembrete de partida (spec 0018, R7): recorrente a cada 10 min, só onde o
+// servidor Hangfire roda (os testes usam StartServer=false e não tocam o storage).
+if (app.Configuration.GetValue("Hangfire:StartServer", true))
+{
+    try
+    {
+        app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<SendMatchRemindersJob>(
+            "match-reminders",
+            job => job.ExecuteAsync(CancellationToken.None),
+            "*/10 * * * *");
+    }
+    catch (Exception ex)
+    {
+        app.Logger.LogError(ex, "Falha ao registrar o job recorrente match-reminders na subida.");
+    }
+}
 
 // Render fica atrás de proxy reverso — sem isso, o rate limiter e o log
 // veriam o IP do proxy, não do cliente real. O Render não expõe um IP de

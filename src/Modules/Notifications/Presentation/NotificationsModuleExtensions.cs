@@ -1,9 +1,26 @@
+using Fecha11.Modules.Notifications.Application;
+using Fecha11.Shared.Contracts.Notifications;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Fecha11.Modules.Notifications.Presentation;
 
 public static class NotificationsModuleExtensions
 {
     /// <summary>Registra os serviços e controllers do módulo Notifications no host.</summary>
-    public static IServiceCollection AddNotificationsModule(this IServiceCollection services) => services;
+    public static IServiceCollection AddNotificationsModule(this IServiceCollection services)
+    {
+        services.TryAddSingleton(TimeProvider.System);
+
+        services.AddScoped<INotificationPublisher, NotificationPublisher>();
+        services.AddScoped<NotificationRenderer>();
+        services.AddScoped<ListNotificationsUseCase>();
+        services.AddScoped<GetUnreadCountUseCase>();
+        services.AddScoped<MarkNotificationReadUseCase>();
+        services.AddScoped<MarkAllNotificationsReadUseCase>();
+
+        services.AddScoped<SendMatchRemindersJob>();
+
+        return services;
+    }
 }

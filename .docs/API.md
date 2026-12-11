@@ -234,6 +234,37 @@ Duas listas de leitura, só do próprio usuário. Autenticadas (policy `EmailVer
 
 **`/me/matches`:** `Active` = partida e ocorrência `Active` e `startsAt` no futuro, ordem `startsAt` ascendente; `Past` = partida ou ocorrência `Cancelled`, ou `startsAt <= agora`, ordem `startsAt` descendente. **`pendingCount`** (reservas `Pending` da ocorrência) só é calculado em `Active`; em `Past` vem sempre `0`. O card leva a `/matches/{id}` (onde está o painel do organizador da 0011); com `pendingCount > 0` o link usa `#pedidos`.
 
+### Notificações in-app (spec 0018, ADR 0019)
+
+Quatro rotas sob `/api/v1/me/notifications`, só do próprio usuário. Autenticadas (policy `EmailVerified`): `401` sem token, `403 email-not-verified` sem e-mail verificado. `userId` vem sempre do claim; nenhum parâmetro o aceita. Sem rate limit dedicado (como os demais `/me/*`). O rewrite `/api/v1/me/:path*` do front já cobre as rotas.
+
+| Rota | Sucesso | Erros |
+|---|---|---|
+| `GET /api/v1/me/notifications?page=&pageSize=` | `200` `{ items: [{ id, type, text, link, createdAt, isRead }], unreadCount, page, pageSize, hasNextPage }` | `401`; `403` |
+| `GET /api/v1/me/notifications/unread-count` | `200` `{ unreadCount }` (leve, para polling) | `401`; `403` |
+| `POST /api/v1/me/notifications/{id}/read` | `204` (idempotente: repetir devolve `204` e mantém o primeiro `readAt`) | `401`; `403`; `404` para id inexistente **ou de outro usuário** (indistinguíveis; nada muda) |
+| `POST /api/v1/me/notifications/read-all` | `204`; marca só as não lidas do próprio usuário | `401`; `403` |
+
+**Paginação:** `page` (1-based, limitado a 10.000) e `pageSize` (padrão 20, máximo 50), normalizados como nas demais listas (inválido nunca é `400`); `hasNextPage` vem de ler `pageSize + 1` linhas; **sem `totalCount`**. Ordem: `createdAt` descendente, desempate por `id` descendente. `unreadCount` é o total de não lidas do usuário (não só da página). Paginação por offset: quem chega notificação nova entre duas páginas pode ver item repetido; o front deduplica por `id` (ADR 0011).
+
+**Forma do item:** `text` (pt-BR) e `link` são **renderizados na leitura** a partir de um payload que guarda só ids (ADR 0019, P-1); o payload bruto e ids de terceiros nunca são devolvidos. Nomes vêm de `IUserDisplayNameLookup` ("Participante" sem perfil ou anonimizado) e partida/data de `IOccurrenceSummaryLookup` ("uma partida" se a ocorrência sumiu). `link` é sempre **relativo** (`/matches/{id}` com `?occurrenceId=...` quando há ocorrência; `#pedidos` no pedido de reserva) ou `null` (tipo desconhecido ou sem partida).
+
+| `type` | Texto (exemplo) | Link |
+|---|---|---|
+| `ReservationRequested` | "{nome} pediu vaga em {partida}" | `/matches/{id}?occurrenceId={occ}#pedidos` |
+| `ReservationApproved` | "Sua vaga em {partida} foi confirmada" | `/matches/{id}?occurrenceId={occ}` |
+| `ReservationRejected` | "Seu pedido de vaga em {partida} não foi aceito" | idem |
+| `ReservationCancelledByParticipant` | "{nome} cancelou a vaga em {partida}" | idem |
+| `ReservationRemoved` | "Você foi removido de {partida}" | idem |
+| `MatchUpdated` | "A partida {partida} foi atualizada" | idem (série: `/matches/{id}` sem `occurrenceId`) |
+| `MatchCancelled` | "A partida {partida} foi cancelada" (série: "A série de {partida} foi cancelada ({N} datas)") | idem |
+| `MatchReminder` | "{Partida} começa em breve" | idem |
+| `WaitlistInvited` | "Abriu vaga em {partida}: você foi convidado" | idem |
+
+`type` é string extensível; tipo desconhecido devolve "Você tem uma nova notificação" sem link.
+
+**Quem gera as notificações:** nenhuma rota cria notificação. Elas nascem **dentro dos fluxos de reserva e de partida** (solicitar, aprovar, rejeitar, cancelar, remover e convidar em Reservations; editar e cancelar partida, ocorrência e série em Matches), na mesma transação do evento, e do job recorrente de lembrete. Regras de destinatário, ator e premissas P-2 a P-10 em `.adrs/0019-notificacoes-in-app-contrato-e-publicacao-transacional.md`.
+
 ## Formato de erro
 
 **Problem Details (RFC 7807)** (sugestão aprovada). Exemplo de forma:
@@ -269,7 +300,7 @@ Duas listas de leitura, só do próprio usuário. Autenticadas (policy `EmailVer
 
 ## Contrato de eventos/webhooks
 
-Não há webhooks expostos a terceiros no MVP. Eventos de domínio internos (ex.: `ReservaConfirmada`, `VagaLiberada`) circulam só dentro do monólito, entre módulos, via contratos públicos (ver `ARCHITECTURE.md`) — não são expostos como API pública.
+Não há webhooks expostos a terceiros no MVP. Eventos de domínio internos (ex.: `ReservaConfirmada`, `VagaLiberada`) circulam só dentro do monólito, entre módulos, via contratos públicos (ver `ARCHITECTURE.md`) — não são expostos como API pública. **Spec 0018:** a publicação interna é o contrato `INotificationPublisher` (`src/Shared/Contracts/Notifications`), que grava a linha de `Notification` na mesma transação do evento (ADR 0019); não há mediator nem evento de domínio genérico.
 
 ## Documentação publicada
 
@@ -290,3 +321,4 @@ OpenAPI/Swagger será publicado pelo próprio back-end ASP.NET Core quando o pro
 | Minhas Participações e Minhas Organizadas (`GET /api/v1/me/reservations?section=`, `GET /api/v1/me/matches?section=`), `section` em PascalCase exato, sem `totalCount`, `pendingCount` só em `Active`, sem dados de terceiros | decidido e implementado (ADR 0015 proposto) | Spec `0012-my-matches`, 2026-12-10 | Contrato das duas listas e da tela `/minhas-partidas`; premissas vetáveis P-A/P-B/P-C/P-F no ADR | Bruno (confirmação das premissas) |
 | Recorrência na criação (`recurrenceType`/`recurrenceEndDate`/`recurrenceCount`, 2 a 52 ocorrências), `occurrenceId` em detalhes/preview (`404` se inválido), `occurrences`/`occurrenceCount` nas respostas, `409 series-not-supported` em `PATCH`/`cancel` de série (ordem `404` → `403` → `409`; **renomeado para `series-scope-required` pela spec 0014**), `/me/reservations` sem reservas do organizador nas próprias ocorrências | decidido e implementado, ADR 0016 (proposto) | Spec `0013-match-recurrence-creation`, 2026-12-10 (premissas P-1 a P-7, vetáveis no ADR) | Aditivo: partida única inalterada; edição/cancelamento de série entregues na 0014 | Bruno (confirmação não bloqueante) |
 | Editar/cancelar por ocorrência e por série (`PATCH`/`POST` em `/occurrences/{occurrenceId}` e `/series`, `?dryRun=`), `series-scope-required` (substitui `series-not-supported`), `occurrence-cancelled`, `no-future-occurrences`, `concurrent-modification`, `match-frozen` com `blockingOccurrences`, resultado por campo (`appliedFields`/`skipped`), `occurrenceStatus` nos detalhes, preview `404` para data cancelada, `MatchMutations` nos dois `PATCH` | decidido e implementado (código e testes concluídos; em implementação até o commit/PR); ADR 0017 proposto | Spec `0014-match-occurrence-independent-editing`, 2026-12-11 (B1 opção A decidida pelo responsável; premissas P-2 a P-8 vetáveis no ADR) | Desvio do texto literal de R3: campo congelado do `Match` com terceiro confirmado recusa a série inteira; sem override por ocorrência (spec futura) | Bruno (aceite do ADR) |
+| Notificações in-app (`GET /api/v1/me/notifications`, `GET .../unread-count`, `POST .../{id}/read`, `POST .../read-all`), `404` uniforme para notificação de outro usuário, `text`/`link` renderizados na leitura, sem `totalCount`, sem rate limit dedicado | decidido e implementado (código e testes concluídos; em implementação até o commit/PR); ADR 0019 proposto | Spec `0018-in-app-notifications`, 2026-12-11 (premissas P-1 a P-10 vetáveis no ADR) | Contrato do feed e do sino; desvio P-1 da letra da spec (texto/link na leitura) | Bruno (aceite do ADR) |

@@ -32,6 +32,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NotificationBell } from "@/components/notification-bell";
 
 /**
  * Tela de criação de partida (spec 0006, Fatia 3,
@@ -464,9 +465,12 @@ export default function CriarPartidaPage() {
 
   return (
     <main className="flex flex-1 flex-col items-center justify-center gap-6 bg-background px-6 py-16 text-foreground">
-      <h1 className="font-display text-2xl font-semibold uppercase tracking-tight">
-        Criar partida
-      </h1>
+      <div className="flex items-center gap-4">
+        <h1 className="font-display text-2xl font-semibold uppercase tracking-tight">
+          Criar partida
+        </h1>
+        <NotificationBell />
+      </div>
 
       <form
         onSubmit={handleSubmit}

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useAuth } from "@/lib/auth-context";
 import { apiFetch } from "@/lib/session";
 import { Button } from "@/components/ui/button";
+import { NotificationBell } from "@/components/notification-bell";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
@@ -432,9 +433,12 @@ export default function PerfilPage() {
 
   return (
     <main className="flex flex-1 flex-col items-center gap-10 bg-background px-6 py-16 text-foreground">
-      <h1 className="font-display text-2xl font-semibold uppercase tracking-tight">
-        Perfil
-      </h1>
+      <div className="flex items-center gap-4">
+        <h1 className="font-display text-2xl font-semibold uppercase tracking-tight">
+          Perfil
+        </h1>
+        <NotificationBell />
+      </div>
 
       <div className="flex w-full max-w-2xl flex-col gap-8">
         <div

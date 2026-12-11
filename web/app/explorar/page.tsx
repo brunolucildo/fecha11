@@ -21,6 +21,7 @@ import {
   type MatchFiltersValue,
 } from "@/components/match-filters";
 import { Button } from "@/components/ui/button";
+import { NotificationBell } from "@/components/notification-bell";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
@@ -647,13 +648,16 @@ export default function ExplorarPage() {
         Explorar partidas
       </h1>
 
-      <Link
-        href="/minhas-partidas"
-        data-testid="explorar-minhas-partidas-link"
-        className="text-sm font-medium text-foreground underline underline-offset-4"
-      >
-        Minhas partidas
-      </Link>
+      <div className="flex items-center gap-4">
+        <Link
+          href="/minhas-partidas"
+          data-testid="explorar-minhas-partidas-link"
+          className="text-sm font-medium text-foreground underline underline-offset-4"
+        >
+          Minhas partidas
+        </Link>
+        <NotificationBell />
+      </div>
 
       <div className="flex w-full max-w-2xl flex-col gap-6">
         <section

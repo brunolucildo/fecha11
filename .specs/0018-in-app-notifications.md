@@ -3,10 +3,10 @@
 > Spec executável. Preencha todas as seções; `TODO` é lacuna, não requisito.
 > Use `create-spec` para criar, `refine-spec` para auditar e `implement-me` para executar.
 
-- **Status:** pronta
+- **Status:** em implementação (ver plano `.plans/0018-in-app-notifications-plan.md`)
 - **Slug:** in-app-notifications
 - **Data:** 2026-12-05
-- **Atualizado em:** 2026-12-05
+- **Atualizado em:** 2026-12-11
 - **Owner:** Bruno Silva
 - **Relacionados:** `.plans/p1-mvp-completion-breakdown.md`; `.specs/0006`, `0010`, `0011`, `0014`, `0017`; `.docs/BUSINESS.md` (PRD §3.14), `.docs/ARCHITECTURE.md` (contratos entre módulos)
 
@@ -117,3 +117,6 @@ Como validar que a spec foi atendida:
 | 2026-12-05 | Spec criada via `breakdown-specs` (modo lote) | Sexta spec do épico `p1-mvp-completion` |
 | 2026-12-05 | Auditada via `refine-spec`: corrigida a tabela de dependências do mapa, que não listava `0014` apesar de R5 já citá-la ("Given uma edição de partida/ocorrência que afeta participantes confirmados (0006/0014)") | Inconsistência entre o texto da spec e o mapa de dependências |
 | 2026-12-05 | Adicionada nota cruzada de que `0020` e `0023` (épico `p2-future`) estendem o contrato de eventos | Rastreabilidade entre épicos, descoberta ao planejar o P2 |
+| 2026-12-11 | **P-1 (desvio da letra da spec §1/§7.1):** o banco guarda só ids e dados não pessoais no payload (sem nome, sem `matchName`); o **texto e o link são renderizados na leitura**, não gravados como colunas da entidade | Evitar congelar PII de terceiros (LGPD/anonimização); texto evolui sem migration; registrado no ADR 0019 |
+| 2026-12-11 | Premissas P-2..P-10 registradas no plano `.plans/0018-in-app-notifications-plan.md` e no ADR 0019 `proposto`: P-2 cancelar reserva `Pending` não notifica; P-3 R5 só para `description`/`additionalInstructions` (`UpdateOccurrence` nunca; capacidade não notifica); P-4 cancelamento notifica `Confirmed` + `Pending`, não `Waitlisted`; P-5 falha do insert reverte a operação; P-6 lembrete a cada 10 min, janela de 3 h configurável, inclui o organizador; P-7 sem preferências nem expurgo (retenção A DEFINIR); P-8 sino sem header global; P-9 série gera 1 notificação por usuário por operação; P-10 cancelar jogo já realizado não notifica | Implementação em andamento |
+| 2026-12-11 | Risco registrado: o Render free hiberna (ADR 0005) e, dormindo, o job recorrente do lembrete não roda; opções (aceitar agora, ping externo a cada 10 min, instância paga), recomendação aceitar agora; pergunta não bloqueante para Bruno | Descoberto ao desenhar o job recorrente |

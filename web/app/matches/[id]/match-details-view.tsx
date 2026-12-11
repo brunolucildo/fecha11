@@ -21,6 +21,7 @@ import {
 import { OrganizerMatchActions } from "@/components/organizer-match-actions";
 import { OrganizerReservationsPanel } from "@/components/organizer-reservations-panel";
 import { Button } from "@/components/ui/button";
+import { NotificationBell } from "@/components/notification-bell";
 
 /**
  * Corpo da tela de detalhes da partida (spec 0009,
@@ -966,15 +967,18 @@ export function MatchDetailsView({
         >
           <ArrowLeft aria-hidden="true" className="size-5" />
         </Link>
-        <button
-          type="button"
-          aria-label="Compartilhar partida"
-          data-testid="match-details-share"
-          onClick={() => void handleShare(match.name)}
-          className="absolute right-4 top-4 flex size-11 items-center justify-center rounded-full bg-[var(--color-brand-band)] text-white outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-        >
-          <Share2 aria-hidden="true" className="size-5" />
-        </button>
+        <div className="absolute right-4 top-4 flex gap-2">
+          <NotificationBell variant="cover" />
+          <button
+            type="button"
+            aria-label="Compartilhar partida"
+            data-testid="match-details-share"
+            onClick={() => void handleShare(match.name)}
+            className="flex size-11 items-center justify-center rounded-full bg-[var(--color-brand-band)] text-white outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            <Share2 aria-hidden="true" className="size-5" />
+          </button>
+        </div>
       </div>
 
       <div className="relative mx-auto -mt-6 flex w-full max-w-2xl flex-1 flex-col gap-5 rounded-t-3xl bg-background px-6 pt-6">

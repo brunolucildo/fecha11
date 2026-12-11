@@ -7,6 +7,7 @@ import {
   within,
 } from "@testing-library/react";
 import { MyMatchesView } from "@/app/minhas-partidas/my-matches-view";
+import { routeApiFetch } from "./support/notification-bell";
 
 /**
  * Tester, Fatia 3 da spec 0012 (`.plans/0012-my-matches-plan.md`, Revisão do
@@ -25,8 +26,9 @@ const EMAIL = "maria@example.com";
 const { apiFetchMock } = vi.hoisted(() => ({ apiFetchMock: vi.fn() }));
 const { replaceMock } = vi.hoisted(() => ({ replaceMock: vi.fn() }));
 
+// O sino (unread-count) é respondido por `routeApiFetch`, para não consumir a fila de respostas da tela.
 vi.mock("@/lib/session", () => ({
-  apiFetch: apiFetchMock,
+  apiFetch: (...args: unknown[]) => routeApiFetch(apiFetchMock, args),
 }));
 
 // Busca da URL simulada: `replace` grava a nova query para o `rerender` a ler.

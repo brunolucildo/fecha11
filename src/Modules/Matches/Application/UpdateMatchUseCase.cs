@@ -1,5 +1,6 @@
 using Fecha11.Modules.Matches.Domain;
 using Fecha11.Shared.Contracts.Matches;
+using Fecha11.Shared.Contracts.Notifications;
 using Fecha11.Shared.Contracts.Reservations;
 using Microsoft.EntityFrameworkCore;
 using NetTopologySuite.Geometries;
@@ -155,6 +156,8 @@ public sealed class UpdateMatchUseCase(
     IAddressGeocoder addressGeocoder,
     IOccurrenceSeatGate occurrenceSeatGate,
     IReservationStatusLookup reservationStatusLookup,
+    IOccurrenceRecipientsLookup recipientsLookup,
+    INotificationPublisher notificationPublisher,
     TimeProvider timeProvider)
 {
     public async Task<UpdateMatchResult> ExecuteAsync(UpdateMatchInput input, CancellationToken cancellationToken)
@@ -334,6 +337,9 @@ public sealed class UpdateMatchUseCase(
             location.Coordinates = newCoordinates;
         }
 
+        var textChanged = MatchChangeDetection.FreeTextDiffers(match.Description, input.Description)
+            || MatchChangeDetection.FreeTextDiffers(match.AdditionalInstructions, input.AdditionalInstructions);
+
         match.Name = input.Name.Trim();
         match.Description = input.Description;
         match.SportCategoryId = input.SportCategoryId;
@@ -357,6 +363,22 @@ public sealed class UpdateMatchUseCase(
         location.AddressCity = input.AddressCity;
         location.AddressState = normalizedState;
         location.AddressZipCode = input.AddressZipCode;
+
+        // Spec 0018 R5: só descrição/instruções notificam (capacidade é ruído), na
+        // mesma transação e com os destinatários lidos sob a trava.
+        if (textChanged)
+        {
+            await MatchNotifications.PublishAsync(
+                recipientsLookup,
+                notificationPublisher,
+                NotificationTypes.MatchUpdated,
+                match.OrganizerId,
+                match.Id,
+                [occurrence.Id],
+                MatchNotifications.ConfirmedOnly,
+                includeCount: false,
+                cancellationToken);
+        }
 
         await dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);

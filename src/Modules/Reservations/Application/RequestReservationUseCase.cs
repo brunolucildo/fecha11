@@ -1,6 +1,7 @@
 using Fecha11.Modules.Reservations.Domain;
 using Fecha11.Modules.Reservations.Infrastructure;
 using Fecha11.Shared.Contracts.Matches;
+using Fecha11.Shared.Contracts.Notifications;
 using Fecha11.Shared.Contracts.Users;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -51,6 +52,7 @@ public sealed class RequestReservationUseCase(
     IOccurrenceInfoProvider occurrenceInfoProvider,
     IOccurrenceSeatGate occurrenceSeatGate,
     IUserBirthDateLookup userBirthDateLookup,
+    INotificationPublisher notificationPublisher,
     TimeProvider timeProvider,
     ILogger<RequestReservationUseCase> logger)
 {
@@ -151,6 +153,24 @@ public sealed class RequestReservationUseCase(
         };
 
         dbContext.Set<MatchReservation>().Add(reservation);
+
+        // Mesma transação e mesmo lote da reserva; se o catch abaixo limpar o
+        // ChangeTracker, a notificação some junto.
+        notificationPublisher.Publish(info.IsAutomaticApproval
+            ? new NotificationRequest(
+                NotificationTypes.ReservationApproved,
+                input.UserId,
+                null,
+                input.MatchId,
+                input.OccurrenceId,
+                null)
+            : new NotificationRequest(
+                NotificationTypes.ReservationRequested,
+                info.OrganizerId,
+                input.UserId,
+                input.MatchId,
+                input.OccurrenceId,
+                null));
 
         try
         {

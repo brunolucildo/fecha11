@@ -8,6 +8,12 @@ import {
   within,
 } from "@testing-library/react";
 import ExplorarPage from "@/app/explorar/page";
+import {
+  UNREAD_COUNT_PATH,
+  isUnreadCountCall,
+} from "./support/notification-bell";
+
+const UNREAD_COUNT_KEY = `GET ${UNREAD_COUNT_PATH}`;
 
 /**
  * Tester, Fatia 2a de `.plans/0008-location-discovery-filters-plan.md`
@@ -79,6 +85,11 @@ function jsonResponse(body: unknown, status = 200) {
 
 function fetchCalls() {
   return vi.mocked(fetch).mock.calls;
+}
+
+/** Chamadas da tela, sem a consulta de unread-count do sino (spec 0018). */
+function apiCalls() {
+  return fetchCalls().filter(([url]) => !isUnreadCountCall(url));
 }
 
 function callsTo(key: string) {
@@ -238,6 +249,10 @@ describe("ExplorarPage — localização (spec 0008, Fatia 2a)", () => {
 
     installGeolocation();
 
+    // O sino (spec 0018) consulta o unread-count ao montar; não é chamada da
+    // tela, então é respondido aqui e separado em `apiCalls()` nas asserções.
+    handlers[UNREAD_COUNT_KEY] = () => jsonResponse({ unreadCount: 0 });
+
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
@@ -268,9 +283,9 @@ describe("ExplorarPage — localização (spec 0008, Fatia 2a)", () => {
 
     // A geolocalização foi pedida em paralelo, mas ainda não respondeu.
     expect(geoCalls).toHaveLength(1);
-    expect(fetchCalls()[0]?.[0]).toBe(`${LIST_PATH}?page=1`);
+    expect(apiCalls()[0]?.[0]).toBe(`${LIST_PATH}?page=1`);
     expect(callsTo(`GET ${LIST_PATH}?page=1`)).toHaveLength(1);
-    expect(fetchCalls()).toHaveLength(1);
+    expect(apiCalls()).toHaveLength(1);
     expect(
       screen.queryByTestId("explorar-radius-select"),
     ).not.toBeInTheDocument();
