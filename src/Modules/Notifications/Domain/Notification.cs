@@ -24,4 +24,18 @@ public sealed class Notification
     public DateTimeOffset? ReadAt { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }
+
+    /// <summary>Estado do envio por e-mail (outbox, spec 0019); <see cref="NotificationEmailStatus.None"/> nas linhas legadas.</summary>
+    public NotificationEmailStatus EmailStatus { get; set; }
+
+    /// <summary>Tentativas de envio já reivindicadas pelo job de e-mail.</summary>
+    public short EmailAttempts { get; set; }
+
+    /// <summary>Quando o job reivindicou o item (<see cref="NotificationEmailStatus.Sending"/>); base da detecção de órfãos.</summary>
+    public DateTimeOffset? EmailClaimedAt { get; set; }
+
+    /// <summary>Não reenviar antes deste instante (espera entre tentativas).</summary>
+    public DateTimeOffset? EmailNextAttemptAt { get; set; }
+
+    public DateTimeOffset? EmailSentAt { get; set; }
 }

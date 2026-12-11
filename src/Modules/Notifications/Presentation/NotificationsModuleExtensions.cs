@@ -13,13 +13,16 @@ public static class NotificationsModuleExtensions
         services.TryAddSingleton(TimeProvider.System);
 
         services.AddScoped<INotificationPublisher, NotificationPublisher>();
+        services.AddScoped<NotificationContentResolver>();
         services.AddScoped<NotificationRenderer>();
+        services.AddScoped<NotificationEmailRenderer>();
         services.AddScoped<ListNotificationsUseCase>();
         services.AddScoped<GetUnreadCountUseCase>();
         services.AddScoped<MarkNotificationReadUseCase>();
         services.AddScoped<MarkAllNotificationsReadUseCase>();
 
         services.AddScoped<SendMatchRemindersJob>();
+        services.AddScoped<SendNotificationEmailsJob>();
 
         return services;
     }

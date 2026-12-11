@@ -1,0 +1,131 @@
+using System.Globalization;
+using Fecha11.Modules.Notifications.Domain;
+using Fecha11.Shared.Contracts.Matches;
+using Fecha11.Shared.Contracts.Notifications;
+using Fecha11.Shared.Contracts.Users;
+
+namespace Fecha11.Modules.Notifications.Application;
+
+/// <summary>
+/// Dados já resolvidos de uma notificação, compartilhados pelos dois canais
+/// (feed in-app e e-mail): o <see cref="Actor"/> sempre tem valor (com
+/// fallback), <see cref="MatchName"/> e <see cref="StartsAt"/> são <c>null</c>
+/// quando a ocorrência não existe mais, e <see cref="Link"/> é relativo
+/// (<c>null</c> para tipo desconhecido ou sem partida).
+/// </summary>
+public sealed record ResolvedNotification(
+    Notification Notification,
+    string Actor,
+    string? MatchName,
+    bool IsSeries,
+    int SeriesDateCount,
+    string? Link,
+    DateTimeOffset? StartsAt);
+
+/// <summary>
+/// Resolve em lote (uma consulta de nomes e uma de ocorrências por chamada, sem
+/// N+1) os dados necessários para renderizar notificações e monta o link
+/// relativo. Fonte única para o feed in-app (spec 0018) e para o e-mail
+/// (spec 0019), para os dois canais nunca divergirem.
+/// </summary>
+public sealed class NotificationContentResolver(
+    IUserDisplayNameLookup userDisplayNameLookup,
+    IOccurrenceSummaryLookup occurrenceSummaryLookup)
+{
+    private const string ActorFallback = "Participante";
+
+    public async Task<IReadOnlyList<ResolvedNotification>> ResolveAsync(
+        IReadOnlyList<Notification> notifications,
+        CancellationToken cancellationToken)
+    {
+        if (notifications.Count == 0)
+        {
+            return [];
+        }
+
+        var payloads = notifications.Select(notification => NotificationPayload.Parse(notification.PayloadJson)).ToList();
+
+        var actorIds = payloads
+            .Select(payload => NotificationPayload.GetGuid(payload, NotificationPayload.ActorUserId))
+            .OfType<Guid>()
+            .Distinct()
+            .ToList();
+        var occurrenceIds = payloads
+            .Select(payload => NotificationPayload.GetGuid(payload, NotificationPayload.OccurrenceId))
+            .OfType<Guid>()
+            .Distinct()
+            .ToList();
+
+        var names = actorIds.Count == 0
+            ? new Dictionary<Guid, string?>()
+            : await userDisplayNameLookup.GetDisplayNamesAsync(actorIds, cancellationToken);
+        var summaries = occurrenceIds.Count == 0
+            ? new Dictionary<Guid, OccurrenceSummary>()
+            : await occurrenceSummaryLookup.GetAsync(occurrenceIds, cancellationToken);
+
+        var resolved = new List<ResolvedNotification>(notifications.Count);
+        for (var index = 0; index < notifications.Count; index++)
+        {
+            var notification = notifications[index];
+            var payload = payloads[index];
+
+            var actorId = NotificationPayload.GetGuid(payload, NotificationPayload.ActorUserId);
+            var occurrenceId = NotificationPayload.GetGuid(payload, NotificationPayload.OccurrenceId);
+            OccurrenceSummary? summary = null;
+            if (occurrenceId is { } id)
+            {
+                summaries.TryGetValue(id, out summary);
+            }
+
+            var actor = actorId is { } actorKey && names.GetValueOrDefault(actorKey) is { Length: > 0 } name
+                ? name
+                : ActorFallback;
+            var matchId = NotificationPayload.GetGuid(payload, NotificationPayload.MatchId) ?? summary?.MatchId;
+            var isSeries = payload.ContainsKey(NotificationDataKeys.OccurrenceCount);
+
+            resolved.Add(new ResolvedNotification(
+                notification,
+                actor,
+                summary?.Name,
+                isSeries,
+                isSeries ? ParseSeriesDateCount(payload) : 0,
+                BuildLink(notification.Type, matchId, isSeries ? null : occurrenceId),
+                summary?.StartsAt));
+        }
+
+        return resolved;
+    }
+
+    private static int ParseSeriesDateCount(IReadOnlyDictionary<string, string> payload) =>
+        payload.TryGetValue(NotificationDataKeys.OccurrenceCount, out var raw)
+        && int.TryParse(raw, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed)
+            ? parsed
+            : 0;
+
+    private static bool IsKnownType(string type) => type is
+        NotificationTypes.ReservationRequested
+        or NotificationTypes.ReservationApproved
+        or NotificationTypes.ReservationRejected
+        or NotificationTypes.ReservationCancelledByParticipant
+        or NotificationTypes.ReservationRemoved
+        or NotificationTypes.MatchUpdated
+        or NotificationTypes.MatchCancelled
+        or NotificationTypes.MatchReminder
+        or NotificationTypes.WaitlistInvited;
+
+    private static string? BuildLink(string type, Guid? matchId, Guid? occurrenceId)
+    {
+        if (matchId is not { } match || !IsKnownType(type))
+        {
+            return null;
+        }
+
+        var link = $"/matches/{match}";
+        if (occurrenceId is { } occurrence)
+        {
+            link += $"?occurrenceId={occurrence}";
+        }
+
+        return type == NotificationTypes.ReservationRequested ? link + "#pedidos" : link;
+    }
+}

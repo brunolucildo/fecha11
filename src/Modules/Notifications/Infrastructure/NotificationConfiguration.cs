@@ -27,6 +27,16 @@ public sealed class NotificationConfiguration : IEntityTypeConfiguration<Notific
 
         builder.Property(notification => notification.DedupeKey).HasMaxLength(128);
 
+        builder.Property(notification => notification.EmailStatus)
+            .HasConversion<short>()
+            .HasDefaultValue(NotificationEmailStatus.None);
+
+        builder.Property(notification => notification.EmailAttempts).HasDefaultValue((short)0);
+
+        builder.HasIndex(notification => notification.CreatedAt)
+            .HasDatabaseName("IX_Notifications_EmailOutbox")
+            .HasFilter("\"EmailStatus\" IN (1, 2)");
+
         builder.HasIndex(notification => new { notification.UserId, notification.CreatedAt, notification.Id })
             .IsDescending(false, true, true);
 

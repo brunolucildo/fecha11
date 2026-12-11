@@ -86,8 +86,8 @@ public sealed class SendMatchRemindersJob(
 
         return await dbContext.Database.ExecuteSqlInterpolatedAsync(
             $"""
-            INSERT INTO "Notifications" ("Id", "UserId", "Type", "PayloadJson", "DedupeKey", "ReadAt", "CreatedAt")
-            SELECT gen_random_uuid(), u, {type}, {payload}::jsonb, {dedupeKey}, NULL, {now}
+            INSERT INTO "Notifications" ("Id", "UserId", "Type", "PayloadJson", "DedupeKey", "ReadAt", "CreatedAt", "EmailStatus")
+            SELECT gen_random_uuid(), u, {type}, {payload}::jsonb, {dedupeKey}, NULL, {now}, 1
             FROM unnest({userIds}::uuid[]) AS u
             ON CONFLICT ("UserId", "Type", "DedupeKey") WHERE "DedupeKey" IS NOT NULL DO NOTHING
             """,

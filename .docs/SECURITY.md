@@ -66,6 +66,16 @@
 - **Exclusão de conta (futura):** as notificações do próprio titular podem ser apagadas (`DATA.md`); retenção A DEFINIR.
 - **Logs:** o job de lembrete loga só contagens e ids, nunca nomes (ver `OBSERVABILITY.md`).
 
+## Notificações por e-mail (spec 0019, ADR 0020)
+
+- **Dados enviados ao Resend (terceiro):** endereço do destinatário, assunto e corpo (HTML e texto). O corpo contém o **nome de exibição de terceiros** ("Primeiro U.", ex.: quem pediu vaga) e o **nome da partida**. Nunca endereço completo, telefone, nascimento nem e-mail de terceiros.
+- **E-mail do destinatário nunca é gravado em `Notification`:** vem do Identity por `IUserEmailLookup`, no momento do envio, e fica só em memória. **Entregável = `Email != null && EmailConfirmed`**; senão o item vira `Skipped`. A futura anonimização/exclusão de conta deve deixar o placeholder **não entregável** (hoje a anonimização não existe no código).
+- **Escape e injeção:** todo dado dinâmico (inclusive `href`) passa por `HtmlEncoder`; assunto sem CR/LF e truncado em 150 caracteres (sem injeção de cabeçalho). Links só montados a partir de `FRONTEND_URL` validada (https, sem barra final, fail-closed fora de `Development`) e de ids; **nunca** `?redirect=` no link. Login continua exigido ao abrir a partida (spec 0009).
+- **Endpoints de dev** (`last-notification-email`, `run-notification-emails`) só em `Development`, nunca em produção (coberto por teste).
+- **Dívida, sem opt-out/preferência (LGPD/UX):** o usuário não consegue deixar de receber e-mails de notificação e o rodapé não tem link de descadastro; decisão de produto futura (não-objetivo da spec). Retenção das colunas de outbox acompanha a da `Notification` (A DEFINIR, `DATA.md`).
+- **Logs:** nunca e-mail, assunto, corpo nem corpo de resposta do Resend (ver `OBSERVABILITY.md`).
+- **Risco conhecido (aceito por ora):** uma URL digitada no nome da partida ou no nome do organizador vira link automático em clientes de e-mail (phishing por conteúdo de terceiros). O HTML escapa o texto, mas o cliente de e-mail pode linkificá-lo; sem mitigação nesta spec.
+
 ## Isolamento entre tenants
 
 Não aplicável — o Fecha11 é single-tenant (ADR 0004). Não há isolamento por organização a garantir.
@@ -102,4 +112,5 @@ Ao usuário solicitar exclusão de conta: dados pessoais são **anonimizados** (
 | Lista de espera: entrar/sair só do dono, ver fila/convidar só do organizador, fila com só `displayName`, endereço só para `Confirmed` | decidido e implementado (ADR 0018 proposto) | Spec `0017-match-waitlist`, 2026-12-11 | Sem PII nova de terceiros | — |
 | Listas "Minhas Partidas" filtradas só pelo claim, sem PII de terceiros nem endereço completo, `LogWarning` de truncamento sem PII | decidido e implementado (ADR 0015 proposto) | Spec `0012-my-matches`, 2026-12-10 | Evita vazamento horizontal entre usuários nas duas listas | — |
 | Rotas de edição/cancelamento por ocorrência e série só do organizador (`403 not-organizer`), `404` uniforme para partida/ocorrência inexistente ou alheia, `blockingOccurrences` sem PII, `MatchMutations` nos dois `PATCH` | decidido e implementado (ADR 0017 proposto) | Spec `0014-match-occurrence-independent-editing`, 2026-12-11 | Sem dado novo de terceiros exposto; mesma superfície de abuso do `PATCH` legado | Bruno (aceite do ADR) |
+| Notificações por e-mail: endereço lido só no envio e nunca gravado, entregável = confirmado, nome de terceiros e da partida vão ao Resend, `HtmlEncoder` + assunto sanitizado, `FRONTEND_URL` https fail-closed, sem opt-out (dívida) | decidido e implementado (ADR 0020 proposto) | Spec `0019-email-notifications`, 2026-12-11 | LGPD: terceiros no Resend e ausência de descadastro | Bruno |
 | Notificações in-app: isolamento pelo claim, `404` uniforme para notificação alheia, payload só com ids, texto/link renderizados na leitura, links relativos | decidido e implementado (ADR 0019 proposto) | Spec `0018-in-app-notifications`, 2026-12-11 (P-1 vetável no ADR) | Sem nome de terceiro congelado no banco; anonimização preservada | Bruno (aceite do ADR) |
