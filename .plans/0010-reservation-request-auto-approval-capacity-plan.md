@@ -2,6 +2,7 @@
 
 - **Status:** concluído (fatias 1a–3 feitas; revisão final do Advisor: APROVADO COM AJUSTES, ajustes aplicados; PR aberta, merge e aceite do ADR 0013 dependem do Bruno)
 - **Slug:** reservation-request-auto-approval-capacity
+- **Nota (2026-12-11):** as menções a lista de espera e a `Waitlisted` "sem produtor" neste plano são históricas; a spec 0017 (ADR 0018) passou a produzir `Waitlisted` em rota própria, sem alterar o `occurrence-full` do modo automático nem o `Pending` do manual lotado.
 - **Spec:** `.specs/0010-reservation-request-auto-approval-capacity.md`
 - **Data:** 2026-12-07
 - **Branch:** `feat/reservation-request`, criada de `main` em `26855dd` (0009 já mesclada, PR #17). PR com base `main`.

@@ -42,7 +42,7 @@ Não há conta de organizador separada (decidido, PRD §3.7).
 | Categoria esportiva | Futsal, Society ou Campo (arquitetura extensível para novas categorias). |
 | Nível de competição | Recreativo, Rachão ou Campeonato. |
 | Reserva (Reservation) | Pedido de participação de um usuário numa ocorrência, com estado próprio (pendente/confirmada/rejeitada/cancelada/removida/em lista de espera). |
-| Lista de espera (Waitlist) | Fila de usuários aguardando vaga quando a ocorrência está lotada. |
+| Lista de espera (Waitlist) | Fila de usuários aguardando vaga quando a ocorrência está lotada. Implementada (spec 0017, ADR 0018) como reservas `Waitlisted` (sem consumir vaga), em ordem de chegada; o organizador convida manualmente quem quiser (confirma a reserva com a mesma trava de capacidade) e o usuário pode sair a qualquer momento. Sem promoção automática nem notificação (0018). |
 | Aprovação manual | Toda reserva depende de aprovação do organizador. |
 | Aprovação automática | Reserva é confirmada automaticamente enquanto houver capacidade. |
 

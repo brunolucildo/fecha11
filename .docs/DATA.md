@@ -22,8 +22,7 @@ Match           1─1 MatchLocation
 Match           1─N MatchOccurrence
 Match           1─N MatchImage
 
-MatchOccurrence 1─N MatchReservation
-MatchOccurrence 1─N MatchWaitlist
+MatchOccurrence 1─N MatchReservation   (a lista de espera é o status `Waitlisted` de MatchReservation; não há entidade própria, ADR 0018)
 ```
 
 Descrição resumida de cada entidade (PRD §5, lista avaliada e aprovada):
@@ -38,8 +37,7 @@ Descrição resumida de cada entidade (PRD §5, lista avaliada e aprovada):
 | `Match` | Série de partida: nome, descrição, categoria, nível, faixa etária, preço, instruções do organizador, modo de aprovação. **Série = `Match` com N `MatchOccurrence`** (spec 0013): o padrão de recorrência **não é persistido** (sem coluna; ADR 0016), só o conjunto de ocorrências geradas na criação, que não muda depois (a 0014 não precisou de coluna: editar/cancelar opera sobre as ocorrências existentes, sem migration). Capacidade mora em `MatchOccurrence`, não aqui (ADR 0010). |
 | `MatchOccurrence` | Uma data/horário específico: capacidade (`TotalCapacity`/`MinimumPlayers`) e vagas próprias, participantes, status próprio (ADR 0010). Desde a spec 0010 também guarda `ConfirmedCount` (reservas `Confirmed`), com `CHECK`; vagas disponíveis = `TotalCapacity - ConfirmedCount` (ADR 0013). |
 | `MatchLocation` | Endereço, coordenadas (`geography(point,4326)`, geocodificadas via Google Maps — spec 0006), bairro/cidade (visível antes da aprovação) vs. endereço completo (só após aprovação). |
-| `MatchReservation` | Reserva de um usuário numa ocorrência: estado (pendente/confirmada/rejeitada/cancelada/removida/em espera). **Implementada (spec 0010)**, módulo Reservations; ver "Reservas e capacidade (spec 0010)" abaixo. |
-| `MatchWaitlist` | Fila de espera de uma ocorrência lotada. |
+| `MatchReservation` | Reserva de um usuário numa ocorrência: estado (pendente/confirmada/rejeitada/cancelada/removida/em espera). A fila de espera de uma ocorrência lotada **é** o conjunto de reservas `Waitlisted` (spec 0017, ADR 0018; não existe tabela `MatchWaitlist`). **Implementada (spec 0010)**, módulo Reservations; ver "Reservas e capacidade (spec 0010)" abaixo. |
 | `MatchImage` | Imagem de capa da partida: upload próprio ou referência a imagem do Google Places. |
 | `Notification` | Notificação in-app/e-mail: tipo de evento, lida/não lida. |
 | `UserReport` | Denúncia de usuário ou partida, para moderação. |
@@ -122,11 +120,12 @@ Escala inicial esperada: **pequena** (premissa documentada, decidida pelo respon
 | `Id` | `uuid` | gerado pela aplicação |
 | `OccurrenceId` | `uuid` | FK para `MatchOccurrences`, `Cascade` (a ocorrência nunca é apagada fisicamente; cancelar só muda status); declarada só no host (`CrossModuleRelationships`) |
 | `UserId` | `uuid` | FK para `AspNetUsers`, `Restrict`; declarada só no host |
-| `Status` | `varchar(20)` | texto: `Pending`, `Confirmed`, `Rejected`, `Cancelled`, `Removed`, `Waitlisted`; a spec 0010 produz `Pending` e `Confirmed`; a spec 0011 produz `Rejected`, `Cancelled` e `Removed`; `Waitlisted` ainda não tem produtor |
+| `Status` | `varchar(20)` | texto: `Pending`, `Confirmed`, `Rejected`, `Cancelled`, `Removed`, `Waitlisted`; a spec 0010 produz `Pending` e `Confirmed`; a spec 0011 produz `Rejected`, `Cancelled` e `Removed`; a spec 0017 produz `Waitlisted` (entrar na espera, ADR 0018) |
 | `CreatedAt`, `UpdatedAt` | `timestamptz` | |
 
 - **Pendente não consome vaga:** só `Confirmed` entra em `ConfirmedCount`.
 - **Transições de status (spec 0011, ADR 0014):** `Pending → Confirmed` (aprovar, consome vaga), `Pending → Rejected` (rejeitar), `Pending | Confirmed → Cancelled` (o dono cancela), `Confirmed → Removed` (o organizador remove outro usuário). `Rejected`, `Cancelled` e `Removed` são finais; quem quiser voltar faz um novo pedido (o índice único parcial só barra `Pending`/`Confirmed`). Sair de `Confirmed` (cancelar ou remover) decrementa `ConfirmedCount` na mesma transação; rejeitar não toca o contador. Cada transição é um `UPDATE` condicional (`WHERE Id = ? AND Status = esperado`) que atualiza `UpdatedAt` e exige 1 linha afetada, sob o lock da ocorrência. Invariante: toda escrita em `MatchReservations` e em `ConfirmedCount` exige o lock da ocorrência.
+- **Lista de espera (spec 0017, ADR 0018):** `Waitlisted` **não consome vaga** e não entra em `ConfirmedCount`. Novas transições: criada direto em `Waitlisted` (entrar, só com a ocorrência lotada), `Waitlisted → Confirmed` (o organizador convida; consome vaga com a mesma trava da aprovação) e `Waitlisted → Cancelled` (o dono sai; não toca o contador). A ordem da fila é `CreatedAt` (lido depois do lock da ocorrência) e depois `Id`. **Índice:** o índice único parcial `UX_MatchReservations_UserId_OccurrenceId_Active` continua cobrindo só `Pending`/`Confirmed` (sem migration); a unicidade da espera por usuário e ocorrência vem da checagem sob o lock (toda escrita em reserva passa por ele). Evolução registrada no ADR 0018: incluir `Waitlisted` no filtro do índice por migration, como defesa em profundidade, quando surgir escritor fora do lock.
 - **Sem migration na spec 0011:** nenhuma tabela, coluna ou índice novo; `Status` e `UpdatedAt` já existiam.
 - **`UpdatedAt`** muda em toda transição de status; é ele que ordena o histórico do usuário na ocorrência para decidir o último desfecho exibido em `myLastOutcome` (`Rejected`/`Removed`; `Cancelled` não gera aviso). `CreatedAt` continua sendo o horário do pedido e ordena a lista do organizador.
 - **Organizador:** é uma reserva `Confirmed` da própria ocorrência desde a criação da partida (mesma `SaveChanges`), consumindo 1 vaga. A migration `AddMatchReservations` faz o backfill (idempotente, SQL em `MatchReservationBackfill.Sql`) para as ocorrências já existentes e recalcula `ConfirmedCount` pela contagem real.

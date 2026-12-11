@@ -16,8 +16,9 @@ public sealed class ReservationStatusLookup(DbContext dbContext) : IReservationS
         Guid occurrenceId,
         CancellationToken cancellationToken)
     {
-        // Uma consulta: o histórico do usuário na ocorrência é pequeno (o índice
-        // único parcial permite no máximo uma reserva ativa; as demais são
+        // Uma consulta: o histórico do usuário na ocorrência é pequeno (no máximo
+        // uma reserva Pending/Confirmed, garantida pelo índice único parcial, e
+        // uma Waitlisted, garantida pela checagem sob a trava; as demais são
         // estados terminais). Mais recente primeiro, por UpdatedAt.
         var reservations = await dbContext.Set<MatchReservation>()
             .AsNoTracking()
@@ -37,7 +38,14 @@ public sealed class ReservationStatusLookup(DbContext dbContext) : IReservationS
             return new MyReservationInfo(active.Id, activeStatus, null);
         }
 
-        // Sem reserva ativa: só interessa o desfecho da mais recente.
+        var waitlisted = reservations.FirstOrDefault(
+            reservation => reservation.Status == MatchReservationStatus.Waitlisted);
+        if (waitlisted is not null)
+        {
+            return new MyReservationInfo(waitlisted.Id, ActiveReservationStatus.Waitlisted, null);
+        }
+
+        // Sem reserva vigente: só interessa o desfecho da mais recente.
         ReservationOutcome? lastOutcome = reservations.FirstOrDefault()?.Status switch
         {
             MatchReservationStatus.Rejected => ReservationOutcome.Rejected,

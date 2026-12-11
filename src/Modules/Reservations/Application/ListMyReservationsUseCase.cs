@@ -126,6 +126,17 @@ public sealed class ListMyReservationsUseCase(
             rows = rows.Take(ReadCap).ToList();
         }
 
+        // Ocorrências em que o usuário está na fila agora: a Waitlisted ativa não
+        // é listada, mas esconde desfechos terminais antigos da mesma ocorrência.
+        var waitlistedOccurrences = (await dbContext.Set<MatchReservation>()
+            .AsNoTracking()
+            .Where(reservation => reservation.UserId == input.UserId
+                && reservation.Status == MatchReservationStatus.Waitlisted)
+            .Select(reservation => reservation.OccurrenceId)
+            .Distinct()
+            .ToListAsync(cancellationToken))
+            .ToHashSet();
+
         var summaries = await occurrenceSummaryLookup.GetAsync(
             rows.Select(row => row.OccurrenceId).Distinct().ToList(),
             cancellationToken);
@@ -165,6 +176,7 @@ public sealed class ListMyReservationsUseCase(
             if (section == MyReservationSection.Cancelled
                 && row.Status is not (MatchReservationStatus.Pending or MatchReservationStatus.Confirmed)
                 && (occurrencesWithActiveReservation.Contains(row.OccurrenceId)
+                    || waitlistedOccurrences.Contains(row.OccurrenceId)
                     || latestTerminalPerOccurrence[row.OccurrenceId] != row.Id))
             {
                 continue;

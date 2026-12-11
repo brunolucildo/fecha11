@@ -27,7 +27,7 @@ Herdadas de `p0-core-mvp-breakdown.md` (stack, organização por módulo, conven
 | 0014 | `0014-match-occurrence-independent-editing` | Editar uma ocorrência individual ou a série inteira, sem afetar as demais sem querer | 0013 | 0018 | G | implementada (código e testes concluídos; em implementação até o commit/PR; ADR 0017 `proposto`) |
 | 0015 | `0015-match-image-upload` | Upload de imagem própria + seleção de imagem do Google Places, substituindo o fallback | 0006 | 0013, 0014, 0016, 0017 | M | pronta |
 | 0016 | `0016-interactive-map` | Mapa com pins das partidas descobertas, reaproveitando filtros de `0008` | 0008 | 0013, 0014, 0015, 0017 | M | pronta |
-| 0017 | `0017-match-waitlist` | Entrar na lista de espera quando a partida está lotada; organizador convida manualmente quando libera vaga | 0010, 0011 | 0013, 0014, 0015, 0016 | G | pronta |
+| 0017 | `0017-match-waitlist` | Entrar na lista de espera quando a partida está lotada; organizador convida manualmente quando libera vaga | 0010, 0011 | 0013, 0014, 0015, 0016 | G | implementada (código e testes concluídos; em implementação até o commit/PR; ADR 0018 `proposto`); desbloqueia a 0018 (notificação de vaga na lista de espera) |
 | 0018 | `0018-in-app-notifications` | Feed de notificações in-app para os 8 eventos de `BUSINESS.md`/PRD §3.14 | 0006, 0010, 0011, 0014, 0017 | — | G | pronta |
 | 0019 | `0019-email-notifications` | Mesmos eventos de `0018`, entregues por e-mail (Resend) | 0018 | — | M | pronta |
 

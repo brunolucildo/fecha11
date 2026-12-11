@@ -2,6 +2,7 @@
 
 - **Status:** proposto (aguarda decisão explícita de Bruno Silva; nunca `aceito` sem ela)
 - **Data:** 2026-12-07
+- **Nota (2026-12-11):** a frase "`Waitlisted` continua sem produtor (spec 0017)" do item 1 da Decisão foi **substituída** pela spec 0017 e pelo ADR 0018 (`Waitlisted` ganhou produtor: entrar, convidar e sair). O restante deste ADR segue valendo; o item 2 (invariante do lock) é a base do ADR 0018.
 
 ## Contexto
 

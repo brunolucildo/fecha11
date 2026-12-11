@@ -37,8 +37,8 @@ public sealed record ListReservationsResult(
     bool HasNextPage);
 
 /// <summary>
-/// Lista paginada de solicitações (<c>Pending</c>) ou participantes
-/// (<c>Confirmed</c>) de uma ocorrência, só para o organizador (spec 0011, R1).
+/// Lista paginada de solicitações (<c>Pending</c>), participantes
+/// (<c>Confirmed</c>) ou fila de espera (<c>Waitlisted</c>) de uma ocorrência, só para o organizador (spec 0011, R1).
 /// Leitura pura: <c>AsNoTracking</c>, sem lock e sem transação; permitida com a
 /// ocorrência fechada. Paginação offset/limit (ADR 0011): busca
 /// <c>pageSize + 1</c> linhas para decidir <c>hasNextPage</c> sem contar.
