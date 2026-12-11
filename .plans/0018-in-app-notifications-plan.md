@@ -1,6 +1,6 @@
 # Plano — In-app Notifications
 
-- **Status:** em implementação (código e testes concluídos; revisão final do Advisor: APROVADO COM AJUSTES, aplicados; PR a abrir). Advisor do plano: APROVADO COM AJUSTES; ajustes incorporados em "Revisão do Advisor", que prevalece sobre o texto acima quando divergir
+- **Status:** concluído — mesclado na `main` (PR #24); histórico anterior: em implementação (código e testes concluídos; revisão final do Advisor: APROVADO COM AJUSTES, aplicados; PR a abrir). Advisor do plano: APROVADO COM AJUSTES; ajustes incorporados em "Revisão do Advisor", que prevalece sobre o texto acima quando divergir
 - **Slug:** in-app-notifications
 - **Spec:** `.specs/0018-in-app-notifications.md`
 - **Data:** 2026-12-11

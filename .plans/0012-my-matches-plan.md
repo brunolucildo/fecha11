@@ -1,6 +1,6 @@
 # Plano — My Matches
 
-- **Status:** em implementação (código e testes concluídos; revisão final do Advisor: APROVADO COM AJUSTES, aplicados)
+- **Status:** concluído — mesclado na `main` (PR #20); histórico anterior: em implementação (código e testes concluídos; revisão final do Advisor: APROVADO COM AJUSTES, aplicados)
 - **Slug:** my-matches
 - **Nota (2026-12-11):** a exclusão de `Waitlisted` em `/me/reservations` vale só para a espera **ativa**; com a spec 0017 (ADR 0018), quem sai da fila vira `Cancelled` e aparece em Canceladas (`reason: Cancelled`).
 - **Spec:** `.specs/0012-my-matches.md`

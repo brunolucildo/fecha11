@@ -36,21 +36,21 @@ Sair de "zero código" para um produto onde um usuário se cadastra, verifica o 
 |---|---|---|---|---|---|---|
 | 0001 | `0001-project-foundation` | Front-end + back-end rodando, banco conectado, CI com os gates básicos, tokens/logo copiados | — | — | G | concluída |
 | 0002 | `0002-user-registration-email-verification` | Cadastro + verificação de e-mail obrigatória | 0001 | — | M | pronta |
-| 0003 | `0003-login-session-protected-routes` | Login, logout, sessão, rotas protegidas | 0002 | — | M | pronta |
-| 0004 | `0004-password-recovery-change` | Recuperação e troca de senha | 0002 | 0003 | P | pronta |
-| 0005 | `0005-user-profile-preferences` | Perfil + preferências esportivas | 0002 | 0003, 0004 | M | pronta |
-| 0006 | `0006-match-creation` | Criar partida (ocorrência única) | 0002 | — | G | pronta |
-| 0007 | `0007-match-listing` | Listagem paginada de partidas | 0006 | — | M | pronta |
-| 0008 | `0008-location-discovery-filters` | Descoberta por localização, filtros e ordenação | 0007 | — | G | pronta |
-| 0009 | `0009-match-details` | Página de detalhes da partida (local aproximado) | 0007, 0008 | — | M | implementada (PR a abrir) |
+| 0003 | `0003-login-session-protected-routes` | Login, logout, sessão, rotas protegidas | 0002 | — | M | concluída (mesclada na `main`, PR #10) |
+| 0004 | `0004-password-recovery-change` | Recuperação e troca de senha | 0002 | 0003 | P | concluída (mesclada na `main`, PR #11) |
+| 0005 | `0005-user-profile-preferences` | Perfil + preferências esportivas | 0002 | 0003, 0004 | M | concluída (mesclada na `main`, PR #13) |
+| 0006 | `0006-match-creation` | Criar partida (ocorrência única) | 0002 | — | G | concluída (mesclada na `main`, PR #14) |
+| 0007 | `0007-match-listing` | Listagem paginada de partidas | 0006 | — | M | concluída (mesclada na `main`, PR #15) |
+| 0008 | `0008-location-discovery-filters` | Descoberta por localização, filtros e ordenação | 0007 | — | G | concluída (mesclada na `main`, PR #16) |
+| 0009 | `0009-match-details` | Página de detalhes da partida (local aproximado) | 0007, 0008 | — | M | concluída (mesclada na `main`, PR #17) |
 
 ### Fase 2 — criada nesta execução (reservas)
 
 | Ordem | Spec | Capacidade | Depende de | Paralelo com | Tamanho | Status |
 |---|---|---|---|---|---|---|
-| 0010 | `0010-reservation-request-auto-approval-capacity` | Solicitar reserva + aprovação automática + trava de capacidade (regra mais crítica do produto) | 0005, 0006, 0009 | — | G | implementada (código e testes concluídos; em implementação até o commit/PR; ADR 0013 `proposto`) — **desbloqueia 0011** (revisão manual/cancelamento reaproveita `IOccurrenceSeatGate`) **e 0012** ("Minhas Partidas" lê `MatchReservation`); também 0013/0014 (recorrência e edição por ocorrência passam pelo `ConfirmedCount` e pelo congelamento R13) |
-| 0011 | `0011-reservation-manual-review-cancellation` | Aprovação manual, rejeição, cancelamento (participante) e remoção (organizador) | 0010 | — | G | implementada (código e testes concluídos; em implementação até o commit/PR; ADR 0014 `proposto`; E2E oficial na porta 3000 pendente, ver `QA.md`) — **desbloqueia 0012** ("Minhas Partidas" lê reservas em todos os estados finais e precisa tratar `Pending` de partida cancelada/passada, P-B); qualquer spec futura que escreva em reserva ou em `ConfirmedCount` (ex.: lista de espera) deve seguir o invariante do ADR 0014 (lock da ocorrência) |
-| 0012 | `0012-my-matches` | "Minhas Partidas": participações e partidas organizadas | 0006, 0010, 0011 | — | M | implementada (código e testes concluídos; em implementação até o commit/PR; ADR 0015 `proposto`; E2E rodado com `E2E_WEB_PORT`, ver `QA.md`) — **última spec do épico:** com ela, as 12 specs do `p0-core-mvp` estão implementadas (0010, 0011 e 0012 com código e testes concluídos, em implementação até o commit/PR, e ADRs 0013/0014/0015 `proposto`); falta apenas a aceitação dos ADRs e o merge das PRs pelo Bruno |
+| 0010 | `0010-reservation-request-auto-approval-capacity` | Solicitar reserva + aprovação automática + trava de capacidade (regra mais crítica do produto) | 0005, 0006, 0009 | — | G | concluída (mesclada na `main`, PR #18) — **desbloqueia 0011** (revisão manual/cancelamento reaproveita `IOccurrenceSeatGate`) **e 0012** ("Minhas Partidas" lê `MatchReservation`); também 0013/0014 (recorrência e edição por ocorrência passam pelo `ConfirmedCount` e pelo congelamento R13) |
+| 0011 | `0011-reservation-manual-review-cancellation` | Aprovação manual, rejeição, cancelamento (participante) e remoção (organizador) | 0010 | — | G | concluída (mesclada na `main`, PR #19) — **desbloqueia 0012** ("Minhas Partidas" lê reservas em todos os estados finais e precisa tratar `Pending` de partida cancelada/passada, P-B); qualquer spec futura que escreva em reserva ou em `ConfirmedCount` (ex.: lista de espera) deve seguir o invariante do ADR 0014 (lock da ocorrência) |
+| 0012 | `0012-my-matches` | "Minhas Partidas": participações e partidas organizadas | 0006, 0010, 0011 | — | M | concluída (mesclada na `main`, PR #20) — **última spec do épico:** com ela, as 12 specs do `p0-core-mvp` estão implementadas (0010, 0011 e 0012 com código e testes concluídos, em implementação até o commit/PR, e ADRs 0013/0014/0015 `proposto`); falta apenas a aceitação dos ADRs e o merge das PRs pelo Bruno |
 
 ## 4. Dependências
 

@@ -3,7 +3,7 @@
 > Spec executável. Preencha todas as seções; `TODO` é lacuna, não requisito.
 > Use `create-spec` para criar, `refine-spec` para auditar e `implement-me` para executar.
 
-- **Status:** em implementação (ver plano `.plans/0018-in-app-notifications-plan.md`)
+- **Status:** concluída — mesclada na `main` (PR #24)
 - **Slug:** in-app-notifications
 - **Data:** 2026-12-05
 - **Atualizado em:** 2026-12-11

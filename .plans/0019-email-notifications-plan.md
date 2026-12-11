@@ -1,6 +1,6 @@
 # Plano — Email Notifications
 
-- **Status:** em implementação (código, testes e docs concluídos; revisão final do Advisor: APROVADO COM AJUSTES, aplicados; PR a abrir). Advisor do plano: APROVADO COM AJUSTES, incorporados em "Revisão do Advisor", que prevalece sobre o texto acima quando divergir
+- **Status:** concluído — mesclado na `main` (PR #25); histórico anterior: em implementação (código, testes e docs concluídos; revisão final do Advisor: APROVADO COM AJUSTES, aplicados; PR a abrir). Advisor do plano: APROVADO COM AJUSTES, incorporados em "Revisão do Advisor", que prevalece sobre o texto acima quando divergir
 - **Slug:** email-notifications
 - **Spec:** `.specs/0019-email-notifications.md`
 - **Data:** 2026-12-11

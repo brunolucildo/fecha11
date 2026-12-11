@@ -1,6 +1,6 @@
 # Plano — Match Recurrence Creation
 
-- **Status:** em implementação (código e testes concluídos; revisão final do Advisor: APROVADO COM AJUSTES, aplicados; PR a abrir)
+- **Status:** concluído — mesclado na `main` (PR #21); histórico anterior: em implementação (código e testes concluídos; revisão final do Advisor: APROVADO COM AJUSTES, aplicados; PR a abrir)
 - **Slug:** match-recurrence-creation
 - **Spec:** `.specs/0013-match-recurrence-creation.md`
 - **Data:** 2026-12-10

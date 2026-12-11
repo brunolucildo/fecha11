@@ -1,6 +1,6 @@
 # Plano — Match Waitlist
 
-- **Status:** em implementação (código e testes concluídos; revisão final do Advisor: APROVADO COM AJUSTES, aplicados; PR a abrir). B1 resolvida pelo responsável; Advisor: ajustes incorporados em "Revisão do Advisor", que prevalece sobre o texto acima quando divergir
+- **Status:** concluído — mesclado na `main` (PR #23); histórico anterior: em implementação (código e testes concluídos; revisão final do Advisor: APROVADO COM AJUSTES, aplicados; PR a abrir). B1 resolvida pelo responsável; Advisor: ajustes incorporados em "Revisão do Advisor", que prevalece sobre o texto acima quando divergir
 - **Slug:** match-waitlist
 - **Spec:** `.specs/0017-match-waitlist.md`
 - **Data:** 2026-12-11
