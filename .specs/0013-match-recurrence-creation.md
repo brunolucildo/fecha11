@@ -3,7 +3,7 @@
 > Spec executável. Preencha todas as seções; `TODO` é lacuna, não requisito.
 > Use `create-spec` para criar, `refine-spec` para auditar e `implement-me` para executar.
 
-- **Status:** em implementação (ver plano)
+- **Status:** concluída — mesclada na `main` (PR #21)
 - **Slug:** match-recurrence-creation
 - **Data:** 2026-12-05
 - **Atualizado em:** 2026-12-10
@@ -107,4 +107,4 @@ Como validar que a spec foi atendida:
 |---|---|---|
 | 2026-12-05 | Spec criada via `breakdown-specs` (modo lote) | Primeira spec do épico `p1-mvp-completion` |
 | 2026-12-05 | Auditada via `refine-spec`: corrigida a tabela de dependências do mapa (`p1-mvp-completion-breakdown.md`), que não listava `0010` como dependência apesar de R5 já exigi-la | O texto da própria spec (seção 9) já citava `0010` corretamente; só o mapa estava desatualizado |
-| 2026-12-10 | Implementação (código e testes concluídos; ADR 0016 `proposto`; plano `.plans/0013-match-recurrence-creation-plan.md`). Premissas adotadas, todas vetáveis e sem pergunta bloqueante: P-1 série com 2 a 52 ocorrências (1 data = única); P-2 mensal em dia inexistente cai no último dia do mês, sem deriva; P-3 padrão da recorrência não persistido, sem migration; P-4 limite por data final inclusivo em data local America/São Paulo; P-5 editar/cancelar partida com mais de uma ocorrência devolve `409 series-not-supported` até a 0014 (nota 2026-12-11: substituído por `series-scope-required` pela spec 0014, ADR 0017); P-6 reservas do organizador nas próprias ocorrências ocultas em `/me/reservations`; P-7 detalhes sem `occurrenceId` mostram a próxima ocorrência ativa futura. Detalhes e preview passaram a aceitar `occurrenceId` (`404` se inválido) e a tela de detalhes ganhou o seletor "Datas da partida" | Série utilizável de ponta a ponta sem antecipar a 0014 |
+| 2026-12-10 | Implementação (código e testes concluídos; ADR 0016 aceito; plano `.plans/0013-match-recurrence-creation-plan.md`). Premissas adotadas, todas vetáveis e sem pergunta bloqueante: P-1 série com 2 a 52 ocorrências (1 data = única); P-2 mensal em dia inexistente cai no último dia do mês, sem deriva; P-3 padrão da recorrência não persistido, sem migration; P-4 limite por data final inclusivo em data local America/São Paulo; P-5 editar/cancelar partida com mais de uma ocorrência devolve `409 series-not-supported` até a 0014 (nota 2026-12-11: substituído por `series-scope-required` pela spec 0014, ADR 0017); P-6 reservas do organizador nas próprias ocorrências ocultas em `/me/reservations`; P-7 detalhes sem `occurrenceId` mostram a próxima ocorrência ativa futura. Detalhes e preview passaram a aceitar `occurrenceId` (`404` se inválido) e a tela de detalhes ganhou o seletor "Datas da partida" | Série utilizável de ponta a ponta sem antecipar a 0014 |

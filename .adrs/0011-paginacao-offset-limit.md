@@ -1,6 +1,6 @@
 # 0011 — Paginação por offset/limit na listagem de partidas
 
-- **Status:** proposto
+- **Status:** aceito (por Bruno Silva em 2026-12-11)
 - **Data:** 2026-12-07
 
 ## Contexto

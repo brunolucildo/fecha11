@@ -1,6 +1,6 @@
 # 0013 — Trava de capacidade: contador `ConfirmedCount` + `CHECK` + `UPDATE` condicional atômico sob lock de linha
 
-- **Status:** proposto (aguarda decisão explícita de Bruno Silva; nunca `aceito` sem ela)
+- **Status:** aceito (por Bruno Silva em 2026-12-11)
 - **Data:** 2026-12-07
 
 ## Contexto
