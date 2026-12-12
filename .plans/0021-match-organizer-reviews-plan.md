@@ -1,6 +1,6 @@
 # Plano — Avaliações da partida/organizador
 
-- **Status:** em implementação (fatia 1 concluída); Bruno aprovou em 2026-12-12 e autorizou seguir sem pausas; A2 confirmada na opção (d)
+- **Status:** em implementação (fatias 1–2 concluídas); Bruno aprovou em 2026-12-12 e autorizou seguir sem pausas; A2 confirmada na opção (d)
 - **Slug:** match-organizer-reviews
 - **Spec:** `.specs/0021-match-organizer-reviews.md`
 - **Data:** 2026-12-12
@@ -67,7 +67,7 @@ Ocorrência inexistente ou de outra pessoa não vaza nada: `404` uniforme quando
 | # | Fatia | Requisitos | Testes | Status |
 |---|---|---|---|---|
 | 1 | Módulo `Reviews`: entidade, configuração, FKs no host, migration `AddReviews`, `OccurrenceSummary.EndsAt`, `IOrganizerRatingLookup`, ADR 0025 | base | Integração: migration aplica; unicidade (ocorrência, autor); check 1–5; FKs | **concluída** — módulo `Reviews` registrado (csproj, slnx, Api, `AddApplicationPart`, `AddReviewsModule`, DbContext, 3 FKs Restrict, rate limiter `ReviewMutations`), migration `AddReviews`, `OccurrenceSummary.EndsAt`, `IOrganizerRatingLookup`, ADR 0025 `proposto`; `ReviewsFoundationTests` 6/6; desvio: índice por organizador sem `INCLUDE (Rating)` (exigiria o provider Npgsql nos módulos); `CleanupAsync` de teste apaga `Reviews` antes |
-| 2 | API de avaliar e consultar (`POST`, `GET mine`): regras, upsert, janela, rate limit | R1, R2, R3, R5, R6, R7, R8 | Integração: avaliação válida; sem reserva; organizador; antes do término; cancelada; reenviar atualiza; edição dentro/fora da janela; validações; concorrência; 401/403 | pendente |
+| 2 | API de avaliar e consultar (`POST`, `GET mine`): regras, upsert, janela, rate limit | R1, R2, R3, R5, R6, R7, R8 | Integração: avaliação válida; sem reserva; organizador; antes do término; cancelada; reenviar atualiza; edição dentro/fora da janela; validações; concorrência; 401/403 | concluída — `ReviewsApiTests` 31/31; filtro Reviews+Matches 575/575; `dotnet format` ok; endpoint dev `move-to-past` testado (404 em Production) |
 | 3 | Agregado e recebidas: `IOrganizerRatingLookup`, `organizerRating` em detalhes e listagem, `GET /me/reviews/received` | R4, R7 | Integração: média correta, sem avaliações → `null`, isolamento do comentário (nunca autor; só o organizador), paginação, sem N+1 | pendente |
 | 4 | Front: `lib/reviews.ts`, `ReviewForm`, nota nos cards/detalhes, "Avaliações recebidas" em `/perfil` | R1–R7 | Vitest dos estados (formulário, janela, vazio, erro) | pendente |
 | 5 | E2E Playwright, docs (`API`, `DATA`, `SECURITY`, `ARCHITECTURE`, `TESTING`, `QA`, `BUSINESS` se preciso), gates finais | todos | E2E: jogar → ocorrência passada → avaliar → média na partida → organizador vê em `/perfil` | pendente |

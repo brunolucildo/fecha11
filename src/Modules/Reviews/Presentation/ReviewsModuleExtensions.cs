@@ -10,6 +10,7 @@ public static class ReviewsModuleExtensions
     public static IServiceCollection AddReviewsModule(this IServiceCollection services)
     {
         services.AddScoped<IOrganizerRatingLookup, OrganizerRatingLookup>();
+        services.AddScoped<ReviewUseCases>();
 
         return services;
     }
