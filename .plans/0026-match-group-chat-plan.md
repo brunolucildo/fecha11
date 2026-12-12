@@ -1,6 +1,6 @@
 # Plano — Chat de grupo por ocorrência
 
-- **Status:** pronto para implementar (Advisor validou sem bloqueantes; ajustes A1–A15 incorporados abaixo)
+- **Status:** concluído (PR pendente; ADR 0030 proposto)
 - **Slug:** match-group-chat
 - **Spec:** `.specs/0026-match-group-chat.md`
 - **Data:** 2026-12-12
@@ -58,7 +58,7 @@ R1–R9 da spec. Mapeamento: R1/R2 → `POST`/`GET` do chat; R3/R9 → autoriza�
 | 1 | Módulo `Chat` + migration `AddChat`: acesso (organizador OU `Confirmed`, 404 uniforme), `POST`/`GET` com cursor, higienização, ciclo de vida (`canWrite`, `409 chat-closed`), rate limit | R1, R2, R3, R4, R5, R6, R9 | Integração (Postgres real): envio/leitura entre dois membros, isolamento por ocorrência e `matchId` divergente, `Pending`/`Waitlisted`/estranho 404, entrada imediata ao confirmar, saída ao cancelar/remover com histórico preservado, organizador mantém acesso ao cancelar a própria reserva, mensagem vazia/longa/higienização, paginação (`after`/`before`), cancelada e encerrada só leitura, sem `userId` na resposta, 401/403/429, mensagem removida (texto nulo) | concluída — `dotnet test --filter Fecha11.Api.Tests.Chat` 15/15; `dotnet format --verify-no-changes` ok; migration `AddChat` aplicada localmente |
 | 2 | Aviso agregado: `ChatReadStates`, notificação `MatchChatMessages` (feed/push, sem e-mail), zerar ao abrir | R1 (aviso) | Integração: um aviso por membro até abrir, reabre depois de abrir, autor não é avisado, não membro nunca, atomicidade com a mensagem, concorrência de envios, textos de feed/push e e-mail pulado | concluída — `dotnet test --filter Fecha11.Api.Tests.Chat` 20/20 (5 de aviso); regressão Notifications+Reservations 406/406 |
 | 3 | Front: `lib/chat.ts`, `MatchChat` na tela de detalhes (carregando, vazio, enviar, falha mantém texto, polling 10 s, só leitura) | R1–R6, R9 | Vitest (componente e polling com timers falsos); lint, tsc, build | concluída — Vitest 844/844 (12 novos em `match-chat.test.tsx`); eslint, tsc e `npm run build` ok. Ajuste: GETs do chat excluídos do helper `detailsCalls` e erro de carga do chat usa `role="status"` |
-| 4 | E2E Playwright (organizador e participante confirmado trocam mensagens; estranho não vê o chat; cancelar a reserva remove o acesso; organizador mantém) + docs (`API`, `DATA`, `SECURITY`, `ARCHITECTURE`, `TESTING`, `QA`, `INFRASTRUCTURE`) + ADR 0030 + gates finais | todos | E2E | pendente |
+| 4 | E2E Playwright (organizador e participante confirmado trocam mensagens; estranho não vê o chat; cancelar a reserva remove o acesso; organizador mantém) + docs (`API`, `DATA`, `SECURITY`, `ARCHITECTURE`, `TESTING`, `QA`, `INFRASTRUCTURE`) + ADR 0030 + gates finais | todos | E2E | concluída — E2E `match-chat.spec.ts` 5/5; docs e ADR 0030 (proposto) |
 
 ## Checklist de registro do módulo
 
@@ -67,3 +67,10 @@ R1–R9 da spec. Mapeamento: R1/R2 → `POST`/`GET` do chat; R3/R9 → autoriza�
 ## Riscos e rollback
 
 Vazamento de acesso (autorização por requisição, 404 uniforme, testes de borda); enumeração de ocorrências (mesmo 404); spam (rate limit 20/min); polling em massa (cursor, pausa com aba oculta, intervalo de 10 s; sem websocket nesta spec); texto livre com dado pessoal (apagável pela obrigação D9, nunca em log); notificação agregada não avisa quem não abre o chat nem depois de ler só o aviso (aceito). Migration aditiva; rollback preferido: reverter o código e manter as tabelas; o `Down` apaga as mensagens reais, só com confirmação explícita.
+
+
+## Gates finais
+
+- `dotnet test Fecha11.slnx`: 1200 passaram, 2 falharam (pré-existentes: `MatchListingTests.Item_has_all_card_fields_with_expected_values` e `Free_match_card_has_null_pricePerParticipant`, banco local com 52 ocorrências futuras).
+- `dotnet format --verify-no-changes` ok; Vitest 844/844; eslint, tsc e `npm run build` ok.
+- E2E: `match-chat` 5/5; regressão `match-details`, `reservation-request`, `notifications`, `friend-groups-match` ok (um flake de partida a frio na primeira execução de `reservation-request`, verde isolado 6/6).
