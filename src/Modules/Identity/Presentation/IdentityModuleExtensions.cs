@@ -88,6 +88,7 @@ public static class IdentityModuleExtensions
 
         // Lookup de e-mail entregável para o módulo Notifications (spec 0019).
         services.AddScoped<IUserEmailLookup, UserEmailLookup>();
+        services.AddScoped<IUserExistenceLookup, UserExistenceLookup>();
 
         // Revogação em massa de refresh tokens por usuário (R7 — spec 0004,
         // Fatia 2), compartilhada por ResetPasswordUseCase e

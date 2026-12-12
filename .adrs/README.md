@@ -35,3 +35,4 @@ Crie um ADR quando a decisão muda estrutura de pastas, adiciona dependência re
 | 0023 | Capa da partida: colunas em `Matches`, contratos de imagem em `/Shared`, imagens regravadas em JPEG (SkiaSharp) e foto do Google só como referência | aceito |
 | 0024 | Push notifications: Web Push direto (VAPID), outbox na `Notification` e assinaturas por dispositivo | aceito |
 | 0025 | Avaliações da partida/organizador: módulo Reviews, comentário privado e agregado sem perfil público | aceito |
+| 0026 | Estatísticas de jogador: derivadas na leitura, sem persistência, visíveis a qualquer usuário verificado | aceito |

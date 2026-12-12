@@ -468,6 +468,7 @@ var matchPreviewPermitLimit = builder.Configuration.GetValue("RateLimiting:Match
 // orçamento próprio por usuário.
 var imageUploadsPermitLimit = builder.Configuration.GetValue("RateLimiting:ImageUploads:PermitLimit", 10);
 var pushSubscriptionsPermitLimit = builder.Configuration.GetValue("RateLimiting:PushSubscriptions:PermitLimit", 20);
+var playerStatisticsPermitLimit = builder.Configuration.GetValue("RateLimiting:PlayerStatistics:PermitLimit", 30);
 var reviewMutationsPermitLimit = builder.Configuration.GetValue("RateLimiting:ReviewMutations:PermitLimit", 10);
 var placeLookupsPermitLimit = builder.Configuration.GetValue("RateLimiting:PlaceLookups:PermitLimit", 10);
 var placeImagePermitLimit = builder.Configuration.GetValue("RateLimiting:PlaceImage:PermitLimit", 60);
@@ -548,6 +549,18 @@ builder.Services.AddRateLimiter(options =>
             _ => new FixedWindowRateLimiterOptions
             {
                 PermitLimit = pushSubscriptionsPermitLimit,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+            }));
+
+    options.AddPolicy(Fecha11.Modules.Reservations.Infrastructure.RateLimiterPolicyNames.PlayerStatistics, httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)
+                ?? httpContext.Connection.RemoteIpAddress?.ToString()
+                ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = playerStatisticsPermitLimit,
                 Window = TimeSpan.FromMinutes(1),
                 QueueLimit = 0,
             }));

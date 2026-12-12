@@ -47,6 +47,7 @@ public static class MatchesModuleExtensions
 
         // Contrato consumido por Reservations em "Minhas Partidas" (spec 0012).
         services.AddScoped<IOccurrenceSummaryLookup, OccurrenceSummaryLookup>();
+        services.AddScoped<IPlayerStatisticsSource, PlayerStatisticsSource>();
 
         // Contrato consumido por Notifications no lembrete de partida (spec 0018).
         services.AddScoped<IOccurrenceScheduleLookup, OccurrenceScheduleLookup>();

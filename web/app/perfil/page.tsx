@@ -7,6 +7,7 @@ import { useAuth } from "@/lib/auth-context";
 import { apiFetch } from "@/lib/session";
 import { Button } from "@/components/ui/button";
 import { NotificationBell } from "@/components/notification-bell";
+import { PlayerStatistics } from "@/components/player-statistics";
 import { ReceivedReviews } from "@/components/received-reviews";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -931,6 +932,8 @@ export default function PerfilPage() {
             </form>
           )}
         </section>
+
+        {auth.user && <PlayerStatistics userId={auth.user.id} />}
 
         <ReceivedReviews />
       </div>

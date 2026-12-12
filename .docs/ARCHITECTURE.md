@@ -40,7 +40,7 @@ A fundação do projeto (spec `0001-project-foundation`: scaffold de `/web` e `/
     /Identity             → autenticação, verificação de e-mail, sessão
     /Users                → perfil, preferências esportivas
     /Matches               → partidas, ocorrências, categorias, níveis de competição, descoberta/listagem/filtros/ordenação/geolocalização (busca, raio, distância via PostGIS)
-    /Reservations          → reservas, aprovação manual/automática, capacidade, lista de espera (implementado até aqui: solicitar reserva e trava de capacidade, spec 0010; aprovar, rejeitar, cancelar, remover e listar solicitações, spec 0011; entrar na lista de espera, convidar e sair, spec 0017)
+    /Reservations          → reservas, aprovação manual/automática, capacidade, lista de espera (implementado até aqui: solicitar reserva e trava de capacidade, spec 0010; aprovar, rejeitar, cancelar, remover e listar solicitações, spec 0011; entrar na lista de espera, convidar e sair, spec 0017) Estatísticas de jogador (implementado, spec 0022, ADR 0026): `PlayerStatisticsUseCase` calcula na leitura, sem persistência, com `IPlayerStatisticsSource` (Matches) e `IUserExistenceLookup` (Identity).
     /Notifications          → in-app (implementado, spec 0018: entidade, publisher transacional, feed, lembrete recorrente) e e-mail (implementado, spec 0019: outbox na própria `Notification` + job recorrente `SendNotificationEmailsJob` + Resend)
     /Reviews               → avaliações do organizador (implementado, spec 0021, ADR 0025: nota 1–5 + comentário privado, upsert atômico com janela de 7 dias; média do organizador exposta a Matches por `IOrganizerRatingLookup`)
     /Media                 → upload de imagens, integração Google Places

@@ -103,6 +103,12 @@
 - **Higienização (A12):** o comentário é limpo **antes** do limite de 500 caracteres: remove caracteres de formato Unicode (bidi, largura zero), troca controles por espaço, colapsa espaços e vira `NULL` se ficar vazio. React escapa na renderização.
 - **Anti-abuso:** política `ReviewMutations` por usuário (`RateLimiting:ReviewMutations:PermitLimit`, padrão 10/min); janela de edição de 7 dias a partir do primeiro envio. **Risco aceito:** o organizador pode cancelar a data antes de avaliações negativas para que ninguém avalie (cancelada não é avaliável), mas as notas já dadas permanecem na média.
 - **Retenção/LGPD:** ver `DATA.md` (comentário zerado na anonimização do autor ou do organizador). Comentário nunca em log.
+## Estatísticas de jogador (spec 0022, ADR 0026)
+
+- **Visibilidade:** qualquer usuário autenticado e verificado lê as agregadas de outro por id (decisão do responsável). Hoje nenhuma resposta da API expõe o `userId` de terceiros, então a leitura só é alcançável com um id obtido por fora; **no dia em que um recurso (perfil público, chat, grupos) expuser `userId`, essa leitura passa a valer de verdade** e deve ser reavaliada.
+- **Inferência:** consultar os números de alguém em torno do fim de um jogo conhecido revela se a pessoa foi. Mitigação parcial: sem horário nas respostas, rate limit por usuário (`PlayerStatistics`, 30/min) e `Cache-Control: no-store`.
+- **Conteúdo:** só contagens; nunca lista de partidas, ids de partida/ocorrência/participante ou nomes (testado no JSON bruto). Usuário inexistente → `404`.
+- **Obrigação para a futura anonimização/exclusão de conta:** o usuário anonimizado deve devolver `false` em `IUserExistenceLookup` (logo `404`), para que o histórico de um titular apagado não continue legível.
 
 ## Isolamento entre tenants
 

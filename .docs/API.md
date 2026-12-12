@@ -319,6 +319,19 @@ Rotas autenticadas (`EmailVerified`). **A nota entra na média pública do organ
 **Agregado:** `organizerRating: { average (1 casa, arredondado AwayFromZero), count } | null` em `GET /api/v1/matches/{id}` e em cada item de `GET /api/v1/matches`; **não** existe no preview anônimo, em `/me/matches` nem em `/me/reservations`. O comentário nunca aparece nesses payloads.
 
 **Endpoint de desenvolvimento (só `Development`, `404` fora dele, coberto por teste):** `POST /api/v1/dev/occurrences/{id}/move-to-past` (`204`; início há 3 h e término há 1 h, para os E2E, já que criar partida passada é impossível).
+## Estatísticas de jogador (spec 0022, ADR 0026)
+
+`GET /api/v1/users/{id}/statistics` (`EmailVerified`; qualquer usuário verificado lê as de qualquer outro por id; no front, rewrite `/api/v1/users/*`). Resposta `200` com `Cache-Control: no-store`, **só agregados**:
+
+`{ totalPlayed, byCategory: [{ id, count }], byLevel: [{ id, count }], organized, longestStreak }`
+
+- **Unidades:** `totalPlayed`, `byCategory` e `byLevel` contam **jogos** (cada ocorrência); `organized` conta **partidas**. Listas ordenadas por `count` desc e `id` asc; vazias (e zeros) para quem não tem histórico.
+- **Jogo:** reserva `Confirmed` em ocorrência com `EndsAt <= agora`, ocorrência e partida não canceladas (quem faltou também conta; não há controle de presença). Cancelar uma ocorrência já passada a tira do total de todos.
+- **Organizada:** partida do usuário, não cancelada, com ao menos uma ocorrência encerrada e não cancelada (independe de reserva).
+- **Sequência:** maior corrida de jogos consecutivos da mesma série; uma data encerrada em que o usuário não ficou `Confirmed` quebra a corrida; data cancelada é ignorada.
+- **Erros:** `404 not-found` (usuário inexistente), `401`, `403` (e-mail não verificado), `429` (política `PlayerStatistics`, `RateLimiting:PlayerStatistics:PermitLimit`, padrão 30/min por usuário). A resposta nunca traz ids de partida/ocorrência/participante nem nomes.
+
+**Endpoint de desenvolvimento (só `Development`, `404` fora dele, coberto por teste):** `POST /api/v1/dev/occurrences/{id}/move-to-past` (`204`; início há 3 h e término há 1 h, para os E2E; mesma rota da spec 0021).
 
 ## Formato de erro
 

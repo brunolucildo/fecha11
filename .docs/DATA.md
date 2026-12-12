@@ -202,6 +202,9 @@ Uma ocorrência às 01:00 de sábado (hora local) conta como **"sábado" + "Noit
 - **FKs** (declaradas só em `CrossModuleRelationships.cs`, todas `Restrict`, pois usuário é anonimizado e nunca apagado): `AuthorId` e `OrganizerId → AspNetUsers`, `OccurrenceId → MatchOccurrences`.
 - **LGPD:** o comentário é dado pessoal potencial. **Regra para a futura exclusão de conta (ainda não implementada):** na anonimização do usuário, o `Comment` de avaliações em que ele é **autor** ou **organizador** vira `NULL`; a nota permanece na média. O comentário não vai para log nem para resposta de erro.
 - **Migration** aditiva `AddReviews` (tabela nova, sem backfill).
+### Estatísticas de jogador: sem persistência (spec 0022, ADR 0026)
+
+Nenhuma tabela, coluna ou migration: as estatísticas são calculadas na leitura a partir de `MatchReservation` (`Confirmed`) e de `Match`/`MatchOccurrence` (categoria, nível, organizador, `EndsAt`, status), por contratos em `Shared`. Não há retenção própria: o dado deriva do histórico de reservas.
 
 ### Outbox de push e `PushSubscriptions` (spec 0020, ADR 0024)
 
