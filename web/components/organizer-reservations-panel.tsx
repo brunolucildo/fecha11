@@ -6,6 +6,13 @@ import { useRouter } from "next/navigation";
 import { apiFetch } from "@/lib/session";
 import { readErrorCode } from "@/lib/api-error";
 import { Button } from "@/components/ui/button";
+import {
+  PAYMENT_LABELS,
+  PAYMENT_NOTICE,
+  paymentErrorMessage,
+  setPaymentStatus,
+  type PaymentStatus,
+} from "@/lib/payments";
 import { StartConversationButton } from "@/components/start-conversation-button";
 
 /**
@@ -27,6 +34,8 @@ type ReservationItem = {
   status: ReservationTab;
   createdAt: string;
   isOrganizer: boolean;
+  /** Spec 0028: só em confirmado de partida paga que não é o organizador; senão `null`. */
+  paymentStatus?: PaymentStatus | null;
 };
 
 type ReservationPage = {
@@ -266,6 +275,44 @@ export function OrganizerReservationsPanel({
     setLoadingMore(false);
   }
 
+  async function runPayment(item: ReservationItem, status: PaymentStatus) {
+    if (actionRef.current) {
+      return;
+    }
+    actionRef.current = true;
+    setBusy(item.reservationId);
+    setFeedback(null);
+    try {
+      const result = await setPaymentStatus(
+        matchId,
+        occurrenceId,
+        item.reservationId,
+        status,
+      );
+      if (result.kind === "ok") {
+        setList((current) => ({
+          ...current,
+          items: current.items.map((row) =>
+            row.reservationId === item.reservationId
+              ? { ...row, paymentStatus: result.status }
+              : row,
+          ),
+        }));
+      } else if (result.kind === "unauthorized") {
+        redirectToLogin();
+      } else {
+        setFeedback({
+          tone: "error",
+          message: paymentErrorMessage(result.code),
+        });
+        void fetchPage(tab, 1, false);
+      }
+    } finally {
+      actionRef.current = false;
+      setBusy(null);
+    }
+  }
+
   async function runAction(item: ReservationItem, action: ReservationAction) {
     // Ref (não só estado): o segundo clique do mesmo tick não cria outra chamada.
     if (actionRef.current) {
@@ -419,120 +466,172 @@ export function OrganizerReservationsPanel({
         )}
 
       {list.phase !== "loading" && list.items.length > 0 && (
-        <ul className="flex flex-col divide-y divide-border">
-          {list.items.map((item) => {
-            const id = item.reservationId;
-            const rowBusy = busy === id;
-            return (
-              <li
-                key={id}
-                data-testid={`reservation-item-${id}`}
-                className="flex flex-col gap-2 py-3"
+        <>
+          {tab === "Confirmed" &&
+            list.items.some((item) => item.paymentStatus != null) && (
+              <p
+                className="text-xs text-muted-foreground"
+                data-testid="payment-notice"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-sm font-semibold">
-                    {item.displayName}
-                    {item.isOrganizer && (
-                      <span className="ml-2 text-xs font-medium text-muted-foreground">
-                        (organizador)
-                      </span>
+                {PAYMENT_NOTICE}
+              </p>
+            )}
+          <ul className="flex flex-col divide-y divide-border">
+            {list.items.map((item) => {
+              const id = item.reservationId;
+              const rowBusy = busy === id;
+              return (
+                <li
+                  key={id}
+                  data-testid={`reservation-item-${id}`}
+                  className="flex flex-col gap-2 py-3"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-sm font-semibold">
+                      {item.displayName}
+                      {item.isOrganizer && (
+                        <span className="ml-2 text-xs font-medium text-muted-foreground">
+                          (organizador)
+                        </span>
+                      )}
+                    </p>
+                    {!item.isOrganizer && (
+                      <StartConversationButton
+                        target={{
+                          kind: "MatchParticipant",
+                          matchId,
+                          reservationId: id,
+                        }}
+                        label="Mensagem"
+                        ariaLabel={`Enviar mensagem para ${item.displayName}`}
+                        testId={`reservation-message-${id}`}
+                        variant="ghost"
+                      />
                     )}
-                  </p>
-                  {!item.isOrganizer && (
-                    <StartConversationButton
-                      target={{
-                        kind: "MatchParticipant",
-                        matchId,
-                        reservationId: id,
-                      }}
-                      label="Mensagem"
-                      ariaLabel={`Enviar mensagem para ${item.displayName}`}
-                      testId={`reservation-message-${id}`}
-                      variant="ghost"
-                    />
-                  )}
-                  {!closed && (
-                    <div className="flex gap-2">
-                      {tab === "Pending" && (
-                        <>
-                          <Button
-                            type="button"
-                            disabled={busy !== null}
-                            aria-busy={rowBusy}
-                            aria-label={`Aprovar pedido de ${item.displayName}`}
-                            onClick={() => void runAction(item, "approve")}
-                            data-testid={`reservation-approve-${id}`}
-                          >
-                            {rowBusy ? "Enviando…" : "Aprovar"}
-                          </Button>
+                    {!closed && (
+                      <div className="flex gap-2">
+                        {tab === "Pending" && (
+                          <>
+                            <Button
+                              type="button"
+                              disabled={busy !== null}
+                              aria-busy={rowBusy}
+                              aria-label={`Aprovar pedido de ${item.displayName}`}
+                              onClick={() => void runAction(item, "approve")}
+                              data-testid={`reservation-approve-${id}`}
+                            >
+                              {rowBusy ? "Enviando…" : "Aprovar"}
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              disabled={busy !== null}
+                              aria-label={`Rejeitar pedido de ${item.displayName}`}
+                              onClick={() => void runAction(item, "reject")}
+                              data-testid={`reservation-reject-${id}`}
+                            >
+                              Rejeitar
+                            </Button>
+                          </>
+                        )}
+                        {tab === "Confirmed" && !item.isOrganizer && (
                           <Button
                             type="button"
                             variant="outline"
                             disabled={busy !== null}
-                            aria-label={`Rejeitar pedido de ${item.displayName}`}
-                            onClick={() => void runAction(item, "reject")}
-                            data-testid={`reservation-reject-${id}`}
+                            aria-label={`Remover ${item.displayName} da partida`}
+                            onClick={() => setConfirmRemoveId(id)}
+                            data-testid={`reservation-remove-${id}`}
                           >
-                            Rejeitar
+                            Remover
                           </Button>
-                        </>
-                      )}
-                      {tab === "Confirmed" && !item.isOrganizer && (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          disabled={busy !== null}
-                          aria-label={`Remover ${item.displayName} da partida`}
-                          onClick={() => setConfirmRemoveId(id)}
-                          data-testid={`reservation-remove-${id}`}
-                        >
-                          Remover
-                        </Button>
-                      )}
+                        )}
+                      </div>
+                    )}
+                    {tab === "Waitlisted" && (
+                      <Button
+                        type="button"
+                        disabled={
+                          busy !== null || closed || availableSlots === 0
+                        }
+                        aria-busy={rowBusy}
+                        aria-label={`Convidar ${item.displayName} para a partida`}
+                        onClick={() => void runAction(item, "invite")}
+                        data-testid={`reservation-invite-${id}`}
+                      >
+                        {rowBusy ? "Enviando…" : "Convidar"}
+                      </Button>
+                    )}
+                  </div>
+                  {tab === "Confirmed" && item.paymentStatus != null && (
+                    <div className="flex flex-wrap items-center gap-2 text-sm">
+                      <span
+                        className={
+                          item.paymentStatus === "Paid"
+                            ? "rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold"
+                            : "rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground"
+                        }
+                        data-testid={`payment-badge-${id}`}
+                      >
+                        {PAYMENT_LABELS[item.paymentStatus]}
+                      </span>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={busy !== null}
+                        aria-busy={rowBusy}
+                        aria-label={
+                          item.paymentStatus === "Paid"
+                            ? `Marcar ${item.displayName} como pendente`
+                            : `Marcar ${item.displayName} como pago`
+                        }
+                        onClick={() =>
+                          void runPayment(
+                            item,
+                            item.paymentStatus === "Paid" ? "Pending" : "Paid",
+                          )
+                        }
+                        data-testid={`payment-toggle-${id}`}
+                      >
+                        {rowBusy
+                          ? "Salvando…"
+                          : item.paymentStatus === "Paid"
+                            ? "Marcar como pendente"
+                            : "Marcar como pago"}
+                      </Button>
                     </div>
                   )}
-                  {tab === "Waitlisted" && (
-                    <Button
-                      type="button"
-                      disabled={busy !== null || closed || availableSlots === 0}
-                      aria-busy={rowBusy}
-                      aria-label={`Convidar ${item.displayName} para a partida`}
-                      onClick={() => void runAction(item, "invite")}
-                      data-testid={`reservation-invite-${id}`}
+                  {confirmRemoveId === id && (
+                    <div
+                      role="group"
+                      aria-label={`Confirmar remoção de ${item.displayName}`}
+                      className="flex flex-wrap items-center gap-2 text-sm"
                     >
-                      {rowBusy ? "Enviando…" : "Convidar"}
-                    </Button>
+                      <span>Tem certeza? A vaga volta a ficar livre.</span>
+                      <Button
+                        type="button"
+                        disabled={busy !== null}
+                        onClick={() => void runAction(item, "remove")}
+                        data-testid={`reservation-remove-confirm-${id}`}
+                      >
+                        {rowBusy ? "Removendo…" : "Sim, remover"}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => setConfirmRemoveId(null)}
+                        data-testid={`reservation-remove-dismiss-${id}`}
+                      >
+                        Voltar
+                      </Button>
+                    </div>
                   )}
-                </div>
-                {confirmRemoveId === id && (
-                  <div
-                    role="group"
-                    aria-label={`Confirmar remoção de ${item.displayName}`}
-                    className="flex flex-wrap items-center gap-2 text-sm"
-                  >
-                    <span>Tem certeza? A vaga volta a ficar livre.</span>
-                    <Button
-                      type="button"
-                      disabled={busy !== null}
-                      onClick={() => void runAction(item, "remove")}
-                      data-testid={`reservation-remove-confirm-${id}`}
-                    >
-                      {rowBusy ? "Removendo…" : "Sim, remover"}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => setConfirmRemoveId(null)}
-                      data-testid={`reservation-remove-dismiss-${id}`}
-                    >
-                      Voltar
-                    </Button>
-                  </div>
-                )}
-              </li>
-            );
-          })}
-        </ul>
+                </li>
+              );
+            })}
+          </ul>
+        </>
       )}
 
       {list.phase === "ready" && list.hasNextPage && (

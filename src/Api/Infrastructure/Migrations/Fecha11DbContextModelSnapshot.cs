@@ -799,6 +799,14 @@ namespace Fecha11.Api.Infrastructure.Migrations
                     b.Property<Guid>("OccurrenceId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("PaymentStatus")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<DateTimeOffset?>("PaymentUpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)

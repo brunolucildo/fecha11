@@ -60,6 +60,8 @@ public sealed class OccurrenceInfoProvider(DbContext dbContext, TimeProvider tim
                     match.ApprovalMode,
                     match.MinAge,
                     match.MaxAge,
+                    match.IsFree,
+                    match.PricePerParticipant,
                     MatchStatus = match.Status,
                     OccurrenceStatus = occurrence.Status,
                     occurrence.StartsAt,
@@ -87,6 +89,9 @@ public sealed class OccurrenceInfoProvider(DbContext dbContext, TimeProvider tim
             row.StartsAt,
             isOpen,
             row.TotalCapacity,
-            row.ConfirmedCount);
+            row.ConfirmedCount,
+            row.IsFree,
+            row.PricePerParticipant,
+            row.MatchStatus != MatchStatus.Active || row.OccurrenceStatus != MatchOccurrenceStatus.Active);
     }
 }

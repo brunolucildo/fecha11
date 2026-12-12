@@ -23,7 +23,8 @@ public sealed class ReservationsController(
     RequestReservationUseCase requestReservationUseCase,
     ReviewReservationUseCase reviewReservationUseCase,
     ListReservationsUseCase listReservationsUseCase,
-    JoinWaitlistUseCase joinWaitlistUseCase) : ControllerBase
+    JoinWaitlistUseCase joinWaitlistUseCase,
+    SetPaymentStatusUseCase setPaymentStatusUseCase) : ControllerBase
 {
     /// <summary>
     /// Organizador lista solicitações (<c>status=Pending</c>, padrão) ou
@@ -83,13 +84,73 @@ public sealed class ReservationsController(
                         item.DisplayName,
                         item.Status.ToString(),
                         item.CreatedAt,
-                        item.IsOrganizer))
+                        item.IsOrganizer,
+                        item.PaymentStatus?.ToString()))
                     .ToList(),
                 result.Page,
                 result.PageSize,
                 result.HasNextPage)),
             ListReservationsOutcome.NotOrganizer => NotOrganizerListProblem(),
             _ => MatchNotFoundProblem(),
+        };
+    }
+
+    /// <summary>
+    /// Organizador marca (<c>Paid</c>) ou reverte (<c>Pending</c>) o pagamento, combinado fora do app, de um
+    /// participante confirmado (spec 0028, R1/R2/R5). Idempotente; não notifica. Ordem dos erros:
+    /// <c>400</c>, <c>404</c>, <c>403</c>, <c>409 occurrence-cancelled</c>, <c>409 payment-not-applicable</c>,
+    /// <c>409 reservation-not-confirmed</c>.
+    /// </summary>
+    [HttpPatch("{reservationId:guid}/payment-status")]
+    [ProducesResponseType(typeof(PaymentStatusResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> SetPaymentStatus(
+        Guid id,
+        Guid occurrenceId,
+        Guid reservationId,
+        [FromBody] SetPaymentStatusRequest? request,
+        CancellationToken cancellationToken)
+    {
+        ReservationPaymentStatus? parsed = request?.Status switch
+        {
+            nameof(ReservationPaymentStatus.Paid) => ReservationPaymentStatus.Paid,
+            nameof(ReservationPaymentStatus.Pending) => ReservationPaymentStatus.Pending,
+            _ => null,
+        };
+        if (parsed is null)
+        {
+            ModelState.AddModelError(nameof(request.Status), "O status deve ser Paid ou Pending.");
+            return ValidationProblem(ModelState);
+        }
+
+        var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var result = await setPaymentStatusUseCase.ExecuteAsync(
+            new SetPaymentStatusInput(id, occurrenceId, reservationId, userId, parsed.Value),
+            cancellationToken);
+
+        return result.Outcome switch
+        {
+            SetPaymentStatusOutcome.Completed => Ok(new PaymentStatusResponse(reservationId, result.Status!.Value.ToString())),
+            SetPaymentStatusOutcome.NotOrganizer => Problem(
+                type: "https://fecha11.app/errors/not-organizer",
+                title: "Acesso negado",
+                detail: "Só o organizador da partida pode registrar o pagamento.",
+                statusCode: StatusCodes.Status403Forbidden),
+            SetPaymentStatusOutcome.OccurrenceCancelled => Problem(
+                type: "https://fecha11.app/errors/occurrence-cancelled",
+                title: "Partida cancelada",
+                detail: "A partida ou a data foi cancelada, então o pagamento não pode mais ser alterado.",
+                statusCode: StatusCodes.Status409Conflict),
+            SetPaymentStatusOutcome.PaymentNotApplicable => Problem(
+                type: "https://fecha11.app/errors/payment-not-applicable",
+                title: "Sem controle de pagamento",
+                detail: "Partidas gratuitas e a reserva do organizador não têm controle de pagamento.",
+                statusCode: StatusCodes.Status409Conflict),
+            SetPaymentStatusOutcome.ReservationNotConfirmed => ReservationNotConfirmedProblem(),
+            _ => ReservationNotFoundProblem(),
         };
     }
 
@@ -406,7 +467,8 @@ public sealed record ReservationListItemResponse(
     string DisplayName,
     string Status,
     DateTimeOffset CreatedAt,
-    bool IsOrganizer);
+    bool IsOrganizer,
+    string? PaymentStatus);
 
 /// <summary>Corpo do <c>200</c> de <c>GET .../reservations</c> (paginação <c>page</c>/<c>pageSize</c>, padrão 20, máx 50).</summary>
 public sealed record ListReservationsResponse(
@@ -414,3 +476,9 @@ public sealed record ListReservationsResponse(
     int Page,
     int PageSize,
     bool HasNextPage);
+
+/// <summary>Corpo do <c>PATCH .../payment-status</c>: <c>Paid</c> ou <c>Pending</c>.</summary>
+public sealed record SetPaymentStatusRequest(string? Status);
+
+/// <summary>Corpo do <c>200</c> do <c>PATCH .../payment-status</c>; nunca contém <c>userId</c>.</summary>
+public sealed record PaymentStatusResponse(Guid ReservationId, string PaymentStatus);

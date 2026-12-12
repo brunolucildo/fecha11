@@ -653,7 +653,7 @@ public sealed class ListReservationsTests
     }
 
     [Fact]
-    public async Task Raw_json_exposes_only_the_five_item_fields_and_no_personal_data()
+    public async Task Raw_json_exposes_only_the_six_item_fields_and_no_personal_data()
     {
         await using var factory = new MatchTestFactory();
         using var client = factory.CreateClient();
@@ -678,7 +678,7 @@ public sealed class ListReservationsTests
 
             var item = json.RootElement.GetProperty("items")[0];
             Assert.Equal(
-                new[] { "createdAt", "displayName", "isOrganizer", "reservationId", "status" },
+                new[] { "createdAt", "displayName", "isOrganizer", "paymentStatus", "reservationId", "status" },
                 item.EnumerateObject().Select(p => p.Name).Order().ToArray());
 
             var lowered = raw.ToLowerInvariant();

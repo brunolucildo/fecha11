@@ -22,6 +22,7 @@ public static class ReservationsModuleExtensions
         services.AddScoped<JoinWaitlistUseCase>();
         services.AddScoped<ReviewReservationUseCase>();
         services.AddScoped<ListReservationsUseCase>();
+        services.AddScoped<SetPaymentStatusUseCase>();
         services.AddScoped<ListMyReservationsUseCase>();
         services.AddScoped<PlayerStatisticsUseCase>();
         services.AddScoped<IPlayerStatisticsReader, PlayerStatisticsReader>();

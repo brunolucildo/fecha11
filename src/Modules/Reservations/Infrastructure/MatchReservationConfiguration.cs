@@ -30,6 +30,12 @@ public sealed class MatchReservationConfiguration : IEntityTypeConfiguration<Mat
             .HasMaxLength(20)
             .IsRequired();
 
+        // Spec 0028: o default 'Pending' existe só na migration (backfill das linhas antigas).
+        builder.Property(reservation => reservation.PaymentStatus)
+            .HasConversion<string>()
+            .HasMaxLength(10)
+            .IsRequired();
+
         // R4: no máximo uma reserva ativa (Pending/Confirmed) por usuário e
         // ocorrência; Rejected/Cancelled/Removed não bloqueiam nova reserva (0011).
         builder.HasIndex(reservation => new { reservation.UserId, reservation.OccurrenceId })

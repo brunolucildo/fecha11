@@ -12,6 +12,9 @@ namespace Fecha11.Shared.Contracts.Matches;
 /// <param name="IsOpen">Partida e ocorrência ativas e <paramref name="StartsAt"/> no futuro.</param>
 /// <param name="TotalCapacity">Capacidade total da ocorrência.</param>
 /// <param name="ConfirmedCount">Vagas já consumidas; lido sob a trava quando obtido por <c>LockOccurrenceAsync</c>.</param>
+/// <param name="IsFree"><c>true</c> quando a partida é gratuita (sem controle de pagamento, spec 0028).</param>
+/// <param name="PricePerParticipant">Preço por participante; <c>null</c> em partida gratuita.</param>
+/// <param name="IsCancelled">Partida ou ocorrência cancelada, independentemente da data (diferente de <paramref name="IsOpen"/>, que também fecha ao começar).</param>
 public sealed record OccurrenceInfo(
     Guid MatchId,
     Guid OccurrenceId,
@@ -22,4 +25,7 @@ public sealed record OccurrenceInfo(
     DateTimeOffset StartsAt,
     bool IsOpen,
     int TotalCapacity,
-    int ConfirmedCount);
+    int ConfirmedCount,
+    bool IsFree,
+    decimal? PricePerParticipant,
+    bool IsCancelled);
