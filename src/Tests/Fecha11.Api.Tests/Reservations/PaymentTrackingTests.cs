@@ -578,4 +578,73 @@ public sealed class PaymentTrackingTests
             await CleanupAsync(factory, playerEmail);
         }
     }
+
+    private static async Task<JsonElement> DetailsOfAsync(HttpClient client, string token, Guid matchId)
+    {
+        var (status, raw) = await GetDetailsAsync(client, token, matchId);
+        Assert.Equal(HttpStatusCode.OK, status);
+        AssertNoUserOrOrganizerIds(raw);
+        return JsonDocument.Parse(raw).RootElement.Clone();
+    }
+
+    private static string? MyPayment(JsonElement details) =>
+        details.TryGetProperty("myPaymentStatus", out var value) && value.ValueKind == JsonValueKind.String
+            ? value.GetString()
+            : null;
+
+    [Fact]
+    public async Task Participant_sees_own_payment_status_and_it_follows_the_organizer_marks()
+    {
+        await using var factory = new MatchTestFactory();
+        using var client = factory.CreateClient();
+        var organizerEmail = UniqueEmail("pay-mine-org");
+        var playerEmail = UniqueEmail("pay-mine-player");
+        try
+        {
+            var w = await WorldAsync(factory, client, organizerEmail, playerEmail);
+
+            Assert.Equal("Pending", MyPayment(await DetailsOfAsync(client, w.PlayerToken, w.MatchId)));
+
+            (await SetAsync(client, w, "Paid")).Dispose();
+            Assert.Equal("Paid", MyPayment(await DetailsOfAsync(client, w.PlayerToken, w.MatchId)));
+
+            (await SetAsync(client, w, "Pending")).Dispose();
+            Assert.Equal("Pending", MyPayment(await DetailsOfAsync(client, w.PlayerToken, w.MatchId)));
+
+            Assert.Null(MyPayment(await DetailsOfAsync(client, w.OrganizerToken, w.MatchId)));
+        }
+        finally
+        {
+            await CleanupAsync(factory, organizerEmail);
+            await CleanupAsync(factory, playerEmail);
+        }
+    }
+
+    [Fact]
+    public async Task Payment_status_is_null_in_free_match_for_non_confirmed_and_for_strangers()
+    {
+        await using var factory = new MatchTestFactory();
+        using var client = factory.CreateClient();
+        var organizerEmail = UniqueEmail("pay-mine-null-org");
+        var playerEmail = UniqueEmail("pay-mine-null-player");
+        var strangerEmail = UniqueEmail("pay-mine-null-stranger");
+        try
+        {
+            var free = await WorldAsync(factory, client, organizerEmail, playerEmail, paid: false);
+            Assert.Null(MyPayment(await DetailsOfAsync(client, free.PlayerToken, free.MatchId)));
+
+            await MakePaidAsync(factory, free.MatchId);
+            var (_, strangerToken) = await CreateVerifiedUserAsync(factory, client, strangerEmail);
+            Assert.Null(MyPayment(await DetailsOfAsync(client, strangerToken, free.MatchId)));
+
+            await SetReservationStatusAsync(factory, free.PlayerReservationId, MatchReservationStatus.Pending);
+            Assert.Null(MyPayment(await DetailsOfAsync(client, free.PlayerToken, free.MatchId)));
+        }
+        finally
+        {
+            await CleanupAsync(factory, organizerEmail);
+            await CleanupAsync(factory, playerEmail);
+            await CleanupAsync(factory, strangerEmail);
+        }
+    }
 }

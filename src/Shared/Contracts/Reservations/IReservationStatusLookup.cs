@@ -18,6 +18,13 @@ public enum ReservationOutcome
     Removed,
 }
 
+/// <summary>Pagamento (combinado fora do app, spec 0028) da reserva vigente do usuário, como o módulo Matches precisa enxergar.</summary>
+public enum MyPaymentStatus
+{
+    Pending,
+    Paid,
+}
+
 /// <summary>
 /// Situação do usuário numa ocorrência: reserva vigente (<c>Pending</c>,
 /// <c>Confirmed</c> ou <c>Waitlisted</c>; id + status) ou, sem vigente, o desfecho da reserva mais recente quando foi <c>Rejected</c>/<c>Removed</c>.
@@ -25,10 +32,12 @@ public enum ReservationOutcome
 /// <param name="ActiveReservationId">Id da reserva vigente; <c>null</c> sem ela.</param>
 /// <param name="ActiveStatus">Status da reserva vigente; <c>null</c> sem ela.</param>
 /// <param name="LastOutcome">Só preenchido sem reserva vigente e com a mais recente (por <c>UpdatedAt</c>) em <c>Rejected</c>/<c>Removed</c>; <c>Cancelled</c> e sem reserva dão <c>null</c>.</param>
+/// <param name="PaymentStatus">Só preenchido com reserva vigente <c>Confirmed</c> (spec 0028); <c>null</c> nos demais casos. Quem decide se aparece (partida paga, não organizador) é o chamador.</param>
 public sealed record MyReservationInfo(
     Guid? ActiveReservationId,
     ActiveReservationStatus? ActiveStatus,
-    ReservationOutcome? LastOutcome);
+    ReservationOutcome? LastOutcome,
+    MyPaymentStatus? PaymentStatus = null);
 
 /// <summary>
 /// Contrato público (ADR 0003/0008) usado pelo módulo Matches para consultar

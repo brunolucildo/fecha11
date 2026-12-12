@@ -1232,7 +1232,8 @@ public sealed class MatchesController(
                 .ToList(),
             details.OccurrenceStatus.ToString(),
             details.CoverImageSource.ToString(),
-            ToRatingResponse(details.OrganizerRating));
+            ToRatingResponse(details.OrganizerRating),
+            details.MyPaymentStatus?.ToString());
     }
 
     /// <summary>
@@ -1602,6 +1603,7 @@ public sealed record ListMatchesResponse(
 /// <param name="MyReservationStatus"><c>Pending</c>, <c>Confirmed</c> ou <c>Waitlisted</c> da reserva vigente do usuário autenticado; <c>null</c> sem ela.</param>
 /// <param name="MyReservationId">Id da reserva vigente do usuário autenticado (inclusive <c>Waitlisted</c>); <c>null</c> sem ela.</param>
 /// <param name="IsOrganizer">O usuário autenticado é o organizador (só o booleano; o id nunca é serializado).</param>
+/// <param name="MyPaymentStatus"><c>Pending</c> ou <c>Paid</c> (spec 0028): só para o dono de reserva <c>Confirmed</c> em partida paga; <c>null</c> para os demais (organizador e partida gratuita inclusos).</param>
 /// <param name="MyLastOutcome"><c>Rejected</c> ou <c>Removed</c> quando a reserva mais recente do usuário terminou assim e não há reserva ativa; <c>null</c> caso contrário (inclui <c>Cancelled</c>).</param>
 /// <param name="Address">Rua e CEP só para o dono de reserva <c>Confirmed</c> (organizador sempre); <c>null</c> para os demais, inclusive <c>Waitlisted</c>.</param>
 /// <param name="OrganizerDisplayName">Nome de exibição do organizador (ex. "Rafa M."), ou "Organizador" quando não resolvido.</param>
@@ -1643,7 +1645,8 @@ public sealed record MatchDetailsResponse(
     IReadOnlyList<MatchDetailsOccurrenceResponse> Occurrences,
     string OccurrenceStatus,
     string CoverImageSource,
-    OrganizerRatingResponse? OrganizerRating);
+    OrganizerRatingResponse? OrganizerRating,
+    string? MyPaymentStatus);
 
 /// <summary>Nota média agregada do organizador (spec 0021): 1 casa decimal e quantidade de avaliações; nunca o id nem comentários.</summary>
 public sealed record OrganizerRatingResponse(decimal Average, int Count);
