@@ -297,7 +297,7 @@ public sealed class MatchSeriesTests
             {
                 "address", "additionalInstructions", "approvalMode", "availableSlots", "city", "competitionLevelId",
                 "confirmedCount", "coverImageSource", "coverImageUrl", "description", "distanceKm", "endsAt", "isFree", "isOrganizer",
-                "matchId", "maxAge", "minAge", "minimumPlayers", "myLastOutcome", "myReservationId",
+                "matchId", "maxAge", "minAge", "minimumPlayers", "myLastOutcome", "myPaymentStatus", "myReservationId",
                 "myReservationStatus", "name", "neighborhood", "occurrenceCount", "occurrenceId", "occurrenceStatus", "occurrences",
                 "organizerDisplayName", "organizerRating", "pricePerParticipant", "sportCategoryId", "startsAt", "state", "totalCapacity",
             };

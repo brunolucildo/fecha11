@@ -1,6 +1,6 @@
 # Plano — Controle manual de pagamento por ocorrência
 
-- **Status:** em implementação (decisões de produto confirmadas por Bruno em 2026-12-12; Advisor validou sem bloqueantes de produto; ajustes A1–A8 abaixo prevalecem)
+- **Status:** concluído (PR pendente) (decisões de produto confirmadas por Bruno em 2026-12-12; Advisor validou sem bloqueantes de produto; ajustes A1–A8 abaixo prevalecem)
 - **Spec:** `.specs/0028-match-payment-tracking.md`
 - **Branch:** `feat/0028-match-payment-tracking`
 - **ADR:** 0032 (proposto, na fatia 3)
@@ -51,7 +51,7 @@ R1–R7 da spec. Critério extra: partida gratuita e linha do organizador sem co
 | 1 | Marcar/reverter ponta a ponta: coluna + migration `AddReservationPaymentStatus`, `OccurrenceInfo` (`IsFree`, `PricePerParticipant`, `IsCancelled`), `PATCH payment-status`, `paymentStatus` na lista, `lib/payments.ts`, selo e botões no painel do organizador (com aviso de pagamento fora do app) | R1, R2, R5, R6, R7, decisões 1–3 | integração `Reservations/PaymentTrackingTests` (marcar/reverter/idempotência, 403, 404 cruzado, gratuita/organizador/não confirmado/cancelada 409, `UpdatedAt` intocado, sobrevive a cancelar/remover, nova reserva e convidado da espera pendentes, corrida com cancelamento) + Vitest do painel | concluída — `PaymentTrackingTests` 16/16; regressão Reservations/Matches 286 (1 teste de formato JSON da lista atualizado: novo campo `paymentStatus`); Vitest 862/862; eslint/tsc limpos; `dotnet format` ok |
 | 2 | Resumo: `GET payment-summary` + card de resumo no painel | R4 | integração (contagens e valores, gratuita `applicable:false`, organizador excluído, 403/404) + Vitest | concluída — `PaymentTrackingTests` 19/19 (3 novos do resumo); Vitest `organizer-payment` 8/8; tsc/eslint limpos |
 | 3 | Participante vê o status: `MyReservationInfo.PaymentStatus`, `myPaymentStatus` nos detalhes e linha "Pagamento" na tela da partida | R3 | integração em `Matches` + Vitest (`match-details`) | concluída — `PaymentTrackingTests` 21/21 (2 novos); `MatchDetailsTests` 12/12 (campo `myPaymentStatus` no formato); Vitest 2 novos em `match-details-reservation-review`; tsc/eslint/format limpos |
-| 4 | E2E Playwright (organizador marca/reverte; participante vê; gratuita sem controle) + docs (`API`, `DATA`, `SECURITY`, `TESTING`, `QA`, `ARCHITECTURE`) + ADR 0032 + gates finais | todos | E2E | pendente |
+| 4 | E2E Playwright (organizador marca/reverte; participante vê; gratuita sem controle) + docs (`API`, `DATA`, `SECURITY`, `TESTING`, `QA`, `ARCHITECTURE`) + ADR 0032 + gates finais | todos | E2E | concluída — E2E `match-payment-tracking` 5/5; regressão E2E (reservation-review/request, match-details, waitlist, direct-messages) 25/25; docs e ADR 0032 (proposto) |
 
 ## Riscos e rollback
 
@@ -61,4 +61,11 @@ R1–R7 da spec. Critério extra: partida gratuita e linha do organizador sem co
 
 ## Gates finais
 
-(a preencher)
+| Gate | Resultado |
+|---|---|
+| `dotnet test Fecha11.slnx` | 1247 passaram / 3 falharam na rodada completa: 2 pré-existentes (`MatchListingTests`, banco local com 52 ocorrências futuras) e `MatchSeriesTests.Details_of_single_match_are_unchanged_regression_with_one_occurrence` (travava o conjunto exato de campos dos detalhes; atualizado para incluir `myPaymentStatus` e reexecutado: 33/33) |
+| `dotnet format Fecha11.slnx --verify-no-changes` | ok |
+| `npx eslint .`, `npx tsc --noEmit` | limpos |
+| `npx vitest run` | 867/867 |
+| `npm run build` | ok |
+| E2E Playwright | `match-payment-tracking` 5/5; regressão 25/25 |

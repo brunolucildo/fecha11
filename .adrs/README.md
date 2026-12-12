@@ -41,3 +41,4 @@ Crie um ADR quando a decisão muda estrutura de pastas, adiciona dependência re
 | 0029 | Convite de grupo a uma partida: reserva em nome de terceiros, uma transação por membro e filtro "minha turma" | aceito |
 | 0030 | Chat da ocorrência: módulo Chat, trava por ocorrência, polling por cursor e aviso agregado | aceito |
 | 0031 | Mensagens diretas: módulo Messages, início só por contexto compartilhado, trava por conversa, denúncia com evidência e aviso agregado | aceito |
+| 0032 | Pagamento manual por reserva: coluna em `MatchReservation`, escrita sob a trava da ocorrência e sem processar dinheiro | proposto |

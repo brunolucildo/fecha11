@@ -149,6 +149,14 @@
 - **Abuso:** rate limit por usuário (`DmMessages` 20/min, `DmReads` 60/min, `DmActions` 10/min). Risco aceito: um usuário pode iniciar muitas conversas dentro dos limites.
 - **Efeito colateral do GET:** abrir a conversa zera o aviso agregado e atualiza `LastSeenAt` (só quando velho); idempotente e restrito ao chamador.
 - **Aviso:** `DirectMessage` não leva texto nem autor; push genérico ("Nova mensagem"); sem e-mail.
+
+## Pagamento manual (spec 0028, ADR 0032)
+
+- **Sem dinheiro no app:** nada é cobrado, retido nem processado; o status é uma anotação do organizador. A UI diz isso ("O pagamento acontece fora do app. O Fecha11 só registra o status informado pelo organizador.").
+- **Quem altera:** só o organizador da partida (`403 not-organizer`); o participante não marca o próprio pagamento. O participante vê **apenas o próprio** status; a lista e o resumo do organizador seguem sem `userId`, e-mail ou telefone.
+- **Concorrência:** a escrita roda sob a trava da ocorrência, com `UPDATE` condicional em reserva `Confirmed`; não vence corrida com cancelar/remover. Idempotente.
+- **Sem notificação** ao participante (decisão do responsável); logs só com ids.
+- **Retenção/LGPD:** é dado de relação organizador–participante ligado à reserva; acompanha a reserva (a futura exclusão de conta anonimiza o titular e não precisa apagar o status).
 - **LGPD:** obrigação da futura anonimização/exclusão de conta em `DATA.md` (apagar o texto e o estado de leitura do titular).
 
 ## Isolamento entre tenants
