@@ -412,6 +412,26 @@ else
         Fecha11.Modules.Notifications.Infrastructure.PushSending.PushOptions.FromConfiguration(builder.Configuration));
 }
 
+// Envio de Web Push (spec 0020): fake em memória só em Development; fora dele,
+// Lib.Net.Http.WebPush com cliente HTTP sem redirecionamento e timeout de 10 s.
+if (builder.Environment.IsDevelopment())
+{
+    builder.Services.AddSingleton<Fecha11.Modules.Notifications.Infrastructure.PushSending.FakeWebPushSender>();
+    builder.Services.AddSingleton<Fecha11.Modules.Notifications.Infrastructure.PushSending.IWebPushSender>(
+        sp => sp.GetRequiredService<Fecha11.Modules.Notifications.Infrastructure.PushSending.FakeWebPushSender>());
+}
+else
+{
+    builder.Services.AddHttpClient(Fecha11.Modules.Notifications.Infrastructure.PushSending.LibWebPushSender.HttpClientName, client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(10);
+        })
+        .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+    builder.Services.AddSingleton<
+        Fecha11.Modules.Notifications.Infrastructure.PushSending.IWebPushSender,
+        Fecha11.Modules.Notifications.Infrastructure.PushSending.LibWebPushSender>();
+}
+
 builder.Services.AddSingleton<
     Fecha11.Shared.Contracts.Media.IImageSanitizer,
     Fecha11.Modules.Media.Application.ImageSanitizer>();
@@ -629,6 +649,19 @@ if (app.Configuration.GetValue("Hangfire:StartServer", true))
     {
         app.Logger.LogError(ex, "Falha ao registrar o job recorrente notification-emails na subida.");
     }
+
+    // Web Push das notificações (spec 0020): recorrente a cada minuto sobre o outbox.
+    try
+    {
+        app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<SendNotificationPushesJob>(
+            "notification-pushes",
+            job => job.ExecuteAsync(CancellationToken.None),
+            Cron.Minutely());
+    }
+    catch (Exception ex)
+    {
+        app.Logger.LogError(ex, "Falha ao registrar o job recorrente notification-pushes na subida.");
+    }
 }
 
 // Render fica atrás de proxy reverso — sem isso, o rate limiter e o log
@@ -759,6 +792,39 @@ if (app.Environment.IsDevelopment())
     {
         await using var scope = scopeFactory.CreateAsyncScope();
         await scope.ServiceProvider.GetRequiredService<SendNotificationEmailsJob>().ExecuteAsync(cancellationToken);
+
+        return Results.NoContent();
+    });
+
+    // Endpoints de desenvolvimento (spec 0020): último push capturado por
+    // usuário (via endpoints das assinaturas dele) e uma rodada do job de push.
+    app.Logger.LogWarning(
+        "Endpoints de desenvolvimento mapeados: GET /api/v1/dev/last-push e POST /api/v1/dev/run-notification-pushes (só disponíveis em Development).");
+
+    app.MapGet("/api/v1/dev/last-push", async (
+        Guid userId,
+        Fecha11.Modules.Notifications.Infrastructure.PushSending.FakeWebPushSender sender,
+        IServiceScopeFactory scopeFactory,
+        CancellationToken cancellationToken) =>
+    {
+        await using var scope = scopeFactory.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<Microsoft.EntityFrameworkCore.DbContext>();
+        var endpoints = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.ToListAsync(
+            db.Set<Fecha11.Modules.Notifications.Domain.PushSubscription>()
+                .Where(subscription => subscription.UserId == userId)
+                .Select(subscription => subscription.Endpoint),
+            cancellationToken);
+        var last = sender.GetAll().LastOrDefault(push => endpoints.Contains(push.Target.Endpoint));
+
+        return last is null
+            ? Results.NotFound()
+            : Results.Content(last.PayloadJson, "application/json");
+    });
+
+    app.MapPost("/api/v1/dev/run-notification-pushes", async (IServiceScopeFactory scopeFactory, CancellationToken cancellationToken) =>
+    {
+        await using var scope = scopeFactory.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<SendNotificationPushesJob>().ExecuteAsync(cancellationToken);
 
         return Results.NoContent();
     });

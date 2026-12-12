@@ -16,6 +16,7 @@ public static class NotificationsModuleExtensions
         services.AddScoped<NotificationContentResolver>();
         services.AddScoped<NotificationRenderer>();
         services.AddScoped<NotificationEmailRenderer>();
+        services.AddScoped<NotificationPushRenderer>();
         services.AddScoped<ListNotificationsUseCase>();
         services.AddScoped<GetUnreadCountUseCase>();
         services.AddScoped<MarkNotificationReadUseCase>();
@@ -26,6 +27,7 @@ public static class NotificationsModuleExtensions
 
         services.AddScoped<SendMatchRemindersJob>();
         services.AddScoped<SendNotificationEmailsJob>();
+        services.AddScoped<SendNotificationPushesJob>();
 
         return services;
     }
