@@ -1,6 +1,6 @@
 # 0031 — Mensagens diretas: módulo Messages, início só por contexto compartilhado, trava por conversa, denúncia com evidência e aviso agregado
 
-- **Status:** proposto
+- **Status:** aceito (Bruno Silva, 2026-12-12)
 - **Data:** 2026-12-12
 
 ## Contexto
