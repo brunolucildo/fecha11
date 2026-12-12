@@ -357,7 +357,14 @@ Todos `EmailVerified`; no front, rewrite `/api/v1/groups/:path*`. A API **nunca 
 - **Erros comuns:** `404 group-not-found` para grupo inexistente, de que o usuário não é membro ou em que só tem convite; `403 not-group-creator` para membro fazendo ação de criador; `404 member-not-found`/`invitation-not-found` quando aplicável; `401`; `403` e-mail não verificado; `429` só nos convites (política `GroupInvites`, `RateLimiting:GroupInvites:PermitLimit`, padrão 5/min por usuário).
 - **Notificações:** `GroupInvited` (ao convidado) e `GroupInviteAccepted` (ao criador); payload só com `groupId`, nome resolvido na leitura (fallback "um grupo"); links `/grupos` e `/grupos/{id}`. Uma notificação por par grupo+convidado (chave de deduplicação permanente: convidar de novo não renotifica, mas o convite aparece em "Meus convites").
 
-## Formato de erro
+### Convite de grupo a uma partida e filtro "minha turma" (spec 0025, ADR 0029)
+
+- `POST /api/v1/matches/{id}/group-invites` `{ groupId }` (`EmailVerified`; rate limit `GroupMatchInvites`, `RateLimiting:GroupMatchInvites:PermitLimit`, padrão 5/min por usuário). Só o **organizador que é membro confirmado** do grupo. A reserva é criada para os membros confirmados (sem o organizador) na **próxima ocorrência aberta**, no modo da partida (`Confirmed` ou `Pending`). Uma transação por membro: um recusado nunca desfaz os outros. Resposta `200` sempre que as checagens passam, mesmo parcial: `{ invited: [{ memberId, name, status }], notInvited: [{ memberId, name, reason }] }`, `reason` ∈ `occurrence-full | not-eligible | already-reserved | already-waitlisted | declined | occurrence-closed`. Nunca `userId`, e-mail, idade nem data de nascimento; `not-eligible` cobre idade, data de nascimento ausente e e-mail não verificado.
+- **Erros (nesta ordem):** `400 invalid-group-invite` (sem `groupId`), `404 match-not-found`, `403 not-organizer`, `404 group-not-found` (grupo inexistente ou chamador não é membro confirmado), `409 no-open-occurrence` (lotada não avança de data), `401`, `403` e-mail não verificado, `429`.
+- **Reenviar é seguro** (vira `already-reserved`); quem cancelou a própria reserva nessa ocorrência não é reconvidado (`declined`).
+- **Notificação `MatchGroupInvited`** só para o membro (ator: o organizador), com `reservationStatus` (`Confirmed`/`Pending`) no payload; o organizador não recebe `ReservationRequested` e o membro não recebe `ReservationApproved`. Link da partida.
+- `GET /api/v1/matches?fromMyGroups=true` (valor exato `true`; qualquer outro é ignorado): só partidas de organizadores que dividem um grupo (confirmado) com o usuário, nunca as dele; sem grupos, página vazia. Cada item da listagem traz o booleano `fromMyGroups` (nunca o id do organizador). Sem nova ordenação.
+
 
 **Problem Details (RFC 7807)** (sugestão aprovada). Exemplo de forma:
 

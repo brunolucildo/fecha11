@@ -221,6 +221,9 @@ function buildMatchesQuery(opts: {
   if (opts.filters.hasAvailableSlots) {
     params.set("hasAvailableSlots", "true");
   }
+  if (opts.filters.fromMyGroups) {
+    params.set("fromMyGroups", "true");
+  }
   if (opts.filters.startsOnDate !== "") {
     params.set("startsOnDate", opts.filters.startsOnDate);
   }

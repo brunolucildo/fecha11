@@ -392,6 +392,23 @@ describe("ExplorarPage — filtros (spec 0008, Fatia 2b)", () => {
     expect(params.get("page")).toBe("1");
   });
 
+  it("1e2. turma: 'Minha turma' envia fromMyGroups=true e some ao desmarcar", async () => {
+    render(<ExplorarPage />);
+    await screen.findByTestId("explorar-empty");
+    const before = listCalls().length;
+
+    toggleChip("match-filters-from-my-groups");
+
+    const params = await waitForNewSearch(before);
+    expect(params.get("fromMyGroups")).toBe("true");
+    expect(params.get("page")).toBe("1");
+
+    const afterOn = listCalls().length;
+    toggleChip("match-filters-from-my-groups");
+    const cleared = await waitForNewSearch(afterOn);
+    expect(cleared.has("fromMyGroups")).toBe(false);
+  });
+
   it("1f. data: preencher a data envia startsOnDate com a data escolhida", async () => {
     render(<ExplorarPage />);
     await screen.findByTestId("explorar-empty");

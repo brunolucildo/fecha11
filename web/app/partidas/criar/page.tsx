@@ -5,6 +5,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { apiFetch } from "@/lib/session";
+import { fetchGroups, type GroupSummary } from "@/lib/groups";
+import {
+  groupInviteErrorMessage,
+  inviteGroupToMatch,
+  notInvitedReason,
+  type GroupInviteResult,
+} from "@/lib/group-invites";
+import { GroupInvitePicker } from "@/components/group-invite-picker";
 import {
   MAX_RECURRENCE_COUNT,
   MIN_RECURRENCE_COUNT,
@@ -148,10 +156,22 @@ type MatchResponse = {
 type ProblemDetails = { type?: string; title?: string };
 type ValidationProblemDetails = { errors?: Record<string, string[]> };
 
+/** Resultado do convite de um grupo logo depois de criar a partida (spec 0025). */
+type GroupInviteOutcome = {
+  groupId: string;
+  groupName: string;
+  result: GroupInviteResult | null;
+  error: string | null;
+};
+
 type SubmitState =
   | { kind: "idle" }
   | { kind: "loading" }
-  | { kind: "success"; match: MatchResponse }
+  | {
+      kind: "success";
+      match: MatchResponse;
+      groupInvites: GroupInviteOutcome[];
+    }
   | { kind: "address-not-geocoded" }
   | { kind: "geocoding-unavailable" }
   | { kind: "invalid-reference"; message: string }
@@ -203,6 +223,24 @@ export default function CriarPartidaPage() {
   const auth = useAuth();
   const [fields, setFields] = useState<FormFields>(initialFields);
   const [state, setState] = useState<SubmitState>({ kind: "idle" });
+  const [groups, setGroups] = useState<GroupSummary[]>([]);
+  const [selectedGroupIds, setSelectedGroupIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (auth.status !== "authenticated") {
+      return;
+    }
+    let active = true;
+    void (async () => {
+      const loaded = await fetchGroups();
+      if (active && loaded.kind === "ok") {
+        setGroups(loaded.value);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [auth.status]);
 
   useEffect(() => {
     if (auth.status === "anonymous") {
@@ -269,7 +307,26 @@ export default function CriarPartidaPage() {
 
       if (response.status === 201) {
         const match = (await response.json()) as MatchResponse;
-        setState({ kind: "success", match });
+        // Convite de grupo (spec 0025): depois de criar; uma falha aqui nunca desfaz a partida.
+        const groupInvites: GroupInviteOutcome[] = [];
+        for (const groupId of selectedGroupIds) {
+          const groupName =
+            groups.find((group) => group.id === groupId)?.name ?? "Turma";
+          const invite = await inviteGroupToMatch(match.id, groupId);
+          groupInvites.push(
+            invite.kind === "ok"
+              ? { groupId, groupName, result: invite.value, error: null }
+              : {
+                  groupId,
+                  groupName,
+                  result: null,
+                  error: groupInviteErrorMessage(
+                    invite.kind === "failed" ? invite.code : null,
+                  ),
+                },
+          );
+        }
+        setState({ kind: "success", match, groupInvites });
         return;
       }
 
@@ -440,6 +497,48 @@ export default function CriarPartidaPage() {
             </ul>
           )}
 
+          {state.groupInvites.length > 0 && (
+            <ul
+              data-testid="criar-partida-group-results"
+              className="flex w-full flex-col gap-3 text-left text-sm"
+            >
+              {state.groupInvites.map((outcome) => (
+                <li
+                  key={outcome.groupId}
+                  data-testid={`criar-partida-group-result-${outcome.groupId}`}
+                  className="flex flex-col gap-1"
+                >
+                  <span className="font-semibold">{outcome.groupName}</span>
+                  {outcome.error ? (
+                    <span className="text-[var(--color-danger)]">
+                      {outcome.error}
+                    </span>
+                  ) : (
+                    <>
+                      <span>
+                        {outcome.result?.invited.length ?? 0} convidado(s)
+                        {outcome.result?.invited.some(
+                          (member) => member.status === "Pending",
+                        )
+                          ? ", aguardando sua aprovação"
+                          : ""}
+                        .
+                      </span>
+                      {(outcome.result?.notInvited ?? []).map((member) => (
+                        <span
+                          key={member.memberId}
+                          className="text-muted-foreground"
+                        >
+                          {member.name}: {notInvitedReason(member.reason)}
+                        </span>
+                      ))}
+                    </>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+
           <CoverImagePicker
             matchId={match.id}
             cover={{
@@ -450,6 +549,7 @@ export default function CriarPartidaPage() {
               setState({
                 kind: "success",
                 match: { ...match, ...cover },
+                groupInvites: state.groupInvites,
               })
             }
             testIdPrefix="criar-partida-capa"
@@ -462,6 +562,7 @@ export default function CriarPartidaPage() {
             data-testid="criar-partida-nova-button"
             onClick={() => {
               setFields(initialFields);
+              setSelectedGroupIds([]);
               setState({ kind: "idle" });
             }}
           >
@@ -697,6 +798,13 @@ export default function CriarPartidaPage() {
         </fieldset>
 
         <MatchAddressFieldset {...matchSectionProps} />
+
+        <GroupInvitePicker
+          groups={groups}
+          selected={selectedGroupIds}
+          onChange={setSelectedGroupIds}
+          disabled={isLoading}
+        />
 
         {topLevelMessage && (
           <p

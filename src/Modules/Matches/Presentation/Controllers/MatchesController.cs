@@ -167,6 +167,7 @@ public sealed class MatchesController(
         [FromQuery] string? dayOfWeek = null,
         [FromQuery] string? timeOfDay = null,
         [FromQuery] string? sortBy = null,
+        [FromQuery] string? fromMyGroups = null,
         CancellationToken cancellationToken = default)
     {
         var parsedPage = int.TryParse(page, out var pageValue) ? pageValue : 1;
@@ -214,7 +215,9 @@ public sealed class MatchesController(
                 parsedStartsOnDate,
                 parsedDayOfWeek,
                 parsedTimeOfDay,
-                parsedSortBy),
+                parsedSortBy,
+                Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!),
+                string.Equals(fromMyGroups, "true", StringComparison.Ordinal)),
             cancellationToken);
 
         return Ok(new ListMatchesResponse(
@@ -1179,7 +1182,8 @@ public sealed class MatchesController(
             item.DistanceKm,
             item.Latitude,
             item.Longitude,
-            ToRatingResponse(item.OrganizerRating));
+            ToRatingResponse(item.OrganizerRating),
+            item.FromMyGroups);
     }
 
     private static OrganizerRatingResponse? ToRatingResponse(OrganizerRating? rating) =>
@@ -1664,6 +1668,7 @@ public sealed record MatchPreviewResponse(
 /// <param name="DistanceKm">Distância até a localização de referência, em km, com 1 casa decimal (R4, spec 0008; arredondada na spec 0016) — <c>null</c> sem localização conhecida (R13).</param>
 /// <param name="Latitude">Latitude **aproximada** (2 casas decimais, ≈ 1,1 km) do local da partida, só para o pin do mapa (spec 0016, ADR 0022). Nunca a coordenada armazenada.</param>
 /// <param name="Longitude">Longitude aproximada, mesma regra de <paramref name="Latitude"/>.</param>
+/// <param name="FromMyGroups"><c>true</c> quando o organizador divide um grupo com o usuário autenticado (spec 0025); só o booleano, nunca o id do organizador.</param>
 public sealed record MatchListItemResponse(
     Guid MatchId,
     Guid OccurrenceId,
@@ -1680,7 +1685,8 @@ public sealed record MatchListItemResponse(
     double? DistanceKm,
     double Latitude,
     double Longitude,
-    OrganizerRatingResponse? OrganizerRating);
+    OrganizerRatingResponse? OrganizerRating,
+    bool FromMyGroups);
 
 /// <summary>Limites do upload de capa (spec 0015, D3).</summary>
 /// <summary>

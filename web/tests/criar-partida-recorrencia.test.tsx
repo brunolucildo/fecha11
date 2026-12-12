@@ -1,7 +1,7 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import CriarPartidaPage from "@/app/partidas/criar/page";
-import { routeApiFetch } from "./support/notification-bell";
+import { routeApiFetchWithGroups } from "./support/groups-fetch";
 
 /**
  * Tester, Fatia 3 da `.plans/0013-match-recurrence-creation-plan.md`: formulário
@@ -30,7 +30,7 @@ vi.mock("@/lib/auth-context", () => ({
 // O sino (spec 0018) consulta o unread-count ao montar: é respondido pelo
 // helper, sem consumir os mockResolvedValueOnce da tela.
 vi.mock("@/lib/session", () => ({
-  apiFetch: (...args: unknown[]) => routeApiFetch(apiFetchMock, args),
+  apiFetch: (...args: unknown[]) => routeApiFetchWithGroups(apiFetchMock, args),
 }));
 
 const SINGLE_RESPONSE = {

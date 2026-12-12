@@ -28,7 +28,8 @@ public sealed record ResolvedNotification(
     DateTimeOffset? StartsAt,
     string? BadgeName = null,
     int BadgeCount = 0,
-    string? GroupName = null);
+    string? GroupName = null,
+    bool PendingApproval = false);
 
 /// <summary>
 /// Resolve em lote (uma consulta de nomes e uma de ocorrências por chamada, sem
@@ -116,7 +117,8 @@ public sealed class NotificationContentResolver(
                 summary?.StartsAt,
                 payload.TryGetValue(NotificationDataKeys.BadgeId, out var badgeId) ? badgeCatalogLookup.GetName(badgeId) : null,
                 ParseCount(payload, NotificationDataKeys.BadgeCount),
-                groupName));
+                groupName,
+                payload.GetValueOrDefault(NotificationDataKeys.ReservationStatus) == NotificationDataKeys.ReservationStatusPending));
         }
 
         return resolved;
@@ -140,7 +142,8 @@ public sealed class NotificationContentResolver(
         or NotificationTypes.MatchUpdated
         or NotificationTypes.MatchCancelled
         or NotificationTypes.MatchReminder
-        or NotificationTypes.WaitlistInvited;
+        or NotificationTypes.WaitlistInvited
+        or NotificationTypes.MatchGroupInvited;
 
     private static string? BuildLink(string type, Guid? matchId, Guid? occurrenceId, Guid? existingGroupId)
     {

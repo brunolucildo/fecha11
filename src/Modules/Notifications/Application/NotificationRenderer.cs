@@ -57,6 +57,9 @@ public sealed class NotificationRenderer(NotificationContentResolver resolver)
             NotificationTypes.BadgeUnlocked => item.BadgeCount > 1
                 ? $"Você conquistou {item.BadgeCount} emblemas"
                 : item.BadgeName is null ? "Você conquistou um novo emblema" : $"Você conquistou o emblema {item.BadgeName}",
+            NotificationTypes.MatchGroupInvited => item.PendingApproval
+                ? $"{actor} convidou você para {match}: pedido enviado, aguardando aprovação"
+                : $"{actor} convidou você para {match}: sua vaga está confirmada",
             NotificationTypes.GroupInvited => $"{actor} convidou você para o grupo {item.GroupName ?? GroupFallback}",
             NotificationTypes.GroupInviteAccepted => $"{actor} entrou no grupo {item.GroupName ?? GroupFallback}",
             _ => GenericText,

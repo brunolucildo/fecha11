@@ -118,7 +118,13 @@
 - **Logs e saída:** a consulta (`query`) nunca vai para log; o nome do grupo é HTML-encoded no e-mail enviado ao Resend e o payload da notificação guarda só `groupId`.
 - **Obrigação para a futura anonimização/exclusão de conta:** ver `DATA.md` (membros, grupos criados e busca por nome).
 
-## Estatísticas de jogador (spec 0022, ADR 0026)
+## Convite de grupo a uma partida (spec 0025, ADR 0029)
+
+- **Reserva em nome de terceiros:** é a exceção a "`userId` sempre do claim" (SECURITY de reservas): só o convite de grupo cria reserva para outros, e só o organizador da partida que é membro confirmado do grupo. Ordem 404/403/404/409 para quem não é organizador nunca sondar `groupId`. O membro é notificado e pode cancelar; em automático passa a ver o endereço completo (consentimento direto, decisão de Bruno).
+- **Privacidade do resultado:** só `memberId` opaco e nome. Idade, data de nascimento ausente e e-mail não verificado viram `not-eligible` (senão o organizador inferiria a faixa etária reconvidando com min/max diferentes). Nunca idade ou nascimento em resposta ou log.
+- **Abuso:** rate limit `GroupMatchInvites` (5/min por usuário), pois uma chamada gera até 49 reservas; quem cancelou a própria reserva não é reconvidado. **Risco aceito:** quem sai do grupo durante o convite ainda pode receber a reserva (membership lida sem lock); notificação em massa sem opt-out (dívida já registrada).
+- **Filtro `fromMyGroups`:** só o booleano por item; a lista de pares nunca sai do back-end e o id do organizador não é serializado.
+
 
 - **Visibilidade:** qualquer usuário autenticado e verificado lê as agregadas de outro por id (decisão do responsável). Hoje nenhuma resposta da API expõe o `userId` de terceiros, então a leitura só é alcançável com um id obtido por fora; **no dia em que um recurso (perfil público, chat, grupos) expuser `userId`, essa leitura passa a valer de verdade** e deve ser reavaliada.
 - **Inferência:** consultar os números de alguém em torno do fim de um jogo conhecido revela se a pessoa foi. Mitigação parcial: sem horário nas respostas, rate limit por usuário (`PlayerStatistics`, 30/min) e `Cache-Control: no-store`.

@@ -33,6 +33,27 @@ function makeItem(overrides: Partial<MatchListItem> = {}): MatchListItem {
   };
 }
 
+describe("MatchCard: selo da turma (spec 0025)", () => {
+  it("mostra 'Da sua turma' só quando o organizador divide um grupo comigo", () => {
+    const { rerender } = render(
+      <MatchCard item={makeItem({ fromMyGroups: true })} />,
+    );
+    expect(screen.getByTestId("match-card-from-my-groups")).toHaveTextContent(
+      "Da sua turma",
+    );
+
+    rerender(<MatchCard item={makeItem({ fromMyGroups: false })} />);
+    expect(
+      screen.queryByTestId("match-card-from-my-groups"),
+    ).not.toBeInTheDocument();
+
+    rerender(<MatchCard item={makeItem()} />);
+    expect(
+      screen.queryByTestId("match-card-from-my-groups"),
+    ).not.toBeInTheDocument();
+  });
+});
+
 describe("MatchCard como link para a tela de detalhes (spec 0009)", () => {
   // Spec 0013 (A5/O5): o link fixa a ocorrência do card (`?occurrenceId=`).
   it("é um único link para /matches/{matchId}?occurrenceId={occurrenceId}", () => {

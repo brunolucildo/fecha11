@@ -1,3 +1,4 @@
+using Fecha11.Shared.Contracts.Groups;
 using Fecha11.Shared.Contracts.Reviews;
 using Fecha11.Modules.Matches.Domain;
 using Microsoft.EntityFrameworkCore;
@@ -32,7 +33,9 @@ public sealed record ListMatchesInput(
     DateOnly? StartsOnDate,
     DayOfWeek? DayOfWeek,
     MatchTimeOfDay? TimeOfDay,
-    MatchSortOrder SortBy);
+    MatchSortOrder SortBy,
+    Guid CallerUserId = default,
+    bool FromMyGroups = false);
 
 /// <summary>
 /// Janelas fixas de horário local (fuso America/São Paulo, offset fixo
@@ -98,7 +101,8 @@ public sealed record MatchListItem(
     double Longitude,
     MatchCoverImageSource CoverImageSource = MatchCoverImageSource.None,
     string? CoverImageKey = null,
-    OrganizerRating? OrganizerRating = null);
+    OrganizerRating? OrganizerRating = null,
+    bool FromMyGroups = false);
 
 /// <summary>
 /// Resultado paginado de <see cref="ListMatchesUseCase.ExecuteAsync"/> (R2).
@@ -129,7 +133,8 @@ public sealed record ListMatchesResult(
 public sealed class ListMatchesUseCase(
     DbContext dbContext,
     TimeProvider timeProvider,
-    IOrganizerRatingLookup organizerRatingLookup)
+    IOrganizerRatingLookup organizerRatingLookup,
+    IGroupPeersLookup groupPeersLookup)
 {
     private const int DefaultPageSize = 20;
     private const int MaxPageSize = 50;
@@ -295,6 +300,24 @@ public sealed class ListMatchesUseCase(
             };
         }
 
+        // Spec 0025 (R4): "minha turma" = organizadores que dividem um grupo (confirmado) com o chamador. Uma
+        // consulta de pares por chamada; lista vazia responde vazio sem consultar as partidas. O filtro entra antes
+        // do CountAsync e da paginação.
+        IReadOnlySet<Guid> peers = input.CallerUserId == default
+            ? new HashSet<Guid>()
+            : await groupPeersLookup.GetPeerIdsAsync(input.CallerUserId, cancellationToken);
+
+        if (input.FromMyGroups)
+        {
+            if (peers.Count == 0)
+            {
+                return new ListMatchesResult([], page, pageSize, 0, false);
+            }
+
+            var peerIds = peers.ToList();
+            query = query.Where(x => peerIds.Contains(x.match.OrganizerId));
+        }
+
         var totalCount = await query.CountAsync(cancellationToken);
 
         // R11 — Soon (default); Recent, Availability (fatia 1a) e Distance
@@ -381,7 +404,7 @@ public sealed class ListMatchesUseCase(
         var ratings = await organizerRatingLookup.GetAsync(
             rows.Select(r => r.OrganizerId).Distinct().ToList(),
             cancellationToken);
-        var items = rows.Select(r => ToItem(r, ratings)).ToList();
+        var items = rows.Select(r => ToItem(r, ratings, peers.Contains(r.OrganizerId))).ToList();
 
         var hasNextPage = (long)page * pageSize < totalCount;
 
@@ -413,7 +436,7 @@ public sealed class ListMatchesUseCase(
         string? CoverImageKey,
         Guid OrganizerId);
 
-    private static MatchListItem ToItem(RawListItem row, IReadOnlyDictionary<Guid, OrganizerRating> ratings) => new(
+    private static MatchListItem ToItem(RawListItem row, IReadOnlyDictionary<Guid, OrganizerRating> ratings, bool fromMyGroups) => new(
         row.MatchId,
         row.OccurrenceId,
         row.Name,
@@ -430,7 +453,8 @@ public sealed class ListMatchesUseCase(
         Round(row.Coordinates.X, CoordinateDecimals),
         row.CoverImageSource,
         row.CoverImageKey,
-        ratings.TryGetValue(row.OrganizerId, out var rating) ? rating : null);
+        ratings.TryGetValue(row.OrganizerId, out var rating) ? rating : null,
+        fromMyGroups);
 
     /// <summary>
     /// <c>AwayFromZero</c>, como em <c>GetMatchDetailsUseCase</c>; normaliza o

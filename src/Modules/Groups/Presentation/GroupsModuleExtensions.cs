@@ -10,6 +10,8 @@ public static class GroupsModuleExtensions
     public static IServiceCollection AddGroupsModule(this IServiceCollection services)
     {
         services.AddScoped<IGroupNameLookup, GroupNameLookup>();
+        services.AddScoped<IGroupMembersLookup, GroupMembersLookup>();
+        services.AddScoped<IGroupPeersLookup, GroupPeersLookup>();
         services.AddScoped<GroupUseCases>();
         services.AddScoped<GroupInvitationUseCases>();
 

@@ -8,4 +8,10 @@ public static class RateLimiterPolicyNames
     /// (padrão 30/min): leitura das estatísticas de um jogador (spec 0022).
     /// </summary>
     public const string PlayerStatistics = "PlayerStatistics";
+
+    /// <summary>
+    /// Janela fixa por usuário autenticado (IP como fallback), <c>RateLimiting:GroupMatchInvites:PermitLimit</c>
+    /// (padrão 5/min): convite de grupo a uma partida, que gera até 49 reservas por chamada (spec 0025).
+    /// </summary>
+    public const string GroupMatchInvites = "GroupMatchInvites";
 }

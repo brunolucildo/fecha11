@@ -40,6 +40,8 @@ export type MatchListItem = {
   longitude: number;
   /** Nota média do organizador (spec 0021); `null` sem avaliações. */
   organizerRating?: OrganizerRating | null;
+  /** O organizador divide um grupo comigo (spec 0025); só o booleano. */
+  fromMyGroups?: boolean;
 };
 
 const dateTimeFormatter = new Intl.DateTimeFormat("pt-BR", {
@@ -123,6 +125,15 @@ export function MatchCard({ item }: { item: MatchListItem }) {
           >
             {item.name}
           </h3>
+
+          {item.fromMyGroups && (
+            <p
+              data-testid="match-card-from-my-groups"
+              className="text-sm font-medium text-primary"
+            >
+              Da sua turma
+            </p>
+          )}
 
           {item.organizerRating && (
             <p
