@@ -20,7 +20,6 @@ Match           N─1 SportCategory
 Match           N─1 CompetitionLevel
 Match           1─1 MatchLocation
 Match           1─N MatchOccurrence
-Match           1─N MatchImage
 
 MatchOccurrence 1─N MatchReservation   (a lista de espera é o status `Waitlisted` de MatchReservation; não há entidade própria, ADR 0018)
 ```
@@ -34,11 +33,10 @@ Descrição resumida de cada entidade (PRD §5, lista avaliada e aprovada):
 | `UserPreference` | Categorias e níveis preferidos, faixa etária preferida, distância máxima, dias/horários disponíveis. |
 | `SportCategory` | Futsal, Society, Campo (extensível). |
 | `CompetitionLevel` | Recreativo, Rachão, Campeonato. |
-| `Match` | Série de partida: nome, descrição, categoria, nível, faixa etária, preço, instruções do organizador, modo de aprovação. **Série = `Match` com N `MatchOccurrence`** (spec 0013): o padrão de recorrência **não é persistido** (sem coluna; ADR 0016), só o conjunto de ocorrências geradas na criação, que não muda depois (a 0014 não precisou de coluna: editar/cancelar opera sobre as ocorrências existentes, sem migration). Capacidade mora em `MatchOccurrence`, não aqui (ADR 0010). |
+| `Match` | Série de partida: nome, descrição, categoria, nível, faixa etária, preço, instruções do organizador, modo de aprovação. **Série = `Match` com N `MatchOccurrence`** (spec 0013): o padrão de recorrência **não é persistido** (sem coluna; ADR 0016), só o conjunto de ocorrências geradas na criação, que não muda depois (a 0014 não precisou de coluna: editar/cancelar opera sobre as ocorrências existentes, sem migration). Capacidade mora em `MatchOccurrence`, não aqui (ADR 0010). **Capa (spec 0015, ADR 0023):** `CoverImageSource` (`None`/`Upload`/`GooglePlace`), `CoverImageKey` (objeto no bucket, só `Upload`) e `CoverPlaceId` (só `GooglePlace`); nenhuma foto do Google é persistida. |
 | `MatchOccurrence` | Uma data/horário específico: capacidade (`TotalCapacity`/`MinimumPlayers`) e vagas próprias, participantes, status próprio (ADR 0010). Desde a spec 0010 também guarda `ConfirmedCount` (reservas `Confirmed`), com `CHECK`; vagas disponíveis = `TotalCapacity - ConfirmedCount` (ADR 0013). |
 | `MatchLocation` | Endereço, coordenadas (`geography(point,4326)`, geocodificadas via Google Maps — spec 0006), bairro/cidade (visível antes da aprovação) vs. endereço completo (só após aprovação). A coordenada armazenada **nunca** sai em resposta; a listagem expõe só uma versão aproximada (2 casas decimais, ≈ 1,1 km) para o pin do mapa (spec 0016, ADR 0022), calculada em memória, sem coluna nova. |
 | `MatchReservation` | Reserva de um usuário numa ocorrência: estado (pendente/confirmada/rejeitada/cancelada/removida/em espera). A fila de espera de uma ocorrência lotada **é** o conjunto de reservas `Waitlisted` (spec 0017, ADR 0018; não existe tabela `MatchWaitlist`). **Implementada (spec 0010)**, módulo Reservations; ver "Reservas e capacidade (spec 0010)" abaixo. |
-| `MatchImage` | Imagem de capa da partida: upload próprio ou referência a imagem do Google Places. |
 | `Notification` | Notificação in-app: tipo de evento (string extensível), payload só com ids, lida/não lida. **Implementada (spec 0018)**, módulo Notifications; ver "Notificações (spec 0018, ADR 0019)" abaixo. O canal e-mail (spec 0019, ADR 0020) usa esta mesma linha como outbox: colunas `Email*` (ver abaixo). |
 | `UserReport` | Denúncia de usuário ou partida, para moderação. |
 | `RefreshToken` | Sessão de refresh (spec 0003, implementada): `Id`, `UserId`, `FamilyId` (agrupa a cadeia de rotação nascida do mesmo login), `TokenHash` (SHA-256 do token opaco, nunca o valor em texto puro), `CreatedAt`, `ExpiresAt` (absoluto por família, 30 dias desde o login, não estende a cada rotação), `RevokedAt`, `ReplacedByTokenHash` (só auditoria). Índice único em `TokenHash`, índice em `FamilyId`. |

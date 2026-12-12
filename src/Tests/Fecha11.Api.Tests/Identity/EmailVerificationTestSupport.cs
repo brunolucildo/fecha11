@@ -70,6 +70,7 @@ public sealed class VerificationTestFactory(
         if (!string.Equals(environment, "Development", StringComparison.OrdinalIgnoreCase))
         {
             builder.UseSetting("FRONTEND_URL", VerificationTestHelpers.DefaultTestFrontendUrl);
+            VerificationTestHelpers.UseDefaultSupabaseSettings(builder);
         }
 
         if (resendApiKey is not null)
@@ -107,6 +108,17 @@ public static class VerificationTestHelpers
     /// <c>ConfigureTestServices</c>, nunca chamam o Google de verdade.
     /// </summary>
     public const string DefaultTestGoogleMapsApiKey = "fecha11-test-only-google-maps-api-key";
+
+    /// <summary>
+    /// Valores de teste (não credenciais reais) das variáveis <c>SUPABASE_*</c>, só para
+    /// satisfazer o fail-closed do Supabase Storage (spec 0015) em hosts "Production".
+    /// </summary>
+    public static void UseDefaultSupabaseSettings(Microsoft.AspNetCore.Hosting.IWebHostBuilder builder)
+    {
+        builder.UseSetting("SUPABASE_URL", "https://fecha11-test.supabase.test");
+        builder.UseSetting("SUPABASE_STORAGE_KEY", "fecha11-test-only-supabase-storage-key");
+        builder.UseSetting("SUPABASE_STORAGE_BUCKET", "match-covers");
+    }
 
     /// <summary>URL de front de teste (https, sem barra final) para satisfazer o fail-closed de <c>FRONTEND_URL</c> (spec 0019).</summary>
     public const string DefaultTestFrontendUrl = "https://fecha11.test";

@@ -3,7 +3,7 @@
 > Spec executável. Preencha todas as seções; `TODO` é lacuna, não requisito.
 > Use `create-spec` para criar, `refine-spec` para auditar e `implement-me` para executar.
 
-- **Status:** pronta
+- **Status:** implementada (2026-12-12) — pendente: provisionamento manual (bucket Supabase + `SUPABASE_*` no Render, teto de gasto da Places API, upload de 5 MB no preview do Vercel) e verificação com serviços reais (Bruno)
 - **Slug:** match-image-upload
 - **Data:** 2026-12-05
 - **Atualizado em:** 2026-12-05

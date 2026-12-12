@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Check, Clock, Plus, Share2 } from "lucide-react";
@@ -22,6 +21,7 @@ import { OrganizerMatchActions } from "@/components/organizer-match-actions";
 import { OrganizerReservationsPanel } from "@/components/organizer-reservations-panel";
 import { Button } from "@/components/ui/button";
 import { NotificationBell } from "@/components/notification-bell";
+import { MatchDetailsCover } from "@/components/match-details-cover";
 
 /**
  * Corpo da tela de detalhes da partida (spec 0009,
@@ -93,6 +93,7 @@ type MatchDetails = {
   state: string;
   distanceKm: number | null;
   coverImageUrl: string;
+  coverImageSource?: string;
   occurrenceStatus: string;
   occurrenceCount: number;
   occurrences: OccurrenceOption[];
@@ -950,14 +951,10 @@ export function MatchDetailsView({
   return (
     <main className="flex flex-1 flex-col bg-background pb-28 text-foreground">
       <div className="relative mx-auto h-64 w-full max-w-2xl overflow-hidden">
-        <Image
-          src={match.coverImageUrl}
-          alt=""
-          width={640}
-          height={256}
-          priority
-          data-testid="match-details-cover"
-          className="h-full w-full object-cover"
+        <MatchDetailsCover
+          matchId={match.matchId}
+          coverImageUrl={match.coverImageUrl}
+          coverImageSource={match.coverImageSource}
         />
         <Link
           href="/explorar"

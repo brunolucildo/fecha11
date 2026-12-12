@@ -94,7 +94,9 @@ public sealed record MatchListItem(
     int AvailableSlots,
     double? DistanceKm,
     double Latitude,
-    double Longitude);
+    double Longitude,
+    MatchCoverImageSource CoverImageSource = MatchCoverImageSource.None,
+    string? CoverImageKey = null);
 
 /// <summary>
 /// Resultado paginado de <see cref="ListMatchesUseCase.ExecuteAsync"/> (R2).
@@ -345,7 +347,9 @@ public sealed class ListMatchesUseCase(DbContext dbContext, TimeProvider timePro
                     x.occurrence.TotalCapacity,
                     x.occurrence.TotalCapacity - x.occurrence.ConfirmedCount,
                     x.location.Coordinates.Distance(referencePoint) / 1000.0,
-                    x.location.Coordinates))
+                    x.location.Coordinates,
+                    x.match.CoverImageSource,
+                    x.match.CoverImageKey))
                 .ToListAsync(cancellationToken)
             : await pagedQuery
                 .Select(x => new RawListItem(
@@ -361,7 +365,9 @@ public sealed class ListMatchesUseCase(DbContext dbContext, TimeProvider timePro
                     x.occurrence.TotalCapacity,
                     x.occurrence.TotalCapacity - x.occurrence.ConfirmedCount,
                     (double?)null,
-                    x.location.Coordinates))
+                    x.location.Coordinates,
+                    x.match.CoverImageSource,
+                    x.match.CoverImageKey))
                 .ToListAsync(cancellationToken);
 
         var items = rows.Select(ToItem).ToList();
@@ -391,7 +397,9 @@ public sealed class ListMatchesUseCase(DbContext dbContext, TimeProvider timePro
         int TotalCapacity,
         int AvailableSlots,
         double? DistanceKm,
-        Point Coordinates);
+        Point Coordinates,
+        MatchCoverImageSource CoverImageSource,
+        string? CoverImageKey);
 
     private static MatchListItem ToItem(RawListItem row) => new(
         row.MatchId,
@@ -407,7 +415,9 @@ public sealed class ListMatchesUseCase(DbContext dbContext, TimeProvider timePro
         row.AvailableSlots,
         row.DistanceKm is { } distance ? Round(distance, DistanceDecimals) : null,
         Round(row.Coordinates.Y, CoordinateDecimals),
-        Round(row.Coordinates.X, CoordinateDecimals));
+        Round(row.Coordinates.X, CoordinateDecimals),
+        row.CoverImageSource,
+        row.CoverImageKey);
 
     /// <summary>
     /// <c>AwayFromZero</c>, como em <c>GetMatchDetailsUseCase</c>; normaliza o

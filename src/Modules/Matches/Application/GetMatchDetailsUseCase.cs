@@ -87,7 +87,9 @@ public sealed record MatchDetails(
     double? DistanceKm,
     int OccurrenceCount,
     IReadOnlyList<MatchDetailsOccurrence> Occurrences,
-    MatchOccurrenceStatus OccurrenceStatus);
+    MatchOccurrenceStatus OccurrenceStatus,
+    MatchCoverImageSource CoverImageSource = MatchCoverImageSource.None,
+    string? CoverImageKey = null);
 
 public enum GetMatchDetailsOutcome { Found, NotFound, Cancelled }
 
@@ -161,7 +163,9 @@ public sealed class GetMatchDetailsUseCase(
                     x.location.AddressCity,
                     x.location.AddressState,
                     x.location.AddressZipCode,
-                    x.location.Coordinates.Distance(referencePoint) / 1000.0))
+                    x.location.Coordinates.Distance(referencePoint) / 1000.0,
+                    x.match.CoverImageSource,
+                    x.match.CoverImageKey))
                 .FirstOrDefaultAsync(cancellationToken)
             : await baseQuery
                 .Select(x => new DetailsRow(
@@ -183,7 +187,9 @@ public sealed class GetMatchDetailsUseCase(
                     x.location.AddressCity,
                     x.location.AddressState,
                     x.location.AddressZipCode,
-                    (double?)null))
+                    (double?)null,
+                    x.match.CoverImageSource,
+                    x.match.CoverImageKey))
                 .FirstOrDefaultAsync(cancellationToken);
 
         if (row is null)
@@ -253,7 +259,9 @@ public sealed class GetMatchDetailsUseCase(
                 occurrences
                     .Select(o => new MatchDetailsOccurrence(o.Id, o.StartsAt, o.Status, o.TotalCapacity - o.ConfirmedCount))
                     .ToList(),
-                occurrence.Status));
+                occurrence.Status,
+                row.CoverImageSource,
+                row.CoverImageKey));
     }
 
     /// <summary>Linha intermediária da consulta; <c>OrganizerId</c>, <c>Status</c> e o endereço completo não saem do caso de uso sem a checagem de R10.</summary>
@@ -276,5 +284,7 @@ public sealed class GetMatchDetailsUseCase(
         string City,
         string State,
         string AddressZipCode,
-        double? DistanceKm);
+        double? DistanceKm,
+        MatchCoverImageSource CoverImageSource,
+        string? CoverImageKey);
 }

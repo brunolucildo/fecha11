@@ -3,7 +3,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import Image from "next/image";
 import { useAuth } from "@/lib/auth-context";
 import { apiFetch } from "@/lib/session";
 import {
@@ -33,6 +32,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NotificationBell } from "@/components/notification-bell";
+import { CoverImagePicker } from "@/components/cover-image-picker";
+import type { CoverImageSource } from "@/lib/match-cover";
 
 /**
  * Tela de criação de partida (spec 0006, Fatia 3,
@@ -139,6 +140,7 @@ type MatchResponse = {
   addressState: string;
   addressZipCode: string;
   coverImageUrl: string;
+  coverImageSource?: CoverImageSource;
   occurrenceCount: number;
   occurrences: { occurrenceId: string; startsAt: string; endsAt: string }[];
 };
@@ -401,15 +403,6 @@ export default function CriarPartidaPage() {
           data-testid="criar-partida-success"
           className="flex w-full max-w-sm flex-col items-center gap-4 rounded-lg border border-border bg-card p-6 text-center text-card-foreground"
         >
-          <Image
-            src={match.coverImageUrl}
-            alt=""
-            width={640}
-            height={240}
-            data-testid="criar-partida-success-cover-image"
-            className="h-32 w-full rounded-md object-cover"
-          />
-
           <p className="text-sm font-medium text-[var(--color-success)]">
             {isSeries
               ? `Série criada com ${match.occurrenceCount} datas`
@@ -446,6 +439,22 @@ export default function CriarPartidaPage() {
               ))}
             </ul>
           )}
+
+          <CoverImagePicker
+            matchId={match.id}
+            cover={{
+              coverImageUrl: match.coverImageUrl,
+              coverImageSource: match.coverImageSource ?? "None",
+            }}
+            onChange={(cover) =>
+              setState({
+                kind: "success",
+                match: { ...match, ...cover },
+              })
+            }
+            testIdPrefix="criar-partida-capa"
+            previewTestId="criar-partida-success-cover-image"
+          />
 
           <Button
             type="button"

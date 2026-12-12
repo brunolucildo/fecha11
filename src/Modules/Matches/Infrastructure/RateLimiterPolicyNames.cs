@@ -47,4 +47,23 @@ public static class RateLimiterPolicyNames
     /// o front cacheia o fetch para não esgotá-lo.
     /// </summary>
     public const string MatchPreview = "MatchPreview";
+
+    /// <summary>
+    /// Janela fixa por usuário autenticado (IP como fallback), limite configurável
+    /// (<c>RateLimiting:ImageUploads:PermitLimit</c>, padrão 10/min): upload e remoção de capa
+    /// (spec 0015) processam imagem (CPU/memória) e escrevem no storage.
+    /// </summary>
+    public const string ImageUploads = "ImageUploads";
+
+    /// <summary>
+    /// Janela fixa por usuário (IP como fallback), <c>RateLimiting:PlaceLookups:PermitLimit</c>
+    /// (padrão 10/min): <c>place-lookup</c> e <c>PUT place</c> (chamam a Places API, paga).
+    /// </summary>
+    public const string PlaceLookups = "PlaceLookups";
+
+    /// <summary>
+    /// Janela fixa por usuário (IP como fallback), <c>RateLimiting:PlaceImage:PermitLimit</c>
+    /// (padrão 60/min): <c>GET place-image</c> dos detalhes (chama a Places API, paga).
+    /// </summary>
+    public const string PlaceImage = "PlaceImage";
 }

@@ -265,6 +265,7 @@ if (builder.Environment.IsDevelopment())
     builder.Services.AddSingleton<Fecha11.Modules.Matches.Infrastructure.FakeAddressGeocoder>();
     builder.Services.AddSingleton<IAddressGeocoder>(
         sp => sp.GetRequiredService<Fecha11.Modules.Matches.Infrastructure.FakeAddressGeocoder>());
+    builder.Services.AddSingleton<Fecha11.Modules.Matches.Application.IPlaceImageProvider, Fecha11.Modules.Matches.Infrastructure.FakePlaceImageProvider>();
 }
 else
 {
@@ -287,6 +288,14 @@ else
         client.BaseAddress = new Uri("https://maps.googleapis.com/");
         client.Timeout = TimeSpan.FromSeconds(5);
     });
+
+    // Foto do local (spec 0015): Places API (New), mesma chave; sem seguir redirects.
+    builder.Services.AddHttpClient<Fecha11.Modules.Matches.Application.IPlaceImageProvider, Fecha11.Modules.Matches.Infrastructure.GooglePlacesImageProvider>(client =>
+    {
+        client.BaseAddress = new Uri("https://places.googleapis.com/");
+        client.Timeout = TimeSpan.FromSeconds(5);
+    })
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 }
 
 // E-mail de notificações (spec 0019): fake só em Development; fora disso,
@@ -333,6 +342,59 @@ else
     });
 }
 
+// Armazenamento de imagens da capa da partida (spec 0015, ADR 0023): fake em
+// memória só em Development; fora disso, Supabase Storage real — fail-closed se
+// SUPABASE_URL, SUPABASE_STORAGE_KEY ou SUPABASE_STORAGE_BUCKET estiverem
+// ausentes/inválidas (mesmo padrão dos blocos do Resend e do Google acima,
+// depois dos demais fail-closed). O host também decide a base pública das URLs
+// de capa (`CoverImageUrlOptions`), que o módulo Matches usa para montar o
+// `coverImageUrl`.
+if (builder.Environment.IsDevelopment())
+{
+    var fakeImageStorage = new Fecha11.Modules.Media.Infrastructure.FakeImageStorage();
+    builder.Services.AddSingleton(fakeImageStorage);
+    builder.Services.AddSingleton<Fecha11.Shared.Contracts.Media.IImageStorage>(fakeImageStorage);
+    builder.Services.AddSingleton(new CoverImageUrlOptions(
+        builder.Configuration["Media:DevPublicBaseUrl"]?.Trim().TrimEnd('/') is { Length: > 0 } devImagesBase
+            ? devImagesBase
+            : "http://localhost:5047/api/v1/dev/images"));
+}
+else
+{
+    var supabaseUrl = builder.Configuration["SUPABASE_URL"]?.Trim();
+    var supabaseKey = builder.Configuration["SUPABASE_STORAGE_KEY"]?.Trim();
+    var supabaseBucket = builder.Configuration["SUPABASE_STORAGE_BUCKET"]?.Trim();
+    if (string.IsNullOrWhiteSpace(supabaseUrl)
+        || !Uri.TryCreate(supabaseUrl, UriKind.Absolute, out var supabaseUri)
+        || supabaseUri.Scheme != Uri.UriSchemeHttps
+        || supabaseUrl.Contains('?')
+        || supabaseUrl.Contains('#')
+        || string.IsNullOrWhiteSpace(supabaseKey)
+        || string.IsNullOrWhiteSpace(supabaseBucket)
+        || supabaseBucket.Contains('/'))
+    {
+        throw new InvalidOperationException(
+            "SUPABASE_URL (https absoluta, sem query nem fragmento), SUPABASE_STORAGE_KEY e SUPABASE_STORAGE_BUCKET " +
+            "ausentes ou inválidas. Fora de Development, o host não pode subir sem o Supabase Storage configurado " +
+            "(fail-closed, ver .docs/INFRASTRUCTURE.md).");
+    }
+
+    var supabaseOptions = new Fecha11.Modules.Media.Infrastructure.SupabaseStorageOptions(
+        supabaseUrl.TrimEnd('/'), supabaseKey, supabaseBucket);
+    builder.Services.AddSingleton(supabaseOptions);
+    builder.Services.AddSingleton(new CoverImageUrlOptions(supabaseOptions.PublicBaseUrl));
+    builder.Services.AddHttpClient<
+        Fecha11.Shared.Contracts.Media.IImageStorage,
+        Fecha11.Modules.Media.Infrastructure.SupabaseImageStorage>(client =>
+    {
+        client.Timeout = TimeSpan.FromSeconds(10);
+    });
+}
+
+builder.Services.AddSingleton<
+    Fecha11.Shared.Contracts.Media.IImageSanitizer,
+    Fecha11.Modules.Media.Application.ImageSanitizer>();
+
 // Rate limiting nativo (`Microsoft.AspNetCore.RateLimiting`, sem pacote
 // novo): janela fixa por IP, com dois orçamentos separados (spec 0003, ADR
 // 0009) — `AuthEndpoints` (mais restrito, força bruta: `register`,
@@ -359,6 +421,11 @@ var locationSearchPermitLimit = builder.Configuration.GetValue("RateLimiting:Loc
 // chamado pelo servidor do Next (um IP só) — limite generoso, só contra abuso
 // direto.
 var matchPreviewPermitLimit = builder.Configuration.GetValue("RateLimiting:MatchPreview:PermitLimit", 300);
+// Spec 0015: upload/remoção de capa (processa imagem e escreve no storage) —
+// orçamento próprio por usuário.
+var imageUploadsPermitLimit = builder.Configuration.GetValue("RateLimiting:ImageUploads:PermitLimit", 10);
+var placeLookupsPermitLimit = builder.Configuration.GetValue("RateLimiting:PlaceLookups:PermitLimit", 10);
+var placeImagePermitLimit = builder.Configuration.GetValue("RateLimiting:PlaceImage:PermitLimit", 60);
 
 builder.Services.AddRateLimiter(options =>
 {
@@ -411,6 +478,43 @@ builder.Services.AddRateLimiter(options =>
             _ => new FixedWindowRateLimiterOptions
             {
                 PermitLimit = locationSearchPermitLimit,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+            }));
+
+    // Por usuário autenticado, IP só como fallback (spec 0015), como LocationSearch.
+    options.AddPolicy(Fecha11.Modules.Matches.Infrastructure.RateLimiterPolicyNames.ImageUploads, httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)
+                ?? httpContext.Connection.RemoteIpAddress?.ToString()
+                ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = imageUploadsPermitLimit,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+            }));
+
+    options.AddPolicy(Fecha11.Modules.Matches.Infrastructure.RateLimiterPolicyNames.PlaceLookups, httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)
+                ?? httpContext.Connection.RemoteIpAddress?.ToString()
+                ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = placeLookupsPermitLimit,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+            }));
+
+    options.AddPolicy(Fecha11.Modules.Matches.Infrastructure.RateLimiterPolicyNames.PlaceImage, httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)
+                ?? httpContext.Connection.RemoteIpAddress?.ToString()
+                ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = placeImagePermitLimit,
                 Window = TimeSpan.FromMinutes(1),
                 QueueLimit = 0,
             }));
@@ -590,6 +694,16 @@ if (app.Environment.IsDevelopment())
     app.MapGet("/api/v1/dev/last-password-reset-email", (string to, FakePasswordResetEmailSender sender) =>
         sender.TryGetLastLink(to, out var resetLink)
             ? Results.Ok(new { to, resetLink })
+            : Results.NotFound());
+
+    // Endpoint de desenvolvimento (spec 0015): serve os bytes gravados no
+    // `FakeImageStorage`, para a <img> da capa carregar no navegador/E2E.
+    app.Logger.LogWarning(
+        "Endpoint de desenvolvimento mapeado: GET /api/v1/dev/images/<chave> (só disponível em Development).");
+
+    app.MapGet("/api/v1/dev/images/{**key}", (string key, Fecha11.Modules.Media.Infrastructure.FakeImageStorage storage) =>
+        storage.TryGet(key) is { } stored
+            ? Results.File(stored.Content, stored.ContentType)
             : Results.NotFound());
 
     // Endpoint de desenvolvimento (spec 0019): expõe o último e-mail de

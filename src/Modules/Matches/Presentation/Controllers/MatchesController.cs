@@ -7,6 +7,8 @@ using Fecha11.Shared.Authorization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.RateLimiting;
 
 namespace Fecha11.Modules.Matches.Presentation.Controllers;
@@ -37,7 +39,13 @@ public sealed class MatchesController(
     ListMatchesUseCase listMatchesUseCase,
     SearchMatchLocationUseCase searchMatchLocationUseCase,
     GetMatchDetailsUseCase getMatchDetailsUseCase,
-    GetMatchPreviewUseCase getMatchPreviewUseCase) : ControllerBase
+    GetMatchPreviewUseCase getMatchPreviewUseCase,
+    CoverImageUrlBuilder coverImageUrlBuilder,
+    UploadMatchImageUseCase uploadMatchImageUseCase,
+    RemoveMatchImageUseCase removeMatchImageUseCase,
+    LookupPlaceImageUseCase lookupPlaceImageUseCase,
+    SelectPlaceImageUseCase selectPlaceImageUseCase,
+    GetPlaceImageUseCase getPlaceImageUseCase) : ControllerBase
 {
     /// <summary>
     /// Prévia pública (R7, spec 0009 — fatia 1b) — orquestração em
@@ -70,7 +78,7 @@ public sealed class MatchesController(
                 result.Preview!.Name,
                 result.Preview.SportCategoryId,
                 result.Preview.StartsAt,
-                MatchCoverImage.FallbackUrl))
+                coverImageUrlBuilder.Build(result.Preview.CoverImageSource, result.Preview.CoverImageKey)))
             : MatchNotFoundProblem();
     }
 
@@ -528,6 +536,241 @@ public sealed class MatchesController(
     }
 
     /// <summary>
+    /// Upload da capa própria (R1, R2, R5, R7; spec 0015) — <c>multipart/form-data</c> com o
+    /// campo <c>file</c> (JPEG/PNG/WebP, até 5 MB). Ordem de checagens igual à de
+    /// <c>UpdateMatch</c>: <c>404 → 403 → 409 → 400</c>; o corpo só é lido depois de
+    /// confirmar que o chamador pode trocar a capa. Acima do limite do corpo a resposta é
+    /// <c>413</c>. Antiforgery não se aplica (autenticação Bearer).
+    /// </summary>
+    [HttpPost("{id:guid}/image")]
+    [EnableRateLimiting(RateLimiterPolicyNames.ImageUploads)]
+    [DisableFormValueModelBinding]
+    [RequestSizeLimit(MatchImageRequestLimits.MaxRequestBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = MatchImageRequestLimits.MaxRequestBytes)]
+    [ProducesResponseType(typeof(MatchCoverResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status413PayloadTooLarge)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status503ServiceUnavailable)]
+    public async Task<IActionResult> UploadImage(Guid id, CancellationToken cancellationToken)
+    {
+        var organizerId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var payloadTooLarge = false;
+
+        var result = await uploadMatchImageUseCase.ExecuteAsync(
+            id,
+            organizerId,
+            async ct =>
+            {
+                if (!Request.HasFormContentType)
+                {
+                    return null;
+                }
+
+                try
+                {
+                    var form = await Request.ReadFormAsync(ct);
+                    var file = form.Files.GetFile("file");
+                    if (file is null || file.Length == 0)
+                    {
+                        return null;
+                    }
+
+                    if (file.Length > MatchImageRequestLimits.MaxFileBytes)
+                    {
+                        payloadTooLarge = true;
+                        return null;
+                    }
+
+                    await using var stream = file.OpenReadStream();
+                    using var buffer = new MemoryStream((int)file.Length);
+                    await stream.CopyToAsync(buffer, ct);
+                    return (ReadOnlyMemory<byte>?)buffer.ToArray();
+                }
+                catch (Exception ex) when (IsBodyTooLarge(ex))
+                {
+                    payloadTooLarge = true;
+                    return null;
+                }
+                catch (Exception ex) when (ex is InvalidDataException or BadHttpRequestException)
+                {
+                    // Multipart malformado: sem arquivo utilizável (400 invalid-image).
+                    return null;
+                }
+            },
+            cancellationToken);
+
+        return payloadTooLarge ? ImageTooLargeProblem() : CoverResult(result);
+    }
+
+    private static bool IsBodyTooLarge(Exception ex) =>
+        ex is BadHttpRequestException { StatusCode: StatusCodes.Status413PayloadTooLarge }
+        || (ex is InvalidDataException or BadHttpRequestException
+            && (ex.Message.Contains("length limit", StringComparison.OrdinalIgnoreCase)
+                || ex.InnerException is not null && IsBodyTooLarge(ex.InnerException)));
+
+    /// <summary>Remove a capa e volta ao fallback da marca (R6, R7; spec 0015). Idempotente.</summary>
+    [HttpDelete("{id:guid}/image")]
+    [EnableRateLimiting(RateLimiterPolicyNames.ImageUploads)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
+    public async Task<IActionResult> RemoveImage(Guid id, CancellationToken cancellationToken)
+    {
+        var organizerId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var result = await removeMatchImageUseCase.ExecuteAsync(id, organizerId, cancellationToken);
+
+        return result.Outcome == MatchCoverOutcome.Updated ? NoContent() : CoverResult(result);
+    }
+
+    /// <summary>
+    /// "Usar imagem do local", passo 1 (R3, R4; spec 0015): sugere a foto do local pelo
+    /// <b>endereço</b> da partida, com a atribuição do autor e um <c>selectionToken</c> (nada é gravado).
+    /// </summary>
+    [HttpPost("{id:guid}/image/place-lookup")]
+    [EnableRateLimiting(RateLimiterPolicyNames.PlaceLookups)]
+    [ProducesResponseType(typeof(PlaceLookupResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status503ServiceUnavailable)]
+    public async Task<IActionResult> LookupPlaceImage(Guid id, CancellationToken cancellationToken)
+    {
+        var organizerId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var result = await lookupPlaceImageUseCase.ExecuteAsync(id, organizerId, cancellationToken);
+
+        return result.Outcome == PlaceImageOutcome.Ok
+            ? Ok(new PlaceLookupResponse(
+                result.Image!.PhotoUri,
+                result.Image.Attributions.Select(a => new PlaceAttributionResponse(a.DisplayName, a.Uri)).ToList(),
+                result.SelectionToken!))
+            : PlaceFailure(result.Outcome);
+    }
+
+    /// <summary>"Usar imagem do local", passo 2 (R3, R4, R7; spec 0015): confirma com o <c>selectionToken</c>.</summary>
+    [HttpPut("{id:guid}/image/place")]
+    [EnableRateLimiting(RateLimiterPolicyNames.PlaceLookups)]
+    [ProducesResponseType(typeof(MatchCoverResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
+    public async Task<IActionResult> SelectPlaceImage(Guid id, [FromBody] SelectPlaceImageRequest? request, CancellationToken cancellationToken)
+    {
+        var organizerId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var result = await selectPlaceImageUseCase.ExecuteAsync(id, organizerId, request?.SelectionToken, cancellationToken);
+
+        return result.Outcome == PlaceImageOutcome.Ok
+            ? Ok(new MatchCoverResponse(result.CoverImageUrl!, nameof(MatchCoverImageSource.GooglePlace)))
+            : PlaceFailure(result.Outcome);
+    }
+
+    /// <summary>
+    /// Foto do Google exibida nos detalhes (R4; spec 0015): busca de novo a foto e a atribuição a partir
+    /// do <c>place_id</c> guardado. <c>Cache-Control: private</c> curto — a URL do Google é temporária.
+    /// </summary>
+    [HttpGet("{id:guid}/place-image")]
+    [EnableRateLimiting(RateLimiterPolicyNames.PlaceImage)]
+    [ProducesResponseType(typeof(PlaceImageResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status503ServiceUnavailable)]
+    public async Task<IActionResult> GetPlaceImage(Guid id, CancellationToken cancellationToken)
+    {
+        var (outcome, image) = await getPlaceImageUseCase.ExecuteAsync(id, cancellationToken);
+        if (outcome != PlaceImageOutcome.Ok)
+        {
+            return PlaceFailure(outcome);
+        }
+
+        Response.Headers.CacheControl = "private, max-age=120";
+        return Ok(new PlaceImageResponse(
+            image!.PhotoUri,
+            image.Attributions.Select(a => new PlaceAttributionResponse(a.DisplayName, a.Uri)).ToList()));
+    }
+
+    private IActionResult PlaceFailure(PlaceImageOutcome outcome) => outcome switch
+    {
+        PlaceImageOutcome.NotFound => MatchNotFoundProblem(),
+        PlaceImageOutcome.Forbidden => NotOrganizerProblem(),
+        PlaceImageOutcome.MatchCancelled => MatchCancelledProblem(),
+        PlaceImageOutcome.MatchEnded => MatchEndedProblem(),
+        PlaceImageOutcome.CoverConflict => CoverConflictProblem(),
+        PlaceImageOutcome.InvalidSelection => Problem(
+            type: "https://fecha11.app/errors/invalid-selection",
+            title: "Seleção inválida",
+            detail: "A seleção da imagem do local expirou ou não é válida. Busque a imagem de novo.",
+            statusCode: StatusCodes.Status400BadRequest),
+        PlaceImageOutcome.PlaceUnavailable => Problem(
+            type: "https://fecha11.app/errors/place-lookup-unavailable",
+            title: "Foto do local indisponível",
+            detail: "Não foi possível buscar a foto do local agora. Tente novamente em instantes.",
+            statusCode: StatusCodes.Status503ServiceUnavailable),
+        _ => Problem(
+            type: "https://fecha11.app/errors/place-image-not-found",
+            title: "Foto do local não encontrada",
+            detail: "Não encontramos uma foto para o local desta partida.",
+            statusCode: StatusCodes.Status404NotFound),
+    };
+
+    private IActionResult CoverResult(MatchCoverResult result) => result.Outcome switch
+    {
+        MatchCoverOutcome.Updated => Ok(new MatchCoverResponse(result.CoverImageUrl!, result.Source.ToString())),
+        MatchCoverOutcome.NotFound => MatchNotFoundProblem(),
+        MatchCoverOutcome.Forbidden => NotOrganizerProblem(),
+        MatchCoverOutcome.MatchCancelled => MatchCancelledProblem(),
+        MatchCoverOutcome.MatchEnded => MatchEndedProblem(),
+        MatchCoverOutcome.CoverConflict => CoverConflictProblem(),
+        MatchCoverOutcome.UnsupportedImageType => UnsupportedImageTypeProblem(),
+        MatchCoverOutcome.ImageTooLarge => ImageTooLargeProblem(),
+        MatchCoverOutcome.StorageUnavailable => ImageStorageUnavailableProblem(),
+        _ => InvalidImageProblem(),
+    };
+
+    private ObjectResult InvalidImageProblem() => Problem(
+        type: "https://fecha11.app/errors/invalid-image",
+        title: "Imagem inválida",
+        detail: "O arquivo não é uma imagem válida (ou está corrompido). Envie uma foto JPEG, PNG ou WebP.",
+        statusCode: StatusCodes.Status400BadRequest);
+
+    private ObjectResult UnsupportedImageTypeProblem() => Problem(
+        type: "https://fecha11.app/errors/unsupported-image-type",
+        title: "Formato de imagem não suportado",
+        detail: "Use uma imagem JPEG, PNG ou WebP (não animada).",
+        statusCode: StatusCodes.Status400BadRequest);
+
+    private ObjectResult ImageTooLargeProblem() => Problem(
+        type: "https://fecha11.app/errors/image-too-large",
+        title: "Imagem muito grande",
+        detail: "A imagem pode ter no máximo 5 MB.",
+        statusCode: StatusCodes.Status413PayloadTooLarge);
+
+    private ObjectResult MatchEndedProblem() => Problem(
+        type: "https://fecha11.app/errors/match-ended",
+        title: "Partida encerrada",
+        detail: "Não é possível alterar a capa de uma partida que já terminou.",
+        statusCode: StatusCodes.Status409Conflict);
+
+    private ObjectResult CoverConflictProblem() => Problem(
+        type: "https://fecha11.app/errors/cover-conflict",
+        title: "Capa alterada por outra requisição",
+        detail: "A capa foi alterada por outra requisição. Tente novamente.",
+        statusCode: StatusCodes.Status409Conflict);
+
+    private ObjectResult ImageStorageUnavailableProblem() => Problem(
+        type: "https://fecha11.app/errors/image-storage-unavailable",
+        title: "Armazenamento de imagens indisponível",
+        detail: "Não foi possível salvar a imagem agora. Tente novamente em instantes.",
+        statusCode: StatusCodes.Status503ServiceUnavailable);
+
+    /// <summary>
     /// Cancelar partida (R9, R10) — orquestração em
     /// <see cref="CancelMatchUseCase"/>. Idempotente: chamar de novo numa
     /// partida já cancelada continua devolvendo <c>200</c>, sem efeito
@@ -877,7 +1120,7 @@ public sealed class MatchesController(
         };
     }
 
-    private static MatchResponse ToResponse(Match match, IReadOnlyList<MatchOccurrence> occurrences, MatchLocation location)
+    private MatchResponse ToResponse(Match match, IReadOnlyList<MatchOccurrence> occurrences, MatchLocation location)
     {
         var occurrence = occurrences[0];
 
@@ -903,7 +1146,7 @@ public sealed class MatchesController(
             location.AddressCity,
             location.AddressState,
             location.AddressZipCode,
-            MatchCoverImage.FallbackUrl,
+            coverImageUrlBuilder.Build(match.CoverImageSource, match.CoverImageKey),
             occurrences.Count,
             occurrences
                 .OrderBy(o => o.StartsAt)
@@ -917,7 +1160,7 @@ public sealed class MatchesController(
     /// spec 0006) — o caso de uso (Application) não toca
     /// <see cref="MatchCoverImage"/>, só o controller.
     /// </summary>
-    private static MatchListItemResponse ToResponse(MatchListItem item)
+    private MatchListItemResponse ToResponse(MatchListItem item)
     {
         return new MatchListItemResponse(
             item.MatchId,
@@ -931,7 +1174,7 @@ public sealed class MatchesController(
             item.PricePerParticipant,
             item.TotalCapacity,
             item.AvailableSlots,
-            MatchCoverImage.FallbackUrl,
+            coverImageUrlBuilder.Build(item.CoverImageSource, item.CoverImageKey),
             item.DistanceKm,
             item.Latitude,
             item.Longitude);
@@ -942,7 +1185,7 @@ public sealed class MatchesController(
     /// (<c>TotalCapacity - ConfirmedCount</c>), <c>MyReservationStatus</c> e
     /// <c>Address</c> já chegam resolvidos do caso de uso (spec 0010).
     /// </summary>
-    private static MatchDetailsResponse ToResponse(MatchDetails details)
+    private MatchDetailsResponse ToResponse(MatchDetails details)
     {
         return new MatchDetailsResponse(
             details.MatchId,
@@ -973,12 +1216,13 @@ public sealed class MatchesController(
             details.State,
             details.Address is { } address ? new MatchAddressResponse(address.Street, address.ZipCode) : null,
             details.DistanceKm,
-            MatchCoverImage.FallbackUrl,
+            coverImageUrlBuilder.Build(details.CoverImageSource, details.CoverImageKey),
             details.OccurrenceCount,
             details.Occurrences
                 .Select(o => new MatchDetailsOccurrenceResponse(o.OccurrenceId, o.StartsAt, o.Status.ToString(), o.AvailableSlots))
                 .ToList(),
-            details.OccurrenceStatus.ToString());
+            details.OccurrenceStatus.ToString(),
+            details.CoverImageSource.ToString());
     }
 
     /// <summary>
@@ -1387,7 +1631,8 @@ public sealed record MatchDetailsResponse(
     string CoverImageUrl,
     int OccurrenceCount,
     IReadOnlyList<MatchDetailsOccurrenceResponse> Occurrences,
-    string OccurrenceStatus);
+    string OccurrenceStatus,
+    string CoverImageSource);
 
 /// <summary>Uma data da partida em <see cref="MatchDetailsResponse"/> (spec 0013); <c>Status</c> é <c>Active</c> ou <c>Cancelled</c>.</summary>
 public sealed record MatchDetailsOccurrenceResponse(Guid OccurrenceId, DateTimeOffset StartsAt, string Status, int AvailableSlots);
@@ -1425,3 +1670,48 @@ public sealed record MatchListItemResponse(
     double? DistanceKm,
     double Latitude,
     double Longitude);
+
+/// <summary>Limites do upload de capa (spec 0015, D3).</summary>
+/// <summary>
+/// Impede o MVC de ler o formulário durante o model binding: a leitura é feita sob demanda
+/// no caso de uso (depois de 404/403/409), então 413 e 400 saem com os códigos do domínio
+/// em vez do 400 genérico de validação.
+/// </summary>
+[AttributeUsage(AttributeTargets.Method)]
+public sealed class DisableFormValueModelBindingAttribute : Attribute, IResourceFilter
+{
+    public void OnResourceExecuting(ResourceExecutingContext context)
+    {
+        var factories = context.ValueProviderFactories;
+        factories.RemoveType<FormValueProviderFactory>();
+        factories.RemoveType<FormFileValueProviderFactory>();
+        factories.RemoveType<JQueryFormValueProviderFactory>();
+    }
+
+    public void OnResourceExecuted(ResourceExecutedContext context)
+    {
+    }
+}
+
+public sealed record SelectPlaceImageRequest(string? SelectionToken);
+
+public sealed record PlaceAttributionResponse(string DisplayName, string? Uri);
+
+public sealed record PlaceLookupResponse(string PhotoUri, IReadOnlyList<PlaceAttributionResponse> Attributions, string SelectionToken);
+
+public sealed record PlaceImageResponse(string PhotoUri, IReadOnlyList<PlaceAttributionResponse> Attributions);
+
+public static class MatchImageRequestLimits
+{
+    /// <summary>Arquivo: 5 MB.</summary>
+    public const int MaxFileBytes = 5 * 1024 * 1024;
+
+    /// <summary>Corpo inteiro (arquivo + envelope multipart): 5,5 MB.</summary>
+    public const int MaxRequestBytes = MaxFileBytes + 512 * 1024;
+}
+
+/// <summary>Corpo de sucesso do upload de capa (200).</summary>
+/// <param name="CoverImageUrl">URL da capa nova (storage público).</param>
+/// <param name="CoverImageSource">Origem da capa (<c>Upload</c>).</param>
+public sealed record MatchCoverResponse(string CoverImageUrl, string CoverImageSource);
+

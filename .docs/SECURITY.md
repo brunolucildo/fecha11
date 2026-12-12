@@ -60,6 +60,15 @@
 - **Destino pós-autenticação (D3):** guardado em `localStorage` (`fecha11_post_auth_redirect`) só como caminho relativo validado por resolução contra a origem (rejeita `//evil.com`, `/	/evil` etc.; mesma regra de `resolveSafeRedirectTarget`), sem PII, com validade de 24 h revalidada na leitura, `?redirect=` com precedência, apagado em todo login e no logout. Destino inválido cai em `/perfil`. Alternativa descartada: embutir o destino no link do e-mail (vetor de open redirect).
 - **Coordenada de busca só em memória:** o detalhe reaproveita a última coordenada da `/explorar` (arredondada a 3 casas) por uma variável de módulo (`lib/search-location.ts`), nunca em URL (o compartilhar copia a URL) nem em storage; limpa no logout.
 
+## Capa da partida: upload e foto do local (spec 0015, ADR 0023)
+
+- **Upload é entrada hostil:** só o organizador (checagem `404 → 403 → 409` **antes** de ler o corpo); o tipo é decidido pela **assinatura dos bytes** (nome e `Content-Type` do cliente são ignorados); limite de 5 MB (+ envelope multipart) imposto também no servidor, e `413` quando excedido; cabeçalho da imagem validado antes de decodificar (lado ≤ 8000 px, ≤ 16 MP) contra bomba de descompressão, com no máximo 2 decodificações simultâneas (Render, 512 MB); animados, SVG e GIF são recusados. Rate limit por usuário (`ImageUploads`).
+- **EXIF/GPS nunca chega ao storage:** a imagem é regravada como JPEG novo (a foto do celular costuma carregar a localização de quem tirou); há teste que lê os bytes do objeto salvo. O objeto fica em um bucket público: qualquer pessoa com a URL vê a imagem, então ela só contém a foto.
+- **Chave de serviço do Supabase** (`SUPABASE_STORAGE_KEY`) só no servidor, em variável de ambiente; erros do storage nunca expõem a chave do objeto nem a chave de serviço.
+- **IDOR na foto do local:** o `PUT .../image/place` aceita **só** o `selectionToken` (Data Protection, validade de 10 min, amarrado a `{matchId, userId, placeId}`); o `placeId` nunca vem do cliente, então não dá para gravar o local de outra pessoa nem reaproveitar um token em outra partida.
+- **Google:** o **endereço** da partida (rua, bairro, cidade, UF, CEP) é enviado ao Google Places na busca da foto — o nome da partida e dados de pessoas não vão. A chave vai em header (nunca na URL/log); o `photoUri` devolvido só é aceito se for `https` de um host do Google, e `place_id`/`photo.name` são validados antes de montar URLs (sem SSRF por id forjado); sem seguir redirects. Só o `place_id` é gravado; foto e atribuição não são copiadas nem cacheadas no servidor.
+- **Logs:** nunca a chave do Supabase/Google, o endereço, a URL com chave nem o conteúdo do arquivo; só o tipo da falha e o id da partida.
+
 ## Notificações in-app (spec 0018, ADR 0019)
 
 - **Isolamento:** `GET`/`POST /api/v1/me/notifications/*` filtram sempre pelo `userId` do claim; nenhuma rota aceita `userId`. `POST /{id}/read` de notificação de outro usuário ou inexistente devolve **`404` uniforme** (indistinguível, nada muda); `read-all` só toca as do claim. `401` sem token, `403 email-not-verified`.

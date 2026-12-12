@@ -25,7 +25,7 @@ Herdadas de `p0-core-mvp-breakdown.md` (stack, organização por módulo, conven
 |---|---|---|---|---|---|---|
 | 0013 | `0013-match-recurrence-creation` | Configurar recorrência ao criar partida (diária/semanal/quinzenal/mensal), gerando N ocorrências independentes | 0006, 0010 | 0015, 0016, 0017 | G | concluída (mesclada na `main`, PR #21) |
 | 0014 | `0014-match-occurrence-independent-editing` | Editar uma ocorrência individual ou a série inteira, sem afetar as demais sem querer | 0013 | 0018 | G | concluída (mesclada na `main`, PR #22) |
-| 0015 | `0015-match-image-upload` | Upload de imagem própria + seleção de imagem do Google Places, substituindo o fallback | 0006 | 0013, 0014, 0016, 0017 | M | pronta |
+| 0015 | `0015-match-image-upload` | Upload de imagem própria + seleção de imagem do Google Places, substituindo o fallback | 0006 | 0013, 0014, 0016, 0017 | M | implementada |
 | 0016 | `0016-interactive-map` | Mapa com pins das partidas descobertas, reaproveitando filtros de `0008` | 0008 | 0013, 0014, 0015, 0017 | M | pronta |
 | 0017 | `0017-match-waitlist` | Entrar na lista de espera quando a partida está lotada; organizador convida manualmente quando libera vaga | 0010, 0011 | 0013, 0014, 0015, 0016 | G | concluída (mesclada na `main`, PR #23) |
 | 0018 | `0018-in-app-notifications` | Feed de notificações in-app para os 8 eventos de `BUSINESS.md`/PRD §3.14 | 0006, 0010, 0011, 0014, 0017 | — | G | concluída (mesclada na `main`, PR #24) |

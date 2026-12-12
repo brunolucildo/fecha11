@@ -112,7 +112,7 @@ Dentro de cada módulo, por camada, de dentro para fora:
 
 **Single-tenant** (decidido, ADR 0004): não há coluna ou chave de isolamento por organização em nenhuma entidade. Uma única base de usuários e partidas.
 
-Entidades principais (detalhamento completo em `DATA.md`): `User`, `UserProfile`, `UserPreference`, `SportCategory`, `CompetitionLevel`, `Match`, `MatchOccurrence`, `MatchLocation`, `MatchReservation` (a lista de espera é o status `Waitlisted`, sem entidade própria, ADR 0018), `MatchImage`, `Notification`, `UserReport`.
+Entidades principais (detalhamento completo em `DATA.md`): `User`, `UserProfile`, `UserPreference`, `SportCategory`, `CompetitionLevel`, `Match`, `MatchOccurrence`, `MatchLocation`, `MatchReservation` (a lista de espera é o status `Waitlisted`, sem entidade própria, ADR 0018), `Notification`, `UserReport`.
 
 ## Integrações
 

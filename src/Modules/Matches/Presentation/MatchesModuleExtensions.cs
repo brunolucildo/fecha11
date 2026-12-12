@@ -15,6 +15,11 @@ public static class MatchesModuleExtensions
         // (não depender de um registro transitivo de outro módulo).
         services.TryAddSingleton(TimeProvider.System);
 
+        // Capa (spec 0015): sem storage configurado toda capa cai no fallback; o host
+        // sobrescreve este registro com a base pública do bucket.
+        services.TryAddSingleton(new CoverImageUrlOptions(null));
+        services.TryAddSingleton<CoverImageUrlBuilder>();
+
         services.AddScoped<CreateMatchUseCase>();
         services.AddScoped<UpdateMatchUseCase>();
         services.AddScoped<CancelMatchUseCase>();
@@ -27,6 +32,13 @@ public static class MatchesModuleExtensions
         services.AddScoped<GetMatchDetailsUseCase>();
         services.AddScoped<GetMatchPreviewUseCase>();
         services.AddScoped<ListMyMatchesUseCase>();
+        services.AddScoped<UploadMatchImageUseCase>();
+        services.AddScoped<RemoveMatchImageUseCase>();
+        services.AddScoped<LookupPlaceImageUseCase>();
+        services.AddScoped<SelectPlaceImageUseCase>();
+        services.AddScoped<GetPlaceImageUseCase>();
+        services.TryAddSingleton(new PlaceSelectionTokenOptions(TimeSpan.FromMinutes(10)));
+        services.AddSingleton<PlaceSelectionTokens>();
 
         // Contratos consumidos pelo módulo Reservations (spec 0010).
         services.AddScoped<OccurrenceInfoProvider>();

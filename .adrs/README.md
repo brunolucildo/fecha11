@@ -32,3 +32,4 @@ Crie um ADR quando a decisão muda estrutura de pastas, adiciona dependência re
 | 0020 | Notificações por e-mail: outbox na própria `Notification` e job recorrente de envio | aceito |
 | 0021 | Mapa no navegador: MapLibre GL JS + supercluster, com tiles do OpenStreetMap sem chave | aceito |
 | 0022 | Coordenada aproximada na listagem de partidas (pin do mapa) e `distanceKm` com 1 casa | aceito |
+| 0023 | Capa da partida: colunas em `Matches`, contratos de imagem em `/Shared`, imagens regravadas em JPEG (SkiaSharp) e foto do Google só como referência | aceito |

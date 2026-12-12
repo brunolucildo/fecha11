@@ -1,5 +1,5 @@
-import Image from "next/image";
 import Link from "next/link";
+import { CoverImage } from "@/components/cover-image";
 import {
   COMPETITION_LEVEL_LABELS,
   SPORT_CATEGORY_LABELS,
@@ -90,7 +90,7 @@ export function MatchCard({ item }: { item: MatchListItem }) {
         href={`/matches/${item.matchId}?occurrenceId=${item.occurrenceId}`}
         className="flex flex-col outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
       >
-        <Image
+        <CoverImage
           src={item.coverImageUrl}
           alt={item.name}
           width={640}

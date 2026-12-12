@@ -9,6 +9,8 @@ import type { EditableMatchDetails } from "@/lib/match-series-edit";
 import { EditOccurrenceForm } from "@/components/edit-occurrence-form";
 import { EditSeriesForm } from "@/components/edit-series-form";
 import { Button } from "@/components/ui/button";
+import { CoverImagePicker } from "@/components/cover-image-picker";
+import type { CoverImageSource } from "@/lib/match-cover";
 
 /**
  * Corpo da tela de edição (spec 0014, Fatias 3c/3d). Só o organizador:
@@ -89,6 +91,10 @@ export function EditMatchView({
   const auth = useAuth();
   const [state, setState] = useState<ViewState>({ kind: "loading" });
   const [tab, setTab] = useState<Tab>(initialTab);
+  const [coverOverride, setCoverOverride] = useState<{
+    coverImageUrl: string;
+    coverImageSource: CoverImageSource;
+  } | null>(null);
   const requestIdRef = useRef(0);
   const tabRefs = useRef<Record<Tab, HTMLButtonElement | null>>({
     occurrence: null,
@@ -281,6 +287,21 @@ export function EditMatchView({
         <p data-testid="editar-partida-name" className="text-lg font-semibold">
           {match.name}
         </p>
+
+        {match.coverImageUrl !== undefined && (
+          <CoverImagePicker
+            matchId={matchId}
+            cover={
+              coverOverride ?? {
+                coverImageUrl: match.coverImageUrl,
+                coverImageSource: (match.coverImageSource ??
+                  "None") as CoverImageSource,
+              }
+            }
+            onChange={setCoverOverride}
+            testIdPrefix="editar-partida-capa"
+          />
+        )}
 
         <div
           role="tablist"
