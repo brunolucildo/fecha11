@@ -1,6 +1,6 @@
 # Plano — Emblemas de conquista
 
-- **Status:** rascunho (Advisor: aprovado com ajustes A1–A11; aguarda decisão A5 e aprovação de Bruno)
+- **Status:** em implementação; Bruno aprovou em 2026-12-12 e autorizou seguir sem pausas; A5 decidida: uma notificação agregada por abertura do perfil
 - **Slug:** achievement-badges
 - **Spec:** `.specs/0023-achievement-badges.md`
 - **Data:** 2026-12-12
@@ -41,7 +41,7 @@ R1 catálogo fixo no código (id estável, nome, descrição, ícone, critério)
 
 | # | Fatia | Requisitos | Testes | Status |
 |---|---|---|---|---|
-| 1 | Módulo `Achievements`: entidade, migration `AddUserBadges`, FK no host, catálogo, `IPlayerStatisticsReader`, `EvaluateBadgesUseCase`, `GET /api/v1/me/badges`, rate limit, ADR 0027 | R1–R4 | Integração Postgres real: catálogo (8, ids únicos), concessão de cada emblema no limite exato e um abaixo, não duplica em duas chamadas e em chamadas paralelas, permanece após cancelamento retroativo, vazio = 8 bloqueados, 401/403/429, resposta sem ids de terceiros | pendente |
+| 1 | Módulo `Achievements`: entidade, migration `AddUserBadges`, FK no host, catálogo, `IPlayerStatisticsReader`, `EvaluateBadgesUseCase`, `GET /api/v1/me/badges`, rate limit, ADR 0027 | R1–R4 | Integração Postgres real: catálogo (8, ids únicos), concessão de cada emblema no limite exato e um abaixo, não duplica em duas chamadas e em chamadas paralelas, permanece após cancelamento retroativo, vazio = 8 bloqueados, 401/403/429, resposta sem ids de terceiros | concluída (9/9 testes `MyBadgesTests`; migration aplicada; ADR 0027 proposto) |
 | 2 | Notificação `BadgeUnlocked`: tipo, concessão+notificação atômicas, feed, push e e-mail por tipo | R5 | Integração: notificação criada uma vez por emblema novo e nenhuma na segunda chamada; falha de concorrência não duplica; texto/link nos três canais; tipo desconhecido segue com texto genérico | pendente |
 | 3 | Front: `lib/badges.ts`, `Badges` em `/perfil` (carregando/erro isolado com retry/catálogo com bloqueados visíveis), link do feed para `/perfil` | R4 | Vitest dos estados | pendente |
 | 4 | E2E Playwright + docs (`API`, `DATA`, `SECURITY`, `ARCHITECTURE`, `TESTING`, `QA`, `INFRASTRUCTURE`) + gates finais | todos | E2E: perfil novo mostra 8 bloqueados; joga uma partida (dev `move-to-past`) → "1ª partida" desbloqueada e notificação no sino | pendente |
@@ -73,7 +73,7 @@ Veredito: APROVADO COM AJUSTES. Sem pendência bloqueante para a fatia 1; uma de
 - **A2 — Concorrência (substitui D3):** dentro de `BeginTransactionAsync`: `INSERT INTO "UserBadges" … ON CONFLICT ("UserId","BadgeId") DO NOTHING RETURNING "BadgeId"`; `Publish` só para os ids devolvidos; `SaveChangesAsync`; `Commit`. A transação explícita é obrigatória (sem ela o INSERT confirma sozinho e o emblema pode ficar sem notificação). Teste de chamadas paralelas já na fatia 1 (uma linha por emblema, notificação uma vez).
 - **A3 — Contrato de `NotificationRequest`** ("só ids, nomes resolvidos na leitura"): **não gravar `badgeName`**. Gravar só `badgeId` (nova chave em `NotificationDataKeys`); o nome sai de um novo contrato `Shared/Contracts/Achievements/IBadgeCatalogLookup`, implementado em Achievements (padrão do `IOrganizerRatingLookup`); `badgeId` desconhecido cai no texto genérico. Substitui D5.
 - **A4 — Renderers (fatia 2):** `ResolvedNotification` ganha `BadgeName?`; `BuildLink`/`IsKnownType` incluem `BadgeUnlocked` → `/perfil`; feed "Você conquistou o emblema {nome}"; push título "Novo emblema", corpo "Você conquistou: {nome}."; e-mail com assunto/corpo equivalentes e CTA "Ver meus emblemas" (sem dado de terceiro nem nome de partida). Sem esses ramos o e-mail/push voltam `null` e o job marca `Skipped`. Testes: tipo desconhecido e `badgeId` desconhecido seguem genéricos.
-- **A5 — Notificação em lote (decisão de Bruno antes da fatia 2):** no primeiro acesso, quem já tem histórico pode ganhar até 8 emblemas de uma vez. Pergunta no quiz abaixo.
+- **A5 — Notificação em lote (decidido por Bruno):** **uma notificação por avaliação**: com 1 emblema novo, "Você conquistou o emblema X" (`badgeId` no payload); com N>1 de uma vez, "Você conquistou N emblemas" (`badgeCount` no payload, sem `badgeId`). Evita até 8 avisos/e-mails/pushes no primeiro acesso e contorna o bug A1 (uma só notificação por chamada).
 - **A6 — GET mantido:** idempotente, só afeta o próprio usuário, bearer evita CSRF; exigir `Cache-Control: no-store` (como `PlayerStatisticsController.cs:30`) e registrar no ADR 0027.
 - **A7 — Spec desatualizada:** §7.3 ("não recalculando do zero") e §9 ("só os critérios relevantes ao evento") conflitam com D3/D4; registrar a decisão de Bruno em §12 da spec (feito nesta revisão).
 - **A8 — LGPD:** comentário em `CrossModuleRelationships.cs` (como `PushSubscriptions`), `DATA.md` e `SECURITY.md`: a futura anonimização apaga os `UserBadges` do titular; retenção enquanto a conta existir. Rate limit 30/min.

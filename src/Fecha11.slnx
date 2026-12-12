@@ -3,6 +3,9 @@
     <Project Path="Api/Fecha11.Api.csproj" />
   </Folder>
   <Folder Name="/Modules/" />
+  <Folder Name="/Modules/Achievements/">
+    <Project Path="Modules/Achievements/Fecha11.Modules.Achievements.csproj" />
+  </Folder>
   <Folder Name="/Modules/Administration/">
     <Project Path="Modules/Administration/Fecha11.Modules.Administration.csproj" />
   </Folder>

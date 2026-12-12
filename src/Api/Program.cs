@@ -17,6 +17,7 @@ using Fecha11.Modules.Media.Presentation;
 using Fecha11.Modules.Notifications.Application;
 using Fecha11.Modules.Notifications.Infrastructure.EmailSending;
 using Fecha11.Modules.Notifications.Presentation;
+using Fecha11.Modules.Achievements.Presentation;
 using Fecha11.Modules.Reviews.Presentation;
 using Fecha11.Modules.Reservations.Presentation;
 using Fecha11.Modules.Users.Presentation;
@@ -44,7 +45,8 @@ builder.Services.AddControllers()
     .AddApplicationPart(typeof(MatchesModuleExtensions).Assembly)
     .AddApplicationPart(typeof(ReservationsModuleExtensions).Assembly)
     .AddApplicationPart(typeof(NotificationsModuleExtensions).Assembly)
-    .AddApplicationPart(typeof(ReviewsModuleExtensions).Assembly);
+    .AddApplicationPart(typeof(ReviewsModuleExtensions).Assembly)
+    .AddApplicationPart(typeof(AchievementsModuleExtensions).Assembly);
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
 
@@ -469,6 +471,7 @@ var matchPreviewPermitLimit = builder.Configuration.GetValue("RateLimiting:Match
 var imageUploadsPermitLimit = builder.Configuration.GetValue("RateLimiting:ImageUploads:PermitLimit", 10);
 var pushSubscriptionsPermitLimit = builder.Configuration.GetValue("RateLimiting:PushSubscriptions:PermitLimit", 20);
 var playerStatisticsPermitLimit = builder.Configuration.GetValue("RateLimiting:PlayerStatistics:PermitLimit", 30);
+var badgesPermitLimit = builder.Configuration.GetValue("RateLimiting:Badges:PermitLimit", 30);
 var reviewMutationsPermitLimit = builder.Configuration.GetValue("RateLimiting:ReviewMutations:PermitLimit", 10);
 var placeLookupsPermitLimit = builder.Configuration.GetValue("RateLimiting:PlaceLookups:PermitLimit", 10);
 var placeImagePermitLimit = builder.Configuration.GetValue("RateLimiting:PlaceImage:PermitLimit", 60);
@@ -565,6 +568,18 @@ builder.Services.AddRateLimiter(options =>
                 QueueLimit = 0,
             }));
 
+    options.AddPolicy(Fecha11.Modules.Achievements.Infrastructure.RateLimiterPolicyNames.Badges, httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)
+                ?? httpContext.Connection.RemoteIpAddress?.ToString()
+                ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = badgesPermitLimit,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+            }));
+
     options.AddPolicy(Fecha11.Modules.Reviews.Infrastructure.RateLimiterPolicyNames.ReviewMutations, httpContext =>
         RateLimitPartition.GetFixedWindowLimiter(
             httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)
@@ -645,6 +660,7 @@ builder.Services
     .AddDiscoveryModule()
     .AddNotificationsModule()
     .AddReviewsModule()
+    .AddAchievementsModule()
     .AddMediaModule()
     .AddAdministrationModule();
 
