@@ -46,6 +46,8 @@ export type MatchFiltersValue = {
   maxAge: string;
   isFree: boolean;
   hasAvailableSlots: boolean;
+  /** Só partidas de organizadores que dividem um grupo comigo (spec 0025). */
+  fromMyGroups: boolean;
   startsOnDate: string;
   dayOfWeek: DayOfWeekFilterId | "";
   timeOfDay: TimeOfDayFilterId | "";
@@ -58,6 +60,7 @@ export const DEFAULT_MATCH_FILTERS: MatchFiltersValue = {
   maxAge: "",
   isFree: false,
   hasAvailableSlots: false,
+  fromMyGroups: false,
   startsOnDate: "",
   dayOfWeek: "",
   timeOfDay: "",
@@ -252,6 +255,19 @@ export function MatchFilters({ value, onChange, onClear }: MatchFiltersProps) {
             data-testid="match-filters-has-available-slots"
           >
             Com vaga disponível
+          </Button>
+          <Button
+            type="button"
+            variant={value.fromMyGroups ? "default" : "outline"}
+            size="sm"
+            className="rounded-full"
+            aria-pressed={value.fromMyGroups}
+            onClick={() =>
+              onChange({ ...value, fromMyGroups: !value.fromMyGroups })
+            }
+            data-testid="match-filters-from-my-groups"
+          >
+            Minha turma
           </Button>
         </div>
       </fieldset>
