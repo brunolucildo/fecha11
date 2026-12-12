@@ -1,5 +1,6 @@
 using System.Globalization;
 using Fecha11.Modules.Notifications.Domain;
+using Fecha11.Shared.Contracts.Achievements;
 using Fecha11.Shared.Contracts.Matches;
 using Fecha11.Shared.Contracts.Notifications;
 using Fecha11.Shared.Contracts.Users;
@@ -11,7 +12,10 @@ namespace Fecha11.Modules.Notifications.Application;
 /// (feed in-app e e-mail): o <see cref="Actor"/> sempre tem valor (com
 /// fallback), <see cref="MatchName"/> e <see cref="StartsAt"/> são <c>null</c>
 /// quando a ocorrência não existe mais, e <see cref="Link"/> é relativo
-/// (<c>null</c> para tipo desconhecido ou sem partida).
+/// (<c>null</c> para tipo desconhecido ou sem partida). <see cref="BadgeName"/> e
+/// <see cref="BadgeCount"/> só valem para <c>BadgeUnlocked</c> (spec 0023): o nome
+/// vem do catálogo na leitura (<c>null</c> para id desconhecido) e a contagem é
+/// maior que 1 quando vários emblemas foram conquistados de uma vez.
 /// </summary>
 public sealed record ResolvedNotification(
     Notification Notification,
@@ -20,7 +24,9 @@ public sealed record ResolvedNotification(
     bool IsSeries,
     int SeriesDateCount,
     string? Link,
-    DateTimeOffset? StartsAt);
+    DateTimeOffset? StartsAt,
+    string? BadgeName = null,
+    int BadgeCount = 0);
 
 /// <summary>
 /// Resolve em lote (uma consulta de nomes e uma de ocorrências por chamada, sem
@@ -30,9 +36,11 @@ public sealed record ResolvedNotification(
 /// </summary>
 public sealed class NotificationContentResolver(
     IUserDisplayNameLookup userDisplayNameLookup,
-    IOccurrenceSummaryLookup occurrenceSummaryLookup)
+    IOccurrenceSummaryLookup occurrenceSummaryLookup,
+    IBadgeCatalogLookup badgeCatalogLookup)
 {
     private const string ActorFallback = "Participante";
+    private const string BadgesLink = "/perfil";
 
     public async Task<IReadOnlyList<ResolvedNotification>> ResolveAsync(
         IReadOnlyList<Notification> notifications,
@@ -90,14 +98,19 @@ public sealed class NotificationContentResolver(
                 isSeries,
                 isSeries ? ParseSeriesDateCount(payload) : 0,
                 BuildLink(notification.Type, matchId, isSeries ? null : occurrenceId),
-                summary?.StartsAt));
+                summary?.StartsAt,
+                payload.TryGetValue(NotificationDataKeys.BadgeId, out var badgeId) ? badgeCatalogLookup.GetName(badgeId) : null,
+                ParseCount(payload, NotificationDataKeys.BadgeCount)));
         }
 
         return resolved;
     }
 
     private static int ParseSeriesDateCount(IReadOnlyDictionary<string, string> payload) =>
-        payload.TryGetValue(NotificationDataKeys.OccurrenceCount, out var raw)
+        ParseCount(payload, NotificationDataKeys.OccurrenceCount);
+
+    private static int ParseCount(IReadOnlyDictionary<string, string> payload, string key) =>
+        payload.TryGetValue(key, out var raw)
         && int.TryParse(raw, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed)
             ? parsed
             : 0;
@@ -115,6 +128,11 @@ public sealed class NotificationContentResolver(
 
     private static string? BuildLink(string type, Guid? matchId, Guid? occurrenceId)
     {
+        if (type == NotificationTypes.BadgeUnlocked)
+        {
+            return BadgesLink;
+        }
+
         if (matchId is not { } match || !IsKnownType(type))
         {
             return null;

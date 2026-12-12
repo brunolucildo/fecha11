@@ -53,6 +53,9 @@ public sealed class NotificationRenderer(NotificationContentResolver resolver)
             NotificationTypes.MatchCancelled => BuildCancelledText(item),
             NotificationTypes.MatchReminder => $"{Capitalize(match)} começa em breve",
             NotificationTypes.WaitlistInvited => $"Abriu vaga em {match}: você foi convidado",
+            NotificationTypes.BadgeUnlocked => item.BadgeCount > 1
+                ? $"Você conquistou {item.BadgeCount} emblemas"
+                : item.BadgeName is null ? "Você conquistou um novo emblema" : $"Você conquistou o emblema {item.BadgeName}",
             _ => GenericText,
         };
     }

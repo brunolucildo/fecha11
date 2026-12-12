@@ -61,6 +61,9 @@ public sealed class NotificationPushRenderer(NotificationContentResolver resolve
                 : ("Partida cancelada", $"{Capitalize(match)} foi cancelada{onWhen}."),
             NotificationTypes.MatchReminder => ("Partida em breve", $"{Capitalize(match)} começa em breve{onWhen}."),
             NotificationTypes.WaitlistInvited => ("Abriu vaga para você", $"Você foi convidado para {match}{onWhen}."),
+            NotificationTypes.BadgeUnlocked => item.BadgeCount > 1
+                ? ("Novos emblemas", $"Você conquistou {item.BadgeCount} emblemas.")
+                : ("Novo emblema", item.BadgeName is null ? "Você conquistou um novo emblema." : $"Você conquistou: {item.BadgeName}."),
             _ => default((string, string)?),
         };
 

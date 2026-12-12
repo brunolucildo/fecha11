@@ -1,4 +1,5 @@
 using Fecha11.Modules.Achievements.Domain;
+using Fecha11.Shared.Contracts.Notifications;
 using Fecha11.Shared.Contracts.Reservations;
 using Microsoft.EntityFrameworkCore;
 
@@ -12,11 +13,13 @@ public sealed record UserBadgeView(BadgeDefinition Badge, bool Unlocked, DateTim
 /// inteiro (bloqueados visíveis). A concessão acontece ao abrir o perfil (decisão do responsável: sem job nem
 /// evento) e é idempotente. Cada concessão é um <c>INSERT … ON CONFLICT (UserId, BadgeId) DO NOTHING</c> dentro de
 /// uma transação explícita: duas chamadas concorrentes nunca duplicam e só quem inseriu é considerado "novo".
-/// Emblema desbloqueado é permanente (cancelamento retroativo não o revoga).
+/// Os emblemas realmente inseridos geram <b>uma</b> notificação <c>BadgeUnlocked</c> (agregada quando são vários),
+/// no mesmo <c>SaveChanges</c> da concessão: ou grava tudo ou nada. Emblema desbloqueado é permanente (cancelamento retroativo não o revoga).
 /// </summary>
 public sealed class EvaluateBadgesUseCase(
     DbContext dbContext,
     IPlayerStatisticsReader statisticsReader,
+    INotificationPublisher notificationPublisher,
     TimeProvider timeProvider)
 {
     public async Task<IReadOnlyList<UserBadgeView>> ExecuteAsync(Guid userId, CancellationToken cancellationToken)
@@ -86,8 +89,31 @@ public sealed class EvaluateBadgesUseCase(
             }
         }
 
+        PublishNotification(userId, inserted);
+
         await dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return inserted;
+    }
+
+    /// <summary>Uma notificação por avaliação: com um emblema leva o <c>badgeId</c>; com vários, só a contagem.</summary>
+    private void PublishNotification(Guid userId, IReadOnlyList<string> insertedIds)
+    {
+        if (insertedIds.Count == 0)
+        {
+            return;
+        }
+
+        var data = insertedIds.Count == 1
+            ? new Dictionary<string, string> { [NotificationDataKeys.BadgeId] = insertedIds[0] }
+            : new Dictionary<string, string> { [NotificationDataKeys.BadgeCount] = insertedIds.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) };
+
+        notificationPublisher.Publish(new NotificationRequest(
+            NotificationTypes.BadgeUnlocked,
+            userId,
+            null,
+            null,
+            null,
+            data));
     }
 }
