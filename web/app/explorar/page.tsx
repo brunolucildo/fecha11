@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Suspense,
   useCallback,
   useEffect,
   useRef,
@@ -9,7 +10,7 @@ import {
   type FormEvent,
 } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { apiFetch } from "@/lib/session";
 import { getCurrentLocation, roundCoordinate } from "@/lib/geolocation";
@@ -20,6 +21,8 @@ import {
   MatchFilters,
   type MatchFiltersValue,
 } from "@/components/match-filters";
+import { MatchMap, type MatchMapStatus } from "@/components/match-map";
+import { MAP_ITEM_CAP, MAP_PAGE_SIZE } from "@/lib/match-pins";
 import { Button } from "@/components/ui/button";
 import { NotificationBell } from "@/components/notification-bell";
 import { Input } from "@/components/ui/input";
@@ -96,6 +99,30 @@ type ListMatchesResponse = {
   totalCount: number;
   hasNextPage: boolean;
 };
+
+// Spec 0016: o mapa é uma visão dentro de `/explorar` (`?view=mapa`).
+type ExplorarView = "lista" | "mapa";
+
+type MapPinsState = {
+  status: MatchMapStatus;
+  items: MatchListItem[];
+  totalCount: number;
+  partialError: boolean;
+  truncated: boolean;
+  /** Próxima página a buscar (retry parcial retoma daqui). */
+  nextPage: number;
+};
+
+const INITIAL_MAP_STATE: MapPinsState = {
+  status: "loading",
+  items: [],
+  totalCount: 0,
+  partialError: false,
+  truncated: false,
+  nextPage: 1,
+};
+
+const MAP_MAX_PAGES = MAP_ITEM_CAP / MAP_PAGE_SIZE;
 
 type LoadMoreState = { kind: "idle" } | { kind: "loading" } | { kind: "error" };
 
@@ -214,8 +241,38 @@ function buildMatchesQuery(opts: {
 }
 
 export default function ExplorarPage() {
+  return (
+    <Suspense>
+      <ExplorarContent />
+    </Suspense>
+  );
+}
+
+function ExplorarContent() {
   const router = useRouter();
   const auth = useAuth();
+  const searchParams = useSearchParams();
+
+  // Ausente ou inválido => Lista. Derivada da URL (não de estado inicial): na
+  // hidratação de uma página pré-renderizada `useSearchParams` ainda pode vir
+  // vazio, e só depois traz `?view=mapa`. `viewOverride` cobre o intervalo
+  // entre o clique no toggle e a URL refletir `router.replace`.
+  const urlView: ExplorarView =
+    searchParams.get("view") === "mapa" ? "mapa" : "lista";
+  const [viewOverride, setViewOverride] = useState<ExplorarView | null>(null);
+  const view = viewOverride ?? urlView;
+  const [mapEverOpened, setMapEverOpened] = useState(false);
+  const mapOpened = mapEverOpened || view === "mapa";
+  const [mapState, setMapState] = useState<MapPinsState>(INITIAL_MAP_STATE);
+  const viewRef = useRef<ExplorarView>(view);
+  useEffect(() => {
+    viewRef.current = view;
+  }, [view]);
+  // A lista não busca enquanto a visão é Mapa; ao voltar, refaz se mudou algo.
+  const listStaleRef = useRef(false);
+  // Refs próprias do carregador do mapa (D6): nunca compartilhadas com a lista.
+  const mapRequestIdRef = useRef(0);
+  const mapAbortRef = useRef<AbortController | null>(null);
 
   const [state, setState] = useState<PageState>({ kind: "loading" });
   const [location, setLocation] = useState<LocationState>({
@@ -256,6 +313,11 @@ export default function ExplorarPage() {
       filters: MatchFiltersValue;
       append: boolean;
     }) => {
+      if (viewRef.current === "mapa" && !opts.append) {
+        listStaleRef.current = true;
+        return;
+      }
+
       abortControllerRef.current?.abort();
       const controller = new AbortController();
       abortControllerRef.current = controller;
@@ -456,9 +518,189 @@ export default function ExplorarPage() {
 
   useEffect(() => {
     if (auth.status === "anonymous") {
-      router.replace("/login?redirect=/explorar");
+      // Lê a URL real (e não `view`): se o estado anônimo já estiver resolvido
+      // na hidratação, `useSearchParams` ainda pode vir vazio nesse instante.
+      const currentView =
+        viewOverride ??
+        (new URLSearchParams(window.location.search).get("view") === "mapa"
+          ? "mapa"
+          : "lista");
+      router.replace(
+        currentView === "mapa"
+          ? `/login?redirect=${encodeURIComponent("/explorar?view=mapa")}`
+          : "/login?redirect=/explorar",
+      );
     }
-  }, [auth.status, router]);
+  }, [auth.status, router, viewOverride]);
+
+  const loadMapPins = useCallback(
+    async (opts: {
+      latitude: number | null;
+      longitude: number | null;
+      radiusKm: number;
+      sortBy: SortOption;
+      filters: MatchFiltersValue;
+      startPage: number;
+      previous: MatchListItem[];
+    }) => {
+      mapAbortRef.current?.abort();
+      const controller = new AbortController();
+      mapAbortRef.current = controller;
+      const requestId = ++mapRequestIdRef.current;
+      const isStale = () => requestId !== mapRequestIdRef.current;
+
+      queueMicrotask(() => {
+        if (isStale()) {
+          return;
+        }
+        setMapState((prev) =>
+          opts.startPage === 1
+            ? INITIAL_MAP_STATE
+            : { ...prev, partialError: false },
+        );
+      });
+
+      let items = opts.previous;
+      let page = opts.startPage;
+
+      while (page <= MAP_MAX_PAGES) {
+        let data: ListMatchesResponse;
+        try {
+          const response = await apiFetch(
+            `/api/v1/matches?${buildMatchesQuery({ ...opts, page })}`,
+            { signal: controller.signal },
+          );
+          if (isStale()) {
+            return;
+          }
+          if (!response.ok) {
+            throw new Error("list failed");
+          }
+          data = (await response.json()) as ListMatchesResponse;
+        } catch {
+          if (isStale() || controller.signal.aborted) {
+            return;
+          }
+          const failedPage = page;
+          setMapState((prev) =>
+            failedPage === 1
+              ? { ...INITIAL_MAP_STATE, status: "error" }
+              : { ...prev, partialError: true, nextPage: failedPage },
+          );
+          return;
+        }
+
+        if (isStale()) {
+          return;
+        }
+
+        items = [...items, ...data.items];
+        const more = data.hasNextPage && page < MAP_MAX_PAGES;
+        setMapState({
+          status: "ready",
+          items,
+          totalCount: data.totalCount,
+          partialError: false,
+          truncated: data.hasNextPage && !more,
+          nextPage: page + 1,
+        });
+
+        if (!more) {
+          return;
+        }
+        page += 1;
+      }
+    },
+    [],
+  );
+
+  // Pins: recarrega quando a visão é Mapa e algum parâmetro de busca muda.
+  const mapLatitude = location.kind === "known" ? location.latitude : null;
+  const mapLongitude = location.kind === "known" ? location.longitude : null;
+  useEffect(() => {
+    if (auth.status !== "authenticated" || view !== "mapa") {
+      return;
+    }
+    void loadMapPins({
+      latitude: mapLatitude,
+      longitude: mapLongitude,
+      radiusKm,
+      sortBy,
+      filters,
+      startPage: 1,
+      previous: [],
+    });
+  }, [
+    auth.status,
+    view,
+    mapLatitude,
+    mapLongitude,
+    radiusKm,
+    sortBy,
+    filters,
+    loadMapPins,
+  ]);
+
+  // O mapa continua montado (oculto) ao alternar; ao reexibir, o MapLibre
+  // precisa recalcular o tamanho do contêiner.
+  useEffect(() => {
+    if (view === "mapa") {
+      window.dispatchEvent(new Event("resize"));
+    }
+  }, [view]);
+
+  function handleViewChange(next: ExplorarView) {
+    if (next === view) {
+      return;
+    }
+    viewRef.current = next;
+    setViewOverride(next);
+    setMapEverOpened(true);
+    router.replace(next === "mapa" ? "/explorar?view=mapa" : "/explorar");
+
+    if (next === "mapa") {
+      return;
+    }
+
+    mapAbortRef.current?.abort();
+    mapRequestIdRef.current += 1;
+    if (listStaleRef.current) {
+      listStaleRef.current = false;
+      performSearch({
+        page: 1,
+        latitude: location.kind === "known" ? location.latitude : null,
+        longitude: location.kind === "known" ? location.longitude : null,
+        radiusKm,
+        sortBy,
+        filters,
+        append: false,
+      });
+    }
+  }
+
+  function handleRetryMap() {
+    void loadMapPins({
+      latitude: mapLatitude,
+      longitude: mapLongitude,
+      radiusKm,
+      sortBy,
+      filters,
+      startPage: 1,
+      previous: [],
+    });
+  }
+
+  function handleRetryMapPartial() {
+    void loadMapPins({
+      latitude: mapLatitude,
+      longitude: mapLongitude,
+      radiusKm,
+      sortBy,
+      filters,
+      startPage: mapState.nextPage,
+      previous: mapState.items,
+    });
+  }
 
   function handleLoadMore() {
     if (state.kind !== "loaded") {
@@ -755,7 +997,55 @@ export default function ExplorarPage() {
           onClear={handleClearFilters}
         />
 
-        {state.kind === "loading" && (
+        <div
+          role="group"
+          aria-label="Visão das partidas"
+          className="flex gap-2"
+        >
+          {(["lista", "mapa"] as const).map((option) => (
+            <Button
+              key={option}
+              type="button"
+              variant={view === option ? "default" : "outline"}
+              aria-pressed={view === option}
+              data-testid={`explorar-view-${option}`}
+              onClick={() => handleViewChange(option)}
+            >
+              {option === "lista" ? "Lista" : "Mapa"}
+            </Button>
+          ))}
+        </div>
+
+        {mapOpened && (
+          <div hidden={view !== "mapa"} data-testid="explorar-map-panel">
+            <MatchMap
+              items={mapState.items}
+              status={mapState.status}
+              partialError={mapState.partialError}
+              totalCount={mapState.totalCount}
+              truncated={mapState.truncated}
+              reference={
+                location.kind === "known"
+                  ? {
+                      latitude: location.latitude,
+                      longitude: location.longitude,
+                    }
+                  : null
+              }
+              radiusKm={radiusKm}
+              emptyMessage={
+                location.kind === "known"
+                  ? EMPTY_MESSAGE_WITH_LOCATION
+                  : EMPTY_MESSAGE_WITHOUT_LOCATION
+              }
+              onRetry={handleRetryMap}
+              onRetryPartial={handleRetryMapPartial}
+              onBackToList={() => handleViewChange("lista")}
+            />
+          </div>
+        )}
+
+        {view === "lista" && state.kind === "loading" && (
           <p
             data-testid="explorar-loading"
             className="text-sm text-muted-foreground"
@@ -764,7 +1054,7 @@ export default function ExplorarPage() {
           </p>
         )}
 
-        {state.kind === "error" && (
+        {view === "lista" && state.kind === "error" && (
           <div
             role="alert"
             data-testid="explorar-error"
@@ -782,71 +1072,75 @@ export default function ExplorarPage() {
           </div>
         )}
 
-        {state.kind === "loaded" && state.items.length === 0 && (
-          <div
-            data-testid="explorar-empty"
-            className="flex flex-col items-start gap-3 text-sm text-muted-foreground"
-          >
-            <p>
-              {location.kind === "known"
-                ? EMPTY_MESSAGE_WITH_LOCATION
-                : EMPTY_MESSAGE_WITHOUT_LOCATION}
-            </p>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={handleClearFilters}
-              data-testid="explorar-empty-clear"
+        {view === "lista" &&
+          state.kind === "loaded" &&
+          state.items.length === 0 && (
+            <div
+              data-testid="explorar-empty"
+              className="flex flex-col items-start gap-3 text-sm text-muted-foreground"
             >
-              Limpar filtros
-            </Button>
-          </div>
-        )}
-
-        {state.kind === "loaded" && state.items.length > 0 && (
-          <>
-            <div data-testid="explorar-list" className="flex flex-col gap-4">
-              {state.items.map((item) => (
-                <MatchCard key={item.occurrenceId} item={item} />
-              ))}
-            </div>
-
-            {state.loadMore.kind === "error" && (
-              <p
-                role="alert"
-                data-testid="carregar-mais-error"
-                className="rounded-md bg-[var(--color-danger-bg)] px-4 py-3 text-sm font-medium text-[var(--color-danger)]"
-              >
-                {LOAD_ERROR_MESSAGE}
+              <p>
+                {location.kind === "known"
+                  ? EMPTY_MESSAGE_WITH_LOCATION
+                  : EMPTY_MESSAGE_WITHOUT_LOCATION}
               </p>
-            )}
-
-            {state.loadMore.kind === "error" && (
               <Button
                 type="button"
                 variant="outline"
-                onClick={handleLoadMore}
-                data-testid="carregar-mais-retry"
+                onClick={handleClearFilters}
+                data-testid="explorar-empty-clear"
               >
-                Tentar de novo
+                Limpar filtros
               </Button>
-            )}
+            </div>
+          )}
 
-            {state.hasNextPage && state.loadMore.kind !== "error" && (
-              <Button
-                type="button"
-                variant="outline"
-                disabled={state.loadMore.kind === "loading"}
-                onClick={handleLoadMore}
-                data-testid="carregar-mais-button"
-              >
-                {state.loadMore.kind === "loading"
-                  ? "Carregando…"
-                  : "Carregar mais"}
-              </Button>
-            )}
-          </>
-        )}
+        {view === "lista" &&
+          state.kind === "loaded" &&
+          state.items.length > 0 && (
+            <>
+              <div data-testid="explorar-list" className="flex flex-col gap-4">
+                {state.items.map((item) => (
+                  <MatchCard key={item.occurrenceId} item={item} />
+                ))}
+              </div>
+
+              {state.loadMore.kind === "error" && (
+                <p
+                  role="alert"
+                  data-testid="carregar-mais-error"
+                  className="rounded-md bg-[var(--color-danger-bg)] px-4 py-3 text-sm font-medium text-[var(--color-danger)]"
+                >
+                  {LOAD_ERROR_MESSAGE}
+                </p>
+              )}
+
+              {state.loadMore.kind === "error" && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleLoadMore}
+                  data-testid="carregar-mais-retry"
+                >
+                  Tentar de novo
+                </Button>
+              )}
+
+              {state.hasNextPage && state.loadMore.kind !== "error" && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={state.loadMore.kind === "loading"}
+                  onClick={handleLoadMore}
+                  data-testid="carregar-mais-button"
+                >
+                  {state.loadMore.kind === "loading"
+                    ? "Carregando…"
+                    : "Carregar mais"}
+                </Button>
+              )}
+            </>
+          )}
       </div>
     </main>
   );

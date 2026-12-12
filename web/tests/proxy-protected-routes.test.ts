@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { PROTECTED_ROUTE_PREFIXES, config } from "@/proxy";
+import { NextRequest } from "next/server";
+import { PROTECTED_ROUTE_PREFIXES, config, proxy } from "@/proxy";
 
 /**
  * Spec 0012 (Minhas Partidas): `/minhas-partidas` precisa estar protegido pelo
@@ -30,5 +31,26 @@ describe("proxy: /notificacoes (spec 0018)", () => {
     expect(config.matcher).toEqual(
       expect.arrayContaining(["/notificacoes", "/notificacoes/:path*"]),
     );
+  });
+});
+
+/**
+ * Spec 0016: o redirect de anônimo preserva a visão Mapa de `/explorar`.
+ */
+describe("proxy: redirect de anônimo em /explorar (spec 0016)", () => {
+  function redirectTarget(path: string): string | null {
+    const response = proxy(new NextRequest(`http://localhost:3000${path}`));
+    const location = response.headers.get("location");
+    return location ? new URL(location).searchParams.get("redirect") : null;
+  }
+
+  it("preserva ?view=mapa", () => {
+    expect(redirectTarget("/explorar?view=mapa")).toBe("/explorar?view=mapa");
+  });
+
+  it("não preserva outras queries nem outros valores de view", () => {
+    expect(redirectTarget("/explorar?view=lista&x=1")).toBe("/explorar");
+    expect(redirectTarget("/explorar?view=outra")).toBe("/explorar");
+    expect(redirectTarget("/perfil?view=mapa")).toBe("/perfil");
   });
 });

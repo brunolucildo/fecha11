@@ -3,7 +3,7 @@
 > Spec executável. Preencha todas as seções; `TODO` é lacuna, não requisito.
 > Use `create-spec` para criar, `refine-spec` para auditar e `implement-me` para executar.
 
-- **Status:** pronta
+- **Status:** implementada (2026-12-12) — pendente: checklist manual com tiles reais (Bruno) e confirmação dos termos do OpenFreeMap
 - **Slug:** interactive-map
 - **Data:** 2026-12-05
 - **Atualizado em:** 2026-12-11

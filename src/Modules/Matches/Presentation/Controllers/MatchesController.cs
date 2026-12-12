@@ -932,7 +932,9 @@ public sealed class MatchesController(
             item.TotalCapacity,
             item.AvailableSlots,
             MatchCoverImage.FallbackUrl,
-            item.DistanceKm);
+            item.DistanceKm,
+            item.Latitude,
+            item.Longitude);
     }
 
     /// <summary>
@@ -1404,7 +1406,9 @@ public sealed record MatchPreviewResponse(
     string CoverImageUrl);
 
 /// <summary>Um item da listagem (R4) — card de partida.</summary>
-/// <param name="DistanceKm">Distância até a localização de referência, em km (R4, spec 0008) — <c>null</c> sem localização conhecida (R13).</param>
+/// <param name="DistanceKm">Distância até a localização de referência, em km, com 1 casa decimal (R4, spec 0008; arredondada na spec 0016) — <c>null</c> sem localização conhecida (R13).</param>
+/// <param name="Latitude">Latitude **aproximada** (2 casas decimais, ≈ 1,1 km) do local da partida, só para o pin do mapa (spec 0016, ADR 0022). Nunca a coordenada armazenada.</param>
+/// <param name="Longitude">Longitude aproximada, mesma regra de <paramref name="Latitude"/>.</param>
 public sealed record MatchListItemResponse(
     Guid MatchId,
     Guid OccurrenceId,
@@ -1418,4 +1422,6 @@ public sealed record MatchListItemResponse(
     int TotalCapacity,
     int AvailableSlots,
     string CoverImageUrl,
-    double? DistanceKm);
+    double? DistanceKm,
+    double Latitude,
+    double Longitude);

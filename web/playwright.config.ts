@@ -48,6 +48,8 @@ export default defineConfig({
         SITE_URL: webOrigin,
         FRONTEND_URL: webOrigin,
         NEXT_PUBLIC_API_URL: "http://localhost:5047",
+        // Mapa falso (sem WebGL nem rede de tiles) — só vale fora de produção.
+        NEXT_PUBLIC_MAPS_FAKE: "1",
       },
     },
     {

@@ -69,8 +69,17 @@ public enum MatchSortOrder { Soon, Distance, Recent, Availability }
 /// <param name="DistanceKm">
 /// Distância até a localização de referência (R4, spec 0008 — fatia 1b), em
 /// quilômetros (<c>ST_Distance</c>, metros, convertido). <c>null</c> quando
-/// não há localização de referência conhecida (R13).
+/// não há localização de referência conhecida (R13). **Arredondada a 1 casa
+/// decimal** (<c>MidpointRounding.AwayFromZero</c>, spec 0016, mesma regra de
+/// <c>GetMatchDetailsUseCase</c>); a ordenação por distância usa o valor real
+/// do banco, não este.
 /// </param>
+/// <param name="Latitude">
+/// Latitude **aproximada** do local da partida (spec 0016, R1/R7, ADR 0022):
+/// a coordenada armazenada arredondada a 2 casas decimais (≈ 1,1 km). Nunca a
+/// coordenada real — só serve para posicionar o pin no mapa.
+/// </param>
+/// <param name="Longitude">Longitude aproximada, mesma regra de <paramref name="Latitude"/>.</param>
 public sealed record MatchListItem(
     Guid MatchId,
     Guid OccurrenceId,
@@ -83,7 +92,9 @@ public sealed record MatchListItem(
     decimal? PricePerParticipant,
     int TotalCapacity,
     int AvailableSlots,
-    double? DistanceKm);
+    double? DistanceKm,
+    double Latitude,
+    double Longitude);
 
 /// <summary>
 /// Resultado paginado de <see cref="ListMatchesUseCase.ExecuteAsync"/> (R2).
@@ -311,9 +322,17 @@ public sealed class ListMatchesUseCase(DbContext dbContext, TimeProvider timePro
         // PostGIS quando há localização de referência conhecida; sem ela, o
         // campo é projetado como null diretamente (sem gerar ST_Distance com
         // parâmetro nulo no SQL).
-        var items = referencePoint is not null
+        //
+        // Spec 0016 (R7): a consulta projeta a distância crua e o próprio
+        // `Point` da coordenada (`ST_Y`/`ST_X` não existem para `geography`, e
+        // `Math.Round(double, int, MidpointRounding)` dentro da projeção do EF
+        // não é traduzido de forma confiável). O arredondamento acontece em
+        // memória, depois de materializar, como em `GetMatchDetailsUseCase`; a
+        // coordenada exata nunca sai do use case. A ordenação acima continua
+        // pelo `ST_Distance` real, nunca pelo valor arredondado.
+        var rows = referencePoint is not null
             ? await pagedQuery
-                .Select(x => new MatchListItem(
+                .Select(x => new RawListItem(
                     x.match.Id,
                     x.occurrence.Id,
                     x.match.Name,
@@ -325,10 +344,11 @@ public sealed class ListMatchesUseCase(DbContext dbContext, TimeProvider timePro
                     x.match.PricePerParticipant,
                     x.occurrence.TotalCapacity,
                     x.occurrence.TotalCapacity - x.occurrence.ConfirmedCount,
-                    x.location.Coordinates.Distance(referencePoint) / 1000.0))
+                    x.location.Coordinates.Distance(referencePoint) / 1000.0,
+                    x.location.Coordinates))
                 .ToListAsync(cancellationToken)
             : await pagedQuery
-                .Select(x => new MatchListItem(
+                .Select(x => new RawListItem(
                     x.match.Id,
                     x.occurrence.Id,
                     x.match.Name,
@@ -340,11 +360,62 @@ public sealed class ListMatchesUseCase(DbContext dbContext, TimeProvider timePro
                     x.match.PricePerParticipant,
                     x.occurrence.TotalCapacity,
                     x.occurrence.TotalCapacity - x.occurrence.ConfirmedCount,
-                    (double?)null))
+                    (double?)null,
+                    x.location.Coordinates))
                 .ToListAsync(cancellationToken);
+
+        var items = rows.Select(ToItem).ToList();
 
         var hasNextPage = (long)page * pageSize < totalCount;
 
         return new ListMatchesResult(items, page, pageSize, totalCount, hasNextPage);
+    }
+
+    /// <summary>Casas decimais da coordenada exposta (spec 0016, B1: ≈ 1,1 km).</summary>
+    internal const int CoordinateDecimals = 2;
+
+    /// <summary>Casas decimais da distância exposta (mesma regra do detalhe da partida).</summary>
+    internal const int DistanceDecimals = 1;
+
+    /// <summary>Linha crua materializada do banco, antes do arredondamento (nunca sai do use case).</summary>
+    private sealed record RawListItem(
+        Guid MatchId,
+        Guid OccurrenceId,
+        string Name,
+        string SportCategoryId,
+        string CompetitionLevelId,
+        DateTimeOffset StartsAt,
+        DateTimeOffset EndsAt,
+        bool IsFree,
+        decimal? PricePerParticipant,
+        int TotalCapacity,
+        int AvailableSlots,
+        double? DistanceKm,
+        Point Coordinates);
+
+    private static MatchListItem ToItem(RawListItem row) => new(
+        row.MatchId,
+        row.OccurrenceId,
+        row.Name,
+        row.SportCategoryId,
+        row.CompetitionLevelId,
+        row.StartsAt,
+        row.EndsAt,
+        row.IsFree,
+        row.PricePerParticipant,
+        row.TotalCapacity,
+        row.AvailableSlots,
+        row.DistanceKm is { } distance ? Round(distance, DistanceDecimals) : null,
+        Round(row.Coordinates.Y, CoordinateDecimals),
+        Round(row.Coordinates.X, CoordinateDecimals));
+
+    /// <summary>
+    /// <c>AwayFromZero</c>, como em <c>GetMatchDetailsUseCase</c>; normaliza o
+    /// zero negativo (<c>-0</c> serializaria como <c>-0</c> no JSON).
+    /// </summary>
+    private static double Round(double value, int decimals)
+    {
+        var rounded = Math.Round(value, decimals, MidpointRounding.AwayFromZero);
+        return rounded == 0 ? 0 : rounded;
     }
 }
