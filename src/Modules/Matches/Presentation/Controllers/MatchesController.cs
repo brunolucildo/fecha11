@@ -1,3 +1,4 @@
+using Fecha11.Shared.Contracts.Reviews;
 using System.Globalization;
 using System.Security.Claims;
 using Fecha11.Modules.Matches.Application;
@@ -1177,8 +1178,12 @@ public sealed class MatchesController(
             coverImageUrlBuilder.Build(item.CoverImageSource, item.CoverImageKey),
             item.DistanceKm,
             item.Latitude,
-            item.Longitude);
+            item.Longitude,
+            ToRatingResponse(item.OrganizerRating));
     }
+
+    private static OrganizerRatingResponse? ToRatingResponse(OrganizerRating? rating) =>
+        rating is null ? null : new OrganizerRatingResponse(rating.Average, rating.Count);
 
     /// <summary>
     /// <c>CoverImageUrl</c> vem da constante de fallback; <c>AvailableSlots</c>
@@ -1222,7 +1227,8 @@ public sealed class MatchesController(
                 .Select(o => new MatchDetailsOccurrenceResponse(o.OccurrenceId, o.StartsAt, o.Status.ToString(), o.AvailableSlots))
                 .ToList(),
             details.OccurrenceStatus.ToString(),
-            details.CoverImageSource.ToString());
+            details.CoverImageSource.ToString(),
+            ToRatingResponse(details.OrganizerRating));
     }
 
     /// <summary>
@@ -1632,7 +1638,11 @@ public sealed record MatchDetailsResponse(
     int OccurrenceCount,
     IReadOnlyList<MatchDetailsOccurrenceResponse> Occurrences,
     string OccurrenceStatus,
-    string CoverImageSource);
+    string CoverImageSource,
+    OrganizerRatingResponse? OrganizerRating);
+
+/// <summary>Nota média agregada do organizador (spec 0021): 1 casa decimal e quantidade de avaliações; nunca o id nem comentários.</summary>
+public sealed record OrganizerRatingResponse(decimal Average, int Count);
 
 /// <summary>Uma data da partida em <see cref="MatchDetailsResponse"/> (spec 0013); <c>Status</c> é <c>Active</c> ou <c>Cancelled</c>.</summary>
 public sealed record MatchDetailsOccurrenceResponse(Guid OccurrenceId, DateTimeOffset StartsAt, string Status, int AvailableSlots);
@@ -1669,7 +1679,8 @@ public sealed record MatchListItemResponse(
     string CoverImageUrl,
     double? DistanceKm,
     double Latitude,
-    double Longitude);
+    double Longitude,
+    OrganizerRatingResponse? OrganizerRating);
 
 /// <summary>Limites do upload de capa (spec 0015, D3).</summary>
 /// <summary>

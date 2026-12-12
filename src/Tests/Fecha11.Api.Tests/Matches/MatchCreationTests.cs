@@ -13,6 +13,7 @@ using Fecha11.Modules.Matches.Application;
 using Fecha11.Modules.Matches.Domain;
 using Fecha11.Modules.Matches.Infrastructure;
 using Fecha11.Modules.Reservations.Domain;
+using Fecha11.Modules.Reviews.Domain;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -757,6 +758,11 @@ public sealed class MatchCreationTests
                 .Where(user => user.NormalizedUserName == normalized)
                 .Select(user => user.Id)
                 .ToListAsync();
+
+            // Avaliações (FK Restrict para ocorrências e usuários; spec 0021) somem antes de tudo.
+            await db.Set<Review>()
+                .Where(review => userIds.Contains(review.AuthorId) || userIds.Contains(review.OrganizerId))
+                .ExecuteDeleteAsync();
 
             await db.Set<Match>()
                 .Where(match => userIds.Contains(match.OrganizerId))

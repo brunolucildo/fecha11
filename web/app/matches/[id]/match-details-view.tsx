@@ -6,6 +6,12 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, Check, Clock, Plus, Share2 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { apiFetch } from "@/lib/session";
+import { ReviewForm } from "@/components/review-form";
+import {
+  formatRatingSummary,
+  isReviewable,
+  type OrganizerRating,
+} from "@/lib/reviews";
 import { readErrorCode } from "@/lib/api-error";
 import { getSearchLocation } from "@/lib/search-location";
 import { shareMatch } from "@/lib/share";
@@ -97,6 +103,7 @@ type MatchDetails = {
   occurrenceStatus: string;
   occurrenceCount: number;
   occurrences: OccurrenceOption[];
+  organizerRating?: OrganizerRating | null;
 };
 
 type OccurrenceOption = {
@@ -1019,6 +1026,15 @@ export function MatchDetailsView({
             </strong>{" "}
             · {formatApprovalMode(match.approvalMode)}
           </p>
+          {match.organizerRating && (
+            <p
+              data-testid="match-details-rating"
+              className="text-sm text-muted-foreground"
+            >
+              <span aria-hidden="true">★</span> Organizador:{" "}
+              {formatRatingSummary(match.organizerRating)}
+            </p>
+          )}
         </div>
 
         {outcomeNotice !== null && (
@@ -1339,6 +1355,20 @@ export function MatchDetailsView({
             neighborhood={match.neighborhood}
             city={match.city}
             state={match.state}
+          />
+        )}
+
+        {isReviewable({
+          endsAt: match.endsAt,
+          myReservationStatus: match.myReservationStatus,
+          isOrganizer: match.isOrganizer,
+          occurrenceStatus: match.occurrenceStatus,
+        }) && (
+          <ReviewForm
+            key={`review-${match.occurrenceId}`}
+            matchId={match.matchId}
+            occurrenceId={match.occurrenceId}
+            onUnauthorized={redirectToLogin}
           />
         )}
 

@@ -17,6 +17,7 @@ using Fecha11.Modules.Media.Presentation;
 using Fecha11.Modules.Notifications.Application;
 using Fecha11.Modules.Notifications.Infrastructure.EmailSending;
 using Fecha11.Modules.Notifications.Presentation;
+using Fecha11.Modules.Reviews.Presentation;
 using Fecha11.Modules.Reservations.Presentation;
 using Fecha11.Modules.Users.Presentation;
 using Hangfire;
@@ -42,7 +43,8 @@ builder.Services.AddControllers()
     .AddApplicationPart(typeof(UsersModuleExtensions).Assembly)
     .AddApplicationPart(typeof(MatchesModuleExtensions).Assembly)
     .AddApplicationPart(typeof(ReservationsModuleExtensions).Assembly)
-    .AddApplicationPart(typeof(NotificationsModuleExtensions).Assembly);
+    .AddApplicationPart(typeof(NotificationsModuleExtensions).Assembly)
+    .AddApplicationPart(typeof(ReviewsModuleExtensions).Assembly);
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
 
@@ -466,6 +468,7 @@ var matchPreviewPermitLimit = builder.Configuration.GetValue("RateLimiting:Match
 // orçamento próprio por usuário.
 var imageUploadsPermitLimit = builder.Configuration.GetValue("RateLimiting:ImageUploads:PermitLimit", 10);
 var pushSubscriptionsPermitLimit = builder.Configuration.GetValue("RateLimiting:PushSubscriptions:PermitLimit", 20);
+var reviewMutationsPermitLimit = builder.Configuration.GetValue("RateLimiting:ReviewMutations:PermitLimit", 10);
 var placeLookupsPermitLimit = builder.Configuration.GetValue("RateLimiting:PlaceLookups:PermitLimit", 10);
 var placeImagePermitLimit = builder.Configuration.GetValue("RateLimiting:PlaceImage:PermitLimit", 60);
 
@@ -549,6 +552,18 @@ builder.Services.AddRateLimiter(options =>
                 QueueLimit = 0,
             }));
 
+    options.AddPolicy(Fecha11.Modules.Reviews.Infrastructure.RateLimiterPolicyNames.ReviewMutations, httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)
+                ?? httpContext.Connection.RemoteIpAddress?.ToString()
+                ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = reviewMutationsPermitLimit,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+            }));
+
     options.AddPolicy(Fecha11.Modules.Matches.Infrastructure.RateLimiterPolicyNames.PlaceLookups, httpContext =>
         RateLimitPartition.GetFixedWindowLimiter(
             httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)
@@ -616,6 +631,7 @@ builder.Services
     .AddReservationsModule()
     .AddDiscoveryModule()
     .AddNotificationsModule()
+    .AddReviewsModule()
     .AddMediaModule()
     .AddAdministrationModule();
 
@@ -794,6 +810,27 @@ if (app.Environment.IsDevelopment())
         await scope.ServiceProvider.GetRequiredService<SendNotificationEmailsJob>().ExecuteAsync(cancellationToken);
 
         return Results.NoContent();
+    });
+
+    // Endpoint de desenvolvimento (spec 0021): desloca uma ocorrência para o passado
+    // (início há 3 h, término há 1 h) para os testes E2E de avaliação, já que criar
+    // partida exige data futura.
+    app.MapPost("/api/v1/dev/occurrences/{id:guid}/move-to-past", async (
+        Guid id,
+        Fecha11.Api.Infrastructure.Fecha11DbContext db,
+        TimeProvider clock,
+        CancellationToken cancellationToken) =>
+    {
+        var now = clock.GetUtcNow();
+        var updated = await db.Set<Fecha11.Modules.Matches.Domain.MatchOccurrence>()
+            .Where(occurrence => occurrence.Id == id)
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(occurrence => occurrence.StartsAt, now.AddHours(-3))
+                    .SetProperty(occurrence => occurrence.EndsAt, now.AddHours(-1)),
+                cancellationToken);
+
+        return updated == 0 ? Results.NotFound() : Results.NoContent();
     });
 
     // Endpoints de desenvolvimento (spec 0020): último push capturado por

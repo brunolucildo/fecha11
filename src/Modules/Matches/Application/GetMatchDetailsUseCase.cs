@@ -1,5 +1,6 @@
 using Fecha11.Modules.Matches.Domain;
 using Fecha11.Shared.Contracts.Reservations;
+using Fecha11.Shared.Contracts.Reviews;
 using Fecha11.Shared.Contracts.Users;
 using Microsoft.EntityFrameworkCore;
 using NetTopologySuite.Geometries;
@@ -89,7 +90,8 @@ public sealed record MatchDetails(
     IReadOnlyList<MatchDetailsOccurrence> Occurrences,
     MatchOccurrenceStatus OccurrenceStatus,
     MatchCoverImageSource CoverImageSource = MatchCoverImageSource.None,
-    string? CoverImageKey = null);
+    string? CoverImageKey = null,
+    OrganizerRating? OrganizerRating = null);
 
 public enum GetMatchDetailsOutcome { Found, NotFound, Cancelled }
 
@@ -112,6 +114,7 @@ public sealed class GetMatchDetailsUseCase(
     DbContext dbContext,
     IUserDisplayNameLookup userDisplayNameLookup,
     IReservationStatusLookup reservationStatusLookup,
+    IOrganizerRatingLookup organizerRatingLookup,
     TimeProvider timeProvider)
 {
     private const string FallbackOrganizerName = "Organizador";
@@ -218,6 +221,9 @@ public sealed class GetMatchDetailsUseCase(
         var organizerDisplayName = await userDisplayNameLookup.GetDisplayNameAsync(row.OrganizerId, cancellationToken)
             ?? FallbackOrganizerName;
 
+        var organizerRatings = await organizerRatingLookup.GetAsync([row.OrganizerId], cancellationToken);
+        OrganizerRating? organizerRating = organizerRatings.TryGetValue(row.OrganizerId, out var found) ? found : null;
+
         // Arredondado a 1 casa decimal no back: mitiga trilateração por
         // chamadas com pontos arbitrários (plano 0009, D6).
         var distanceKm = row.DistanceKm is { } rawDistance
@@ -261,7 +267,8 @@ public sealed class GetMatchDetailsUseCase(
                     .ToList(),
                 occurrence.Status,
                 row.CoverImageSource,
-                row.CoverImageKey));
+                row.CoverImageKey,
+                organizerRating));
     }
 
     /// <summary>Linha intermediária da consulta; <c>OrganizerId</c>, <c>Status</c> e o endereço completo não saem do caso de uso sem a checagem de R10.</summary>
