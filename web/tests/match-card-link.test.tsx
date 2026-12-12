@@ -27,6 +27,8 @@ function makeItem(overrides: Partial<MatchListItem> = {}): MatchListItem {
     availableSlots: 8,
     coverImageUrl: "/brand/match-cover-fallback.svg",
     distanceKm: null,
+    latitude: -23.55,
+    longitude: -46.63,
     ...overrides,
   };
 }

@@ -31,6 +31,12 @@ export type MatchListItem = {
   availableSlots: number;
   coverImageUrl: string;
   distanceKm: number | null;
+  /**
+   * Coordenada **aproximada** (2 casas decimais, ≈ 1,1 km) do local, só para o
+   * pin do mapa (spec 0016, ADR 0022). O card não a exibe; nunca é a coordenada real.
+   */
+  latitude: number;
+  longitude: number;
 };
 
 const dateTimeFormatter = new Intl.DateTimeFormat("pt-BR", {
