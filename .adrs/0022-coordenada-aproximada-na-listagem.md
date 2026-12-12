@@ -1,6 +1,6 @@
 # 0022 — Coordenada aproximada na listagem de partidas (pin do mapa) e `distanceKm` com 1 casa
 
-- **Status:** proposto (a opção A foi decidida pelo Bruno em 2026-12-11, pergunta B1 do plano 0016; o texto deste ADR aguarda decisão explícita de Bruno Silva; nunca `aceito` sem ela)
+- **Status:** aceito (Bruno Silva, 2026-12-12, quiz de pendências da spec 0016; precisão de 2 casas decimais mantida)
 - **Data:** 2026-12-12
 
 ## Contexto

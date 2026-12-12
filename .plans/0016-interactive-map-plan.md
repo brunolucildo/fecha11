@@ -1,6 +1,6 @@
 # Plano — Interactive map
 
-- **Status:** implementado (Fatias 1–4, 2026-12-12) — aguardando a verificação manual com tiles reais (B4), a aceitação do ADR 0022 e a abertura do PR (sob pedido). Histórico: pronto para implementar (Fatias 1–4). **Tecnologia do mapa trocada em 2026-12-11 (ADR 0021): MapLibre GL JS + supercluster, sem chave** — esta troca foi aplicada ao plano depois da revisão do Advisor e **não foi revista por ele**. Advisor: **REPROVADO** na 1ª revisão (3 bloqueantes + 9 importantes), ajustes incorporados e conferidos contra o código; sem 2ª revisão. Pendência não bloqueante: confirmar provedor de tiles e estilo escuro (B4)
+- **Status:** implementado (Fatias 1–4, 2026-12-12) — ADR 0022 aceito e provedor de tiles OpenFreeMap decidido (2026-12-12); aguardando só o checklist manual com tiles reais, executado pelo Bruno (confirmar termos/limites do OpenFreeMap), e o PR. Histórico: pronto para implementar (Fatias 1–4). **Tecnologia do mapa trocada em 2026-12-11 (ADR 0021): MapLibre GL JS + supercluster, sem chave** — esta troca foi aplicada ao plano depois da revisão do Advisor e **não foi revista por ele**. Advisor: **REPROVADO** na 1ª revisão (3 bloqueantes + 9 importantes), ajustes incorporados e conferidos contra o código; sem 2ª revisão. Pendência não bloqueante: confirmar provedor de tiles e estilo escuro (B4)
 - **Slug:** interactive-map
 - **Spec:** `.specs/0016-interactive-map.md`
 - **Data:** 2026-12-11
