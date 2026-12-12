@@ -1,6 +1,6 @@
 # Plano — Estatísticas de jogador
 
-- **Status:** concluído (fatias 1–3; ADR 0026 `proposto` aguarda aceite; PR a pedido de Bruno); Bruno aprovou em 2026-12-12 e autorizou seguir sem pausas; sequência ignora data cancelada e cada encontro conta (confirmados)
+- **Status:** concluído (fatias 1–3; ADR 0026 aceito; PR aberta); Bruno aprovou em 2026-12-12 e autorizou seguir sem pausas; sequência ignora data cancelada e cada encontro conta (confirmados)
 - **Slug:** player-statistics
 - **Spec:** `.specs/0022-player-statistics.md`
 - **Data:** 2026-12-12

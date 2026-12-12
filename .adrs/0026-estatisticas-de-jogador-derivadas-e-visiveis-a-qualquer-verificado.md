@@ -1,6 +1,6 @@
 # 0026 — Estatísticas de jogador: derivadas na leitura, sem persistência, visíveis a qualquer usuário verificado
 
-- **Status:** proposto (decisões de produto do Bruno, 2026-12-12: leitura por id aberta a qualquer usuário verificado, sequência por série, cada encontro conta, data cancelada não quebra a sequência; passa a `aceito` com a aprovação dele)
+- **Status:** aceito (Bruno Silva, 2026-12-12; decisões de produto: leitura por id aberta a qualquer usuário verificado, sequência por série, cada encontro conta, data cancelada não quebra a sequência)
 - **Data:** 2026-12-12
 
 ## Contexto
