@@ -23,6 +23,7 @@ import {
   MatchLocation,
   type MatchLocationAddress,
 } from "@/components/match-location";
+import { MatchChat } from "@/components/match-chat";
 import { OrganizerMatchActions } from "@/components/organizer-match-actions";
 import { OrganizerReservationsPanel } from "@/components/organizer-reservations-panel";
 import { Button } from "@/components/ui/button";
@@ -1366,6 +1367,15 @@ export function MatchDetailsView({
         }) && (
           <ReviewForm
             key={`review-${match.occurrenceId}`}
+            matchId={match.matchId}
+            occurrenceId={match.occurrenceId}
+            onUnauthorized={redirectToLogin}
+          />
+        )}
+
+        {(match.isOrganizer || match.myReservationStatus === "Confirmed") && (
+          <MatchChat
+            key={`chat-${match.occurrenceId}`}
             matchId={match.matchId}
             occurrenceId={match.occurrenceId}
             onUnauthorized={redirectToLogin}

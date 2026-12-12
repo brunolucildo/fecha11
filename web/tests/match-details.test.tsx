@@ -140,10 +140,14 @@ function fetchCalls(): Array<[string, RequestInit | undefined]> {
 
 /** Só as chamadas de leitura dos detalhes (exclui o POST de reserva). */
 function detailsCalls(): string[] {
-  return fetchCalls()
-    .filter(([, init]) => (init?.method ?? "GET") === "GET")
-    .map(([url]) => String(url))
-    .filter((url) => url.startsWith(`/api/v1/matches/${MATCH_ID}`));
+  return (
+    fetchCalls()
+      .filter(([, init]) => (init?.method ?? "GET") === "GET")
+      .map(([url]) => String(url))
+      .filter((url) => url.startsWith(`/api/v1/matches/${MATCH_ID}`))
+      // O chat (spec 0026) tem os próprios GETs; aqui só contam as cargas dos detalhes.
+      .filter((url) => !url.includes("/chat"))
+  );
 }
 
 function renderView() {
