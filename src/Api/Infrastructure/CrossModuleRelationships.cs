@@ -2,6 +2,7 @@ using Fecha11.Modules.Identity.Domain;
 using Fecha11.Modules.Matches.Domain;
 using Fecha11.Modules.Notifications.Domain;
 using Fecha11.Modules.Achievements.Domain;
+using Fecha11.Modules.Chat.Domain;
 using Fecha11.Modules.Groups.Domain;
 using Fecha11.Modules.Reservations.Domain;
 using Fecha11.Modules.Reviews.Domain;
@@ -120,6 +121,31 @@ internal static class CrossModuleRelationships
             .HasOne<ApplicationUser>()
             .WithMany()
             .HasForeignKey(member => member.UserId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // Chat (spec 0026, ADR 0030): as mensagens e os estados de leitura somem junto com a ocorrência
+        // (Cascade); AuthorId/UserId -> AspNetUsers.Id é Restrict (usuários são anonimizados, nunca apagados).
+        // Obrigação da futura anonimização/exclusão de conta: apagar o texto (Text = null) das mensagens do
+        // titular e remover os `ChatReadStates` dele.
+        modelBuilder.Entity<ChatMessage>()
+            .HasOne<MatchOccurrence>()
+            .WithMany()
+            .HasForeignKey(message => message.OccurrenceId)
+            .OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<ChatMessage>()
+            .HasOne<ApplicationUser>()
+            .WithMany()
+            .HasForeignKey(message => message.AuthorId)
+            .OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<ChatReadState>()
+            .HasOne<MatchOccurrence>()
+            .WithMany()
+            .HasForeignKey(state => state.OccurrenceId)
+            .OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<ChatReadState>()
+            .HasOne<ApplicationUser>()
+            .WithMany()
+            .HasForeignKey(state => state.UserId)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

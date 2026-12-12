@@ -18,6 +18,7 @@ using Fecha11.Modules.Notifications.Application;
 using Fecha11.Modules.Notifications.Infrastructure.EmailSending;
 using Fecha11.Modules.Notifications.Presentation;
 using Fecha11.Modules.Achievements.Presentation;
+using Fecha11.Modules.Chat.Presentation;
 using Fecha11.Modules.Groups.Presentation;
 using Fecha11.Modules.Reviews.Presentation;
 using Fecha11.Modules.Reservations.Presentation;
@@ -48,7 +49,8 @@ builder.Services.AddControllers()
     .AddApplicationPart(typeof(NotificationsModuleExtensions).Assembly)
     .AddApplicationPart(typeof(ReviewsModuleExtensions).Assembly)
     .AddApplicationPart(typeof(AchievementsModuleExtensions).Assembly)
-    .AddApplicationPart(typeof(GroupsModuleExtensions).Assembly);
+    .AddApplicationPart(typeof(GroupsModuleExtensions).Assembly)
+    .AddApplicationPart(typeof(ChatModuleExtensions).Assembly);
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
 
@@ -475,6 +477,8 @@ var pushSubscriptionsPermitLimit = builder.Configuration.GetValue("RateLimiting:
 var playerStatisticsPermitLimit = builder.Configuration.GetValue("RateLimiting:PlayerStatistics:PermitLimit", 30);
 var badgesPermitLimit = builder.Configuration.GetValue("RateLimiting:Badges:PermitLimit", 30);
 var groupMatchInvitesPermitLimit = builder.Configuration.GetValue("RateLimiting:GroupMatchInvites:PermitLimit", 5);
+var chatMessagesPermitLimit = builder.Configuration.GetValue("RateLimiting:ChatMessages:PermitLimit", 20);
+var chatReadsPermitLimit = builder.Configuration.GetValue("RateLimiting:ChatReads:PermitLimit", 60);
 var groupInvitesPermitLimit = builder.Configuration.GetValue("RateLimiting:GroupInvites:PermitLimit", 5);
 var reviewMutationsPermitLimit = builder.Configuration.GetValue("RateLimiting:ReviewMutations:PermitLimit", 10);
 var placeLookupsPermitLimit = builder.Configuration.GetValue("RateLimiting:PlaceLookups:PermitLimit", 10);
@@ -580,6 +584,30 @@ builder.Services.AddRateLimiter(options =>
             _ => new FixedWindowRateLimiterOptions
             {
                 PermitLimit = badgesPermitLimit,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+            }));
+
+    options.AddPolicy(Fecha11.Modules.Chat.Infrastructure.RateLimiterPolicyNames.ChatMessages, httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)
+                ?? httpContext.Connection.RemoteIpAddress?.ToString()
+                ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = chatMessagesPermitLimit,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+            }));
+
+    options.AddPolicy(Fecha11.Modules.Chat.Infrastructure.RateLimiterPolicyNames.ChatReads, httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)
+                ?? httpContext.Connection.RemoteIpAddress?.ToString()
+                ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = chatReadsPermitLimit,
                 Window = TimeSpan.FromMinutes(1),
                 QueueLimit = 0,
             }));
@@ -690,6 +718,7 @@ builder.Services
     .AddReviewsModule()
     .AddAchievementsModule()
     .AddGroupsModule()
+    .AddChatModule()
     .AddMediaModule()
     .AddAdministrationModule();
 
