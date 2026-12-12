@@ -1,6 +1,6 @@
 # Plano — Mensagem direta (DM) 1:1
 
-- **Status:** rascunho (aguardando validação do Advisor)
+- **Status:** pronto para implementar (Advisor validou sem bloqueantes de produto; ajustes A1–A15 abaixo)
 - **Spec:** `.specs/0027-direct-messages.md`
 - **Branch:** `feat/0027-direct-messages` (a partir de `main` @ `c7c5e85`; o commit de aceite da ADR 0030 foi levado junto)
 - **ADR previsto:** 0031 (módulo `Messages`, destinatário por contexto compartilhado, denúncia com evidência, aviso agregado)
@@ -35,11 +35,29 @@ R1–R7 da spec, mais: R8 (premissa nova) iniciar só por contexto compartilhado
 - **D12 Front**: `/mensagens` (lista) e `/mensagens/[id]` (conversa, polling 10 s, bloquear/desbloquear, denunciar); pontos de entrada: "Enviar mensagem ao organizador" na tela da partida (não organizador), "Mensagem" por participante no painel do organizador e por membro na tela do grupo; link "Mensagens" no cabeçalho/perfil. Abrir conversa vinda do aviso do feed.
 - **D13 LGPD** (obrigação da futura exclusão de conta, documentada): `Text = NULL` nas mensagens do titular, apagar estados de leitura e bloqueios; as evidências de `UserReports` são retidas para moderação (retenção a definir com a administração).
 
+## Ajustes do Advisor (prevalecem sobre D1–D13)
+
+- **A1 Iniciar ignora bloqueio:** com contexto válido, `POST /conversations` cria ou devolve o par sempre igual (o bloqueio só age no envio). O `404 target-not-found` fica só para contexto inválido, inexistente ou sem acesso. Substitui o trecho de D2/D7 sobre 404 por bloqueio. Teste: o JSON bruto do POST e do GET da conversa é idêntico para bloqueado e não bloqueado.
+- **A2 `canWrite = !blockedByMe`**, nunca reflete o bloqueio feito pelo outro. Ordem no envio: 404 → `409 blocked-by-me` → `409 message-not-sent` (bloqueado pelo outro ou contraparte indisponível) → `400 invalid-message`.
+- **A3 Conversa vazia** só aparece na lista da contraparte quando `LastMessageAt IS NOT NULL` (quem iniciou a vê). Índices `(UserLowId, LastMessageAt DESC)` e `(UserHighId, LastMessageAt DESC)`.
+- **A4 Bloquear/desbloquear** e denunciar passam pelo 404 de D3 antes de qualquer escrita; `PUT`/`DELETE /block` abrem transação e travam a conversa (`FOR NO KEY UPDATE`) antes de mexer em `UserBlocks`. Ordem de trava sempre Conversa → `ReadStates`/`UserBlocks`. Teste de corrida: bloqueio × N envios.
+- **A5 Criação do par:** `INSERT ... ON CONFLICT ("UserLowId","UserHighId") DO NOTHING RETURNING "Id"` e, sem linha, `SELECT` em outro statement; `CHECK (UserLowId < UserHighId)`; Low/High por uma regra única (teste com guids que diferem só no bit alto); os dois `ConversationReadStates` no mesmo `INSERT`. Teste A→B × B→A em paralelo.
+- **A6 `LastReadMessageId`** só avança (`GREATEST`); `before=` não regride; a regravação do GET também dispara quando `LastReadMessageId < novo`. Testes de `unread`.
+- **A7 `IReservationParticipantLookup`** (`GetAsync(reservationId)` → `ReservationParticipantInfo(OccurrenceId, UserId, ActiveStatus?)`, XML doc "UserId nunca serializado"); Pending/Confirmed/Waitlisted valem; precedência: 404 antes de `cannot-message-self`. Substitui `IReservationOwnerLookup`. Reutilizar `GetInvitableMembersAsync` fica documentado no contrato; `memberId` do próprio chamador dá 404 (documentado). `MatchOrganizer` vale para qualquer partida existente (mesma visibilidade de `GET /matches/{id}`).
+- **A8 `UserReports`:** `ConversationId` nulo e `TargetType` (para caber "partida" depois), **sem FK** para a conversa (a evidência sobrevive a ela), FKs `Restrict` para os usuários; evidência `{autor: reporter|reported, texto, createdAt}`, sem nomes nem ids, ≤ 20 mensagens, nunca devolvida nem logada; `Reason` higienizado e nunca logado. Dono provisório `Messages`, registrado no ADR. Deduplicação por janela de 24 h (índice não único `(ReporterId, ConversationId, CreatedAt)`): dentro da janela devolve 200, depois grava nova.
+- **A9 Retenção da evidência:** A DEFINIR (Bruno), bloqueante para a spec de exclusão de conta e para o lançamento com usuários reais; base legal (LGPD art. 7º, VI e IX); registrado no ADR 0031, no SECURITY e no DATA. Não bloqueia esta spec.
+- **A10 Notificações:** `BuildLink` com ramo `DirectMessage` (`/mensagens/{conversationId}` do payload), texto "Nova mensagem de {actor}", push genérico sem nome ("Você tem uma nova mensagem"), `NoEmailTypes`, `IsPendingDuplicate` compara `ConversationId`; o aviso só é publicado depois da checagem de bloqueio sob a trava. Testes de link, push, e-mail `Skipped`, dois avisos de conversas diferentes na mesma unidade de trabalho.
+- **A11 Migration única `AddDirectMessages` na fatia 1** (schema completo); `unread` da lista sai fixo em falso até a fatia 3.
+- **A12 Rate limit:** a lista usa `DmReads`; testes de 429 nas três policies e de `403 email-not-verified`.
+- **A13 `RegistrationTestCleanup`:** apagar mensagens, estados, bloqueios, denúncias e conversas em que o usuário é Low **ou** High, e as `Notifications` `DirectMessage`, antes dos usuários.
+- **A14 SECURITY:** a DM não aciona o gatilho "no dia em que um recurso expuser `userId`" das estatísticas; teste de JSON bruto sem `userId`, `actorUserId` nem `evidence` na lista, na conversa, no POST e na denúncia. Avisos antigos de quem foi bloqueado depois continuam no feed (risco aceito).
+- **A15 Risco aceito:** abuso que continua depois da denúncia gera nova evidência só após 24 h.
+
 ## Fatias de implementação
 
 | # | Fatia | Requisitos | Testes | Status |
 |---|---|---|---|---|
-| 1 | Módulo `Messages` + migration `AddDirectMessages` + contrato `IReservationOwnerLookup`: iniciar (3 alvos, idempotente, 404 uniforme, `400 cannot-message-self`), listar, ler/enviar com cursor, isolamento, validação, rate limits | R1, R2, R3, R7, R8 | Integração (Postgres real): idempotência do par, cada alvo (feliz e negado), estranho 404, envio/leitura nos dois sentidos, paginação, vazia/longa/higienização, concorrência, 401/403/429, sem `userId` na resposta | pendente |
+| 1 | Módulo `Messages` + migration `AddDirectMessages` (schema completo) + contrato `IReservationParticipantLookup`: iniciar (3 alvos, idempotente, 404 uniforme, `400 cannot-message-self`), listar, ler/enviar com cursor, isolamento, validação, rate limits | R1, R2, R3, R7, R8 | Integração (Postgres real): idempotência do par, cada alvo (feliz e negado), estranho 404, envio/leitura nos dois sentidos, paginação, vazia/longa/higienização, concorrência, 401/403/429, sem `userId` na resposta | pendente |
 | 2 | Bloqueio/desbloqueio + denúncia: `UserBlocks`, `UserReports` com evidência, aplicação no envio e no iniciar | R4, R5, R6 | Integração: bloqueado recusado sem revelar motivo, quem bloqueou recebe `blocked-by-me`, histórico visível, desbloquear restaura, iniciar com quem bloqueou dá 404, denúncia grava evidência e é idempotente, denunciar conversa alheia 404 | pendente |
 | 3 | Aviso agregado: `ConversationReadStates`, tipo `DirectMessage` (feed/push, sem e-mail), unread da lista | R9 | Integração: um aviso por conversa até abrir, reabre, autor não é avisado, sem texto no payload, e-mail `Skipped`, atomicidade | pendente |
 | 4 | Front: `lib/messages.ts`, `/mensagens`, `/mensagens/[id]` com polling, bloquear/denunciar, pontos de entrada | R1–R9 | Vitest (lista, conversa, polling com timers falsos, bloqueio, denúncia, entradas); lint, tsc, build | pendente |
