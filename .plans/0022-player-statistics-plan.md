@@ -1,6 +1,6 @@
 # Plano — Estatísticas de jogador
 
-- **Status:** rascunho (aguarda validação do Advisor e aprovação de Bruno)
+- **Status:** rascunho (Advisor: aprovado com ajustes A1–A10; aguarda 2 confirmações de Bruno)
 - **Slug:** player-statistics
 - **Spec:** `.specs/0022-player-statistics.md`
 - **Data:** 2026-12-12
@@ -62,3 +62,18 @@ Gates de `QA.md` verdes (back, front, E2E); ADR 0026 registrado (`proposto`); do
 ## Perguntas abertas
 
 Nenhuma bloqueante. Premissas: sequência ignora data cancelada (D3), P1.
+
+## Revisão do Advisor (prevalece sobre o texto acima)
+
+Veredito: APROVADO COM AJUSTES. Pendência bloqueante curta (duas confirmações de produto, abaixo).
+
+- **A1 — `EndsAt` não existe em `OccurrenceSummary` na `main`** (só na 0021/PR #32). **Não alterar `OccurrenceSummary`:** novo contrato `Shared/Contracts/Matches/IPlayerStatisticsSource` (implementado em Matches) com (a) para ocorrências dadas: `MatchId`, `SportCategoryId`, `CompetitionLevelId`, `OrganizerId`, `EndsAt` e status, já filtrando encerradas e não canceladas; (b) por série, ids das ocorrências encerradas e não canceladas em ordem de `StartsAt`; (c) contagem de partidas organizadas. Substitui D2.
+- **A2 — "Organizadas" não sai das jogadas:** o organizador pode cancelar a própria reserva (`ReviewReservationUseCase.cs:98-103`; só o `Remove` é bloqueado, `:112`). Organizadas = contada em Matches (`OrganizerId == userId`, partida não cancelada, ao menos uma ocorrência encerrada e não cancelada). Teste: organizador cancela a própria reserva antes do jogo → conta em organizadas, não em jogadas. Substitui D3(5).
+- **A3 — P1 vira fato do código:** `Cancel`/`Remove` são bloqueados depois do início (`ReviewReservationUseCase.cs:160`); reserva `Confirmed` fica congelada após o início.
+- **A4 — Cancelar ocorrência já passada é possível** (`CancelOccurrenceUseCase.cs:91-96`, `CancelMatchUseCase.cs:122-128`): o total de todos pode cair depois do jogo. Coerente com R1; registrado no ADR 0026. Teste: ocorrência passada cancelada depois → total cai.
+- **A5 — 404 por contrato próprio** `IUserExistenceLookup.ExistsAsync` (não `IUserDisplayNameLookup`, que mistura perfil inexistente e nome vazio). Usuário anonimizado → 404 (obrigação registrada em `SECURITY.md` para a futura anonimização). Usuário existente sem perfil/nome → 200 com zeros.
+- **A6 — Unidades:** `totalPlayed`, `byCategory`, `byLevel` contam **ocorrências** (jogos); `organized` conta **partidas**. Texto da UI e da API diz "jogos" e "partidas organizadas" (sujeito à confirmação 2 abaixo).
+- **A7 — Segurança:** ADR 0026 registra que hoje nenhuma resposta expõe `userId` de terceiros (`ReservationsController.cs:403`), então a leitura por id só é alcançável com id obtido por fora, e passa a valer de verdade quando algum recurso expuser `userId`; e o risco de inferência (consultar em torno do fim de um jogo revela presença). Rate limit `PlayerStatistics` 30/min, partição por `NameIdentifier` com IP de reserva (`Program.cs:512-517`), `RateLimiting:PlayerStatistics:PermitLimit`; resposta com `Cache-Control: no-store`; teste de que a resposta para outro usuário tem a mesma forma, sem ids nem nomes.
+- **A8 — Sequência:** ocorrência encerrada em que o usuário ficou Pending, Rejected, Waitlisted ou Cancelled **quebra** a corrida; ordem pelo `StartsAt` atual (pode ter sido editado, spec 0014). Cobrir com teste.
+- **A9 — E2E:** copiar **byte a byte** o endpoint `move-to-past` de `feat/0021-match-organizer-reviews:src/Api/Program.cs` (≈ linha 818) e os testes "só em Development"/404, para a mesclagem não conflitar.
+- **A10 — Testes extras na fatia 1:** casos de A2 e A4; série cancelada por `CancelSeries` ainda conta as ocorrências passadas; 404 para id inexistente e 200 com zeros para existente sem perfil; rate limit baixo configurado no teste.
