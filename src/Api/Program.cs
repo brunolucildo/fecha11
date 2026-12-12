@@ -412,6 +412,9 @@ var locationSearchPermitLimit = builder.Configuration.GetValue("RateLimiting:Loc
 // chamado pelo servidor do Next (um IP só) — limite generoso, só contra abuso
 // direto.
 var matchPreviewPermitLimit = builder.Configuration.GetValue("RateLimiting:MatchPreview:PermitLimit", 300);
+// Spec 0015: upload/remoção de capa (processa imagem e escreve no storage) —
+// orçamento próprio por usuário.
+var imageUploadsPermitLimit = builder.Configuration.GetValue("RateLimiting:ImageUploads:PermitLimit", 10);
 
 builder.Services.AddRateLimiter(options =>
 {
@@ -464,6 +467,19 @@ builder.Services.AddRateLimiter(options =>
             _ => new FixedWindowRateLimiterOptions
             {
                 PermitLimit = locationSearchPermitLimit,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+            }));
+
+    // Por usuário autenticado, IP só como fallback (spec 0015), como LocationSearch.
+    options.AddPolicy(Fecha11.Modules.Matches.Infrastructure.RateLimiterPolicyNames.ImageUploads, httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)
+                ?? httpContext.Connection.RemoteIpAddress?.ToString()
+                ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = imageUploadsPermitLimit,
                 Window = TimeSpan.FromMinutes(1),
                 QueueLimit = 0,
             }));

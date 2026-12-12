@@ -32,6 +32,8 @@ public static class MatchesModuleExtensions
         services.AddScoped<GetMatchDetailsUseCase>();
         services.AddScoped<GetMatchPreviewUseCase>();
         services.AddScoped<ListMyMatchesUseCase>();
+        services.AddScoped<UploadMatchImageUseCase>();
+        services.AddScoped<RemoveMatchImageUseCase>();
 
         // Contratos consumidos pelo módulo Reservations (spec 0010).
         services.AddScoped<OccurrenceInfoProvider>();

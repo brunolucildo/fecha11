@@ -7,6 +7,8 @@ using Fecha11.Shared.Authorization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.RateLimiting;
 
 namespace Fecha11.Modules.Matches.Presentation.Controllers;
@@ -38,7 +40,9 @@ public sealed class MatchesController(
     SearchMatchLocationUseCase searchMatchLocationUseCase,
     GetMatchDetailsUseCase getMatchDetailsUseCase,
     GetMatchPreviewUseCase getMatchPreviewUseCase,
-    CoverImageUrlBuilder coverImageUrlBuilder) : ControllerBase
+    CoverImageUrlBuilder coverImageUrlBuilder,
+    UploadMatchImageUseCase uploadMatchImageUseCase,
+    RemoveMatchImageUseCase removeMatchImageUseCase) : ControllerBase
 {
     /// <summary>
     /// Prévia pública (R7, spec 0009 — fatia 1b) — orquestração em
@@ -527,6 +531,149 @@ public sealed class MatchesController(
                 return ValidationProblem(ModelState);
         }
     }
+
+    /// <summary>
+    /// Upload da capa própria (R1, R2, R5, R7; spec 0015) — <c>multipart/form-data</c> com o
+    /// campo <c>file</c> (JPEG/PNG/WebP, até 5 MB). Ordem de checagens igual à de
+    /// <c>UpdateMatch</c>: <c>404 → 403 → 409 → 400</c>; o corpo só é lido depois de
+    /// confirmar que o chamador pode trocar a capa. Acima do limite do corpo a resposta é
+    /// <c>413</c>. Antiforgery não se aplica (autenticação Bearer).
+    /// </summary>
+    [HttpPost("{id:guid}/image")]
+    [EnableRateLimiting(RateLimiterPolicyNames.ImageUploads)]
+    [DisableFormValueModelBinding]
+    [RequestSizeLimit(MatchImageRequestLimits.MaxRequestBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = MatchImageRequestLimits.MaxRequestBytes)]
+    [ProducesResponseType(typeof(MatchCoverResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status413PayloadTooLarge)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status503ServiceUnavailable)]
+    public async Task<IActionResult> UploadImage(Guid id, CancellationToken cancellationToken)
+    {
+        var organizerId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var payloadTooLarge = false;
+
+        var result = await uploadMatchImageUseCase.ExecuteAsync(
+            id,
+            organizerId,
+            async ct =>
+            {
+                if (!Request.HasFormContentType)
+                {
+                    return null;
+                }
+
+                try
+                {
+                    var form = await Request.ReadFormAsync(ct);
+                    var file = form.Files.GetFile("file");
+                    if (file is null || file.Length == 0)
+                    {
+                        return null;
+                    }
+
+                    if (file.Length > MatchImageRequestLimits.MaxFileBytes)
+                    {
+                        payloadTooLarge = true;
+                        return null;
+                    }
+
+                    await using var stream = file.OpenReadStream();
+                    using var buffer = new MemoryStream((int)file.Length);
+                    await stream.CopyToAsync(buffer, ct);
+                    return (ReadOnlyMemory<byte>?)buffer.ToArray();
+                }
+                catch (Exception ex) when (IsBodyTooLarge(ex))
+                {
+                    payloadTooLarge = true;
+                    return null;
+                }
+                catch (Exception ex) when (ex is InvalidDataException or BadHttpRequestException)
+                {
+                    // Multipart malformado: sem arquivo utilizável (400 invalid-image).
+                    return null;
+                }
+            },
+            cancellationToken);
+
+        return payloadTooLarge ? ImageTooLargeProblem() : CoverResult(result);
+    }
+
+    private static bool IsBodyTooLarge(Exception ex) =>
+        ex is BadHttpRequestException { StatusCode: StatusCodes.Status413PayloadTooLarge }
+        || (ex is InvalidDataException or BadHttpRequestException
+            && (ex.Message.Contains("length limit", StringComparison.OrdinalIgnoreCase)
+                || ex.InnerException is not null && IsBodyTooLarge(ex.InnerException)));
+
+    /// <summary>Remove a capa e volta ao fallback da marca (R6, R7; spec 0015). Idempotente.</summary>
+    [HttpDelete("{id:guid}/image")]
+    [EnableRateLimiting(RateLimiterPolicyNames.ImageUploads)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
+    public async Task<IActionResult> RemoveImage(Guid id, CancellationToken cancellationToken)
+    {
+        var organizerId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var result = await removeMatchImageUseCase.ExecuteAsync(id, organizerId, cancellationToken);
+
+        return result.Outcome == MatchCoverOutcome.Updated ? NoContent() : CoverResult(result);
+    }
+
+    private IActionResult CoverResult(MatchCoverResult result) => result.Outcome switch
+    {
+        MatchCoverOutcome.Updated => Ok(new MatchCoverResponse(result.CoverImageUrl!, result.Source.ToString())),
+        MatchCoverOutcome.NotFound => MatchNotFoundProblem(),
+        MatchCoverOutcome.Forbidden => NotOrganizerProblem(),
+        MatchCoverOutcome.MatchCancelled => MatchCancelledProblem(),
+        MatchCoverOutcome.MatchEnded => MatchEndedProblem(),
+        MatchCoverOutcome.CoverConflict => CoverConflictProblem(),
+        MatchCoverOutcome.UnsupportedImageType => UnsupportedImageTypeProblem(),
+        MatchCoverOutcome.ImageTooLarge => ImageTooLargeProblem(),
+        MatchCoverOutcome.StorageUnavailable => ImageStorageUnavailableProblem(),
+        _ => InvalidImageProblem(),
+    };
+
+    private ObjectResult InvalidImageProblem() => Problem(
+        type: "https://fecha11.app/errors/invalid-image",
+        title: "Imagem inválida",
+        detail: "O arquivo não é uma imagem válida (ou está corrompido). Envie uma foto JPEG, PNG ou WebP.",
+        statusCode: StatusCodes.Status400BadRequest);
+
+    private ObjectResult UnsupportedImageTypeProblem() => Problem(
+        type: "https://fecha11.app/errors/unsupported-image-type",
+        title: "Formato de imagem não suportado",
+        detail: "Use uma imagem JPEG, PNG ou WebP (não animada).",
+        statusCode: StatusCodes.Status400BadRequest);
+
+    private ObjectResult ImageTooLargeProblem() => Problem(
+        type: "https://fecha11.app/errors/image-too-large",
+        title: "Imagem muito grande",
+        detail: "A imagem pode ter no máximo 5 MB.",
+        statusCode: StatusCodes.Status413PayloadTooLarge);
+
+    private ObjectResult MatchEndedProblem() => Problem(
+        type: "https://fecha11.app/errors/match-ended",
+        title: "Partida encerrada",
+        detail: "Não é possível alterar a capa de uma partida que já terminou.",
+        statusCode: StatusCodes.Status409Conflict);
+
+    private ObjectResult CoverConflictProblem() => Problem(
+        type: "https://fecha11.app/errors/cover-conflict",
+        title: "Capa alterada por outra requisição",
+        detail: "A capa foi alterada por outra requisição. Tente novamente.",
+        statusCode: StatusCodes.Status409Conflict);
+
+    private ObjectResult ImageStorageUnavailableProblem() => Problem(
+        type: "https://fecha11.app/errors/image-storage-unavailable",
+        title: "Armazenamento de imagens indisponível",
+        detail: "Não foi possível salvar a imagem agora. Tente novamente em instantes.",
+        statusCode: StatusCodes.Status503ServiceUnavailable);
 
     /// <summary>
     /// Cancelar partida (R9, R10) — orquestração em
@@ -1428,3 +1575,40 @@ public sealed record MatchListItemResponse(
     double? DistanceKm,
     double Latitude,
     double Longitude);
+
+/// <summary>Limites do upload de capa (spec 0015, D3).</summary>
+/// <summary>
+/// Impede o MVC de ler o formulário durante o model binding: a leitura é feita sob demanda
+/// no caso de uso (depois de 404/403/409), então 413 e 400 saem com os códigos do domínio
+/// em vez do 400 genérico de validação.
+/// </summary>
+[AttributeUsage(AttributeTargets.Method)]
+public sealed class DisableFormValueModelBindingAttribute : Attribute, IResourceFilter
+{
+    public void OnResourceExecuting(ResourceExecutingContext context)
+    {
+        var factories = context.ValueProviderFactories;
+        factories.RemoveType<FormValueProviderFactory>();
+        factories.RemoveType<FormFileValueProviderFactory>();
+        factories.RemoveType<JQueryFormValueProviderFactory>();
+    }
+
+    public void OnResourceExecuted(ResourceExecutedContext context)
+    {
+    }
+}
+
+public static class MatchImageRequestLimits
+{
+    /// <summary>Arquivo: 5 MB.</summary>
+    public const int MaxFileBytes = 5 * 1024 * 1024;
+
+    /// <summary>Corpo inteiro (arquivo + envelope multipart): 5,5 MB.</summary>
+    public const int MaxRequestBytes = MaxFileBytes + 512 * 1024;
+}
+
+/// <summary>Corpo de sucesso do upload de capa (200).</summary>
+/// <param name="CoverImageUrl">URL da capa nova (storage público).</param>
+/// <param name="CoverImageSource">Origem da capa (<c>Upload</c>).</param>
+public sealed record MatchCoverResponse(string CoverImageUrl, string CoverImageSource);
+
