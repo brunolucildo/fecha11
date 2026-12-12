@@ -34,6 +34,7 @@
     <ProjectReference Include="..\Modules\Achievements\Fecha11.Modules.Achievements.csproj" />
     <ProjectReference Include="..\Modules\Chat\Fecha11.Modules.Chat.csproj" />
     <ProjectReference Include="..\Modules\Groups\Fecha11.Modules.Groups.csproj" />
+    <ProjectReference Include="..\Modules\Messages\Fecha11.Modules.Messages.csproj" />
     <ProjectReference Include="..\Modules\Reviews\Fecha11.Modules.Reviews.csproj" />
     <ProjectReference Include="..\Modules\Media\Fecha11.Modules.Media.csproj" />
     <ProjectReference Include="..\Modules\Administration\Fecha11.Modules.Administration.csproj" />

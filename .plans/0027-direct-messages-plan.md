@@ -1,6 +1,6 @@
 # Plano — Mensagem direta (DM) 1:1
 
-- **Status:** pronto para implementar (Advisor validou sem bloqueantes de produto; ajustes A1–A15 abaixo)
+- **Status:** em implementação (Advisor validou sem bloqueantes de produto; ajustes A1–A15 abaixo)
 - **Spec:** `.specs/0027-direct-messages.md`
 - **Branch:** `feat/0027-direct-messages` (a partir de `main` @ `c7c5e85`; o commit de aceite da ADR 0030 foi levado junto)
 - **ADR previsto:** 0031 (módulo `Messages`, destinatário por contexto compartilhado, denúncia com evidência, aviso agregado)
@@ -57,7 +57,7 @@ R1–R7 da spec, mais: R8 (premissa nova) iniciar só por contexto compartilhado
 
 | # | Fatia | Requisitos | Testes | Status |
 |---|---|---|---|---|
-| 1 | Módulo `Messages` + migration `AddDirectMessages` (schema completo) + contrato `IReservationParticipantLookup`: iniciar (3 alvos, idempotente, 404 uniforme, `400 cannot-message-self`), listar, ler/enviar com cursor, isolamento, validação, rate limits | R1, R2, R3, R7, R8 | Integração (Postgres real): idempotência do par, cada alvo (feliz e negado), estranho 404, envio/leitura nos dois sentidos, paginação, vazia/longa/higienização, concorrência, 401/403/429, sem `userId` na resposta | pendente |
+| 1 | Módulo `Messages` + migration `AddDirectMessages` (schema completo) + contrato `IReservationParticipantLookup`: iniciar (3 alvos, idempotente, 404 uniforme, `400 cannot-message-self`), listar, ler/enviar com cursor, isolamento, validação, rate limits | R1, R2, R3, R7, R8 | Integração (Postgres real): idempotência do par, cada alvo (feliz e negado), estranho 404, envio/leitura nos dois sentidos, paginação, vazia/longa/higienização, concorrência, 401/403/429, sem `userId` na resposta | concluída — `dotnet test --filter Fecha11.Api.Tests.Messages` 14/14; `dotnet format --verify-no-changes` ok; migration `AddDirectMessages` aplicada localmente; `Order` do par testado contra a ordem do `uuid` do Postgres |
 | 2 | Bloqueio/desbloqueio + denúncia: `UserBlocks`, `UserReports` com evidência, aplicação no envio e no iniciar | R4, R5, R6 | Integração: bloqueado recusado sem revelar motivo, quem bloqueou recebe `blocked-by-me`, histórico visível, desbloquear restaura, iniciar com quem bloqueou dá 404, denúncia grava evidência e é idempotente, denunciar conversa alheia 404 | pendente |
 | 3 | Aviso agregado: `ConversationReadStates`, tipo `DirectMessage` (feed/push, sem e-mail), unread da lista | R9 | Integração: um aviso por conversa até abrir, reabre, autor não é avisado, sem texto no payload, e-mail `Skipped`, atomicidade | pendente |
 | 4 | Front: `lib/messages.ts`, `/mensagens`, `/mensagens/[id]` com polling, bloquear/denunciar, pontos de entrada | R1–R9 | Vitest (lista, conversa, polling com timers falsos, bloqueio, denúncia, entradas); lint, tsc, build | pendente |

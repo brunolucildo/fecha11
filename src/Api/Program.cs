@@ -20,6 +20,7 @@ using Fecha11.Modules.Notifications.Presentation;
 using Fecha11.Modules.Achievements.Presentation;
 using Fecha11.Modules.Chat.Presentation;
 using Fecha11.Modules.Groups.Presentation;
+using Fecha11.Modules.Messages.Presentation;
 using Fecha11.Modules.Reviews.Presentation;
 using Fecha11.Modules.Reservations.Presentation;
 using Fecha11.Modules.Users.Presentation;
@@ -50,7 +51,8 @@ builder.Services.AddControllers()
     .AddApplicationPart(typeof(ReviewsModuleExtensions).Assembly)
     .AddApplicationPart(typeof(AchievementsModuleExtensions).Assembly)
     .AddApplicationPart(typeof(GroupsModuleExtensions).Assembly)
-    .AddApplicationPart(typeof(ChatModuleExtensions).Assembly);
+    .AddApplicationPart(typeof(ChatModuleExtensions).Assembly)
+    .AddApplicationPart(typeof(MessagesModuleExtensions).Assembly);
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
 
@@ -479,6 +481,9 @@ var badgesPermitLimit = builder.Configuration.GetValue("RateLimiting:Badges:Perm
 var groupMatchInvitesPermitLimit = builder.Configuration.GetValue("RateLimiting:GroupMatchInvites:PermitLimit", 5);
 var chatMessagesPermitLimit = builder.Configuration.GetValue("RateLimiting:ChatMessages:PermitLimit", 20);
 var chatReadsPermitLimit = builder.Configuration.GetValue("RateLimiting:ChatReads:PermitLimit", 60);
+var dmMessagesPermitLimit = builder.Configuration.GetValue("RateLimiting:DmMessages:PermitLimit", 20);
+var dmReadsPermitLimit = builder.Configuration.GetValue("RateLimiting:DmReads:PermitLimit", 60);
+var dmActionsPermitLimit = builder.Configuration.GetValue("RateLimiting:DmActions:PermitLimit", 10);
 var groupInvitesPermitLimit = builder.Configuration.GetValue("RateLimiting:GroupInvites:PermitLimit", 5);
 var reviewMutationsPermitLimit = builder.Configuration.GetValue("RateLimiting:ReviewMutations:PermitLimit", 10);
 var placeLookupsPermitLimit = builder.Configuration.GetValue("RateLimiting:PlaceLookups:PermitLimit", 10);
@@ -584,6 +589,42 @@ builder.Services.AddRateLimiter(options =>
             _ => new FixedWindowRateLimiterOptions
             {
                 PermitLimit = badgesPermitLimit,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+            }));
+
+    options.AddPolicy(Fecha11.Modules.Messages.Infrastructure.RateLimiterPolicyNames.DmMessages, httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)
+                ?? httpContext.Connection.RemoteIpAddress?.ToString()
+                ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = dmMessagesPermitLimit,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+            }));
+
+    options.AddPolicy(Fecha11.Modules.Messages.Infrastructure.RateLimiterPolicyNames.DmReads, httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)
+                ?? httpContext.Connection.RemoteIpAddress?.ToString()
+                ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = dmReadsPermitLimit,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+            }));
+
+    options.AddPolicy(Fecha11.Modules.Messages.Infrastructure.RateLimiterPolicyNames.DmActions, httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)
+                ?? httpContext.Connection.RemoteIpAddress?.ToString()
+                ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = dmActionsPermitLimit,
                 Window = TimeSpan.FromMinutes(1),
                 QueueLimit = 0,
             }));
@@ -719,6 +760,7 @@ builder.Services
     .AddAchievementsModule()
     .AddGroupsModule()
     .AddChatModule()
+    .AddMessagesModule()
     .AddMediaModule()
     .AddAdministrationModule();
 

@@ -9,6 +9,9 @@
   <Folder Name="/Modules/Chat/">
     <Project Path="Modules/Chat/Fecha11.Modules.Chat.csproj" />
   </Folder>
+  <Folder Name="/Modules/Messages/">
+    <Project Path="Modules/Messages/Fecha11.Modules.Messages.csproj" />
+  </Folder>
   <Folder Name="/Modules/Groups/">
     <Project Path="Modules/Groups/Fecha11.Modules.Groups.csproj" />
   </Folder>
