@@ -1,6 +1,6 @@
 # 0025 — Avaliações da partida/organizador: módulo Reviews, comentário privado e agregado sem perfil público
 
-- **Status:** proposto (decisões de produto do Bruno, 2026-12-12: reputação só como agregado na partida, comentário privado, cancelada não avalia mas notas já feitas ficam; ADR passa a `aceito` com a aprovação dele)
+- **Status:** aceito (Bruno Silva, 2026-12-12; decisões de produto: reputação só como agregado na partida, comentário privado, cancelada não avalia mas notas já feitas ficam)
 - **Data:** 2026-12-12
 
 ## Contexto

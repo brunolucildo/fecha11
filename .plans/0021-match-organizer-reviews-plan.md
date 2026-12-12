@@ -1,6 +1,6 @@
 # Plano — Avaliações da partida/organizador
 
-- **Status:** concluído (fatias 1–5; falta aceite do ADR 0025 e push/PR, a pedido de Bruno); Bruno aprovou em 2026-12-12 e autorizou seguir sem pausas; A2 confirmada na opção (d)
+- **Status:** concluído (fatias 1–5; ADR 0025 aceito; PR #32 aberta); Bruno aprovou em 2026-12-12 e autorizou seguir sem pausas; A2 confirmada na opção (d)
 - **Slug:** match-organizer-reviews
 - **Spec:** `.specs/0021-match-organizer-reviews.md`
 - **Data:** 2026-12-12
@@ -85,7 +85,7 @@ Integração com Postgres real (relógio fixo via `TimeProvider` para "ocorrênc
 
 ## Critério de pronto
 
-Gates de `QA.md` verdes (back, front, E2E); ADR 0025 `proposto`; docs atualizadas; spec e plano com status final.
+Gates de `QA.md` verdes (back, front, E2E); ADR 0025 `aceito`; docs atualizadas; spec e plano com status final.
 
 ## Perguntas abertas
 
