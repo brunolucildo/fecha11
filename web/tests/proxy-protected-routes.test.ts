@@ -54,3 +54,12 @@ describe("proxy: redirect de anônimo em /explorar (spec 0016)", () => {
     expect(redirectTarget("/perfil?view=mapa")).toBe("/perfil");
   });
 });
+
+describe("proxy: /grupos (spec 0024)", () => {
+  it("/grupos está em PROTECTED_ROUTE_PREFIXES e o matcher cobre as subrotas", () => {
+    expect(PROTECTED_ROUTE_PREFIXES).toContain("/grupos");
+    expect(config.matcher).toEqual(
+      expect.arrayContaining(["/grupos", "/grupos/:path*"]),
+    );
+  });
+});

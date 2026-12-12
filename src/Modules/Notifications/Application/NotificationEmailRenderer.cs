@@ -30,6 +30,9 @@ public sealed class NotificationEmailRenderer(NotificationContentResolver resolv
     private const string BadgeFooterText =
         "Este é um aviso automático do Fecha11 sobre o seu perfil. Não precisa responder este e-mail.";
 
+    private const string GroupFooterText =
+        "Este é um aviso automático do Fecha11 sobre um grupo de amigos. Não precisa responder este e-mail.";
+
     private static readonly CultureInfo PtBr = CultureInfo.GetCultureInfo("pt-BR");
 
     /// <summary>Um item por notificação, na mesma ordem; <c>null</c> quando o tipo não tem template.</summary>
@@ -110,8 +113,23 @@ public sealed class NotificationEmailRenderer(NotificationContentResolver resolv
                 "Entra na partida para garantir seu lugar.",
                 "Ver a partida"),
             NotificationTypes.BadgeUnlocked => BuildBadgeContent(item),
+            NotificationTypes.GroupInvited => BuildGroupContent(item, actor, invited: true),
+            NotificationTypes.GroupInviteAccepted => BuildGroupContent(item, actor, invited: false),
             _ => null,
         };
+
+    private static EmailContent BuildGroupContent(ResolvedNotification item, string actor, bool invited)
+    {
+        var group = item.GroupName is null ? "um grupo" : Clean(item.GroupName);
+        var headline = invited ? $"{actor} convidou você para o grupo {group}" : $"{actor} entrou no grupo {group}";
+
+        return new EmailContent(
+            invited ? $"Convite para o grupo {group}" : $"{actor} entrou no grupo {group}",
+            $"{headline}.",
+            invited ? "Aceite ou recuse o convite no Fecha11." : "Sua turma está crescendo.",
+            invited ? "Ver convite" : "Ver o grupo",
+            GroupFooterText);
+    }
 
     private static EmailContent BuildBadgeContent(ResolvedNotification item)
     {

@@ -26,6 +26,7 @@ export const PROTECTED_ROUTE_PREFIXES = [
   "/explorar",
   "/minhas-partidas",
   "/notificacoes",
+  "/grupos",
 ];
 
 const REFRESH_TOKEN_COOKIE_NAME = "fecha11_refresh";
@@ -76,5 +77,7 @@ export const config = {
     "/minhas-partidas/:path*",
     "/notificacoes",
     "/notificacoes/:path*",
+    "/grupos",
+    "/grupos/:path*",
   ],
 };

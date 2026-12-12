@@ -44,6 +44,7 @@ A fundação do projeto (spec `0001-project-foundation`: scaffold de `/web` e `/
     /Notifications          → in-app (implementado, spec 0018: entidade, publisher transacional, feed, lembrete recorrente) e e-mail (implementado, spec 0019: outbox na própria `Notification` + job recorrente `SendNotificationEmailsJob` + Resend)
     /Reviews               → avaliações do organizador (implementado, spec 0021, ADR 0025: nota 1–5 + comentário privado, upsert atômico com janela de 7 dias; média do organizador exposta a Matches por `IOrganizerRatingLookup`)
     /Achievements          → emblemas (implementado, spec 0023, ADR 0027: catálogo fixo em código, tabela `UserBadges`, concessão idempotente ao abrir `GET /api/v1/me/badges`, notificação `BadgeUnlocked`; lê estatísticas por `IPlayerStatisticsReader` e expõe nomes a Notifications por `IBadgeCatalogLookup`)
+    /Groups                → grupos de amigos (implementado, spec 0024, ADR 0028: tabelas `Groups`/`GroupMembers`, convite por e-mail ou nome exato, aceite/recusa, concorrência por lock de linha; resolve usuários por contratos em `Shared` (`IUserIdByEmailLookup`, `IUserIdsByFullNameLookup`, `IUserVerificationLookup`) e expõe o nome a Notifications por `IGroupNameLookup`)
     /Media                 → upload de imagens, integração Google Places
     /Administration         → moderação, denúncias
   /Shared                  → contratos públicos entre módulos (interfaces, eventos de domínio, DTOs compartilhados)

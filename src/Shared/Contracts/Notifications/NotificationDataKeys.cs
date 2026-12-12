@@ -20,4 +20,10 @@ public static class NotificationDataKeys
     /// <see cref="BadgeId"/>).
     /// </summary>
     public const string BadgeCount = "badgeCount";
+
+    /// <summary>
+    /// Id do grupo (<see cref="NotificationTypes.GroupInvited"/> e <see cref="NotificationTypes.GroupInviteAccepted"/>);
+    /// o nome é resolvido na leitura por <c>IGroupNameLookup</c> (spec 0024), nunca gravado.
+    /// </summary>
+    public const string GroupId = "groupId";
 }

@@ -2,6 +2,7 @@ using Fecha11.Modules.Identity.Domain;
 using Fecha11.Modules.Matches.Domain;
 using Fecha11.Modules.Notifications.Domain;
 using Fecha11.Modules.Achievements.Domain;
+using Fecha11.Modules.Groups.Domain;
 using Fecha11.Modules.Reviews.Domain;
 using Fecha11.Modules.Reservations.Domain;
 using Fecha11.Modules.Users.Domain;
@@ -44,6 +45,7 @@ public sealed class Fecha11DbContext(DbContextOptions<Fecha11DbContext> options)
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(Notification).Assembly);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(Review).Assembly);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(UserBadge).Assembly);
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(Group).Assembly);
 
         CrossModuleRelationships.Configure(modelBuilder);
     }

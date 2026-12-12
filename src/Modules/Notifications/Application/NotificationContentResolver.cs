@@ -1,6 +1,7 @@
 using System.Globalization;
 using Fecha11.Modules.Notifications.Domain;
 using Fecha11.Shared.Contracts.Achievements;
+using Fecha11.Shared.Contracts.Groups;
 using Fecha11.Shared.Contracts.Matches;
 using Fecha11.Shared.Contracts.Notifications;
 using Fecha11.Shared.Contracts.Users;
@@ -26,7 +27,8 @@ public sealed record ResolvedNotification(
     string? Link,
     DateTimeOffset? StartsAt,
     string? BadgeName = null,
-    int BadgeCount = 0);
+    int BadgeCount = 0,
+    string? GroupName = null);
 
 /// <summary>
 /// Resolve em lote (uma consulta de nomes e uma de ocorrências por chamada, sem
@@ -37,10 +39,12 @@ public sealed record ResolvedNotification(
 public sealed class NotificationContentResolver(
     IUserDisplayNameLookup userDisplayNameLookup,
     IOccurrenceSummaryLookup occurrenceSummaryLookup,
-    IBadgeCatalogLookup badgeCatalogLookup)
+    IBadgeCatalogLookup badgeCatalogLookup,
+    IGroupNameLookup groupNameLookup)
 {
     private const string ActorFallback = "Participante";
     private const string BadgesLink = "/perfil";
+    private const string GroupsLink = "/grupos";
 
     public async Task<IReadOnlyList<ResolvedNotification>> ResolveAsync(
         IReadOnlyList<Notification> notifications,
@@ -63,6 +67,15 @@ public sealed class NotificationContentResolver(
             .OfType<Guid>()
             .Distinct()
             .ToList();
+
+        var groupIds = payloads
+            .Select(payload => NotificationPayload.GetGuid(payload, NotificationDataKeys.GroupId))
+            .OfType<Guid>()
+            .Distinct()
+            .ToList();
+        var groupNames = groupIds.Count == 0
+            ? new Dictionary<Guid, string>()
+            : await groupNameLookup.GetNamesAsync(groupIds, cancellationToken);
 
         var names = actorIds.Count == 0
             ? new Dictionary<Guid, string?>()
@@ -90,6 +103,8 @@ public sealed class NotificationContentResolver(
                 : ActorFallback;
             var matchId = NotificationPayload.GetGuid(payload, NotificationPayload.MatchId) ?? summary?.MatchId;
             var isSeries = payload.ContainsKey(NotificationDataKeys.OccurrenceCount);
+            var groupId = NotificationPayload.GetGuid(payload, NotificationDataKeys.GroupId);
+            var groupName = groupId is { } gid ? groupNames.GetValueOrDefault(gid) : null;
 
             resolved.Add(new ResolvedNotification(
                 notification,
@@ -97,10 +112,11 @@ public sealed class NotificationContentResolver(
                 summary?.Name,
                 isSeries,
                 isSeries ? ParseSeriesDateCount(payload) : 0,
-                BuildLink(notification.Type, matchId, isSeries ? null : occurrenceId),
+                BuildLink(notification.Type, matchId, isSeries ? null : occurrenceId, groupName is null ? null : groupId),
                 summary?.StartsAt,
                 payload.TryGetValue(NotificationDataKeys.BadgeId, out var badgeId) ? badgeCatalogLookup.GetName(badgeId) : null,
-                ParseCount(payload, NotificationDataKeys.BadgeCount)));
+                ParseCount(payload, NotificationDataKeys.BadgeCount),
+                groupName));
         }
 
         return resolved;
@@ -126,11 +142,22 @@ public sealed class NotificationContentResolver(
         or NotificationTypes.MatchReminder
         or NotificationTypes.WaitlistInvited;
 
-    private static string? BuildLink(string type, Guid? matchId, Guid? occurrenceId)
+    private static string? BuildLink(string type, Guid? matchId, Guid? occurrenceId, Guid? existingGroupId)
     {
         if (type == NotificationTypes.BadgeUnlocked)
         {
             return BadgesLink;
+        }
+
+        if (type == NotificationTypes.GroupInvited)
+        {
+            return GroupsLink;
+        }
+
+        if (type == NotificationTypes.GroupInviteAccepted)
+        {
+            // Grupo excluído depois do aviso: cai na lista em vez de um link quebrado.
+            return existingGroupId is { } group ? $"{GroupsLink}/{group}" : GroupsLink;
         }
 
         if (matchId is not { } match || !IsKnownType(type))

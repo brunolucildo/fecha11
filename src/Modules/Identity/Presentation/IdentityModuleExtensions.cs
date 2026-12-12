@@ -90,6 +90,11 @@ public static class IdentityModuleExtensions
         services.AddScoped<IUserEmailLookup, UserEmailLookup>();
         services.AddScoped<IUserExistenceLookup, UserExistenceLookup>();
 
+        // Busca de conta verificada por e-mail exato e verificação em lote para o módulo Groups (spec 0024).
+        services.AddScoped<UserAccountLookup>();
+        services.AddScoped<IUserIdByEmailLookup>(sp => sp.GetRequiredService<UserAccountLookup>());
+        services.AddScoped<IUserVerificationLookup>(sp => sp.GetRequiredService<UserAccountLookup>());
+
         // Revogação em massa de refresh tokens por usuário (R7 — spec 0004,
         // Fatia 2), compartilhada por ResetPasswordUseCase e
         // ChangePasswordUseCase. Scoped: depende de DbContext (Scoped).

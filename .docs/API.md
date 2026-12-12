@@ -345,6 +345,18 @@ Rotas autenticadas (`EmailVerified`). **A nota entra na média pública do organ
 - **Notificação `BadgeUnlocked`:** **uma** por avaliação: com um emblema novo, "Você conquistou o emblema {nome}" (payload só com `badgeId`); com vários de uma vez, "Você conquistou {N} emblemas" (payload só com `badgeCount`). Link `/perfil`; o nome é resolvido na leitura pelo catálogo (`IBadgeCatalogLookup`). Feed, push ("Novo emblema") e e-mail ("Ver meus emblemas").
 - **Erros:** `401`, `403` (e-mail não verificado), `429` (política `Badges`, `RateLimiting:Badges:PermitLimit`, padrão 30/min por usuário). A resposta nunca traz ids de usuário, partida ou ocorrência.
 
+## Grupos de amigos (spec 0024, ADR 0028)
+
+Todos `EmailVerified`; no front, rewrite `/api/v1/groups/:path*`. A API **nunca expõe o `userId` de outro usuário**: membros são identificados por um `memberId` opaco (`GroupMember.Id`). Respostas com `Cache-Control: no-store`.
+
+- `POST /api/v1/groups` `{ name }` (2–60 caracteres, sem unicidade; fora disso `400 invalid-group`) → `201`; o criador vira membro `Creator`. Limite de 10 grupos criados por usuário (`409 group-limit-reached`).
+- `GET /api/v1/groups` → grupos dos quais o usuário é membro. `GET /api/v1/groups/{id}` → nome, papel do chamador, membros `{ memberId, name, role }` e, **só para o criador**, convites pendentes.
+- `DELETE /api/v1/groups/{id}` (criador) → `204`. `POST /api/v1/groups/{id}/leave` → `204`; criador sozinho exclui o grupo, criador com outros membros recebe `409 creator-cannot-leave`. `DELETE /api/v1/groups/{id}/members/{memberId}` (criador remove membro) → `204`.
+- `POST /api/v1/groups/{id}/invitations` `{ query }` (só o criador): `query` é **e-mail exato** (se contém `@`) ou **nome completo exato**. Nome sem resultado → `404 user-not-found` (também para e-mail desconhecido ou conta não verificada); nome com mais de um candidato → `409 user-ambiguous` (peça o e-mail; sem lista de candidatos); `query` vazia → `400`; convidar a si mesmo → `400 cannot-invite-self`; já membro/convidado → `409 already-member`/`already-invited`; teto de 50 (membros + convites pendentes) → `409 group-full`. `DELETE /api/v1/groups/{id}/invitations/{memberId}` cancela.
+- `GET /api/v1/groups/invitations` (convites pendentes do usuário) e `POST /api/v1/groups/{id}/invitations/accept` | `/decline` (`204`).
+- **Erros comuns:** `404 group-not-found` para grupo inexistente, de que o usuário não é membro ou em que só tem convite; `403 not-group-creator` para membro fazendo ação de criador; `404 member-not-found`/`invitation-not-found` quando aplicável; `401`; `403` e-mail não verificado; `429` só nos convites (política `GroupInvites`, `RateLimiting:GroupInvites:PermitLimit`, padrão 5/min por usuário).
+- **Notificações:** `GroupInvited` (ao convidado) e `GroupInviteAccepted` (ao criador); payload só com `groupId`, nome resolvido na leitura (fallback "um grupo"); links `/grupos` e `/grupos/{id}`. Uma notificação por par grupo+convidado (chave de deduplicação permanente: convidar de novo não renotifica, mas o convite aparece em "Meus convites").
+
 ## Formato de erro
 
 **Problem Details (RFC 7807)** (sugestão aprovada). Exemplo de forma:

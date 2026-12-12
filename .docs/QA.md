@@ -259,6 +259,13 @@ Cobertura (detalhe em `TESTING.md`): back-end em `src/Tests/Fecha11.Api.Tests/No
 
 **Premissas e limites:** concessão só ao abrir o perfil (quem não abre não recebe emblema nem notificação); emblema permanente; sem perfil público; sem contadores de progresso ("faltam N") — premissa ainda não confirmada.
 
+## Testes da spec 0024 (grupos de amigos)
+
+- **Comandos:** `dotnet test Fecha11.slnx` (`--filter "FullyQualifiedName~Fecha11.Api.Tests.Groups"`), `npm run lint`, `npm run test` e `npx playwright test e2e/friend-groups.spec.ts` (em `/web`).
+- **Resultado da implementação:** números finais no plano `.plans/0024-friend-groups-manage-plan.md`. Migration `AddGroups` (aditiva).
+
+**Premissas e limites:** convite sem expiração; sem transferência de criador; deduplicação permanente da notificação de convite.
+
 ## Testes da spec 0015 (capa da partida)
 
 Cobertura (detalhe em `TESTING.md`): back-end em `src/Tests/Fecha11.Api.Tests/Media/` e `Matches/` (`MatchImageUploadTests`, `MatchPlaceImageTests`, `GooglePlacesImageProviderTests`, `MatchCoverImageResponseTests`), front em `web/tests/cover-image-picker.test.tsx`, `web/tests/match-details-cover.test.tsx` e E2E `web/e2e/match-cover.spec.ts`.

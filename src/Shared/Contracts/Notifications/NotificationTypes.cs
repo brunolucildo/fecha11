@@ -19,4 +19,10 @@ public static class NotificationTypes
 
     /// <summary>Emblema(s) conquistado(s) ao abrir o perfil (spec 0023). Sem partida; o link é <c>/perfil</c>.</summary>
     public const string BadgeUnlocked = "BadgeUnlocked";
+
+    /// <summary>Convite para um grupo de amigos (spec 0024); destinatário é o convidado, ator é o criador. Link <c>/grupos</c>.</summary>
+    public const string GroupInvited = "GroupInvited";
+
+    /// <summary>Convidado aceitou o convite (spec 0024); destinatário é o criador, ator é o convidado. Link <c>/grupos/{id}</c>.</summary>
+    public const string GroupInviteAccepted = "GroupInviteAccepted";
 }
