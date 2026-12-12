@@ -230,6 +230,14 @@ Cobertura (detalhe em `TESTING.md`): back-end em `src/Tests/Fecha11.Api.Tests/No
 
 **Dívidas e limites desta spec:** sem opt-out/preferência (LGPD/UX); cota do Resend A DEFINIR; hibernação do Render atrasa e-mails e lembretes; retenção das colunas `Email*` A DEFINIR; o registro do recorrente `notification-emails` não é coberto (só que não é registrado com `StartServer=false`); `Sent` = aceito pelo Resend, sem webhook de bounce; copy dos e-mails não conferida contra o `BRAND.md`.
 
+## Testes da spec 0015 (capa da partida)
+
+Cobertura (detalhe em `TESTING.md`): back-end em `src/Tests/Fecha11.Api.Tests/Media/` e `Matches/` (`MatchImageUploadTests`, `MatchPlaceImageTests`, `GooglePlacesImageProviderTests`, `MatchCoverImageResponseTests`), front em `web/tests/cover-image-picker.test.tsx`, `web/tests/match-details-cover.test.tsx` e E2E `web/e2e/match-cover.spec.ts`.
+
+- **Comandos:** `dotnet test Fecha11.slnx` (`--filter "FullyQualifiedName~Media|FullyQualifiedName~MatchImage|FullyQualifiedName~MatchPlaceImage|FullyQualifiedName~GooglePlaces"`), `npm run test` e `npx playwright test e2e/match-cover.spec.ts` (precisa do Postgres no ar; storage e Google são fakes em `Development`).
+- **Passo manual (Bruno, depois de provisionar):** (1) criar o bucket público no Supabase e definir `SUPABASE_URL`, `SUPABASE_STORAGE_KEY` e `SUPABASE_STORAGE_BUCKET` no Render; (2) em preview deploy do Vercel, enviar uma foto de ~5 MB (o limite de corpo do rewrite é o ponto não verificado — plano B: upload direto para a API com CORS); (3) com `GOOGLE_MAPS_API_KEY` real e a Places API (New) habilitada, usar "Usar imagem do local" e conferir a foto e a atribuição nos detalhes; (4) definir teto de gasto/cota diária da Places API no Google Cloud (P-4).
+- **Dívidas e limites desta spec:** sem barra de progresso do upload (`apiFetch` usa `fetch`); caminho de rejeição de WebP animado sem teste automatizado (difícil de gerar o arquivo); objetos órfãos no storage após falha ao apagar são aceitos (só logados); a URL do Google é temporária e não há cache no servidor, então cada abertura de detalhes com capa do Google gera uma consulta paga (limitada por rate limit e `max-age=120`); trocar o endereço da partida **não** refaz a escolha da foto do local (o `place_id` antigo permanece até o organizador escolher outra capa).
+
 ## Template de evidência
 
 ```markdown

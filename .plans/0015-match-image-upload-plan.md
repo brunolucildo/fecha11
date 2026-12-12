@@ -1,6 +1,6 @@
 # Plano — Match image upload
 
-- **Status:** revisado (1ª revisão do Advisor: **REPROVADO**, 3 bloqueantes e 10 importantes; todos incorporados nesta versão, verificados no código; sem 2ª revisão). Decisões do Bruno de 2026-12-12 incorporadas.
+- **Status:** implementado (Fatias 1–6, 2026-12-12); aguardando só o provisionamento/verificação manual (Bruno) e o PR. Histórico: revisado (1ª revisão do Advisor: **REPROVADO**, 3 bloqueantes e 10 importantes; todos incorporados nesta versão, verificados no código; sem 2ª revisão). Decisões do Bruno de 2026-12-12 incorporadas.
 - **Slug:** match-image-upload
 - **Spec:** `.specs/0015-match-image-upload.md`
 - **Data:** 2026-12-12
@@ -137,12 +137,12 @@ Shared: `Contracts/{IImageStorage,IImageSanitizer}.cs`. Media: `Application/Imag
 
 - [x] P-1, escopo do Google, formato e regra de estado decididos pelo Bruno (2026-12-12)
 - [x] Plano revisado pelo Advisor (1ª revisão: REPROVADO; ajustes incorporados; sem 2ª revisão)
-- [ ] R1–R14 com teste passando
-- [ ] Nenhum EXIF no arquivo salvo (teste lê os bytes)
-- [ ] Gates 1–6 de `QA.md` verdes
-- [ ] Verificação manual com Supabase, Google e Vercel registrada (Bruno) ou marcada como pendente
-- [ ] `.docs/` atualizados e ADR 0023 criado
-- [ ] Commits com autor `brunolucildo`, sem atribuição de IA; PR só a pedido
+- [x] R1–R14 com teste passando
+- [x] Nenhum EXIF no arquivo salvo (teste lê os bytes)
+- [x] Gates 1–6 de `QA.md` verdes
+- [x] Verificação manual com Supabase, Google e Vercel marcada como pendente (Bruno), em `QA.md`
+- [x] `.docs/` atualizados e ADR 0023 criado
+- [x] Commits com autor `brunolucildo`, sem atribuição de IA; PR só a pedido
 
 ## Perguntas abertas
 
