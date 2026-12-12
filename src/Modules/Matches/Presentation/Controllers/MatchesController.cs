@@ -42,7 +42,10 @@ public sealed class MatchesController(
     GetMatchPreviewUseCase getMatchPreviewUseCase,
     CoverImageUrlBuilder coverImageUrlBuilder,
     UploadMatchImageUseCase uploadMatchImageUseCase,
-    RemoveMatchImageUseCase removeMatchImageUseCase) : ControllerBase
+    RemoveMatchImageUseCase removeMatchImageUseCase,
+    LookupPlaceImageUseCase lookupPlaceImageUseCase,
+    SelectPlaceImageUseCase selectPlaceImageUseCase,
+    GetPlaceImageUseCase getPlaceImageUseCase) : ControllerBase
 {
     /// <summary>
     /// Prévia pública (R7, spec 0009 — fatia 1b) — orquestração em
@@ -624,6 +627,98 @@ public sealed class MatchesController(
 
         return result.Outcome == MatchCoverOutcome.Updated ? NoContent() : CoverResult(result);
     }
+
+    /// <summary>
+    /// "Usar imagem do local", passo 1 (R3, R4; spec 0015): sugere a foto do local pelo
+    /// <b>endereço</b> da partida, com a atribuição do autor e um <c>selectionToken</c> (nada é gravado).
+    /// </summary>
+    [HttpPost("{id:guid}/image/place-lookup")]
+    [EnableRateLimiting(RateLimiterPolicyNames.PlaceLookups)]
+    [ProducesResponseType(typeof(PlaceLookupResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status503ServiceUnavailable)]
+    public async Task<IActionResult> LookupPlaceImage(Guid id, CancellationToken cancellationToken)
+    {
+        var organizerId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var result = await lookupPlaceImageUseCase.ExecuteAsync(id, organizerId, cancellationToken);
+
+        return result.Outcome == PlaceImageOutcome.Ok
+            ? Ok(new PlaceLookupResponse(
+                result.Image!.PhotoUri,
+                result.Image.Attributions.Select(a => new PlaceAttributionResponse(a.DisplayName, a.Uri)).ToList(),
+                result.SelectionToken!))
+            : PlaceFailure(result.Outcome);
+    }
+
+    /// <summary>"Usar imagem do local", passo 2 (R3, R4, R7; spec 0015): confirma com o <c>selectionToken</c>.</summary>
+    [HttpPut("{id:guid}/image/place")]
+    [EnableRateLimiting(RateLimiterPolicyNames.PlaceLookups)]
+    [ProducesResponseType(typeof(MatchCoverResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
+    public async Task<IActionResult> SelectPlaceImage(Guid id, [FromBody] SelectPlaceImageRequest? request, CancellationToken cancellationToken)
+    {
+        var organizerId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var result = await selectPlaceImageUseCase.ExecuteAsync(id, organizerId, request?.SelectionToken, cancellationToken);
+
+        return result.Outcome == PlaceImageOutcome.Ok
+            ? Ok(new MatchCoverResponse(result.CoverImageUrl!, nameof(MatchCoverImageSource.GooglePlace)))
+            : PlaceFailure(result.Outcome);
+    }
+
+    /// <summary>
+    /// Foto do Google exibida nos detalhes (R4; spec 0015): busca de novo a foto e a atribuição a partir
+    /// do <c>place_id</c> guardado. <c>Cache-Control: private</c> curto — a URL do Google é temporária.
+    /// </summary>
+    [HttpGet("{id:guid}/place-image")]
+    [EnableRateLimiting(RateLimiterPolicyNames.PlaceImage)]
+    [ProducesResponseType(typeof(PlaceImageResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status503ServiceUnavailable)]
+    public async Task<IActionResult> GetPlaceImage(Guid id, CancellationToken cancellationToken)
+    {
+        var (outcome, image) = await getPlaceImageUseCase.ExecuteAsync(id, cancellationToken);
+        if (outcome != PlaceImageOutcome.Ok)
+        {
+            return PlaceFailure(outcome);
+        }
+
+        Response.Headers.CacheControl = "private, max-age=120";
+        return Ok(new PlaceImageResponse(
+            image!.PhotoUri,
+            image.Attributions.Select(a => new PlaceAttributionResponse(a.DisplayName, a.Uri)).ToList()));
+    }
+
+    private IActionResult PlaceFailure(PlaceImageOutcome outcome) => outcome switch
+    {
+        PlaceImageOutcome.NotFound => MatchNotFoundProblem(),
+        PlaceImageOutcome.Forbidden => NotOrganizerProblem(),
+        PlaceImageOutcome.MatchCancelled => MatchCancelledProblem(),
+        PlaceImageOutcome.MatchEnded => MatchEndedProblem(),
+        PlaceImageOutcome.CoverConflict => CoverConflictProblem(),
+        PlaceImageOutcome.InvalidSelection => Problem(
+            type: "https://fecha11.app/errors/invalid-selection",
+            title: "Seleção inválida",
+            detail: "A seleção da imagem do local expirou ou não é válida. Busque a imagem de novo.",
+            statusCode: StatusCodes.Status400BadRequest),
+        PlaceImageOutcome.PlaceUnavailable => Problem(
+            type: "https://fecha11.app/errors/place-lookup-unavailable",
+            title: "Foto do local indisponível",
+            detail: "Não foi possível buscar a foto do local agora. Tente novamente em instantes.",
+            statusCode: StatusCodes.Status503ServiceUnavailable),
+        _ => Problem(
+            type: "https://fecha11.app/errors/place-image-not-found",
+            title: "Foto do local não encontrada",
+            detail: "Não encontramos uma foto para o local desta partida.",
+            statusCode: StatusCodes.Status404NotFound),
+    };
 
     private IActionResult CoverResult(MatchCoverResult result) => result.Outcome switch
     {
@@ -1597,6 +1692,14 @@ public sealed class DisableFormValueModelBindingAttribute : Attribute, IResource
     {
     }
 }
+
+public sealed record SelectPlaceImageRequest(string? SelectionToken);
+
+public sealed record PlaceAttributionResponse(string DisplayName, string? Uri);
+
+public sealed record PlaceLookupResponse(string PhotoUri, IReadOnlyList<PlaceAttributionResponse> Attributions, string SelectionToken);
+
+public sealed record PlaceImageResponse(string PhotoUri, IReadOnlyList<PlaceAttributionResponse> Attributions);
 
 public static class MatchImageRequestLimits
 {

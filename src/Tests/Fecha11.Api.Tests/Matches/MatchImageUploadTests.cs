@@ -25,9 +25,9 @@ namespace Fecha11.Api.Tests.Matches;
 /// </summary>
 public sealed class MatchImageUploadTests
 {
-    private static string ImagePath(Guid matchId) => $"{MatchesPath}/{matchId}/image";
+    internal static string ImagePath(Guid matchId) => $"{MatchesPath}/{matchId}/image";
 
-    private static byte[] Jpeg(int w = 120, int h = 80, bool withExifGps = false)
+    internal static byte[] Jpeg(int w = 120, int h = 80, bool withExifGps = false)
     {
         using var bitmap = new SKBitmap(new SKImageInfo(w, h, SKColorType.Rgba8888, SKAlphaType.Opaque));
         bitmap.Erase(SKColors.SeaGreen);
@@ -54,7 +54,7 @@ public sealed class MatchImageUploadTests
         return result.ToArray();
     }
 
-    private static HttpRequestMessage Upload(Guid matchId, byte[]? bytes, string? token, string fieldName = "file", string fileName = "foto.jpg")
+    internal static HttpRequestMessage Upload(Guid matchId, byte[]? bytes, string? token, string fieldName = "file", string fileName = "foto.jpg")
     {
         var content = new MultipartFormDataContent();
         if (bytes is not null)
@@ -73,7 +73,7 @@ public sealed class MatchImageUploadTests
         return request;
     }
 
-    private static HttpRequestMessage Delete(Guid matchId, string? token)
+    internal static HttpRequestMessage Delete(Guid matchId, string? token)
     {
         var request = new HttpRequestMessage(HttpMethod.Delete, ImagePath(matchId));
         if (token is not null)
@@ -84,7 +84,7 @@ public sealed class MatchImageUploadTests
         return request;
     }
 
-    private static async Task<Guid> InsertMatchAsync(
+    internal static async Task<Guid> InsertMatchAsync(
         WebApplicationFactory<Program> factory,
         Guid organizerId,
         MatchStatus status = MatchStatus.Active,
@@ -124,7 +124,7 @@ public sealed class MatchImageUploadTests
         return match.Id;
     }
 
-    private static async Task<(MatchCoverImageSource Source, string? Key)> CoverOfAsync(WebApplicationFactory<Program> factory, Guid matchId)
+    internal static async Task<(MatchCoverImageSource Source, string? Key)> CoverOfAsync(WebApplicationFactory<Program> factory, Guid matchId)
     {
         using var scope = factory.Services.CreateScope();
         var match = await scope.ServiceProvider.GetRequiredService<Fecha11DbContext>()
@@ -132,13 +132,13 @@ public sealed class MatchImageUploadTests
         return (match.CoverImageSource, match.CoverImageKey);
     }
 
-    private static async Task<JsonElement> JsonAsync(HttpResponseMessage response)
+    internal static async Task<JsonElement> JsonAsync(HttpResponseMessage response)
     {
         using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         return doc.RootElement.Clone();
     }
 
-    private static async Task AssertProblemTypeAsync(HttpResponseMessage response, HttpStatusCode status, string type)
+    internal static async Task AssertProblemTypeAsync(HttpResponseMessage response, HttpStatusCode status, string type)
     {
         var raw = await response.Content.ReadAsStringAsync();
         Assert.True(status == response.StatusCode, $"esperado {status}/{type}, veio {response.StatusCode}: {raw}");

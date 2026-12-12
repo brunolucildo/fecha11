@@ -265,6 +265,7 @@ if (builder.Environment.IsDevelopment())
     builder.Services.AddSingleton<Fecha11.Modules.Matches.Infrastructure.FakeAddressGeocoder>();
     builder.Services.AddSingleton<IAddressGeocoder>(
         sp => sp.GetRequiredService<Fecha11.Modules.Matches.Infrastructure.FakeAddressGeocoder>());
+    builder.Services.AddSingleton<Fecha11.Modules.Matches.Application.IPlaceImageProvider, Fecha11.Modules.Matches.Infrastructure.FakePlaceImageProvider>();
 }
 else
 {
@@ -287,6 +288,14 @@ else
         client.BaseAddress = new Uri("https://maps.googleapis.com/");
         client.Timeout = TimeSpan.FromSeconds(5);
     });
+
+    // Foto do local (spec 0015): Places API (New), mesma chave; sem seguir redirects.
+    builder.Services.AddHttpClient<Fecha11.Modules.Matches.Application.IPlaceImageProvider, Fecha11.Modules.Matches.Infrastructure.GooglePlacesImageProvider>(client =>
+    {
+        client.BaseAddress = new Uri("https://places.googleapis.com/");
+        client.Timeout = TimeSpan.FromSeconds(5);
+    })
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 }
 
 // E-mail de notificações (spec 0019): fake só em Development; fora disso,
@@ -415,6 +424,8 @@ var matchPreviewPermitLimit = builder.Configuration.GetValue("RateLimiting:Match
 // Spec 0015: upload/remoção de capa (processa imagem e escreve no storage) —
 // orçamento próprio por usuário.
 var imageUploadsPermitLimit = builder.Configuration.GetValue("RateLimiting:ImageUploads:PermitLimit", 10);
+var placeLookupsPermitLimit = builder.Configuration.GetValue("RateLimiting:PlaceLookups:PermitLimit", 10);
+var placeImagePermitLimit = builder.Configuration.GetValue("RateLimiting:PlaceImage:PermitLimit", 60);
 
 builder.Services.AddRateLimiter(options =>
 {
@@ -480,6 +491,30 @@ builder.Services.AddRateLimiter(options =>
             _ => new FixedWindowRateLimiterOptions
             {
                 PermitLimit = imageUploadsPermitLimit,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+            }));
+
+    options.AddPolicy(Fecha11.Modules.Matches.Infrastructure.RateLimiterPolicyNames.PlaceLookups, httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)
+                ?? httpContext.Connection.RemoteIpAddress?.ToString()
+                ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = placeLookupsPermitLimit,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+            }));
+
+    options.AddPolicy(Fecha11.Modules.Matches.Infrastructure.RateLimiterPolicyNames.PlaceImage, httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)
+                ?? httpContext.Connection.RemoteIpAddress?.ToString()
+                ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = placeImagePermitLimit,
                 Window = TimeSpan.FromMinutes(1),
                 QueueLimit = 0,
             }));
