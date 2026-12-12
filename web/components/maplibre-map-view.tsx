@@ -7,6 +7,12 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import type { MapViewProps } from "@/components/match-map";
 import { pinAriaLabel, type MatchPin } from "@/lib/match-pins";
 
+// O worker é servido como estático (copiado por `scripts/copy-maplibre-worker.mjs`):
+// a URL que o MapLibre deduz sozinho não funciona dentro do bundle do Next.
+if (typeof window !== "undefined") {
+  maplibregl.setWorkerUrl("/maplibre-gl-worker.mjs");
+}
+
 /**
  * Implementação real do `MapView` (spec 0016, ADR 0021): MapLibre GL JS para
  * desenhar o mapa e supercluster para agrupar pins próximos. Carregada por
