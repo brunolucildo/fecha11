@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Check, Clock, Plus, Share2 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
+import { StartConversationButton } from "@/components/start-conversation-button";
 import { apiFetch } from "@/lib/session";
 import { ReviewForm } from "@/components/review-form";
 import {
@@ -1027,6 +1028,13 @@ export function MatchDetailsView({
             </strong>{" "}
             · {formatApprovalMode(match.approvalMode)}
           </p>
+          {!match.isOrganizer && (
+            <StartConversationButton
+              target={{ kind: "MatchOrganizer", matchId }}
+              label="Enviar mensagem ao organizador"
+              testId="match-details-message-organizer"
+            />
+          )}
           {match.organizerRating && (
             <p
               data-testid="match-details-rating"
