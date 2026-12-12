@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { CoverImage } from "@/components/cover-image";
+import { formatRatingSummary, type OrganizerRating } from "@/lib/reviews";
 import {
   COMPETITION_LEVEL_LABELS,
   SPORT_CATEGORY_LABELS,
@@ -37,6 +38,8 @@ export type MatchListItem = {
    */
   latitude: number;
   longitude: number;
+  /** Nota média do organizador (spec 0021); `null` sem avaliações. */
+  organizerRating?: OrganizerRating | null;
 };
 
 const dateTimeFormatter = new Intl.DateTimeFormat("pt-BR", {
@@ -120,6 +123,16 @@ export function MatchCard({ item }: { item: MatchListItem }) {
           >
             {item.name}
           </h3>
+
+          {item.organizerRating && (
+            <p
+              data-testid="match-card-rating"
+              className="text-sm text-muted-foreground"
+            >
+              <span aria-hidden="true">★</span>{" "}
+              {formatRatingSummary(item.organizerRating)}
+            </p>
+          )}
 
           <p
             data-testid="match-card-datetime"
