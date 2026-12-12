@@ -87,6 +87,15 @@
 - **Logs:** nunca e-mail, assunto, corpo nem corpo de resposta do Resend (ver `OBSERVABILITY.md`).
 - **Risco conhecido (aceito por ora):** uma URL digitada no nome da partida ou no nome do organizador vira link automático em clientes de e-mail (phishing por conteúdo de terceiros). O HTML escapa o texto, mas o cliente de e-mail pode linkificá-lo; sem mitigação nesta spec.
 
+## Push no aparelho (spec 0020, ADR 0024)
+
+- **Endpoint de push é segredo de capacidade:** quem o tem consegue enviar push àquele aparelho. Nunca vai para log, resposta de erro nem query string (o `DELETE` leva no corpo). Fica só na tabela `PushSubscriptions`.
+- **Anti-SSRF:** o servidor faz `POST` no endpoint recebido; por isso só `https`, porta 443, hosts da allowlist exata (e subdomínios com fronteira de ponto), sem credencial na URL, sem IP, ≤ 2048 caracteres; revalidado no envio, sem redirecionamento.
+- **Privacidade na tela de bloqueio:** o texto por tipo traz só nome da partida (texto livre do organizador, já público no preview; higienizado e truncado em 60) e data/hora; sem endereço nem nome de terceiros.
+- **Isolamento:** assinatura é do usuário autenticado e verificado; `DELETE` só apaga a própria; o mesmo navegador em outra conta transfere a linha (upsert); logout remove a assinatura do aparelho.
+- **VAPID fail-closed** fora de `Development`; chave privada só em variável de ambiente.
+- **LGPD/retenção:** `PushSubscriptions` guarda `Cascade` ao apagar o usuário (exceção justificada: dado de dispositivo sem valor sem o dono). Como usuários são anonimizados e não apagados, **a futura rotina de anonimização deve apagar as assinaturas do titular**.
+
 ## Isolamento entre tenants
 
 Não aplicável — o Fecha11 é single-tenant (ADR 0004). Não há isolamento por organização a garantir.

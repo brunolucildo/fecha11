@@ -230,6 +230,14 @@ Cobertura (detalhe em `TESTING.md`): back-end em `src/Tests/Fecha11.Api.Tests/No
 
 **Dívidas e limites desta spec:** sem opt-out/preferência (LGPD/UX); cota do Resend A DEFINIR; hibernação do Render atrasa e-mails e lembretes; retenção das colunas `Email*` A DEFINIR; o registro do recorrente `notification-emails` não é coberto (só que não é registrado com `StartServer=false`); `Sent` = aceito pelo Resend, sem webhook de bounce; copy dos e-mails não conferida contra o `BRAND.md`.
 
+## Testes da spec 0020 (push no aparelho)
+
+- **Comandos:** `dotnet test Fecha11.slnx` (`--filter "FullyQualifiedName~Notifications"`), `npm run lint`, `npm run test` e `npx playwright test e2e/push-notifications.spec.ts` (em `/web`; os E2E sobem back e front pelo `playwright.config.ts`, com o Postgres no ar).
+- **Resultado da implementação:** números finais de testes, gates e E2E registrados no plano `.plans/0020-push-notifications-plan.md`.
+- **Passo manual (responsável):** gerar um par VAPID de produção, configurar `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY`/`VAPID_SUBJECT` no Render, e num navegador real ativar os avisos em `/notificacoes`, gerar um evento (ex.: pedido de vaga) e conferir o aviso, o clique abrindo a partida e a desativação.
+
+**Dívidas e limites desta spec:** sem preferência por tipo de evento (liga/desliga único por aparelho); iOS exige o app na tela inicial (PWA); hibernação do Render atrasa os avisos; a rotina futura de anonimização deve apagar `PushSubscriptions`.
+
 ## Testes da spec 0015 (capa da partida)
 
 Cobertura (detalhe em `TESTING.md`): back-end em `src/Tests/Fecha11.Api.Tests/Media/` e `Matches/` (`MatchImageUploadTests`, `MatchPlaceImageTests`, `GooglePlacesImageProviderTests`, `MatchCoverImageResponseTests`), front em `web/tests/cover-image-picker.test.tsx`, `web/tests/match-details-cover.test.tsx` e E2E `web/e2e/match-cover.spec.ts`.
