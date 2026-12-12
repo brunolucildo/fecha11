@@ -396,5 +396,6 @@ internal sealed class FrontendUrlTestFactory(string environment, string frontend
         builder.UseSetting("RESEND_API_KEY", "re_teste_chave_falsa");
         builder.UseSetting("FRONTEND_URL", frontendUrl);
         UseDefaultSupabaseSettings(builder);
+        UseDefaultVapidSettings(builder);
     }
 }

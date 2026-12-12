@@ -391,6 +391,27 @@ else
     });
 }
 
+// Web Push (spec 0020, ADR 0024): fora de Development, `VAPID_PUBLIC_KEY`,
+// `VAPID_PRIVATE_KEY` e `VAPID_SUBJECT` válidos são obrigatórios (fail-closed, mesmo
+// padrão do Supabase). Em Development há um par fixo de DEV em
+// `appsettings.Development.json` (`Push:DevVapid*`), nunca usado fora dele.
+if (builder.Environment.IsDevelopment())
+{
+    var devPush = new Dictionary<string, string?>
+    {
+        ["VAPID_PUBLIC_KEY"] = builder.Configuration["VAPID_PUBLIC_KEY"] ?? builder.Configuration["Push:DevVapidPublicKey"],
+        ["VAPID_PRIVATE_KEY"] = builder.Configuration["VAPID_PRIVATE_KEY"] ?? builder.Configuration["Push:DevVapidPrivateKey"],
+        ["VAPID_SUBJECT"] = builder.Configuration["VAPID_SUBJECT"] ?? "mailto:dev@fecha11.local",
+    };
+    builder.Services.AddSingleton(Fecha11.Modules.Notifications.Infrastructure.PushSending.PushOptions.FromConfiguration(
+        new ConfigurationBuilder().AddConfiguration(builder.Configuration).AddInMemoryCollection(devPush).Build()));
+}
+else
+{
+    builder.Services.AddSingleton(
+        Fecha11.Modules.Notifications.Infrastructure.PushSending.PushOptions.FromConfiguration(builder.Configuration));
+}
+
 builder.Services.AddSingleton<
     Fecha11.Shared.Contracts.Media.IImageSanitizer,
     Fecha11.Modules.Media.Application.ImageSanitizer>();
@@ -424,6 +445,7 @@ var matchPreviewPermitLimit = builder.Configuration.GetValue("RateLimiting:Match
 // Spec 0015: upload/remoção de capa (processa imagem e escreve no storage) —
 // orçamento próprio por usuário.
 var imageUploadsPermitLimit = builder.Configuration.GetValue("RateLimiting:ImageUploads:PermitLimit", 10);
+var pushSubscriptionsPermitLimit = builder.Configuration.GetValue("RateLimiting:PushSubscriptions:PermitLimit", 20);
 var placeLookupsPermitLimit = builder.Configuration.GetValue("RateLimiting:PlaceLookups:PermitLimit", 10);
 var placeImagePermitLimit = builder.Configuration.GetValue("RateLimiting:PlaceImage:PermitLimit", 60);
 
@@ -491,6 +513,18 @@ builder.Services.AddRateLimiter(options =>
             _ => new FixedWindowRateLimiterOptions
             {
                 PermitLimit = imageUploadsPermitLimit,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+            }));
+
+    options.AddPolicy(Fecha11.Modules.Notifications.Infrastructure.RateLimiterPolicyNames.PushSubscriptions, httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)
+                ?? httpContext.Connection.RemoteIpAddress?.ToString()
+                ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = pushSubscriptionsPermitLimit,
                 Window = TimeSpan.FromMinutes(1),
                 QueueLimit = 0,
             }));

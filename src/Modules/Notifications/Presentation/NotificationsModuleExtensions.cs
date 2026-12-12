@@ -21,6 +21,9 @@ public static class NotificationsModuleExtensions
         services.AddScoped<MarkNotificationReadUseCase>();
         services.AddScoped<MarkAllNotificationsReadUseCase>();
 
+        services.AddScoped<PushSubscriptionUseCases>();
+        services.AddSingleton<PushSubscriptionValidator>();
+
         services.AddScoped<SendMatchRemindersJob>();
         services.AddScoped<SendNotificationEmailsJob>();
 

@@ -28,6 +28,7 @@ public sealed class ImageStorageHostTests
             builder.UseSetting("SUPABASE_URL", url ?? "");
             builder.UseSetting("SUPABASE_STORAGE_KEY", key ?? "");
             builder.UseSetting("SUPABASE_STORAGE_BUCKET", bucket ?? "");
+            UseDefaultVapidSettings(builder);
         }
     }
 
