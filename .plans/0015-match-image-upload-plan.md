@@ -1,6 +1,6 @@
 # Plano — Match image upload
 
-- **Status:** em revisão (aguardando o Advisor). Muda para "pronto para implementar" só depois da revisão e das decisões em aberto.
+- **Status:** revisado (1ª revisão do Advisor: **REPROVADO**, 3 bloqueantes e 10 importantes; todos incorporados nesta versão, verificados no código; sem 2ª revisão). Decisões do Bruno de 2026-12-12 incorporadas.
 - **Slug:** match-image-upload
 - **Spec:** `.specs/0015-match-image-upload.md`
 - **Data:** 2026-12-12
@@ -8,35 +8,37 @@
 
 ## Contexto
 
-`0006` entregou a capa como constante (`MatchCoverImage.FallbackUrl`), sem coluna. Todas as respostas (`listagem`, `detalhes`, `preview`, `/me/matches`) montam `coverImageUrl` a partir dela. O front renderiza `item.coverImageUrl` num `<img>` (`match-card.tsx`, `match-details-view.tsx`) e a página pública de preview monta `og:image` com `new URL(preview.coverImageUrl, siteUrl)` (bots exigem URL absoluta). O módulo `Media` existe só como esqueleto vazio (`AddMediaModule`).
+`0006` entregou a capa como constante (`MatchCoverImage.FallbackUrl`), sem coluna. `coverImageUrl` é montado em **quatro** pontos de `MatchesController`: preview (`:73`), `MatchResponse` usado no POST de criação e no PATCH (`:906`), listagem (`:934`) e detalhes (`:976`), cada um alimentado por um use case com projeção própria (`GetMatchPreviewUseCase` com tipo anônimo, `ListMatchesUseCase` com `RawListItem`, `GetMatchDetailsUseCase` com `DetailsRow`). `/me/matches` **não** tem capa e fica fora. O front renderiza `item.coverImageUrl` num `<img>` (`match-card.tsx`, `match-details-view.tsx`; o formulário de criar depende de `MatchResponse`), e a página pública de preview monta `og:image` com `new URL(preview.coverImageUrl, siteUrl)`. O módulo `Media` é um esqueleto vazio.
 
 ## Objetivo
 
-Dar ao organizador duas fontes reais de capa — **upload próprio** (Supabase Storage) e **foto do local via Google Places** (só referência, com atribuição) — mantendo o fallback da marca quando nenhuma é escolhida, e permitindo trocar ou remover a imagem depois (R1–R7 da spec).
+Dar ao organizador duas fontes reais de capa — **upload próprio** (Supabase Storage) e **foto do local via Google Places** (só referência, com atribuição, só na tela de detalhes) — mantendo o fallback da marca quando nenhuma é escolhida, e permitindo trocar ou remover depois (R1–R7 da spec).
 
 ## Não-objetivos
 
 - Edição/recorte, galeria de várias imagens (spec §8).
-- Copiar a foto do Google para o nosso storage (decidido: só referência, termos do Google).
-- Cache de servidor da foto do Google (ver P-4).
-- Imagem por ocorrência: a capa pertence à `Match`; numa série, vale para todas as ocorrências (D6).
+- Copiar a foto do Google para o nosso storage; cache de servidor da foto do Google.
+- Foto do Google em cards, listagem ou `og:image` (D7).
+- Imagem por ocorrência: a capa pertence à `Match` (D6).
+- `/me/matches` não ganha capa.
 
 ## Usuários e permissões
 
 | Papel | Pode |
 |---|---|
 | Organizador da partida, e-mail verificado | Enviar, trocar, remover imagem; buscar e confirmar foto do local |
-| Outro usuário autenticado | `403` (nunca vaza se a partida existe para quem não é organizador, mesmo padrão de `UpdateMatch`) |
-| Anônimo | `401` nos endpoints de gestão; **leitura** da capa do Google (`GET .../cover`) é pública, porque o `og:image` de bots não tem sessão |
+| Outro usuário autenticado | `403` nos endpoints de gestão (ordem igual à de `UpdateMatch`: `404` → `403` → `409` → `400`) |
+| Anônimo | `401` em tudo (a classe tem `[Authorize(EmailVerified)]`); preview público continua anônimo e só devolve upload ou fallback |
 
 ## Fluxos e estados
 
-- **Upload:** escolher arquivo → validação local (tipo/tamanho, mensagem imediata) → `POST` multipart com indicador de progresso → capa atualizada e preview trocado.
-- **Foto do local:** "Usar imagem do local" → `POST .../image/place-lookup` → mostra a foto sugerida com atribuição → "Usar esta" confirma (`PUT .../image/place`) ou "Cancelar".
-- **Sem correspondência (R4):** mensagem "Não encontramos foto para este local. Envie uma foto sua ou mantenha a imagem padrão."
-- **Remover:** volta ao fallback da marca.
-- **Criação (R1 "ao criar"):** a partida é criada primeiro (JSON, como hoje); com a partida criada, o formulário mostra o passo "Adicionar capa" (opcional, pulável). Falha da imagem **nunca** desfaz nem bloqueia a partida (R5).
-- **Erros distintos:** formato/tamanho inválido (`400`), arquivo corrompido (`400`), storage indisponível (`503`), serviço de lugares indisponível (`503`), sem correspondência (`404`), excesso de tentativas (`429`).
+- **Upload:** escolher arquivo → validação local (tipo/tamanho) → `POST` multipart com indicador de "enviando…" (sem barra de progresso: `apiFetch` usa `fetch`) → capa atualizada.
+- **Foto do local:** "Usar imagem do local" → `POST .../image/place-lookup` → sugestão com foto e atribuição do autor → "Usar esta" confirma (`PUT .../image/place`, com o `selectionToken`) ou "Cancelar".
+- **Sem correspondência (R4):** "Não encontramos foto para este local. Envie uma foto sua ou mantenha a imagem padrão."
+- **Remover:** volta ao fallback.
+- **Criação (R1 "ao criar"):** a partida é criada primeiro (JSON, como hoje); depois o passo opcional "Adicionar capa". Falha da imagem **nunca** desfaz nem bloqueia a partida (R5).
+- **Detalhes com capa do Google:** a tela busca `GET .../place-image` depois de carregar; enquanto carrega ou se falhar, mostra o fallback, sem erro visível.
+- **Erros:** `400 invalid-image`/`unsupported-image-type`, `413` acima do limite do corpo (mapeado também no front como "arquivo muito grande"), `409 match-cancelled`/`match-ended`/`cover-conflict`, `404`, `429`, `503 image-storage-unavailable`/`place-lookup-unavailable`.
 
 ## Requisitos
 
@@ -44,102 +46,108 @@ R1–R7 da spec, mais:
 
 | ID | Requisito derivado | Critério |
 |---|---|---|
-| R8 | Metadados removidos | Given JPEG com EXIF/GPS, When upload, Then o arquivo salvo não contém EXIF (teste lê os bytes salvos) |
-| R9 | Validação pelo conteúdo | Given arquivo cuja extensão/`Content-Type` mente (ex.: SVG ou texto como `.jpg`), Then `400`; SVG nunca é aceito |
-| R10 | Sem partida fantasma | Given falha do storage, Then a partida mantém a capa anterior (a coluna só muda depois do sucesso do upload) |
-| R11 | Atribuição | Given capa vinda do Google, Then toda resposta que expõe a capa traz o texto/link de atribuição e o front o exibe junto da imagem |
-| R12 | Limpeza | Given troca ou remoção, Then o objeto antigo é apagado do storage (best-effort, falha só logada) |
+| R8 | Metadados removidos | JPEG com EXIF/GPS enviado → o arquivo salvo não contém EXIF (teste lê os bytes salvos) |
+| R9 | Validação pelo conteúdo | Extensão/`Content-Type` mentindo (SVG, texto, GIF, WebP animado) → `400`; SVG nunca é aceito |
+| R10 | Sem estado quebrado | Falha do storage ou do banco → a partida mantém a capa anterior e nenhum objeto novo fica órfão (best-effort) |
+| R11 | Atribuição | Capa do Google só aparece com a atribuição do autor da **mesma foto** exibida |
+| R12 | Limpeza | Troca/remoção apaga o objeto antigo **depois** do commit (best-effort, falha só logada) |
+| R13 | Estados da partida | Partida cancelada → `409 match-cancelled`; encerrada → `409 match-ended`; com participantes confirmados **pode** trocar (decisão do Bruno) |
+| R14 | Preview público seguro | `GET .../preview` com capa do Google devolve o fallback (nunca a foto sem atribuição) |
 
 ## Contratos de dados
 
-**Coluna nova em `Matches`** (migration): `CoverImageSource` (`None`/`Upload`/`GooglePlace`, default `None`), `CoverImageKey` (caminho no bucket, só `Upload`), `CoverPlaceId` e `CoverAttribution` (texto exibível, só `GooglePlace`; o `place_id` pode ser guardado indefinidamente pelos termos do Google). Nada de foto do Google persistida.
+**Colunas novas em `Matches`** (migration; substitui a entidade `MatchImage` prevista em `DATA.md`/`ARCHITECTURE.md`, ver ADR 0023): `CoverImageSource` (`None`/`Upload`/`GooglePlace`, default `None`), `CoverImageKey` (caminho no bucket, só `Upload`), `CoverPlaceId` (só `GooglePlace`; o `place_id` pode ser guardado indefinidamente pelos termos do Google). Nada de foto, `photo.name` ou atribuição do Google persistidos (o nome da foto expira e a atribuição é por foto).
 
-**Respostas** (listagem, detalhes, preview, `/me/matches`): `coverImageUrl` continua string; passa a ser (a) `https://<projeto>.supabase.co/storage/v1/object/public/<bucket>/<chave>` para `Upload`, (b) `/api/v1/matches/{id}/cover` para `GooglePlace`, (c) o fallback atual para `None`. Campo novo `coverImageAttribution: { text, url } | null` (só `GooglePlace`).
+**Respostas.** `coverImageUrl` segue string em `MatchResponse`, listagem, detalhes e preview: `Upload` → URL pública do objeto (`{SUPABASE_URL}/storage/v1/object/public/{bucket}/{chave}`); `None` e `GooglePlace` → fallback atual. Os records `MatchResponse`, `MatchListItem`, `MatchDetails` e `MatchPreview` (e as projeções dos três use cases) carregam `CoverImageSource`/`CoverImageKey` e passam por `CoverImageUrlBuilder`, serviço injetável com a URL base vinda de configuração (não mais constante estática). **Só `MatchDetails`** ganha `coverImageSource` (para o front saber que deve buscar `place-image`).
 
-**Endpoints** (`MatchesController`, autenticados exceto onde dito):
+**Endpoints** (`MatchesController`):
 
 | Verbo e rota | Corpo | Sucesso | Erros |
 |---|---|---|---|
-| `POST /api/v1/matches/{id}/image` | `multipart/form-data`, campo `file` | `200` com a capa nova | `400 invalid-image`/`image-too-large`/`unsupported-image-type`, `401`, `403`, `404`, `429`, `503 image-storage-unavailable` |
-| `DELETE /api/v1/matches/{id}/image` | — | `204` | `401`, `403`, `404` |
-| `POST /api/v1/matches/{id}/image/place-lookup` | — (usa o endereço da própria partida) | `200 { displayName, attribution, previewUrl }` | `404 place-image-not-found`, `503 place-lookup-unavailable`, `429`, `401`, `403`, `404` |
-| `PUT /api/v1/matches/{id}/image/place` | `{ placeId }` (precisa ser o devolvido pelo lookup recente) | `200` com a capa nova | `400`, `404 place-image-not-found`, `503`, `401`, `403`, `404` |
-| `GET /api/v1/matches/{id}/cover` | — | `302` para a foto do Google (URL temporária) ou `404` | `404`, `503` |
+| `POST /api/v1/matches/{id}/image` | `multipart/form-data`, campo `file` | `200` com a capa nova (`coverImageUrl`) | `400 invalid-image`/`unsupported-image-type`, `413`, `401`, `403`, `404`, `409 match-cancelled`/`match-ended`/`cover-conflict`, `429`, `503 image-storage-unavailable` |
+| `DELETE /api/v1/matches/{id}/image` | — | `204` | `401`, `403`, `404`, `409 match-cancelled`/`match-ended`/`cover-conflict` |
+| `POST /api/v1/matches/{id}/image/place-lookup` | — (usa o endereço da partida) | `200 { photoUri, attributions: [{ displayName, uri }], selectionToken }` | `404 place-image-not-found`, `503 place-lookup-unavailable`, `429`, `401`, `403`, `404`, `409` |
+| `PUT /api/v1/matches/{id}/image/place` | `{ selectionToken }` | `200` | `400 invalid-selection` (token de outra partida/usuário ou expirado), `401`, `403`, `404`, `409`, `503` |
+| `GET /api/v1/matches/{id}/place-image` | — | `200 { photoUri, attributions }`, `Cache-Control: private, max-age=120` | `404`, `503`, `429`, `401` |
 
-`previewUrl` do lookup é uma URL temporária do Google, usada só para mostrar a sugestão; não é gravada.
+`photoUri` é sempre uma URL temporária do Google, usada só para exibir; nunca gravada. O `selectionToken` é gerado com `ITimeLimitedDataProtector` (chaves de Data Protection já ficam no banco), payload `{matchId, userId, placeId}`, validade de 10 minutos; o `PUT` aceita **só** o token, sem `placeId` vindo do cliente.
 
 ## Integrações
 
-- **Supabase Storage (REST, sem SDK):** `POST {SUPABASE_URL}/storage/v1/object/{bucket}/{chave}` e `DELETE`, com a chave de serviço (`SUPABASE_STORAGE_KEY`) no cabeçalho `Authorization`; bucket público de leitura, escrita só pelo back. Timeout 10 s, **sem retry** automático (o organizador tenta de novo na UI; R5). Fail-closed fora de `Development` (variáveis `SUPABASE_URL`, `SUPABASE_STORAGE_KEY`, `SUPABASE_STORAGE_BUCKET` ausentes impedem o host de subir). Em `Development`/testes: `FakeImageStorage` (em memória) como já se faz com `FakeAddressGeocoder`.
-- **Google Places (API "New"):** `places:searchText` (nome + endereço da partida, máscara `places.id,places.displayName,places.photos`) e `GET /v1/{photo.name}/media?maxWidthPx=800&skipHttpRedirect=true` para obter a URL temporária. Mesma chave `GOOGLE_MAPS_API_KEY` já existente (a API Places precisa estar habilitada no projeto Google). Timeout 5 s, sem retry. `FakePlaceImageProvider` em Development/testes.
-- **Biblioteca de imagem:** decodificar e **regravar** o arquivo (remove EXIF, valida de verdade, limita dimensão). Recomendação: **SkiaSharp** (licença MIT; precisa do pacote nativo Linux). `ImageSharp` tem licença comercial paga acima de um faturamento, por isso não é a recomendação (P-1).
+- **Contratos em `/Shared`:** `IImageStorage` (`PutAsync`, `DeleteAsync`, `PublicUrl`) e `IImageSanitizer` (valida, reduz e regrava). `Media` implementa; o host registra. `Matches` só enxerga os contratos (ADR 0003: nenhum `ProjectReference` entre módulos).
+- **Supabase Storage (REST, sem SDK):** `POST {SUPABASE_URL}/storage/v1/object/{bucket}/{chave}` e `DELETE`, chave de serviço em `Authorization`; bucket público de leitura. Objeto gravado com `cache-control: public, max-age=31536000, immutable` (chave nova a cada upload). Timeout 10 s, **sem retry**. Fail-closed fora de `Development` (`SUPABASE_URL`, `SUPABASE_STORAGE_KEY`, `SUPABASE_STORAGE_BUCKET`). `FakeImageStorage` (em memória) em `Development`/testes, **servido por um endpoint só de Development** `GET /api/v1/dev/images/{*chave}` (mesmo padrão de `/api/v1/dev/last-email`), para a `<img>` carregar no E2E.
+- **Google Places (API "New"):** `places:searchText` só com o **endereço** da partida (rua, bairro, cidade, UF; o nome da partida não é nome de estabelecimento), máscara `places.id`; `places/{id}` com `photos` para obter `photos[0]` **e** `authorAttributions` na mesma resposta; `GET /v1/{photo.name}/media?maxWidthPx=800&skipHttpRedirect=true` para a URL temporária. Mesma `GOOGLE_MAPS_API_KEY`. Timeout 5 s, sem retry, `HttpClient` sem seguir redirects, `photoUri` validado (https, host do Google) antes de devolver. O texto do endereço vai para o Google (registrar em `SECURITY.md`). `FakePlaceImageProvider` em `Development`/testes.
+- **Imagem (SkiaSharp, decidido):** decodificar já reduzido (`SKCodec` com escala), rejeitar WebP animado/vários frames, limites de dimensão no cabeçalho **antes** de decodificar, regravar em **JPEG** (qualidade 85, lado maior até 1600 px), o que remove o EXIF. `SemaphoreSlim` global (2 concorrentes) e teto de 16 megapixels, por causa dos 512 MB do Render free tier.
 
 ## Decisões e premissas
 
-- **D1** — `Media` fica com o armazenamento e o processamento genéricos de imagem (`IImageStorage`, `ImageSanitizer`, `SupabaseImageStorage`, `FakeImageStorage`); `Matches` fica com a regra de capa e com o `IPlaceImageProvider` (usa o endereço da partida). `Matches` depende da interface de `Media`, nunca o contrário.
-- **D2** — Criação continua JSON; a imagem é um segundo passo (R5: falha de imagem não perde o formulário nem a partida).
-- **D3** — Upload: **5 MB**, JPEG/PNG/WebP (decidido pelo Bruno em 2026-12-12). Validação por assinatura de bytes + decodificação real; dimensões máximas 8000×8000 e 25 megapixels, verificadas no cabeçalho **antes** de decodificar (anti decompression bomb). Saída: **WebP** com lado maior até 1600 px.
-- **D4** — **EXIF removido** pela regravação (decidido pelo Bruno em 2026-12-12).
-- **D5** — Chave do objeto `matches/{matchId}/{guid}.webp`: nome do arquivo do usuário nunca é usado nem logado; cada upload gera chave nova (não sobrescreve, mesma idempotência de `INTEGRATIONS.md`).
-- **D6** — A capa é da `Match` (vale para a série inteira); editar por ocorrência não a altera.
-- **D7** — Google Places **só referência** (decidido pelo Bruno em 2026-12-12, pago): guardamos `place_id` + atribuição; a foto é obtida na hora e entregue por `302`. Nunca copiamos para o Supabase.
-- **D8** — Limite de tentativas: política nova `ImageUploads` (10 por minuto por usuário) e `PlaceLookups` (10 por minuto por usuário), mesma mecânica do `RateLimiterPolicyNames`.
-- **D9** — O front ganha `remotePatterns` no `next.config.ts` só se usar `next/image`; hoje é `<img>`, então nada muda, e `/api/v1/matches/:path*` já tem rewrite para o back (cobre `/cover`).
-- **P-1 (bloqueante, ver quiz)** — Biblioteca de imagem: SkiaSharp (recomendado) × ImageSharp.
-- **P-2** — O bucket do Supabase precisa existir e ser público de leitura; `SUPABASE_*` configuradas no Render. Passo manual do Bruno (registrado em `INFRASTRUCTURE.md`).
-- **P-3** — A foto do Google custa por requisição. Mitigação mínima prevista: `Cache-Control: public, max-age=600` no `302` (cache HTTP padrão de navegador/CDN) e orçamento/alerta no Google Cloud. **Sem cache de servidor** da foto ou da URL (termos do Google). O Bruno define o teto de gasto (P-4).
-- **P-4 (bloqueante só para produção, não para o código)** — Teto de gasto e cota diária da Places API no Google Cloud, configurados pelo Bruno antes de ligar em produção.
-- **P-5** — Sem correspondência: busca por nome + endereço; se a primeira resposta não tem `photos`, é `404 place-image-not-found` (não tentamos a segunda).
+- **D1** — Contratos de imagem em `/Shared`; implementações em `Media`; regra de capa e Places em `Matches`. ADR 0023 registra também a troca da entidade `MatchImage` por colunas em `Matches`.
+- **D2** — Criação continua JSON; a imagem é um segundo passo (R5).
+- **D3** — Upload: **5 MB**, JPEG/PNG/WebP (Bruno, 2026-12-12). Corpo limitado por `[RequestSizeLimit]`/`[RequestFormLimits]` (~5,5 MB); o `Request.Form` é lido **depois** de `404`/`403`/`409`, não por binding de `IFormFile` antes das checagens. Antiforgery não se aplica (autenticação Bearer).
+- **D4** — EXIF removido pela regravação (Bruno, 2026-12-12). Saída **JPEG** (Bruno, 2026-12-12; compatível com preview de link).
+- **D5** — Chave `matches/{matchId}/{guid}.jpg`; nome do arquivo do usuário nunca usado nem logado; nunca sobrescreve.
+- **D6** — Capa é da `Match` (série inteira). Edição de série/ocorrência não toca nas colunas de capa; teste prova que o `PATCH` as preserva.
+- **D7** — Foto do Google **só nos detalhes** (Bruno, 2026-12-12): cards, listagem, preview e `og:image` usam o fallback; a atribuição do autor é exibida junto da foto.
+- **D8** — Concorrência: upload → `UPDATE ... WHERE CoverImageKey IS NOT DISTINCT FROM @anterior`; 0 linhas → apaga o objeto novo e `409 cover-conflict`; falha de banco → apaga o objeto novo; objeto antigo só é apagado depois do commit. Não usa o lock de ocorrências (ADR 0017).
+- **D9** — Estados (R13): `409 match-cancelled` e `409 match-ended`; confirmados não bloqueiam (Bruno, 2026-12-12).
+- **D10** — Rate limit por usuário: `ImageUploads` (10/min), `PlaceLookups` (10/min), `PlaceImage` (60/min), no molde de `RateLimiterPolicyNames`.
+- **D11** — Rewrite `/api/v1/matches/:path*` já cobre os novos endpoints. Limite de corpo e timeout do rewrite no Vercel com 5 MB **não verificados**: validar num preview deploy; plano B: upload direto para `API_ORIGIN` com CORS.
+- **P-2** — Bucket público e `SUPABASE_*` no Render: passo manual do Bruno (`INFRASTRUCTURE.md`).
+- **P-3** — Custo do Google: uma busca + uma leitura de lugar + uma de foto por confirmação, e uma leitura de lugar + uma de foto por abertura de detalhes de partida com capa do Google; sem cache de servidor, `private, max-age=120` na resposta.
+- **P-4 (só produção)** — Teto de gasto e cota diária da Places API no Google Cloud: Bruno, antes de ligar em produção.
 
 ## Abordagem
 
-Quatro camadas, cada uma testável sozinha: (1) `Media`: armazenamento + sanitização; (2) `Matches`: coluna, regra de capa e endpoints de upload/remoção; (3) `Matches`: provedor do Google, lookup/seleção e o endpoint público `cover`; (4) front: seletor de capa, atribuição e integração nas telas de criar/editar. Cada `coverImageUrl` passa a sair de um único ponto (`MatchCoverImage.Resolve(match)`), em vez de seis `MatchCoverImage.FallbackUrl` espalhados.
+(1) dados e contrato de resposta sem biblioteca; (2) `Media`; (3) upload/remoção; (4) Places; (5) front; (6) E2E, docs e QA. Cada `coverImageUrl` sai de `CoverImageUrlBuilder`, não de constante.
 
 ## Fatias de implementação
 
-1. **Back — fundação:** migration das colunas, `MatchCoverImage.Resolve`, `coverImageUrl`/`coverImageAttribution` em todas as respostas (sem endpoint novo ainda), `IImageStorage` + `FakeImageStorage` + `SupabaseImageStorage`, fail-closed, `ImageSanitizer`. Testes de unidade do sanitizador e do resolvedor.
-2. **Back — upload e remoção:** `POST`/`DELETE .../image`, autorização, rate limit, limpeza do objeto antigo. Testes de integração.
-3. **Back — Google Places:** `IPlaceImageProvider` (Google + fake), `place-lookup`, `PUT place`, `GET cover`. Testes de integração com o fake.
-4. **Front:** `CoverImagePicker` (upload com validação local, foto do local, remover, preview, estados), passo "Adicionar capa" depois de criar, seção na edição, atribuição no card/detalhes. Vitest.
-5. **E2E, docs e QA:** Playwright (upload real de um arquivo, com `FakeImageStorage`), `API.md`, `DATA.md`, `INTEGRATIONS.md`, `INFRASTRUCTURE.md`, `SECURITY.md`, `TESTING.md`, `QA.md`, ADR da biblioteca de imagem.
+1. **Dados e contrato:** migration das colunas, `CoverImageUrlBuilder`, `CoverImageSource`/`CoverImageKey` nas projeções e records dos quatro pontos, `coverImageSource` em `MatchDetails`, R14. Sem biblioteca de imagem nem storage.
+2. **`Media`:** `IImageStorage`/`IImageSanitizer` em `/Shared`, `SkiaSharp`, `ImageSanitizer`, `SupabaseImageStorage`, `FakeImageStorage` + endpoint de dev, fail-closed, registro no host, ADR 0023.
+3. **Upload e remoção:** `POST`/`DELETE .../image`, autorização, estados, concorrência, limites do corpo, rate limit, limpeza.
+4. **Google Places:** `IPlaceImageProvider` (Google + fake), `place-lookup`, `PUT place` com token, `GET place-image`.
+5. **Front:** `CoverImagePicker`, passo pós-criação, edição, `place-image` nos detalhes com atribuição.
+6. **E2E, docs e QA:** Playwright, `API.md`, `DATA.md`, `ARCHITECTURE.md`, `INTEGRATIONS.md`, `INFRASTRUCTURE.md`, `SECURITY.md`, `TESTING.md`, `QA.md`.
 
 ## Arquivos previstos
 
-Back: `Media/Application/{IImageStorage,ImageSanitizer}.cs`, `Media/Infrastructure/{SupabaseImageStorage,FakeImageStorage}.cs`, `Matches/Application/{MatchCoverImage,UploadMatchImageUseCase,RemoveMatchImageUseCase,LookupPlaceImageUseCase,SelectPlaceImageUseCase,IPlaceImageProvider}.cs`, `Matches/Infrastructure/{GooglePlacesImageProvider,FakePlaceImageProvider}.cs`, `Matches/Domain/Match.cs`, `MatchConfiguration.cs`, migration, `MatchesController.cs`, `Program.cs`, `RateLimiterPolicyNames.cs`. Front: `components/cover-image-picker.tsx`, `app/partidas/criar/page.tsx`, `app/matches/[id]/editar/*`, `match-card.tsx`, `match-details-view.tsx`.
+Shared: `Contracts/{IImageStorage,IImageSanitizer}.cs`. Media: `Application/ImageSanitizer.cs`, `Infrastructure/{SupabaseImageStorage,FakeImageStorage}.cs`, `MediaModuleExtensions.cs`, `Fecha11.Modules.Media.csproj` (SkiaSharp). Matches: `Application/{CoverImageUrlBuilder,UploadMatchImageUseCase,RemoveMatchImageUseCase,LookupPlaceImageUseCase,SelectPlaceImageUseCase,GetPlaceImageUseCase,IPlaceImageProvider}.cs`, `Infrastructure/{GooglePlacesImageProvider,FakePlaceImageProvider}.cs`, `Domain/Match.cs`, `MatchConfiguration.cs`, migration, use cases de preview/listagem/detalhes, `MatchesController.cs`, `RateLimiterPolicyNames.cs`; `Api/Program.cs`. Front: `components/cover-image-picker.tsx`, `app/partidas/criar/page.tsx`, `app/matches/[id]/editar/*`, `match-details-view.tsx`.
 
 ## Testes
 
-- **xUnit unitário:** sanitizador (JPEG/PNG/WebP válidos; SVG, texto, GIF, corrompido, > 5 MB, dimensão/megapixel excessivos; EXIF com GPS removido; saída em WebP ≤ 1600 px); resolvedor de capa nas três fontes.
-- **xUnit integração (Postgres real, fakes):** upload válido muda `coverImageUrl` na listagem/detalhes/preview/`/me/matches`; inválidos devolvem o código certo e **não** mudam a capa; não organizador `403`, anônimo `401`, partida inexistente `404`; storage fora do ar `503` com capa anterior intacta (R10); troca apaga o objeto antigo; remoção volta ao fallback; lookup achado/não achado/indisponível; `PUT place` só com `placeId` válido; `cover` `302`/`404`; atribuição presente só com Google; rate limit `429`.
-- **Vitest:** picker (validação local, estados, retry sem perder o formulário), atribuição visível, passo pós-criação.
-- **Playwright:** criar partida → enviar uma foto de verdade → ver no card e nos detalhes; arquivo inválido → mensagem; remover → fallback. O fluxo do Google é coberto por integração com o fake (sem chamada real, custo e termos).
-- **Manual (Bruno):** upload real no Supabase e foto real do Google com atribuição, depois de provisionar bucket e API.
+- **Unidade:** sanitizador (JPEG/PNG/WebP válidos; SVG, texto, GIF, WebP animado, corrompido, > 5 MB, dimensão/megapixel excessivos; EXIF com GPS removido; saída JPEG ≤ 1600 px; teto de concorrência); `CoverImageUrlBuilder` nas três fontes.
+- **Integração (Postgres real, fakes):** upload válido muda `coverImageUrl` na listagem, nos detalhes, no preview e em `MatchResponse`; inválidos devolvem o código certo e não mudam a capa; `413` acima do limite; `401`/`403`/`404`; ordem `404 → 403 → 409 → 400`; cancelada e encerrada `409`; com confirmados **pode**; storage fora do ar `503` com capa intacta; falha de banco após o upload apaga o objeto novo; dois uploads simultâneos (um `409 cover-conflict`, um objeto restante); troca apaga o antigo depois do commit; remoção volta ao fallback; `PATCH` da partida e de série preservam as colunas de capa; lookup achado/não achado/indisponível; `PUT place` com token de outra partida, de outro usuário ou expirado → `400`; `place-image` com e sem foto; preview com `GooglePlace` devolve o fallback; `429` de cada política; fail-closed das variáveis `SUPABASE_*`.
+- **Vitest:** picker (validação local, estados, retry sem perder o formulário), atribuição visível junto da foto do Google, detalhes com fallback enquanto `place-image` carrega/falha, passo pós-criação.
+- **Playwright:** criar partida → enviar foto de verdade (servida pelo endpoint de dev) → ver nos cards e nos detalhes; arquivo inválido → mensagem; falha do upload depois de criar não perde a partida (R5); remover → fallback. O Google é coberto por integração com o fake.
+- **Manual (Bruno):** upload real no Supabase e foto real do Google com atribuição; upload de 5 MB passando pelo rewrite do Vercel (preview deploy).
 
 ## Riscos e rollback
 
 | Risco | Mitigação |
 |---|---|
-| Custo da Places API | `max-age` no `302`, sem polling, teto de gasto (P-4); a opção pode ser desligada sem migration (basta o endpoint de lookup devolver `503`) |
-| Bomba de descompressão / arquivo malicioso | Limites verificados no cabeçalho antes de decodificar, regravação, nunca servir o arquivo original |
-| Objetos órfãos no storage | Limpeza best-effort; falha só logada; revisão futura se o volume importar |
-| Dependência nativa (SkiaSharp) no Render | Pacote `NativeAssets.Linux.NoDependencies`; validado no CI antes do merge |
-| Termos do Google | Sem cópia, atribuição sempre junto, sem cache de servidor |
-| Rollback | Migration só adiciona colunas com default; reverter o código devolve o fallback em tudo |
+| Custo da Places API | Só nos detalhes, `max-age=120`, teto de gasto (P-4); desligável sem migration |
+| Bomba de descompressão / memória (512 MB) | Limites no cabeçalho, decodificação reduzida, 2 concorrentes, 16 MP |
+| Objetos órfãos | Limpeza best-effort e compare-and-set; falha só logada |
+| Dependência nativa (SkiaSharp) no Render | `NativeAssets.Linux.NoDependencies`; validar no CI antes do merge |
+| Termos do Google | Sem cópia, sem cache de servidor, atribuição do autor junto da foto, preview sem foto do Google |
+| Rewrite do Vercel com 5 MB | Validar em preview deploy; plano B upload direto com CORS |
+| Rollback | Migration só adiciona colunas com default; reverter o código devolve o fallback |
 
 ## Critério de pronto
 
-- [ ] P-1 decidido pelo Bruno; plano revisado pelo Advisor
-- [ ] R1–R12 com teste passando
+- [x] P-1, escopo do Google, formato e regra de estado decididos pelo Bruno (2026-12-12)
+- [x] Plano revisado pelo Advisor (1ª revisão: REPROVADO; ajustes incorporados; sem 2ª revisão)
+- [ ] R1–R14 com teste passando
 - [ ] Nenhum EXIF no arquivo salvo (teste lê os bytes)
 - [ ] Gates 1–6 de `QA.md` verdes
-- [ ] Verificação manual com Supabase e Google reais registrada (Bruno) ou marcada como pendente
-- [ ] `.docs/` atualizados e ADR da biblioteca de imagem criado
+- [ ] Verificação manual com Supabase, Google e Vercel registrada (Bruno) ou marcada como pendente
+- [ ] `.docs/` atualizados e ADR 0023 criado
 - [ ] Commits com autor `brunolucildo`, sem atribuição de IA; PR só a pedido
 
 ## Perguntas abertas
 
 | Pergunta | Impacto | Bloqueante? | Quem decide |
 |---|---|---|---|
-| P-1 — SkiaSharp (MIT) × ImageSharp (licença comercial acima de um faturamento) | Dependência e licença | Sim, para a Fatia 1 | Bruno |
-| P-2 — Criar o bucket público e configurar `SUPABASE_*` no Render | Produção | Não (código usa fake em dev) | Bruno |
-| P-4 — Teto de gasto/cota da Places API | Custo | Só para produção | Bruno |
+| P-2 — Criar o bucket público e configurar `SUPABASE_*` no Render | Produção | Não (dev usa fake) | Bruno |
+| P-4 — Teto de gasto/cota da Places API | Custo | Só produção | Bruno |
+| D11 — Limite do rewrite do Vercel com 5 MB | Caminho do upload | Não (plano B definido) | Bruno, em preview deploy |
