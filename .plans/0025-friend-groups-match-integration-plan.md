@@ -1,6 +1,6 @@
 # Plano — Grupos de amigos: integração com partidas
 
-- **Status:** em implementação (fatias 1 a 3 concluídas) (Advisor validou com ressalvas A1–A16 incorporadas abaixo; Bruno respondeu os bloqueantes em 2026-12-12)
+- **Status:** concluído (fatias 1 a 4) (Advisor validou com ressalvas A1–A16 incorporadas abaixo; Bruno respondeu os bloqueantes em 2026-12-12)
 - **Slug:** friend-groups-match-integration
 - **Spec:** `.specs/0025-friend-groups-match-integration.md`
 - **Data:** 2026-12-12
@@ -42,8 +42,15 @@ Decisões adicionais de Bruno (quiz, 2026-12-12, após o Advisor): **(i)** uma t
 | 1 | Contratos `IGroupMembersLookup`/`IGroupPeersLookup` (Groups), `GetNextOpenAsync` (Matches), núcleo reutilizável de reserva (`ExecuteCoreAsync`), endpoint `group-invites` com resultado por membro, rate limit, notificação `MatchGroupInvited` (feed/push/e-mail) | R1, R2, R3, R5 | Integração (Postgres real): completo, parcial por capacidade/idade, membro já reservado, não verificado, manual → Pending, não organizador 403 antes de sondar grupo, não membro 404, sem ocorrência aberta 409, lotada não avança de data, reconvite pula quem cancelou, sem vazamento de ids, concorrência, rate limit, notificação | concluída: `GroupMatchInviteTests` 10/10; regressão Reservations+Notifications+Groups+RequestReservation+Statistics 466/466; `dotnet format` ok |
 | 2 | Filtro `fromMyGroups` em `GET /api/v1/matches` + `fromMyGroups` | R4 | Integração: só organizadores de pares, exclui o próprio usuário, sem grupos → vazio, valor inválido ignorado, combinado com outros filtros | concluída: `GroupMatchFilterTests` 7/7; classe `Matches` 524/526 (só as 2 falhas pré-existentes de `MatchListingTests`, banco local com 52 ocorrências futuras) |
 | 3 | Front: seleção de grupo(s) na criação (só se houver grupos), resultado parcial por membro, chip "Minha turma" na descoberta (grupos em que é membro confirmado) | R1–R4 | Vitest (criar e explorar); lint, tsc, build | concluída: Vitest 832/832 (60 arquivos, +6 testes: `criar-partida-grupos`, chip, selo), lint/tsc/build ok |
-| 4 | E2E Playwright (organizador cria partida convidando grupo; membro vê notificação e reserva; filtro da turma) + docs (`API`, `SECURITY`, `ARCHITECTURE`, `TESTING`, `QA`, `INFRASTRUCTURE`, `BUSINESS`) + ADR 0029 + gates finais | todos | E2E | pendente |
+| 4 | E2E Playwright (organizador cria partida convidando grupo; membro vê notificação e reserva; filtro da turma) + docs (`API`, `SECURITY`, `ARCHITECTURE`, `TESTING`, `QA`, `INFRASTRUCTURE`, `BUSINESS`) + ADR 0029 + gates finais | todos | E2E | concluída: `friend-groups-match.spec.ts` 4/4; regressão E2E (friend-groups, match-creation, match-discovery-filters, match-listing, notifications, reservation-request, waitlist) 26/26 (a de descoberta falhou uma vez no cadastro em partida fria e passou isolada) |
 
 ## Riscos e rollback
 
 Reserva em nome de terceiros (consentimento e exposição de endereço) mitigada por notificação, cancelamento pelo membro e rate limit; enumeração de membros do grupo (resultado só com `memberId`/nome); regressão do endpoint de reserva ao extrair o núcleo (suíte existente de reservas como rede de segurança); notificação em massa (um aviso por membro, sem opt-out: dívida já registrada). Sem migration: rollback é reverter o código.
+
+## Gates finais
+
+- Backend `dotnet test Fecha11.slnx`: 1180 passaram, **2 falharam** (`MatchListingTests.Item_has_all_card_fields_with_expected_values` e `Free_match_card_has_null_pricePerParticipant`), as mesmas da 0024 e fora do escopo (banco local com 52 ocorrências futuras de execuções anteriores empurra a fixture para fora da página de 50 itens). `dotnet format --verify-no-changes`: ok.
+- Web: `npm run lint` ok, `npx tsc --noEmit` ok, Vitest 832/832, `npm run build` ok.
+- E2E Playwright: ver fatia 4.
+- Desvio registrado: `BUSINESS.md` não foi alterado (continua listando grupos entre os "Won't"; o mesmo vale para reviews e estatísticas, já implementados). Ajustar numa revisão de escopo do documento.
