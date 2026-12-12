@@ -1,6 +1,6 @@
 # 0029 — Convite de grupo a uma partida: reserva em nome de terceiros, uma transação por membro e filtro "minha turma"
 
-- **Status:** proposto
+- **Status:** aceito (Bruno Silva, 2026-12-12)
 - **Data:** 2026-12-12
 
 ## Contexto
