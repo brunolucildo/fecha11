@@ -289,6 +289,46 @@ describe("CriarPartidaPage", () => {
     expect(screen.queryByTestId("criar-partida-form")).not.toBeInTheDocument();
   });
 
+  it("oferece 'Adicionar capa' depois da criação e uma falha de upload não desfaz a partida criada", async () => {
+    apiFetchMock
+      .mockResolvedValueOnce(jsonResponse(201, MATCH_RESPONSE))
+      .mockResolvedValueOnce(
+        jsonResponse(503, {
+          type: "https://fecha11.app/errors/image-storage-unavailable",
+        }),
+      );
+
+    render(<CriarPartidaPage />);
+    fillRequiredFields();
+    fireEvent.click(screen.getByTestId("criar-partida-is-free-checkbox"));
+    submit();
+    await screen.findByTestId("criar-partida-success");
+
+    expect(screen.getByTestId("criar-partida-capa-picker")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByTestId("criar-partida-capa-file-input"), {
+      target: {
+        files: [
+          new File([new Uint8Array(10)], "foto.jpg", { type: "image/jpeg" }),
+        ],
+      },
+    });
+
+    expect(
+      await screen.findByTestId("criar-partida-capa-error"),
+    ).toHaveTextContent("Não foi possível salvar");
+    // A partida criada continua na tela, com o nome e o fallback.
+    expect(screen.getByTestId("criar-partida-success-name")).toHaveTextContent(
+      "Pelada de quinta",
+    );
+    expect(
+      screen.getByTestId("criar-partida-success-cover-image"),
+    ).toHaveAttribute(
+      "src",
+      expect.stringContaining("match-cover-fallback.svg"),
+    );
+  });
+
   it("mostra a mensagem de erro sob os campos 'name' e 'approvalMode' ao receber 400 de validação", async () => {
     apiFetchMock.mockResolvedValueOnce(
       jsonResponse(400, {

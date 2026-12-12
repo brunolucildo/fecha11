@@ -177,6 +177,8 @@ export type EditableMatchDetails = {
   address: { street: string; zipCode: string } | null;
   occurrenceStatus: string;
   occurrenceCount: number;
+  coverImageUrl?: string;
+  coverImageSource?: string;
 };
 
 export function toSeriesFormValues(
