@@ -487,6 +487,14 @@ export default function PerfilPage() {
           </Link>
 
           <Link
+            href="/grupos"
+            data-testid="grupos-link"
+            className="text-sm font-medium text-foreground underline underline-offset-4"
+          >
+            Meus grupos
+          </Link>
+
+          <Link
             href="/explorar"
             data-testid="explorar-link"
             className="text-sm font-medium text-foreground underline underline-offset-4"

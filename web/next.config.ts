@@ -73,6 +73,10 @@ const nextConfig: NextConfig = {
         destination: `${API_ORIGIN}/api/v1/me/:path*`,
       },
       {
+        source: "/api/v1/groups/:path*",
+        destination: `${API_ORIGIN}/api/v1/groups/:path*`,
+      },
+      {
         source: "/api/v1/users/:path*",
         destination: `${API_ORIGIN}/api/v1/users/:path*`,
       },
