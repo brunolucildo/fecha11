@@ -209,6 +209,14 @@ Uma ocorrência às 01:00 de sábado (hora local) conta como **"sábado" + "Noit
 - **LGPD (obrigação da futura anonimização/exclusão de conta, ainda não implementada):** apagar os `UserBadges` do titular; a FK `Restrict` bloqueia apagar o usuário enquanto houver linhas.
 - **Migration** aditiva `AddUserBadges` (tabela nova, sem backfill).
 
+### `Groups` e `GroupMembers` (spec 0024, ADR 0028)
+
+- **`Groups`:** `Id`, `Name` (≤ 60), `CreatorId`, `CreatedAt`. **`GroupMembers`:** `Id` (opaco, exposto na API), `GroupId` (FK `Cascade`), `UserId`, `Role` (Member/Creator), `Status` (Invited/Member), `CreatedAt`. Índice único `UX_GroupMembers_GroupId_UserId` (defesa final contra duplicidade).
+- **FKs** só no host (`CrossModuleRelationships`): `Groups.CreatorId` e `GroupMembers.UserId → AspNetUsers`, `Restrict`.
+- **Limites:** 50 por grupo (membros + convites pendentes), 10 grupos criados por usuário. Convites **não expiram**.
+- **LGPD (obrigação da futura anonimização/exclusão de conta, ainda não implementada):** remover os `GroupMembers` do titular, excluir os grupos que ele criou e excluí-lo da busca por nome (`FullName`).
+- **Migration** aditiva `AddGroups` (tabelas novas, sem backfill).
+
 ### Estatísticas de jogador: sem persistência (spec 0022, ADR 0026)
 
 Nenhuma tabela, coluna ou migration: as estatísticas são calculadas na leitura a partir de `MatchReservation` (`Confirmed`) e de `Match`/`MatchOccurrence` (categoria, nível, organizador, `EndsAt`, status), por contratos em `Shared`. Não há retenção própria: o dado deriva do histórico de reservas.

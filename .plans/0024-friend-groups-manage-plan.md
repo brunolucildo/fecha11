@@ -1,6 +1,6 @@
 # Plano — Grupos de amigos: criar e gerenciar
 
-- **Status:** em implementação (fatias 1 a 4 concluídas) (Advisor validou com ressalvas incorporadas abaixo; Bruno respondeu a pendência de permissão em 2026-12-12)
+- **Status:** concluído (fatias 1 a 5) (Advisor validou com ressalvas incorporadas abaixo; Bruno respondeu a pendência de permissão em 2026-12-12)
 - **Slug:** friend-groups-manage
 - **Spec:** `.specs/0024-friend-groups-manage.md`
 - **Data:** 2026-12-12
@@ -50,7 +50,7 @@ R1–R10 da spec. Acrescentos deste plano: R11 limites (acima); R12 notificaçõ
 | 2 | Convites: busca (e-mail/nome), convidar, cancelar, aceitar, recusar, listar meus convites; rate limit `GroupInvites` 5/min; limite de 50 | R2–R4 | Integração: e-mail exato, nome exato, ambíguo (homônimo com um só verificado = convida), não verificado/inexistente → 404, já membro/convidado, grupo cheio, si mesmo, aceite vira membro, recusa apaga, cancelar, convidado não vê o grupo, removido perde o acesso, **paralelos** (dois convites → 1 linha; 49 ocupados → exatamente 50; dois aceites → 204+404; aceite × cancelamento; aceite × exclusão; criador sozinho saindo × aceite), JSON sem e-mail/`userId`/`FullName`, 429 | concluída (24/24 em `Fecha11.Api.Tests.Groups`: 10 novos em `GroupInvitationsTests`, incl. paralelos de limite 50, convite duplicado, aceites e aceite × cancelar/excluir/sair; rate limit 5/min) |
 | 3 | Notificações `GroupInvited`/`GroupInviteAccepted`: tipos, chave, `IsPendingDuplicate` corrigido, resolver/links, renderers feed/push/e-mail, dedupe, fallback de grupo excluído | R12 | Integração + renderers: uma por ação, recusa/cancelamento sem, reconvite sem nova, dois grupos → 2 linhas, atomicidade, HTML codificado, fallback; suíte inteira de Notifications verde | concluída (6 testes `GroupNotificationTests`; Groups 30/30, Notifications+Achievements 194/194). Desvio: `NotificationRequest` ganhou `DedupeKey` opcional (publisher ignora chave repetida e evita o índice único); a chave `group-invite:{groupId}:{userId}` é permanente: reconvidar nunca notifica de novo, o convite segue visível em "Meus convites" |
 | 4 | Front: `lib/groups.ts`, `/grupos` (lista, criar, meus convites), `/grupos/[id]` (membros, convidar, cancelar, remover, sair/excluir), rewrite, proxy, entrada de navegação, link do feed | todos | Vitest: vazio "convide seus amigos", carregando, erros `user-ambiguous`/`group-full`/`group-limit-reached`, criador sozinho vê "excluir grupo" | concluída (Vitest 826/826, 12 novos em `tests/groups.test.tsx` + proxy; lint, tsc e build ok) |
-| 5 | E2E Playwright com múltiplos usuários (criar → convidar → aceitar → ver membros; recusa; saída; criador órfão; exclusão; convidado sem acesso a `/grupos/{id}`) + docs (`API`, `DATA`, `SECURITY`, `ARCHITECTURE`, `TESTING`, `QA`, `INFRASTRUCTURE`) + gates finais | todos | E2E | pendente |
+| 5 | E2E Playwright com múltiplos usuários (criar → convidar → aceitar → ver membros; recusa; saída; criador órfão; exclusão; convidado sem acesso a `/grupos/{id}`) + docs (`API`, `DATA`, `SECURITY`, `ARCHITECTURE`, `TESTING`, `QA`, `INFRASTRUCTURE`) + gates finais | todos | E2E | concluída: `e2e/friend-groups.spec.ts` 6/6; regressão E2E (notificações, push, emblemas, perfil) 15/15 |
 
 ## Checklist de registro do módulo
 
@@ -59,3 +59,10 @@ R1–R10 da spec. Acrescentos deste plano: R11 limites (acima); R12 notificaçõ
 ## Riscos e rollback
 
 Enumeração de contas pela busca (exatidão, e-mail nunca devolvido, rate limit 5/min, ids opacos); oráculo de `FullName` (aceito por Bruno). Rollback: reverter o código e manter as tabelas; o `Down` da migration apaga grupos reais (só com confirmação explícita).
+
+## Gates finais
+
+- Backend `dotnet test Fecha11.slnx`: 1164 passaram, **2 falharam** (`MatchListingTests.Item_has_all_card_fields_with_expected_values` e `Free_match_card_has_null_pricePerParticipant`), fora do escopo: o banco local de desenvolvimento acumulou 52 ocorrências futuras de execuções anteriores e a fixture (hoje + 32 dias) cai fora da página de 50 itens; falham também isoladas e não tocam o módulo Groups. A suíte tinha passado 1150/1150 na fatia 1.
+- `dotnet format Fecha11.slnx --verify-no-changes`: ok.
+- Web: `npm run lint` ok, `npx tsc --noEmit` ok, Vitest 826/826, `npm run build` ok.
+- E2E Playwright: `friend-groups.spec.ts` 6/6; `notifications`, `achievement-badges`, `push-notifications`, `profile-preferences` 15/15.

@@ -110,6 +110,14 @@
 - **Notificação:** o payload guarda só `badgeId`/`badgeCount` (nunca nome nem dado pessoal).
 - **Obrigação para a futura anonimização/exclusão de conta:** apagar os `UserBadges` do titular (FK `Restrict`).
 
+## Grupos de amigos (spec 0024, ADR 0028)
+
+- **Privacidade:** nenhuma resposta traz `userId` de terceiros (membros por `memberId` opaco). Quem não é membro (ou só foi convidado) recebe `404 group-not-found`, sem revelar a existência do grupo.
+- **Enumeração:** o convite por e-mail/nome exato é um oráculo de existência de conta verificada; mitigado por rate limit `GroupInvites` (5/min por usuário), só o criador convida, sem listar candidatos e resposta idêntica para conta inexistente/não verificada. **Risco residual aceito:** o nome completo exato funciona como oráculo de `FullName`.
+- **Concorrência:** operações de membership rodam em transação com `SELECT … FOR UPDATE` no grupo e UPDATE/DELETE condicionais; limite de criação com advisory lock por usuário.
+- **Logs e saída:** a consulta (`query`) nunca vai para log; o nome do grupo é HTML-encoded no e-mail enviado ao Resend e o payload da notificação guarda só `groupId`.
+- **Obrigação para a futura anonimização/exclusão de conta:** ver `DATA.md` (membros, grupos criados e busca por nome).
+
 ## Estatísticas de jogador (spec 0022, ADR 0026)
 
 - **Visibilidade:** qualquer usuário autenticado e verificado lê as agregadas de outro por id (decisão do responsável). Hoje nenhuma resposta da API expõe o `userId` de terceiros, então a leitura só é alcançável com um id obtido por fora; **no dia em que um recurso (perfil público, chat, grupos) expuser `userId`, essa leitura passa a valer de verdade** e deve ser reavaliada.
