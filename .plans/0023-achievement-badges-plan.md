@@ -1,6 +1,6 @@
 # Plano — Emblemas de conquista
 
-- **Status:** concluído (2026-12-12). Bruno aprovou e autorizou seguir sem pausas; A5 decidida: uma notificação agregada por abertura do perfil. ADR 0027 `proposto`; PR só quando Bruno pedir.
+- **Status:** concluído (2026-12-12). Bruno aprovou e autorizou seguir sem pausas; A5 decidida: uma notificação agregada por abertura do perfil. ADR 0027 `aceito`; PR só quando Bruno pedir.
 - **Slug:** achievement-badges
 - **Spec:** `.specs/0023-achievement-badges.md`
 - **Data:** 2026-12-12
@@ -41,7 +41,7 @@ R1 catálogo fixo no código (id estável, nome, descrição, ícone, critério)
 
 | # | Fatia | Requisitos | Testes | Status |
 |---|---|---|---|---|
-| 1 | Módulo `Achievements`: entidade, migration `AddUserBadges`, FK no host, catálogo, `IPlayerStatisticsReader`, `EvaluateBadgesUseCase`, `GET /api/v1/me/badges`, rate limit, ADR 0027 | R1–R4 | Integração Postgres real: catálogo (8, ids únicos), concessão de cada emblema no limite exato e um abaixo, não duplica em duas chamadas e em chamadas paralelas, permanece após cancelamento retroativo, vazio = 8 bloqueados, 401/403/429, resposta sem ids de terceiros | concluída (9/9 testes `MyBadgesTests`; migration aplicada; ADR 0027 proposto) |
+| 1 | Módulo `Achievements`: entidade, migration `AddUserBadges`, FK no host, catálogo, `IPlayerStatisticsReader`, `EvaluateBadgesUseCase`, `GET /api/v1/me/badges`, rate limit, ADR 0027 | R1–R4 | Integração Postgres real: catálogo (8, ids únicos), concessão de cada emblema no limite exato e um abaixo, não duplica em duas chamadas e em chamadas paralelas, permanece após cancelamento retroativo, vazio = 8 bloqueados, 401/403/429, resposta sem ids de terceiros | concluída (9/9 testes `MyBadgesTests`; migration aplicada; ADR 0027 aceito) |
 | 2 | Notificação `BadgeUnlocked`: tipo, concessão+notificação atômicas, feed, push e e-mail por tipo | R5 | Integração: notificação criada uma vez por emblema novo e nenhuma na segunda chamada; falha de concorrência não duplica; texto/link nos três canais; tipo desconhecido segue com texto genérico | concluída (5 testes `BadgeNotificationTests`: 1 emblema, N agregado + posterior, paralelo, atomicidade, push/e-mail/id desconhecido) |
 | 3 | Front: `lib/badges.ts`, `Badges` em `/perfil` (carregando/erro isolado com retry/catálogo com bloqueados visíveis), link do feed para `/perfil` | R4 | Vitest dos estados | concluída (Vitest 814/814, 5 novos em `tests/badges.test.tsx`; lint e tsc ok) |
 | 4 | E2E Playwright + docs (`API`, `DATA`, `SECURITY`, `ARCHITECTURE`, `TESTING`, `QA`, `INFRASTRUCTURE`) + gates finais | todos | E2E: perfil novo mostra 8 bloqueados; joga uma partida (dev `move-to-past`) → "1ª partida" desbloqueada e notificação no sino | concluída (E2E `achievement-badges.spec.ts` 4/4; docs atualizados; gates finais abaixo) |

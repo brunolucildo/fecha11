@@ -4,7 +4,7 @@
 > Use `create-spec` para criar, `refine-spec` para auditar e `implement-me` para executar.
 > ⚠ **Escopo proposto nesta quebra, não confirmado por Bruno** — o PRD não detalha "gamificação"; veja a seção 11.
 
-- **Status:** implementada (2026-12-12; ADR 0027 proposto)
+- **Status:** implementada (2026-12-12; ADR 0027 aceito)
 - **Slug:** achievement-badges
 - **Data:** 2026-12-05
 - **Atualizado em:** 2026-12-12

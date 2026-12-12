@@ -1,6 +1,6 @@
 # 0027 — Emblemas: módulo Achievements, concessão ao abrir o perfil (GET idempotente) e emblema permanente
 
-- **Status:** proposto
+- **Status:** aceito (Bruno Silva, 2026-12-12)
 - **Data:** 2026-12-12
 
 ## Contexto
