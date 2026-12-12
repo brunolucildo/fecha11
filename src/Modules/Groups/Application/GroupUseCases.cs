@@ -13,6 +13,14 @@ public enum GroupOutcome
     NotCreator,
     CreatorCannotLeave,
     MemberNotFound,
+    InvalidQuery,
+    UserNotFound,
+    UserAmbiguous,
+    CannotInviteSelf,
+    AlreadyMember,
+    AlreadyInvited,
+    GroupFull,
+    InvitationNotFound,
 }
 
 public sealed record GroupResult<T>(GroupOutcome Outcome, T? Value = default)
@@ -211,46 +219,28 @@ public sealed class GroupUseCases(
     /// Transação + trava do grupo + checagem de papel (404 antes de 403). O delegado roda com o grupo travado e as
     /// linhas de membership lidas depois da trava.
     /// </summary>
-    private async Task<GroupResult<bool>> InGroupAsync(
+    private Task<GroupResult<bool>> InGroupAsync(
         Guid userId,
         Guid groupId,
         bool requireCreator,
         Func<Group, GroupMember, List<GroupMember>, Task<GroupOutcome>> action,
-        CancellationToken cancellationToken)
-    {
-        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
-
-        var locked = await dbContext.Database
-            .SqlQuery<int>($"""SELECT 1 AS "Value" FROM "Groups" WHERE "Id" = {groupId} FOR UPDATE""")
-            .ToListAsync(cancellationToken);
-        if (locked.Count == 0)
+        CancellationToken cancellationToken) =>
+        GroupLocking.RunAsync<bool>(dbContext, groupId, async (group, rows) =>
         {
-            return GroupResult<bool>.Of(GroupOutcome.GroupNotFound);
-        }
+            var me = rows.FirstOrDefault(m => m.UserId == userId && m.Status == GroupMemberStatus.Member);
+            if (me is null)
+            {
+                return GroupResult<bool>.Of(GroupOutcome.GroupNotFound);
+            }
 
-        var group = await dbContext.Set<Group>().AsNoTracking().SingleAsync(g => g.Id == groupId, cancellationToken);
-        var rows = await dbContext.Set<GroupMember>().AsNoTracking().Where(m => m.GroupId == groupId).ToListAsync(cancellationToken);
-        var me = rows.FirstOrDefault(m => m.UserId == userId && m.Status == GroupMemberStatus.Member);
-        if (me is null)
-        {
-            return GroupResult<bool>.Of(GroupOutcome.GroupNotFound);
-        }
+            if (requireCreator && group.CreatorId != userId)
+            {
+                return GroupResult<bool>.Of(GroupOutcome.NotCreator);
+            }
 
-        if (requireCreator && group.CreatorId != userId)
-        {
-            return GroupResult<bool>.Of(GroupOutcome.NotCreator);
-        }
-
-        var outcome = await action(group, me, rows);
-        if (outcome != GroupOutcome.Ok)
-        {
-            return GroupResult<bool>.Of(outcome);
-        }
-
-        await dbContext.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
-        return GroupResult<bool>.Success(true);
-    }
+            var outcome = await action(group, me, rows);
+            return outcome == GroupOutcome.Ok ? GroupResult<bool>.Success(true) : GroupResult<bool>.Of(outcome);
+        }, cancellationToken);
 
     private Task DeleteGroupAsync(Guid groupId, CancellationToken cancellationToken) =>
         dbContext.Set<Group>().Where(group => group.Id == groupId).ExecuteDeleteAsync(cancellationToken);

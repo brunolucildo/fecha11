@@ -474,6 +474,7 @@ var imageUploadsPermitLimit = builder.Configuration.GetValue("RateLimiting:Image
 var pushSubscriptionsPermitLimit = builder.Configuration.GetValue("RateLimiting:PushSubscriptions:PermitLimit", 20);
 var playerStatisticsPermitLimit = builder.Configuration.GetValue("RateLimiting:PlayerStatistics:PermitLimit", 30);
 var badgesPermitLimit = builder.Configuration.GetValue("RateLimiting:Badges:PermitLimit", 30);
+var groupInvitesPermitLimit = builder.Configuration.GetValue("RateLimiting:GroupInvites:PermitLimit", 5);
 var reviewMutationsPermitLimit = builder.Configuration.GetValue("RateLimiting:ReviewMutations:PermitLimit", 10);
 var placeLookupsPermitLimit = builder.Configuration.GetValue("RateLimiting:PlaceLookups:PermitLimit", 10);
 var placeImagePermitLimit = builder.Configuration.GetValue("RateLimiting:PlaceImage:PermitLimit", 60);
@@ -578,6 +579,18 @@ builder.Services.AddRateLimiter(options =>
             _ => new FixedWindowRateLimiterOptions
             {
                 PermitLimit = badgesPermitLimit,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+            }));
+
+    options.AddPolicy(Fecha11.Modules.Groups.Infrastructure.RateLimiterPolicyNames.GroupInvites, httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)
+                ?? httpContext.Connection.RemoteIpAddress?.ToString()
+                ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = groupInvitesPermitLimit,
                 Window = TimeSpan.FromMinutes(1),
                 QueueLimit = 0,
             }));

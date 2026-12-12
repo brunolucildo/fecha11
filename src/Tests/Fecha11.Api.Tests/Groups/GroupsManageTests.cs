@@ -14,7 +14,7 @@ using static Fecha11.Api.Tests.Identity.VerificationTestHelpers;
 namespace Fecha11.Api.Tests.Groups;
 
 /// <summary>Fábrica de teste dos grupos (spec 0024): Development, sem Hangfire.</summary>
-internal sealed class GroupsTestFactory : WebApplicationFactory<Program>
+internal sealed class GroupsTestFactory(string invitesPermitLimit = "1000") : WebApplicationFactory<Program>
 {
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -22,6 +22,7 @@ internal sealed class GroupsTestFactory : WebApplicationFactory<Program>
         builder.UseSetting("Hangfire:StartServer", "false");
         builder.UseSetting("JWT_SIGNING_KEY", DefaultTestJwtSigningKey);
         builder.UseSetting("GOOGLE_MAPS_API_KEY", DefaultTestGoogleMapsApiKey);
+        builder.UseSetting("RateLimiting:GroupInvites:PermitLimit", invitesPermitLimit);
     }
 }
 
@@ -33,19 +34,19 @@ internal sealed class GroupsTestFactory : WebApplicationFactory<Program>
 public sealed class GroupsManageTests
 {
     private const string Prefix = "groups";
-    private const string Path = "/api/v1/groups";
+    internal const string GroupsPath = "/api/v1/groups";
 
-    private sealed record User(Guid Id, string Token);
+    internal sealed record User(Guid Id, string Token, string Email);
 
-    private static async Task<User> UserAsync(GroupsTestFactory factory, HttpClient client, List<string> emails, string name)
+    internal static async Task<User> UserAsync(GroupsTestFactory factory, HttpClient client, List<string> emails, string name)
     {
         var email = UniqueEmail($"{Prefix}-{name}");
         emails.Add(email);
         var (id, token) = await MatchCreationTests.CreateVerifiedUserAsync(factory, client, email);
-        return new User(id, token);
+        return new User(id, token, email);
     }
 
-    private static Task<HttpResponseMessage> SendAsync(HttpClient client, HttpMethod method, string path, string? token, object? body = null)
+    internal static Task<HttpResponseMessage> SendAsync(HttpClient client, HttpMethod method, string path, string? token, object? body = null)
     {
         var request = new HttpRequestMessage(method, path);
         if (token is not null)
@@ -61,27 +62,27 @@ public sealed class GroupsManageTests
         return client.SendAsync(request);
     }
 
-    private static async Task<Guid> CreateGroupAsync(HttpClient client, User owner, string name = "Turma da Quinta")
+    internal static async Task<Guid> CreateGroupAsync(HttpClient client, User owner, string name = "Turma da Quinta")
     {
-        using var response = await SendAsync(client, HttpMethod.Post, Path, owner.Token, new { name });
+        using var response = await SendAsync(client, HttpMethod.Post, GroupsPath, owner.Token, new { name });
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
     }
 
-    private static async Task<JsonElement> DetailAsync(HttpClient client, Guid groupId, User user)
+    internal static async Task<JsonElement> DetailAsync(HttpClient client, Guid groupId, User user)
     {
-        using var response = await SendAsync(client, HttpMethod.Get, $"{Path}/{groupId}", user.Token);
+        using var response = await SendAsync(client, HttpMethod.Get, $"{GroupsPath}/{groupId}", user.Token);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         return await response.Content.ReadFromJsonAsync<JsonElement>();
     }
 
-    private static async Task<string?> ProblemTypeAsync(HttpResponseMessage response)
+    internal static async Task<string?> ProblemTypeAsync(HttpResponseMessage response)
     {
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
         return body.TryGetProperty("type", out var type) ? type.GetString() : null;
     }
 
-    private static async Task<Guid> SeedMemberAsync(GroupsTestFactory factory, Guid groupId, Guid userId, GroupMemberStatus status)
+    internal static async Task<Guid> SeedMemberAsync(GroupsTestFactory factory, Guid groupId, Guid userId, GroupMemberStatus status)
     {
         var member = new GroupMember
         {
@@ -100,7 +101,7 @@ public sealed class GroupsManageTests
         return member.Id;
     }
 
-    private static async Task<(int Groups, int Members)> CountsAsync(GroupsTestFactory factory, Guid groupId)
+    internal static async Task<(int Groups, int Members)> CountsAsync(GroupsTestFactory factory, Guid groupId)
     {
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<Fecha11DbContext>();
@@ -109,7 +110,7 @@ public sealed class GroupsManageTests
             await db.Set<GroupMember>().CountAsync(m => m.GroupId == groupId));
     }
 
-    private static async Task CleanAsync(GroupsTestFactory factory, List<string> emails)
+    internal static async Task CleanAsync(GroupsTestFactory factory, List<string> emails)
     {
         foreach (var email in emails)
         {
@@ -136,7 +137,7 @@ public sealed class GroupsManageTests
             Assert.True(member.GetProperty("isMe").GetBoolean());
             Assert.Empty(detail.GetProperty("invitations").EnumerateArray());
 
-            using var list = await SendAsync(client, HttpMethod.Get, Path, owner.Token);
+            using var list = await SendAsync(client, HttpMethod.Get, GroupsPath, owner.Token);
             var items = (await list.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("items").EnumerateArray().ToList();
             var item = Assert.Single(items);
             Assert.Equal(id, item.GetProperty("id").GetGuid());
@@ -162,7 +163,7 @@ public sealed class GroupsManageTests
         try
         {
             var owner = await UserAsync(factory, client, emails, "name");
-            using var response = await SendAsync(client, HttpMethod.Post, Path, owner.Token, new { name });
+            using var response = await SendAsync(client, HttpMethod.Post, GroupsPath, owner.Token, new { name });
             Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
             Assert.Equal("https://fecha11.app/errors/invalid-group", await ProblemTypeAsync(response));
         }
@@ -183,7 +184,7 @@ public sealed class GroupsManageTests
             var owner = await UserAsync(factory, client, emails, "len");
             await CreateGroupAsync(client, owner, "ab");
             await CreateGroupAsync(client, owner, new string('x', 60));
-            using var tooLong = await SendAsync(client, HttpMethod.Post, Path, owner.Token, new { name = new string('x', 61) });
+            using var tooLong = await SendAsync(client, HttpMethod.Post, GroupsPath, owner.Token, new { name = new string('x', 61) });
             Assert.Equal(HttpStatusCode.BadRequest, tooLong.StatusCode);
         }
         finally
@@ -208,11 +209,11 @@ public sealed class GroupsManageTests
                 first = first == Guid.Empty ? id : first;
             }
 
-            using var eleventh = await SendAsync(client, HttpMethod.Post, Path, owner.Token, new { name = "Grupo 11" });
+            using var eleventh = await SendAsync(client, HttpMethod.Post, GroupsPath, owner.Token, new { name = "Grupo 11" });
             Assert.Equal(HttpStatusCode.Conflict, eleventh.StatusCode);
             Assert.Equal("https://fecha11.app/errors/group-limit-reached", await ProblemTypeAsync(eleventh));
 
-            using var delete = await SendAsync(client, HttpMethod.Delete, $"{Path}/{first}", owner.Token);
+            using var delete = await SendAsync(client, HttpMethod.Delete, $"{GroupsPath}/{first}", owner.Token);
             Assert.Equal(HttpStatusCode.NoContent, delete.StatusCode);
             await CreateGroupAsync(client, owner, "Grupo 11");
         }
@@ -238,7 +239,7 @@ public sealed class GroupsManageTests
 
             var statuses = await Task.WhenAll(Enumerable.Range(0, 6).Select(async i =>
             {
-                using var response = await SendAsync(client, HttpMethod.Post, Path, owner.Token, new { name = $"Corrida {i}" });
+                using var response = await SendAsync(client, HttpMethod.Post, GroupsPath, owner.Token, new { name = $"Corrida {i}" });
                 return response.StatusCode;
             }));
 
@@ -272,15 +273,15 @@ public sealed class GroupsManageTests
 
             foreach (var outsider in new[] { stranger, invited })
             {
-                using var response = await SendAsync(client, HttpMethod.Get, $"{Path}/{id}", outsider.Token);
+                using var response = await SendAsync(client, HttpMethod.Get, $"{GroupsPath}/{id}", outsider.Token);
                 Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
                 Assert.Equal("https://fecha11.app/errors/group-not-found", await ProblemTypeAsync(response));
             }
 
-            using var unknown = await SendAsync(client, HttpMethod.Get, $"{Path}/{Guid.NewGuid()}", stranger.Token);
+            using var unknown = await SendAsync(client, HttpMethod.Get, $"{GroupsPath}/{Guid.NewGuid()}", stranger.Token);
             Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
 
-            using var asOwner = await SendAsync(client, HttpMethod.Get, $"{Path}/{id}", owner.Token);
+            using var asOwner = await SendAsync(client, HttpMethod.Get, $"{GroupsPath}/{id}", owner.Token);
             var raw = await asOwner.Content.ReadAsStringAsync();
             Assert.DoesNotContain(owner.Id.ToString(), raw, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain(member.Id.ToString(), raw, StringComparison.OrdinalIgnoreCase);
@@ -294,7 +295,7 @@ public sealed class GroupsManageTests
             var asMember = await DetailAsync(client, id, member);
             Assert.False(asMember.GetProperty("isCreator").GetBoolean());
             Assert.Empty(asMember.GetProperty("invitations").EnumerateArray());
-            using var invitedList = await SendAsync(client, HttpMethod.Get, Path, invited.Token);
+            using var invitedList = await SendAsync(client, HttpMethod.Get, GroupsPath, invited.Token);
             Assert.Empty((await invitedList.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("items").EnumerateArray());
         }
         finally
@@ -316,12 +317,12 @@ public sealed class GroupsManageTests
             var id = await CreateGroupAsync(client, owner);
             await SeedMemberAsync(factory, id, member.Id, GroupMemberStatus.Member);
 
-            using var leave = await SendAsync(client, HttpMethod.Post, $"{Path}/{id}/leave", member.Token);
+            using var leave = await SendAsync(client, HttpMethod.Post, $"{GroupsPath}/{id}/leave", member.Token);
             Assert.Equal(HttpStatusCode.NoContent, leave.StatusCode);
 
-            using var after = await SendAsync(client, HttpMethod.Get, $"{Path}/{id}", member.Token);
+            using var after = await SendAsync(client, HttpMethod.Get, $"{GroupsPath}/{id}", member.Token);
             Assert.Equal(HttpStatusCode.NotFound, after.StatusCode);
-            using var again = await SendAsync(client, HttpMethod.Post, $"{Path}/{id}/leave", member.Token);
+            using var again = await SendAsync(client, HttpMethod.Post, $"{GroupsPath}/{id}/leave", member.Token);
             Assert.Equal(HttpStatusCode.NotFound, again.StatusCode);
             Assert.Single((await DetailAsync(client, id, owner)).GetProperty("members").EnumerateArray());
         }
@@ -344,18 +345,18 @@ public sealed class GroupsManageTests
             var id = await CreateGroupAsync(client, owner);
             var memberRow = await SeedMemberAsync(factory, id, member.Id, GroupMemberStatus.Member);
 
-            using var refused = await SendAsync(client, HttpMethod.Post, $"{Path}/{id}/leave", owner.Token);
+            using var refused = await SendAsync(client, HttpMethod.Post, $"{GroupsPath}/{id}/leave", owner.Token);
             Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
             Assert.Equal("https://fecha11.app/errors/creator-cannot-leave", await ProblemTypeAsync(refused));
             Assert.Equal((1, 2), await CountsAsync(factory, id));
 
-            using var remove = await SendAsync(client, HttpMethod.Delete, $"{Path}/{id}/members/{memberRow}", owner.Token);
+            using var remove = await SendAsync(client, HttpMethod.Delete, $"{GroupsPath}/{id}/members/{memberRow}", owner.Token);
             Assert.Equal(HttpStatusCode.NoContent, remove.StatusCode);
 
             // Convites pendentes não seguram o criador: somem junto com o grupo.
             var invited = await UserAsync(factory, client, emails, "invited");
             await SeedMemberAsync(factory, id, invited.Id, GroupMemberStatus.Invited);
-            using var leave = await SendAsync(client, HttpMethod.Post, $"{Path}/{id}/leave", owner.Token);
+            using var leave = await SendAsync(client, HttpMethod.Post, $"{GroupsPath}/{id}/leave", owner.Token);
             Assert.Equal(HttpStatusCode.NoContent, leave.StatusCode);
             Assert.Equal((0, 0), await CountsAsync(factory, id));
         }
@@ -385,27 +386,27 @@ public sealed class GroupsManageTests
             var ownerRow = (await DetailAsync(client, id, owner)).GetProperty("members").EnumerateArray()
                 .Single(m => m.GetProperty("isMe").GetBoolean()).GetProperty("memberId").GetGuid();
 
-            using var byMember = await SendAsync(client, HttpMethod.Delete, $"{Path}/{id}/members/{otherRow}", member.Token);
+            using var byMember = await SendAsync(client, HttpMethod.Delete, $"{GroupsPath}/{id}/members/{otherRow}", member.Token);
             Assert.Equal(HttpStatusCode.Forbidden, byMember.StatusCode);
             Assert.Equal("https://fecha11.app/errors/not-group-creator", await ProblemTypeAsync(byMember));
 
-            using var byStranger = await SendAsync(client, HttpMethod.Delete, $"{Path}/{id}/members/{otherRow}", stranger.Token);
+            using var byStranger = await SendAsync(client, HttpMethod.Delete, $"{GroupsPath}/{id}/members/{otherRow}", stranger.Token);
             Assert.Equal(HttpStatusCode.NotFound, byStranger.StatusCode);
 
-            using var self = await SendAsync(client, HttpMethod.Delete, $"{Path}/{id}/members/{ownerRow}", owner.Token);
+            using var self = await SendAsync(client, HttpMethod.Delete, $"{GroupsPath}/{id}/members/{ownerRow}", owner.Token);
             Assert.Equal(HttpStatusCode.Conflict, self.StatusCode);
 
             // Convite pendente não é "membro" na rota de membros; id desconhecido idem.
             foreach (var target in new[] { invitedRow, Guid.NewGuid() })
             {
-                using var notMember = await SendAsync(client, HttpMethod.Delete, $"{Path}/{id}/members/{target}", owner.Token);
+                using var notMember = await SendAsync(client, HttpMethod.Delete, $"{GroupsPath}/{id}/members/{target}", owner.Token);
                 Assert.Equal(HttpStatusCode.NotFound, notMember.StatusCode);
                 Assert.Equal("https://fecha11.app/errors/member-not-found", await ProblemTypeAsync(notMember));
             }
 
-            using var ok = await SendAsync(client, HttpMethod.Delete, $"{Path}/{id}/members/{memberRow}", owner.Token);
+            using var ok = await SendAsync(client, HttpMethod.Delete, $"{GroupsPath}/{id}/members/{memberRow}", owner.Token);
             Assert.Equal(HttpStatusCode.NoContent, ok.StatusCode);
-            using var lost = await SendAsync(client, HttpMethod.Get, $"{Path}/{id}", member.Token);
+            using var lost = await SendAsync(client, HttpMethod.Get, $"{GroupsPath}/{id}", member.Token);
             Assert.Equal(HttpStatusCode.NotFound, lost.StatusCode);
         }
         finally
@@ -430,17 +431,17 @@ public sealed class GroupsManageTests
             await SeedMemberAsync(factory, id, member.Id, GroupMemberStatus.Member);
             await SeedMemberAsync(factory, id, invited.Id, GroupMemberStatus.Invited);
 
-            using var byMember = await SendAsync(client, HttpMethod.Delete, $"{Path}/{id}", member.Token);
+            using var byMember = await SendAsync(client, HttpMethod.Delete, $"{GroupsPath}/{id}", member.Token);
             Assert.Equal(HttpStatusCode.Forbidden, byMember.StatusCode);
-            using var byStranger = await SendAsync(client, HttpMethod.Delete, $"{Path}/{id}", stranger.Token);
+            using var byStranger = await SendAsync(client, HttpMethod.Delete, $"{GroupsPath}/{id}", stranger.Token);
             Assert.Equal(HttpStatusCode.NotFound, byStranger.StatusCode);
             Assert.Equal((1, 3), await CountsAsync(factory, id));
 
-            using var ok = await SendAsync(client, HttpMethod.Delete, $"{Path}/{id}", owner.Token);
+            using var ok = await SendAsync(client, HttpMethod.Delete, $"{GroupsPath}/{id}", owner.Token);
             Assert.Equal(HttpStatusCode.NoContent, ok.StatusCode);
             Assert.Equal((0, 0), await CountsAsync(factory, id));
 
-            using var gone = await SendAsync(client, HttpMethod.Get, $"{Path}/{id}", owner.Token);
+            using var gone = await SendAsync(client, HttpMethod.Get, $"{GroupsPath}/{id}", owner.Token);
             Assert.Equal(HttpStatusCode.NotFound, gone.StatusCode);
         }
         finally
@@ -459,12 +460,12 @@ public sealed class GroupsManageTests
         emails.Add(unverified);
         try
         {
-            using var anonymous = await SendAsync(client, HttpMethod.Get, Path, null);
+            using var anonymous = await SendAsync(client, HttpMethod.Get, GroupsPath, null);
             Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
 
             var unverifiedId = await MatchCreationTests.RegisterAsync(client, unverified);
             var token = MatchCreationTests.SignAccessToken(unverifiedId, DefaultTestJwtSigningKey);
-            using var forbidden = await SendAsync(client, HttpMethod.Post, Path, token, new { name = "Turma" });
+            using var forbidden = await SendAsync(client, HttpMethod.Post, GroupsPath, token, new { name = "Turma" });
             Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
         }
         finally

@@ -11,6 +11,7 @@ public static class GroupsModuleExtensions
     {
         services.AddScoped<IGroupNameLookup, GroupNameLookup>();
         services.AddScoped<GroupUseCases>();
+        services.AddScoped<GroupInvitationUseCases>();
 
         return services;
     }
