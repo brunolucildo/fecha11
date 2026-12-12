@@ -22,6 +22,7 @@ public static class ReservationsModuleExtensions
         services.AddScoped<ListReservationsUseCase>();
         services.AddScoped<ListMyReservationsUseCase>();
         services.AddScoped<PlayerStatisticsUseCase>();
+        services.AddScoped<IPlayerStatisticsReader, PlayerStatisticsReader>();
 
         return services;
     }

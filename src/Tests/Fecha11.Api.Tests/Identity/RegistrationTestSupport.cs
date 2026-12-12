@@ -1,6 +1,7 @@
 ﻿using System.Collections.Concurrent;
 using Fecha11.Api.Infrastructure;
 using Fecha11.Modules.Identity.Domain;
+using Fecha11.Modules.Achievements.Domain;
 using Fecha11.Modules.Notifications.Domain;
 using Fecha11.Modules.Reservations.Domain;
 using Microsoft.AspNetCore.Hosting;
@@ -106,6 +107,9 @@ public static class RegistrationTestCleanup
             .ExecuteDeleteAsync();
         await db.Set<Notification>()
             .Where(notification => userIds.Contains(notification.UserId))
+            .ExecuteDeleteAsync();
+        await db.Set<UserBadge>()
+            .Where(badge => userIds.Contains(badge.UserId))
             .ExecuteDeleteAsync();
 
         db.Users.RemoveRange(users);

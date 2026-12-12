@@ -4,10 +4,10 @@
 > Use `create-spec` para criar, `refine-spec` para auditar e `implement-me` para executar.
 > ⚠ **Escopo proposto nesta quebra, não confirmado por Bruno** — o PRD não detalha "gamificação"; veja a seção 11.
 
-- **Status:** pronta
+- **Status:** implementada (2026-12-12; ADR 0027 aceito)
 - **Slug:** achievement-badges
 - **Data:** 2026-12-05
-- **Atualizado em:** 2026-12-05
+- **Atualizado em:** 2026-12-12
 - **Owner:** Bruno Silva
 - **Relacionados:** `.plans/p2-future-breakdown.md`; `.specs/0022-player-statistics.md`
 
@@ -103,3 +103,4 @@ Como validar que a spec foi atendida:
 | Data | O que mudou | Motivo |
 |---|---|---|
 | 2026-12-05 | Spec criada via `breakdown-specs` (modo lote) | Quarta spec do épico `p2-future` |
+| 2026-12-12 | Decisões de Bruno na implementação: catálogo de 8 emblemas; desbloqueio avaliado ao abrir o perfil (`GET /me/badges`), sem job nem evento; emblema permanente; notificação `BadgeUnlocked` implementada; só os emblemas do próprio usuário | Quiz da execução; substitui §7.3 ("não recalculando do zero") e §9 ("só os critérios do evento"), pois as estatísticas são derivadas na leitura e não há evento ao fim da partida |

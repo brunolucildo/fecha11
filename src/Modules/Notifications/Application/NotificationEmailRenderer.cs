@@ -27,6 +27,9 @@ public sealed class NotificationEmailRenderer(NotificationContentResolver resolv
     private const string FooterText =
         "Este é um aviso automático do Fecha11 sobre uma partida em que você está envolvido. Não precisa responder este e-mail.";
 
+    private const string BadgeFooterText =
+        "Este é um aviso automático do Fecha11 sobre o seu perfil. Não precisa responder este e-mail.";
+
     private static readonly CultureInfo PtBr = CultureInfo.GetCultureInfo("pt-BR");
 
     /// <summary>Um item por notificação, na mesma ordem; <c>null</c> quando o tipo não tem template.</summary>
@@ -106,8 +109,23 @@ public sealed class NotificationEmailRenderer(NotificationContentResolver resolv
                 $"Abriu uma vaga em {match} e você foi convidado, por estar na lista de espera.",
                 "Entra na partida para garantir seu lugar.",
                 "Ver a partida"),
+            NotificationTypes.BadgeUnlocked => BuildBadgeContent(item),
             _ => null,
         };
+
+    private static EmailContent BuildBadgeContent(ResolvedNotification item)
+    {
+        var headline = item.BadgeCount > 1
+            ? $"Você conquistou {item.BadgeCount} emblemas"
+            : item.BadgeName is null ? "Você conquistou um novo emblema" : $"Você conquistou o emblema {Clean(item.BadgeName)}";
+
+        return new EmailContent(
+            headline,
+            $"{headline}.",
+            "Abre o seu perfil para ver todos os emblemas.",
+            "Ver meus emblemas",
+            BadgeFooterText);
+    }
 
     private static EmailContent BuildCancelledContent(ResolvedNotification item, string? matchName)
     {
@@ -166,7 +184,7 @@ public sealed class NotificationEmailRenderer(NotificationContentResolver resolv
         }
 
         html.Append("</td></tr><tr><td style=\"padding:16px 24px;border-top:1px solid #D7E2DA;font-size:12px;line-height:1.5;color:#51665A;\">")
-            .Append(encoder.Encode(FooterText))
+            .Append(encoder.Encode(content.Footer ?? FooterText))
             .Append("</td></tr></table></td></tr></table></body></html>");
 
         return html.ToString();
@@ -187,7 +205,7 @@ public sealed class NotificationEmailRenderer(NotificationContentResolver resolv
             text.AppendLine().Append(content.CtaLabel).Append(": ").AppendLine(absoluteLink);
         }
 
-        text.AppendLine().AppendLine("--").AppendLine(FooterText);
+        text.AppendLine().AppendLine("--").AppendLine(content.Footer ?? FooterText);
 
         return text.ToString();
     }
@@ -207,5 +225,5 @@ public sealed class NotificationEmailRenderer(NotificationContentResolver resolv
     private static string Capitalize(string text) =>
         text.Length == 0 ? text : char.ToUpper(text[0], PtBr) + text[1..];
 
-    private sealed record EmailContent(string Subject, string Headline, string? Detail, string CtaLabel);
+    private sealed record EmailContent(string Subject, string Headline, string? Detail, string CtaLabel, string? Footer = null);
 }

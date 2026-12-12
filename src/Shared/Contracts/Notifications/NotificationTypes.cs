@@ -16,4 +16,7 @@ public static class NotificationTypes
     public const string MatchCancelled = "MatchCancelled";
     public const string MatchReminder = "MatchReminder";
     public const string WaitlistInvited = "WaitlistInvited";
+
+    /// <summary>Emblema(s) conquistado(s) ao abrir o perfil (spec 0023). Sem partida; o link é <c>/perfil</c>.</summary>
+    public const string BadgeUnlocked = "BadgeUnlocked";
 }

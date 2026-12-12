@@ -8,4 +8,16 @@ public static class NotificationDataKeys
     /// marca a notificação como de série (link sem <c>occurrenceId</c>).
     /// </summary>
     public const string OccurrenceCount = "occurrenceCount";
+
+    /// <summary>
+    /// Id do emblema conquistado (<see cref="NotificationTypes.BadgeUnlocked"/> com um só emblema); o nome é
+    /// resolvido na leitura pelo catálogo (spec 0023), nunca gravado.
+    /// </summary>
+    public const string BadgeId = "badgeId";
+
+    /// <summary>
+    /// Quantos emblemas foram conquistados de uma vez (só quando são mais de um; então não há
+    /// <see cref="BadgeId"/>).
+    /// </summary>
+    public const string BadgeCount = "badgeCount";
 }

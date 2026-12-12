@@ -252,6 +252,13 @@ Cobertura (detalhe em `TESTING.md`): back-end em `src/Tests/Fecha11.Api.Tests/No
 
 **Premissas e limites:** sequência por série ignora data cancelada; cada encontro conta como um jogo; sem controle de presença (quem faltou conta); sem página de estatísticas de terceiros no front (só o endpoint); cálculo na leitura, sem cache (revisitar com volume).
 
+## Testes da spec 0023 (emblemas)
+
+- **Comandos:** `dotnet test Fecha11.slnx` (`--filter "FullyQualifiedName~MyBadgesTests|FullyQualifiedName~BadgeNotificationTests"`), `npm run lint`, `npm run test` e `npx playwright test e2e/achievement-badges.spec.ts` (em `/web`; o E2E usa o endpoint de dev `move-to-past`, só em `Development`).
+- **Resultado da implementação:** números finais registrados no plano `.plans/0023-achievement-badges-plan.md`. Migration `AddUserBadges` (aditiva).
+
+**Premissas e limites:** concessão só ao abrir o perfil (quem não abre não recebe emblema nem notificação); emblema permanente; sem perfil público; sem contadores de progresso ("faltam N") — premissa ainda não confirmada.
+
 ## Testes da spec 0015 (capa da partida)
 
 Cobertura (detalhe em `TESTING.md`): back-end em `src/Tests/Fecha11.Api.Tests/Media/` e `Matches/` (`MatchImageUploadTests`, `MatchPlaceImageTests`, `GooglePlacesImageProviderTests`, `MatchCoverImageResponseTests`), front em `web/tests/cover-image-picker.test.tsx`, `web/tests/match-details-cover.test.tsx` e E2E `web/e2e/match-cover.spec.ts`.

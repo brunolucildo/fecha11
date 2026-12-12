@@ -103,6 +103,13 @@
 - **Higienização (A12):** o comentário é limpo **antes** do limite de 500 caracteres: remove caracteres de formato Unicode (bidi, largura zero), troca controles por espaço, colapsa espaços e vira `NULL` se ficar vazio. React escapa na renderização.
 - **Anti-abuso:** política `ReviewMutations` por usuário (`RateLimiting:ReviewMutations:PermitLimit`, padrão 10/min); janela de edição de 7 dias a partir do primeiro envio. **Risco aceito:** o organizador pode cancelar a data antes de avaliações negativas para que ninguém avalie (cancelada não é avaliável), mas as notas já dadas permanecem na média.
 - **Retenção/LGPD:** ver `DATA.md` (comentário zerado na anonimização do autor ou do organizador). Comentário nunca em log.
+## Emblemas (spec 0023, ADR 0027)
+
+- **Visibilidade:** só o próprio usuário (`GET /api/v1/me/badges`; `userId` vem do claim, nenhum parâmetro o aceita). Sem perfil público nem leitura por id. A resposta não traz ids de terceiros (testado).
+- **GET com efeito colateral:** a chamada concede emblemas; é idempotente (índice único + `ON CONFLICT`), `Cache-Control: no-store` e rate limit `Badges` (30/min por usuário), pois cada abertura roda a agregação da spec 0022.
+- **Notificação:** o payload guarda só `badgeId`/`badgeCount` (nunca nome nem dado pessoal).
+- **Obrigação para a futura anonimização/exclusão de conta:** apagar os `UserBadges` do titular (FK `Restrict`).
+
 ## Estatísticas de jogador (spec 0022, ADR 0026)
 
 - **Visibilidade:** qualquer usuário autenticado e verificado lê as agregadas de outro por id (decisão do responsável). Hoje nenhuma resposta da API expõe o `userId` de terceiros, então a leitura só é alcançável com um id obtido por fora; **no dia em que um recurso (perfil público, chat, grupos) expuser `userId`, essa leitura passa a valer de verdade** e deve ser reavaliada.
