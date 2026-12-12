@@ -27,6 +27,9 @@ public static class NotificationDataKeys
     /// </summary>
     public const string GroupId = "groupId";
 
+    /// <summary>Id da conversa de uma mensagem direta (spec 0027); só monta o link, nunca é exposto cru.</summary>
+    public const string ConversationId = "conversationId";
+
     /// <summary>
     /// Situação da reserva criada pelo convite de grupo (<c>Confirmed</c> ou <c>Pending</c>; spec 0025), só para o texto
     /// "pendente de aprovação". Fato não pessoal.

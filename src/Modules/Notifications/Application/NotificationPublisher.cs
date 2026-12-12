@@ -14,7 +14,7 @@ namespace Fecha11.Modules.Notifications.Application;
 public sealed class NotificationPublisher(DbContext dbContext, TimeProvider timeProvider) : INotificationPublisher
 {
     /// <summary>Tipos sem e-mail (só feed e push): a linha já nasce <c>Skipped</c>, sem depender de o job ignorá-la.</summary>
-    private static readonly HashSet<string> NoEmailTypes = [NotificationTypes.MatchChatMessages];
+    private static readonly HashSet<string> NoEmailTypes = [NotificationTypes.MatchChatMessages, NotificationTypes.DirectMessage];
 
     public void Publish(NotificationRequest request)
     {
@@ -58,7 +58,8 @@ public sealed class NotificationPublisher(DbContext dbContext, TimeProvider time
                 var existing = NotificationPayload.Parse(entry.Entity.PayloadJson);
                 return existing.GetValueOrDefault(NotificationPayload.MatchId) == request.MatchId?.ToString()
                     && existing.GetValueOrDefault(NotificationPayload.OccurrenceId) == request.OccurrenceId?.ToString()
-                    && existing.GetValueOrDefault(NotificationDataKeys.GroupId) == request.Data?.GetValueOrDefault(NotificationDataKeys.GroupId);
+                    && existing.GetValueOrDefault(NotificationDataKeys.GroupId) == request.Data?.GetValueOrDefault(NotificationDataKeys.GroupId)
+                    && existing.GetValueOrDefault(NotificationDataKeys.ConversationId) == request.Data?.GetValueOrDefault(NotificationDataKeys.ConversationId);
             });
 
     /// <summary>

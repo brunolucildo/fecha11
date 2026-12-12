@@ -4,6 +4,7 @@ using Fecha11.Modules.Notifications.Domain;
 using Fecha11.Modules.Achievements.Domain;
 using Fecha11.Modules.Chat.Domain;
 using Fecha11.Modules.Groups.Domain;
+using Fecha11.Modules.Messages.Domain;
 using Fecha11.Modules.Reservations.Domain;
 using Fecha11.Modules.Reviews.Domain;
 using Fecha11.Modules.Users.Domain;
@@ -147,5 +148,21 @@ internal static class CrossModuleRelationships
             .WithMany()
             .HasForeignKey(state => state.UserId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        // Mensagens diretas (spec 0027, ADR 0031): mensagens e estados somem com a conversa (Cascade); todo usuário
+        // é Restrict (anonimizado, nunca apagado). `UserReports` não tem FK para a conversa (a evidência sobrevive).
+        // Obrigação da futura anonimização/exclusão de conta: `Text = NULL` nas mensagens do titular e apagar os
+        // `ConversationReadStates` e `UserBlocks` dele; as evidências de `UserReports` são retidas (ver DATA.md).
+        modelBuilder.Entity<Conversation>().HasOne<ApplicationUser>().WithMany().HasForeignKey(c => c.UserLowId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<Conversation>().HasOne<ApplicationUser>().WithMany().HasForeignKey(c => c.UserHighId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<Conversation>().HasOne<ApplicationUser>().WithMany().HasForeignKey(c => c.CreatedById).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<ConversationMessage>().HasOne<Conversation>().WithMany().HasForeignKey(m => m.ConversationId).OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<ConversationMessage>().HasOne<ApplicationUser>().WithMany().HasForeignKey(m => m.AuthorId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<ConversationReadState>().HasOne<Conversation>().WithMany().HasForeignKey(s => s.ConversationId).OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<ConversationReadState>().HasOne<ApplicationUser>().WithMany().HasForeignKey(s => s.UserId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<UserBlock>().HasOne<ApplicationUser>().WithMany().HasForeignKey(b => b.BlockerId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<UserBlock>().HasOne<ApplicationUser>().WithMany().HasForeignKey(b => b.BlockedId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<UserReport>().HasOne<ApplicationUser>().WithMany().HasForeignKey(r => r.ReporterId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<UserReport>().HasOne<ApplicationUser>().WithMany().HasForeignKey(r => r.ReportedUserId).OnDelete(DeleteBehavior.Restrict);
     }
 }

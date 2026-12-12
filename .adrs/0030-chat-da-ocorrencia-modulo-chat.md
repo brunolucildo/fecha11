@@ -1,6 +1,6 @@
 # 0030 — Chat da ocorrência: módulo Chat, trava por ocorrência, polling por cursor e aviso agregado
 
-- **Status:** proposto
+- **Status:** aceito (Bruno Silva, 2026-12-12)
 - **Data:** 2026-12-12
 
 ## Contexto

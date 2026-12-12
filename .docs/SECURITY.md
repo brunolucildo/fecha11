@@ -139,6 +139,16 @@
 - **Abuso:** rate limit por usuário (`ChatMessages` 20/min no envio, `ChatReads` 60/min na leitura); GET com `Cache-Control: no-store`. O envio trava a ocorrência (mesma trava das reservas), serializando envios.
 - **Efeito colateral do GET:** abrir o chat zera o aviso agregado e atualiza `LastSeenAt` (só quando velho, ~20 s). É idempotente e só toca o estado do próprio chamador.
 - **Aviso agregado:** `MatchChatMessages` não leva texto, autor nem nome na notificação; o push mostra só nome e data da partida; não há e-mail (a linha nasce `Skipped`).
+
+## Mensagens diretas (spec 0027, ADR 0031)
+
+- **Quem inicia:** só por contexto compartilhado (organizador da partida, membros confirmados do mesmo grupo, organizador → participante da própria partida); o destinatário é id opaco e falha de contexto dá sempre o mesmo `404 target-not-found`. **Não aciona** a ressalva de "exposição de `userId`": nenhuma resposta traz o id de terceiros e não há perfil público.
+- **Acesso:** só as duas partes da conversa; qualquer outro recebe `404 conversation-not-found` idêntico (nem a existência vaza).
+- **Bloqueio:** é por quem bloqueia e nunca é revelado à outra pessoa (envio recebe `409 message-not-sent` genérico). Bloquear e enviar são serializados por trava de conversa. Bloquear não apaga o histórico.
+- **Denúncia / evidência:** o texto denunciado é guardado (≤ 20 mensagens, sem nomes nem ids) em `UserReports`; é dado pessoal sensível ao contexto — acesso restrito (sem tela nem API de leitura nesta spec) e retenção **A DEFINIR**. Janela de 24 h evita duplicar denúncias.
+- **Abuso:** rate limit por usuário (`DmMessages` 20/min, `DmReads` 60/min, `DmActions` 10/min). Risco aceito: um usuário pode iniciar muitas conversas dentro dos limites.
+- **Efeito colateral do GET:** abrir a conversa zera o aviso agregado e atualiza `LastSeenAt` (só quando velho); idempotente e restrito ao chamador.
+- **Aviso:** `DirectMessage` não leva texto nem autor; push genérico ("Nova mensagem"); sem e-mail.
 - **LGPD:** obrigação da futura anonimização/exclusão de conta em `DATA.md` (apagar o texto e o estado de leitura do titular).
 
 ## Isolamento entre tenants

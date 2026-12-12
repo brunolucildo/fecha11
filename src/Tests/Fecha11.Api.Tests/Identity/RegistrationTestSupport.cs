@@ -4,6 +4,7 @@ using Fecha11.Modules.Identity.Domain;
 using Fecha11.Modules.Achievements.Domain;
 using Fecha11.Modules.Chat.Domain;
 using Fecha11.Modules.Groups.Domain;
+using Fecha11.Modules.Messages.Domain;
 using Fecha11.Modules.Notifications.Domain;
 using Fecha11.Modules.Reservations.Domain;
 using Microsoft.AspNetCore.Hosting;
@@ -112,6 +113,16 @@ public static class RegistrationTestCleanup
             .ExecuteDeleteAsync();
         await db.Set<UserBadge>()
             .Where(badge => userIds.Contains(badge.UserId))
+            .ExecuteDeleteAsync();
+        // Mensagens diretas: conversas (a cascata leva mensagens e estados), bloqueios e denúncias do usuário.
+        await db.Set<UserReport>()
+            .Where(report => userIds.Contains(report.ReporterId) || userIds.Contains(report.ReportedUserId))
+            .ExecuteDeleteAsync();
+        await db.Set<UserBlock>()
+            .Where(block => userIds.Contains(block.BlockerId) || userIds.Contains(block.BlockedId))
+            .ExecuteDeleteAsync();
+        await db.Set<Conversation>()
+            .Where(conversation => userIds.Contains(conversation.UserLowId) || userIds.Contains(conversation.UserHighId))
             .ExecuteDeleteAsync();
         await db.Set<ChatMessage>()
             .Where(message => userIds.Contains(message.AuthorId))
