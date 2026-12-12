@@ -1,6 +1,6 @@
 # Plano — Avaliações da partida/organizador
 
-- **Status:** rascunho (aguardando validação do Advisor e aprovação do Bruno)
+- **Status:** revisado pelo Advisor (APROVADO COM AJUSTES A1–A12, incorporados abaixo); aguardando aprovação do Bruno
 - **Slug:** match-organizer-reviews
 - **Spec:** `.specs/0021-match-organizer-reviews.md`
 - **Data:** 2026-12-12
@@ -44,8 +44,8 @@ Novo módulo `src/Modules/Reviews` (`Domain`, `Application`, `Infrastructure`, `
 
 | Rota | Corpo | Resposta |
 |---|---|---|
-| `POST /api/v1/occurrences/{occurrenceId}/reviews` (`EmailVerified`) | `{ rating: 1–5, comment?: string ≤ 500 }` | `201` (criou) ou `200` (atualizou) `{ rating, comment, createdAt, canEditUntil }`; `400 invalid-review`; `404`; `403 review-not-participant`; `403 review-own-match`; `409 review-occurrence-not-ended`; `409 review-occurrence-cancelled`; `409 review-edit-window-closed`; `429` |
-| `GET /api/v1/occurrences/{occurrenceId}/reviews/mine` | — | `200` `{ canReview, reason?, review? }` (`reason` = código acima quando `canReview` é falso; `review` com `canEdit`) |
+| `POST /api/v1/matches/{id}/occurrences/{occurrenceId}/reviews` (`EmailVerified`) | `{ rating: 1–5, comment?: string ≤ 500 }` | `201` (criou) ou `200` (atualizou) `{ rating, comment, createdAt, canEditUntil }`; `400 invalid-review`; `404`; `403 review-not-participant`; `403 review-own-match`; `409 review-occurrence-not-ended`; `409 review-occurrence-cancelled`; `409 review-edit-window-closed`; `429` |
+| `GET /api/v1/matches/{id}/occurrences/{occurrenceId}/reviews/mine` | — | `200` `{ canReview, reason?, review? }` (`reason` = código acima quando `canReview` é falso; `review` com `canEdit`) |
 | `GET /api/v1/me/reviews/received?page&pageSize` | — | `200` `{ average, count, items[{ occurrenceId, matchId, matchName, rating, comment, createdAt }], page, pageSize, hasNextPage }`, sem autor |
 | Detalhes e listagem de partidas | — | ganham `organizerRating: { average, count } \| null` |
 
@@ -90,3 +90,20 @@ Gates de `QA.md` verdes (back, front, E2E); ADR 0025 `proposto`; docs atualizada
 ## Perguntas abertas
 
 Nenhuma bloqueante. Premissas D2–D5 aguardam confirmação (registradas acima).
+
+## Revisão do Advisor (prevalece sobre o texto acima)
+
+Veredito: APROVADO COM AJUSTES; nenhuma pendência bloqueante, desde que A1 entre antes da fatia 1 e A2 seja confirmada pelo Bruno.
+
+- **A1 — Spec × plano:** a spec é atualizada (R4/AC de vazio falam da partida e de `/perfil` do organizador; §7 troca a rota pública por `GET /me/reviews/received`; entram R7 e R8; aviso ⚠ removido; §12 registra as decisões de 2026-12-12). Feito antes da fatia 1.
+- **A2 — Cancelar depois do término:** `CancelOccurrenceUseCase`/`CancelMatchUseCase` permitem cancelar após o início; com D5 o organizador poderia impedir novas avaliações. **Premissa vetável (opção d):** cancelada não é avaliável nem editável, mas as avaliações já feitas continuam na média e em "recebidas". Risco registrado em `SECURITY.md`. Alternativa (muda a 0014): proibir cancelar depois de `EndsAt`. Teste: avaliar → cancelar → nota na média e `POST` = `409 review-occurrence-cancelled`.
+- **A3 — Rotas:** `POST`/`GET mine` em `/api/v1/matches/{id}/occurrences/{occurrenceId}/reviews[/mine]` (segue a convenção de reservas e o rewrite `/api/v1/matches/*` existente); ocorrência de outra partida = mesmo `404`; `[Authorize(Policy = EmailVerified)]` na classe toda.
+- **A4 — Upsert:** um único `INSERT … ON CONFLICT ("OccurrenceId","AuthorId") DO UPDATE … WHERE "CreatedAt" > @now - interval '7 days' RETURNING (xmax = 0) AS inserted, "CreatedAt"`; zero linhas = `409 review-edit-window-closed`; `inserted` decide 201/200; `CreatedAt` nunca é sobrescrito; `@now` sempre do `TimeProvider`; índice único não parcial. Fronteiras: elegível com `EndsAt <= now`; editável com `now < CreatedAt + 7d`; `canEditUntil = CreatedAt + 7d`. Ordem fixa de erros: `400` → `404` → `403 own-match` → `403 not-participant` → `409 cancelled` → `409 not-ended` → `409 window-closed`. Sem trava de ocorrência (não escreve reserva nem contador); registrado no ADR 0025.
+- **A5 — LGPD:** autor anonimizado: `Comment = NULL` (`AuthorId` fica apontando para a conta anonimizada); organizador anonimizado: `Comment = NULL` nas linhas dele. Comentário nunca em log nem em erro (o `400` não ecoa o texto); a UI não promete anonimato ("o organizador lê o comentário sem o seu nome"); risco de reidentificação em ocorrência pequena documentado; "recebidas" mostra só a data.
+- **A6 — E2E com passado:** endpoint só de `Development` `POST /api/v1/dev/occurrences/{id}/move-to-past` (desloca `StartsAt`/`EndsAt`), `404` fora de `Development` com teste. Entra na fatia 2.
+- **A7 — Registro do módulo (fatia 1):** csproj no molde de Notifications (sem Hangfire/WebPush), `Fecha11.slnx`, `ProjectReference` em `Fecha11.Api.csproj`, `AddApplicationPart` e `AddReviewsModule()` em `Program.cs`, `ApplyConfigurationsFromAssembly` em `Fecha11DbContext`, três FKs `Restrict` em `CrossModuleRelationships`, `RateLimiterPolicyNames.ReviewMutations` (`RateLimiting:ReviewMutations:PermitLimit`, padrão 10, por `NameIdentifier`, só no `POST`, teste de 429), `ARCHITECTURE.md` e ADR 0007 (9º módulo), contratos em `src/Shared/Contracts/Reviews/`, `EndsAt` no fim de `OccurrenceSummary` com `<param>`.
+- **A8 — Agregado:** `IOrganizerRatingLookup.GetAsync(IReadOnlyCollection<Guid>)` → `IReadOnlyDictionary<Guid, OrganizerRating>`; lista vazia não consulta; uma consulta `GROUP BY "OrganizerId"`; ausente = `organizerRating: null`; média arredondada no back (1 casa, `AwayFromZero`); índice `(OrganizerId) INCLUDE (Rating)`; o preview anônimo **não** recebe `organizerRating`; `/me/matches` e `/me/reservations` não mudam; `received` filtra pelo claim, pagina em SQL (`pageSize` até 50, `ORDER BY CreatedAt DESC, Id DESC`), `matchName` por chamada em lote.
+- **A9 — Testes extras:** fatia 2: reserva `Pending/Waitlisted/Cancelled/Removed/Rejected` → `403 not-participant`; ocorrência de outra partida → `404`; fronteiras exatas (`now == EndsAt` aceita, `EndsAt - 1s` recusa, `CreatedAt + 7d` recusa); editar não altera `CreatedAt`; dois `POST` iniciais em paralelo = 1 linha (um 201, um 200); comentário de espaços/controles = `null`, > 500 = `400`, `rating` 0/6/decimal = `400`; `401`; `403 email-not-verified`; `429`; `mine` nunca devolve a de outro. Fatia 3: página com vários organizadores (um sem avaliações), série agregada, JSON bruto sem `organizerId`/`authorId`/nome do autor, outro participante nunca vê o comentário, nº de consultas por página constante. Fatia 4: estrelas navegáveis por teclado.
+- **A10 — Status por texto:** `MatchStatus`/`OccurrenceStatus` são strings; comparar com constantes nomeadas num único ponto, com teste.
+- **A11 — Front:** só chamar `GET …/reviews/mine` quando `endsAt <= now`, `myReservationStatus == "Confirmed"` e `!isOrganizer`; CTA "Avaliar" no histórico de `/minhas-partidas` (o link com `occurrenceId` já existe).
+- **A12 — Higienização:** validar o tamanho **depois** de higienizar (≤ 500); remover também caracteres de formato invisíveis (bidi, zero-width).
