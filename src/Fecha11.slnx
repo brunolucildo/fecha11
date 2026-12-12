@@ -24,6 +24,9 @@
   <Folder Name="/Modules/Reservations/">
     <Project Path="Modules/Reservations/Fecha11.Modules.Reservations.csproj" />
   </Folder>
+  <Folder Name="/Modules/Reviews/">
+    <Project Path="Modules/Reviews/Fecha11.Modules.Reviews.csproj" />
+  </Folder>
   <Folder Name="/Modules/Users/">
     <Project Path="Modules/Users/Fecha11.Modules.Users.csproj" />
   </Folder>
