@@ -1,0 +1,64 @@
+# Plano — Estatísticas de jogador
+
+- **Status:** rascunho (aguarda validação do Advisor e aprovação de Bruno)
+- **Slug:** player-statistics
+- **Spec:** `.specs/0022-player-statistics.md`
+- **Data:** 2026-12-12
+- **Branch:** `feat/0022-player-statistics` (a partir da `main` em `a7085bc`; independe da PR #32/0021)
+- **Iteração:** `não` (política do projeto): parar ao fim de cada fatia e perguntar. Pendência bloqueante continua parando tudo.
+
+## Contexto
+
+- Só há um dado real: o histórico de reservas (`MatchReservation`, módulo Reservations). Partida/ocorrência (categoria, nível, organizador, `EndsAt`, status) vivem em Matches e chegam por contrato (`IOccurrenceSummaryLookup`, ADR 0003/0008); módulos só referenciam `Shared`.
+- Uma **série** é uma `Match` com várias `MatchOccurrence`; a partida única é uma série de uma ocorrência.
+- O organizador recebe uma reserva `Confirmed` na própria partida (`0010` R12), por isso a partida que ele organiza conta em "jogadas" e em "organizadas".
+- Não há perfil público de usuário no produto; a spec pede `GET /api/v1/users/{id}/statistics`.
+
+## Decisões de Bruno (quiz de 2026-12-12)
+
+- **Visibilidade:** qualquer usuário autenticado e verificado lê as estatísticas de qualquer outro por id (`GET /api/v1/users/{id}/statistics`), só contagens agregadas. A UI desta spec mostra apenas as próprias, em `/perfil` (sem página de terceiros: não há perfil público).
+- **Sequência (R4):** maior número de ocorrências **consecutivas da mesma série** em que o usuário teve reserva `Confirmed`, sem pular nenhuma.
+- **Definições:** *jogada* = reserva `Confirmed` + ocorrência já encerrada (`EndsAt <= agora`) + ocorrência e partida não canceladas; quem faltou também conta (não há controle de presença). *Organizada* = partida com ao menos uma ocorrência jogada por esse critério em que o usuário é o organizador. Organizador **conta** nas duas.
+
+## Requisitos e critérios
+
+R1–R6 da spec, com as definições acima. Resposta (todos inteiros ≥ 0; listas vazias, nunca erro, no usuário sem histórico — R6):
+`{ totalPlayed, byCategory: [{ id, count }], byLevel: [{ id, count }], organized, longestStreak }`, listas ordenadas por `count` desc e `id` asc.
+
+## Decisões técnicas e premissas
+
+- **D1 — Onde mora:** módulo `Reservations` (`PlayerStatisticsUseCase`), que já consome `IOccurrenceSummaryLookup`. Sem tabela nova, sem migration, sem job: tudo derivado na leitura (a spec deixa "consulta ou view" como decisão de implementação; consulta direta é o menor passo e a escala do MVP é pequena).
+- **D2 — Contratos em `Shared/Contracts/Matches`:** `OccurrenceSummary` ganha `CompetitionLevelId` (último parâmetro posicional, como foi feito com `EndsAt`) e um novo `IMatchSeriesLookup.GetEndedOccurrencesAsync(matchIds, now)` → por partida, os ids das ocorrências encerradas e não canceladas em ordem de `StartsAt` (base da sequência). Implementados em Matches.
+- **D3 — Cálculo:** (1) reservas `Confirmed` do usuário (um `SELECT` só do `OccurrenceId`); (2) `IOccurrenceSummaryLookup` em lote; (3) filtra encerradas e não canceladas (partida e ocorrência) → *jogadas*; (4) agrupa por categoria/nível em memória; (5) *organizadas* = partidas distintas com `OrganizerId == userId` entre as jogadas; (6) sequência por partida pela lista de `IMatchSeriesLookup` (maior corrida de ids presentes no conjunto de jogadas). Ocorrência cancelada **não quebra** a sequência (ninguém poderia ir) — **premissa não confirmada**.
+- **D4 — Acesso e privacidade:** `[Authorize(Policy = EmailVerified)]`; usuário inexistente → `404` (resolvido por `IUserDisplayNameLookup`, sem módulo Users); a resposta nunca traz ids de partida/ocorrência/participantes nem nomes. Política de rate limit própria `PlayerStatistics` por usuário autenticado (consulta por id aberta a qualquer verificado, e custa uma agregação), padrão 30/min.
+- **D5 — Front:** `lib/statistics.ts` + `components/player-statistics.tsx` em `/perfil` com carregando/erro (tentar de novo)/vazio ("Jogue sua primeira partida" com link para `/explorar`)/números. Rewrite novo `/api/v1/users/:path*` em `next.config.ts`.
+- **D6 — ADR 0026:** estatísticas derivadas sem persistência e visibilidade aberta a qualquer verificado (decisão de privacidade).
+- **P1 (premissa, não confirmada):** reserva removida/cancelada depois do jogo não conta (o histórico guarda só o status atual).
+- **P2 (premissa):** partida cancelada inteira nunca conta (já coberto por "partida não cancelada").
+
+## Fatias de implementação
+
+| # | Fatia | Requisitos | Testes | Status |
+|---|---|---|---|---|
+| 1 | Back: contratos (`CompetitionLevelId`, `IMatchSeriesLookup`), `PlayerStatisticsUseCase`, `GET /api/v1/users/{id}/statistics`, rate limit, ADR 0026 | R1–R6 | Integração Postgres real com histórico conhecido: total, categoria, nível, organizadas, sequência (série com buraco, série com data cancelada, duas séries), cancelada passada não conta, reserva Pending/Waitlisted/Cancelled não conta, ainda não encerrada não conta, usuário sem histórico → zeros, outro usuário só agregados (JSON sem ids/nomes), 404 inexistente, 401, 403 e-mail não verificado, 429 | pendente |
+| 2 | Front: `lib/statistics.ts`, `PlayerStatistics` em `/perfil`, rewrite `/api/v1/users` | R1–R3, R6 | Vitest: números, vazio, carregando, erro com retry, 401 | pendente |
+| 3 | E2E Playwright + docs (`API`, `DATA`, `SECURITY`, `ARCHITECTURE`, `TESTING`, `QA`, `INFRASTRUCTURE`) + gates finais | todos | E2E: usuário vê zeros; joga uma partida (dev `move-to-past` não existe nesta branch — ver risco) e o contador sobe | pendente |
+
+## Testes
+
+Integração com Postgres real, relógio via `TimeProvider`; ocorrências passadas por fixture (`InsertOccurrenceAsync` com `startsAt` no passado). Vitest dos estados da UI. E2E Playwright dos fluxos da spec.
+
+## Riscos e rollback
+
+- **E2E sem partida passada:** criar partida passada é impossível pela API e o endpoint dev `move-to-past` está na PR #32 (0021), não nesta branch. Opções: (a) E2E de zeros + bloco de contagem por seed de dev novo nesta spec, (b) criar um endpoint dev próprio desta spec. Recomendado (b), mínimo: `POST /api/v1/dev/occurrences/{id}/move-to-past` só em Development; se a 0021 entrar antes, o conflito de mesclagem é trivial (mesma rota) e resolve-se ficando com uma versão.
+- Custo: leitura por usuário é O(reservas confirmadas) com um lote de resumo; revisitar com cache/view se crescer (spec §9).
+- Sem migration: rollback = reverter código.
+- Enumeração: ids são GUID, 404 para inexistente é a única diferença observável (usuário existe/não existe) — risco aceito, mitigado por rate limit.
+
+## Critério de pronto
+
+Gates de `QA.md` verdes (back, front, E2E); ADR 0026 registrado (`proposto`); docs atualizadas; spec e plano com status final.
+
+## Perguntas abertas
+
+Nenhuma bloqueante. Premissas: sequência ignora data cancelada (D3), P1.
