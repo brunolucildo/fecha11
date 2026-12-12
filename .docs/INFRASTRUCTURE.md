@@ -31,7 +31,10 @@ Dois ambientes (decidido, dado o orçamento zero): **Local** e **Produção** �
 |---|---|
 | `ConnectionStrings__Fecha11Db` (back-end; localmente via `dotnet user-secrets set "ConnectionStrings:Fecha11Db" "..."`, ver `QA.md`) | Connection string do PostgreSQL |
 | `NEXT_PUBLIC_API_URL` (front-end) | URL base da API (back-end) consumida pelo front-end |
-| `SUPABASE_STORAGE_KEY` | Chave de serviço do Supabase Storage |
+| `SUPABASE_URL` (back-end; spec 0015) | URL base do projeto Supabase (`https://<projeto>.supabase.co`, absoluta, https, sem query nem fragmento). Fail-closed: fora de `Development`, ausente/inválida impede o host de subir. Em `Development`/testes o `FakeImageStorage` substitui o Supabase |
+| `SUPABASE_STORAGE_KEY` (back-end; spec 0015) | Chave de serviço do Supabase Storage (só escrita pelo back; nunca logada). Fail-closed junto com `SUPABASE_URL` |
+| `SUPABASE_STORAGE_BUCKET` (back-end; spec 0015) | Nome do bucket das capas, **público de leitura** (sem `/`). Fail-closed junto com `SUPABASE_URL`. Passo manual do Bruno: criar o bucket e configurar as três variáveis no Render |
+| `Media:DevPublicBaseUrl` (back-end; só `Development`) | Base das URLs de capa servidas pelo `FakeImageStorage` (padrão `http://localhost:5047/api/v1/dev/images`) |
 | `GOOGLE_MAPS_API_KEY` (back-end) | Chave da Google Maps Platform, usada pelo `GoogleMapsAddressGeocoder` (módulo Matches) para geocodificar o endereço da partida (spec 0006). Fail-closed: fora de `Development`, ausente/vazia impede o host de subir — mesmo padrão do `RESEND_API_KEY`/`JWT_SIGNING_KEY`. Em `Development`/testes, um `FakeAddressGeocoder` substitui a chamada real, sem precisar da chave |
 | `NEXT_PUBLIC_MAP_STYLE_URL` (front-end; alvo, spec 0016) | URL do estilo do mapa (MapLibre) com os tiles claros, **sem chave** (ADR 0021). Embutida no bundle por ser `NEXT_PUBLIC_*` — não é segredo. Ausente (e sem `NEXT_PUBLIC_MAPS_FAKE`) → o mapa mostra o estado de erro. Valor padrão e provedor a confirmar (ver `INTEGRATIONS.md`) |
 | `NEXT_PUBLIC_MAP_STYLE_URL_DARK` (front-end; opcional; alvo, spec 0016) | URL do estilo escuro do mapa. Ausente → usa o estilo claro nos dois temas (desvio registrado do `DESIGN_SYSTEM.md`) |
