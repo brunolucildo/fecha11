@@ -1,6 +1,6 @@
 # Plano — Emblemas de conquista
 
-- **Status:** em implementação; Bruno aprovou em 2026-12-12 e autorizou seguir sem pausas; A5 decidida: uma notificação agregada por abertura do perfil
+- **Status:** concluído (2026-12-12). Bruno aprovou e autorizou seguir sem pausas; A5 decidida: uma notificação agregada por abertura do perfil. ADR 0027 `proposto`; PR só quando Bruno pedir.
 - **Slug:** achievement-badges
 - **Spec:** `.specs/0023-achievement-badges.md`
 - **Data:** 2026-12-12
@@ -44,7 +44,7 @@ R1 catálogo fixo no código (id estável, nome, descrição, ícone, critério)
 | 1 | Módulo `Achievements`: entidade, migration `AddUserBadges`, FK no host, catálogo, `IPlayerStatisticsReader`, `EvaluateBadgesUseCase`, `GET /api/v1/me/badges`, rate limit, ADR 0027 | R1–R4 | Integração Postgres real: catálogo (8, ids únicos), concessão de cada emblema no limite exato e um abaixo, não duplica em duas chamadas e em chamadas paralelas, permanece após cancelamento retroativo, vazio = 8 bloqueados, 401/403/429, resposta sem ids de terceiros | concluída (9/9 testes `MyBadgesTests`; migration aplicada; ADR 0027 proposto) |
 | 2 | Notificação `BadgeUnlocked`: tipo, concessão+notificação atômicas, feed, push e e-mail por tipo | R5 | Integração: notificação criada uma vez por emblema novo e nenhuma na segunda chamada; falha de concorrência não duplica; texto/link nos três canais; tipo desconhecido segue com texto genérico | concluída (5 testes `BadgeNotificationTests`: 1 emblema, N agregado + posterior, paralelo, atomicidade, push/e-mail/id desconhecido) |
 | 3 | Front: `lib/badges.ts`, `Badges` em `/perfil` (carregando/erro isolado com retry/catálogo com bloqueados visíveis), link do feed para `/perfil` | R4 | Vitest dos estados | concluída (Vitest 814/814, 5 novos em `tests/badges.test.tsx`; lint e tsc ok) |
-| 4 | E2E Playwright + docs (`API`, `DATA`, `SECURITY`, `ARCHITECTURE`, `TESTING`, `QA`, `INFRASTRUCTURE`) + gates finais | todos | E2E: perfil novo mostra 8 bloqueados; joga uma partida (dev `move-to-past`) → "1ª partida" desbloqueada e notificação no sino | pendente |
+| 4 | E2E Playwright + docs (`API`, `DATA`, `SECURITY`, `ARCHITECTURE`, `TESTING`, `QA`, `INFRASTRUCTURE`) + gates finais | todos | E2E: perfil novo mostra 8 bloqueados; joga uma partida (dev `move-to-past`) → "1ª partida" desbloqueada e notificação no sino | concluída (E2E `achievement-badges.spec.ts` 4/4; docs atualizados; gates finais abaixo) |
 
 ## Testes
 
@@ -80,3 +80,9 @@ Veredito: APROVADO COM AJUSTES. Sem pendência bloqueante para a fatia 1; uma de
 - **A9 — Textos dos critérios:** sequência = "N jogos seguidos da mesma partida recorrente" (partida avulsa nunca passa de 1); organizada = "partida organizada **realizada**" (só conta com ocorrência já encerrada e ativa).
 - **A10 — Checklist de registro:** `Fecha11.slnx`, `Api.csproj` (ProjectReference), `Program.cs` (`using`, `AddApplicationPart`, `AddAchievementsModule`, `RateLimiting:Badges:PermitLimit` + policy), `Fecha11DbContext` (`ApplyConfigurationsFromAssembly`), `CrossModuleRelationships`, migration + snapshot, contratos `IPlayerStatisticsReader` e `IBadgeCatalogLookup`, e limpeza dos testes: apagar `UserBadge` em `RegistrationTestCleanup.DeleteUsersAsync` (`RegistrationTestSupport.cs:102-109`), ao lado de Notifications (a FK `Restrict` quebraria a limpeza de todas as suítes).
 - **A11 — Fatias:** ordem mantida. Fatia 1 já com transação + `ON CONFLICT` e teste paralelo; A1/A3/A4 na fatia 2. No E2E (fatia 4), usuário novo por teste (rate limit; avaliação dispara ao carregar o perfil).
+
+## Gates finais (2026-12-12)
+
+- Backend: `dotnet test Fecha11.slnx` 1131/1131 após a fatia 1; após a fatia 2, `MyBadgesTests`+`BadgeNotificationTests` 14/14 e `Notifications` 180/180; `dotnet format Fecha11.slnx --verify-no-changes` ok.
+- Front: `npm run lint` e `tsc --noEmit` ok; Vitest 814/814; `npm run build` ok.
+- E2E Playwright: `achievement-badges.spec.ts` 4/4; regressão `player-statistics`, `notifications`, `match-reviews` ok; `profile-preferences` 3/3 isolado (o primeiro teste falha na partida a frio sob 2 workers, flaky já conhecido).

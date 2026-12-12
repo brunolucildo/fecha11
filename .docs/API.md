@@ -333,6 +333,18 @@ Rotas autenticadas (`EmailVerified`). **A nota entra na média pública do organ
 
 **Endpoint de desenvolvimento (só `Development`, `404` fora dele, coberto por teste):** `POST /api/v1/dev/occurrences/{id}/move-to-past` (`204`; início há 3 h e término há 1 h, para os E2E; mesma rota da spec 0021).
 
+## Emblemas (spec 0023, ADR 0027)
+
+`GET /api/v1/me/badges` (`EmailVerified`; só o próprio usuário, sem leitura por id; no front, rewrite `/api/v1/me/*`). Resposta `200` com `Cache-Control: no-store`, o **catálogo inteiro** na ordem do servidor:
+
+`{ items: [{ id, name, description, icon, unlocked, unlockedAt }] }` (`unlockedAt` é `null` enquanto bloqueado; `icon` é um emoji).
+
+- **Efeito colateral idempotente:** a chamada avalia as estatísticas da spec 0022 e **concede** os emblemas já merecidos (é o gatilho "ao abrir o perfil"; não há job nem evento). Chamadas repetidas ou paralelas nunca duplicam (`INSERT … ON CONFLICT DO NOTHING` em transação) e só os emblemas realmente inseridos geram notificação.
+- **Catálogo (8):** `FirstMatch` (1 jogo), `FiveMatches` (5), `TenMatches` (10), `TwentyFiveMatches` (25), `FirstOrganized` (1 partida organizada realizada), `FiveOrganized` (5), `Streak3` (3 jogos seguidos da mesma partida recorrente), `Streak10` (10). Critério: `métrica >= limite`, com as métricas `totalPlayed`, `organized` e `longestStreak` da spec 0022.
+- **Permanente:** emblema desbloqueado nunca é revogado (cancelamento retroativo ou mudança de limite não o removem).
+- **Notificação `BadgeUnlocked`:** **uma** por avaliação: com um emblema novo, "Você conquistou o emblema {nome}" (payload só com `badgeId`); com vários de uma vez, "Você conquistou {N} emblemas" (payload só com `badgeCount`). Link `/perfil`; o nome é resolvido na leitura pelo catálogo (`IBadgeCatalogLookup`). Feed, push ("Novo emblema") e e-mail ("Ver meus emblemas").
+- **Erros:** `401`, `403` (e-mail não verificado), `429` (política `Badges`, `RateLimiting:Badges:PermitLimit`, padrão 30/min por usuário). A resposta nunca traz ids de usuário, partida ou ocorrência.
+
 ## Formato de erro
 
 **Problem Details (RFC 7807)** (sugestão aprovada). Exemplo de forma:
