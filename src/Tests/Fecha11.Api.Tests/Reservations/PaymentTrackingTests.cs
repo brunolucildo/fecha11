@@ -468,4 +468,114 @@ public sealed class PaymentTrackingTests
             await CleanupAsync(factory, playerEmail);
         }
     }
+
+    private static async Task<(HttpStatusCode Status, JsonElement Body)> GetSummaryAsync(
+        HttpClient client, Guid matchId, Guid occurrenceId, string token)
+    {
+        var request = new HttpRequestMessage(
+            HttpMethod.Get,
+            $"/api/v1/matches/{matchId}/occurrences/{occurrenceId}/reservations/payment-summary");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using var response = await client.SendAsync(request);
+        var raw = await response.Content.ReadAsStringAsync();
+        AssertNoUserOrOrganizerIds(raw);
+        return (response.StatusCode, JsonDocument.Parse(raw).RootElement.Clone());
+    }
+
+    [Fact]
+    public async Task Summary_counts_paid_and_pending_confirmed_excluding_organizer_and_other_statuses()
+    {
+        await using var factory = new MatchTestFactory();
+        using var client = factory.CreateClient();
+        var organizerEmail = UniqueEmail("pay-sum-org");
+        var playerEmail = UniqueEmail("pay-sum-player");
+        var secondEmail = UniqueEmail("pay-sum-second");
+        var thirdEmail = UniqueEmail("pay-sum-third");
+        try
+        {
+            var w = await WorldAsync(factory, client, organizerEmail, playerEmail);
+            var (secondId, _) = await CreateVerifiedUserAsync(factory, client, secondEmail);
+            var (thirdId, _) = await CreateVerifiedUserAsync(factory, client, thirdEmail);
+            await AddReviewReservationAsync(factory, w.OccurrenceId, secondId, MatchReservationStatus.Confirmed);
+            await AddReviewReservationAsync(factory, w.OccurrenceId, thirdId, MatchReservationStatus.Pending);
+            (await SetAsync(client, w, "Paid")).Dispose();
+
+            var (status, body) = await GetSummaryAsync(client, w.MatchId, w.OccurrenceId, w.OrganizerToken);
+
+            Assert.Equal(HttpStatusCode.OK, status);
+            Assert.True(body.GetProperty("applicable").GetBoolean());
+            Assert.Equal(20m, body.GetProperty("pricePerParticipant").GetDecimal());
+            Assert.Equal(1, body.GetProperty("paidCount").GetInt32());
+            Assert.Equal(1, body.GetProperty("pendingCount").GetInt32());
+            Assert.Equal(20m, body.GetProperty("amountPaid").GetDecimal());
+            Assert.Equal(20m, body.GetProperty("amountPending").GetDecimal());
+        }
+        finally
+        {
+            await CleanupAsync(factory, organizerEmail);
+            await CleanupAsync(factory, playerEmail);
+            await CleanupAsync(factory, secondEmail);
+            await CleanupAsync(factory, thirdEmail);
+        }
+    }
+
+    [Fact]
+    public async Task Summary_of_free_match_is_not_applicable_and_zeroed()
+    {
+        await using var factory = new MatchTestFactory();
+        using var client = factory.CreateClient();
+        var organizerEmail = UniqueEmail("pay-sum-free-org");
+        var playerEmail = UniqueEmail("pay-sum-free-player");
+        try
+        {
+            var w = await WorldAsync(factory, client, organizerEmail, playerEmail, paid: false);
+
+            var (status, body) = await GetSummaryAsync(client, w.MatchId, w.OccurrenceId, w.OrganizerToken);
+
+            Assert.Equal(HttpStatusCode.OK, status);
+            Assert.False(body.GetProperty("applicable").GetBoolean());
+            Assert.Equal(0, body.GetProperty("paidCount").GetInt32());
+            Assert.Equal(0m, body.GetProperty("amountPending").GetDecimal());
+        }
+        finally
+        {
+            await CleanupAsync(factory, organizerEmail);
+            await CleanupAsync(factory, playerEmail);
+        }
+    }
+
+    [Fact]
+    public async Task Summary_requires_organizer_and_existing_occurrence_and_survives_cancellation()
+    {
+        await using var factory = new MatchTestFactory();
+        using var client = factory.CreateClient();
+        var organizerEmail = UniqueEmail("pay-sum-perm-org");
+        var playerEmail = UniqueEmail("pay-sum-perm-player");
+        try
+        {
+            var w = await WorldAsync(factory, client, organizerEmail, playerEmail);
+
+            var (forbidden, _) = await GetSummaryAsync(client, w.MatchId, w.OccurrenceId, w.PlayerToken);
+            Assert.Equal(HttpStatusCode.Forbidden, forbidden);
+
+            var (missing, _) = await GetSummaryAsync(client, w.MatchId, Guid.NewGuid(), w.OrganizerToken);
+            Assert.Equal(HttpStatusCode.NotFound, missing);
+
+            using (var scope = factory.Services.CreateScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<Fecha11DbContext>();
+                await db.Set<Match>().Where(m => m.Id == w.MatchId)
+                    .ExecuteUpdateAsync(s => s.SetProperty(m => m.Status, MatchStatus.Cancelled));
+            }
+
+            var (cancelled, body) = await GetSummaryAsync(client, w.MatchId, w.OccurrenceId, w.OrganizerToken);
+            Assert.Equal(HttpStatusCode.OK, cancelled);
+            Assert.Equal(1, body.GetProperty("pendingCount").GetInt32());
+        }
+        finally
+        {
+            await CleanupAsync(factory, organizerEmail);
+            await CleanupAsync(factory, playerEmail);
+        }
+    }
 }

@@ -8,6 +8,9 @@ import { readErrorCode } from "@/lib/api-error";
 import { Button } from "@/components/ui/button";
 import {
   PAYMENT_LABELS,
+  fetchPaymentSummary,
+  formatBrl,
+  type PaymentSummary,
   PAYMENT_NOTICE,
   paymentErrorMessage,
   setPaymentStatus,
@@ -193,6 +196,7 @@ export function OrganizerReservationsPanel({
   const [busy, setBusy] = useState<string | null>(null);
   const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<ActionFeedback | null>(null);
+  const [summary, setSummary] = useState<PaymentSummary | null>(null);
   const listRequestRef = useRef(0);
   const actionRef = useRef(false);
 
@@ -254,6 +258,22 @@ export function OrganizerReservationsPanel({
     queueMicrotask(() => void fetchPage(tab, 1, false));
   }, [fetchPage, tab, reloadToken]);
 
+  useEffect(() => {
+    if (tab !== "Confirmed") {
+      return;
+    }
+    let active = true;
+    void (async () => {
+      const result = await fetchPaymentSummary(matchId, occurrenceId);
+      if (active) {
+        setSummary(result);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [tab, reloadToken, matchId, occurrenceId]);
+
   function selectTab(next: ReservationTab) {
     if (next === tab) {
       return;
@@ -275,6 +295,10 @@ export function OrganizerReservationsPanel({
     setLoadingMore(false);
   }
 
+  async function refreshSummary() {
+    setSummary(await fetchPaymentSummary(matchId, occurrenceId));
+  }
+
   async function runPayment(item: ReservationItem, status: PaymentStatus) {
     if (actionRef.current) {
       return;
@@ -290,6 +314,7 @@ export function OrganizerReservationsPanel({
         status,
       );
       if (result.kind === "ok") {
+        void refreshSummary();
         setList((current) => ({
           ...current,
           items: current.items.map((row) =>
@@ -467,6 +492,31 @@ export function OrganizerReservationsPanel({
 
       {list.phase !== "loading" && list.items.length > 0 && (
         <>
+          {tab === "Confirmed" && summary?.applicable && (
+            <dl
+              className="grid grid-cols-2 gap-2 rounded-lg border border-border p-3 text-sm"
+              data-testid="payment-summary"
+            >
+              <div>
+                <dt className="text-xs text-muted-foreground">Pagaram</dt>
+                <dd
+                  className="font-semibold"
+                  data-testid="payment-summary-paid"
+                >
+                  {summary.paidCount} ({formatBrl(summary.amountPaid)})
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">Faltam</dt>
+                <dd
+                  className="font-semibold"
+                  data-testid="payment-summary-pending"
+                >
+                  {summary.pendingCount} ({formatBrl(summary.amountPending)})
+                </dd>
+              </div>
+            </dl>
+          )}
           {tab === "Confirmed" &&
             list.items.some((item) => item.paymentStatus != null) && (
               <p

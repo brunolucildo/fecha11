@@ -45,14 +45,27 @@ function listItem(id: string, name: string, extra: object) {
   };
 }
 
+const SUMMARY = {
+  applicable: true,
+  pricePerParticipant: 20,
+  paidCount: 1,
+  pendingCount: 2,
+  amountPaid: 20,
+  amountPending: 40,
+};
+
 function route(
   items: object[],
+  summary: object | null = SUMMARY,
   patch: (body: unknown) => Response = () =>
     json(200, { reservationId: RES_A, paymentStatus: "Paid" }),
 ) {
   apiFetch.mockImplementation((path: string, options?: RequestInit) => {
     if (options?.method === "PATCH" && path === PATCH_A) {
       return Promise.resolve(patch(JSON.parse(String(options.body))));
+    }
+    if (path === `${LIST}/payment-summary`) {
+      return Promise.resolve(summary ? json(200, summary) : json(500, {}));
     }
     if (path.startsWith(`${LIST}?`) || path === LIST) {
       return Promise.resolve(
@@ -111,8 +124,10 @@ describe("OrganizerReservationsPanel — pagamento (spec 0028)", () => {
 
   it("marca como pago e reverte para pendente", async () => {
     let status = "Paid";
-    route([listItem(RES_A, "Rafa M.", { paymentStatus: "Pending" })], () =>
-      json(200, { reservationId: RES_A, paymentStatus: status }),
+    route(
+      [listItem(RES_A, "Rafa M.", { paymentStatus: "Pending" })],
+      SUMMARY,
+      () => json(200, { reservationId: RES_A, paymentStatus: status }),
     );
     await renderConfirmed();
 
@@ -139,8 +154,10 @@ describe("OrganizerReservationsPanel — pagamento (spec 0028)", () => {
   });
 
   it("erro do back aparece como aviso e o selo não muda", async () => {
-    route([listItem(RES_A, "Rafa M.", { paymentStatus: "Pending" })], () =>
-      problem(409, "occurrence-cancelled"),
+    route(
+      [listItem(RES_A, "Rafa M.", { paymentStatus: "Pending" })],
+      SUMMARY,
+      () => problem(409, "occurrence-cancelled"),
     );
     await renderConfirmed();
 
@@ -148,6 +165,55 @@ describe("OrganizerReservationsPanel — pagamento (spec 0028)", () => {
     expect(await screen.findByText(/A partida foi cancelada/)).toBeTruthy();
     expect(screen.getByTestId(`payment-badge-${RES_A}`).textContent).toBe(
       "Pagamento pendente",
+    );
+  });
+});
+
+describe("resumo de pagamento (spec 0028)", () => {
+  it("mostra pagos, faltam e valores em reais", async () => {
+    route([listItem(RES_A, "Rafa M.", { paymentStatus: "Pending" })]);
+    await renderConfirmed();
+
+    const paid = await screen.findByTestId("payment-summary-paid");
+    expect(paid.textContent).toMatch(/^1 \(R\$\s?20,00\)$/);
+    expect(screen.getByTestId("payment-summary-pending").textContent).toMatch(
+      /^2 \(R\$\s?40,00\)$/,
+    );
+  });
+
+  it("partida gratuita (applicable false) ou falha: sem card", async () => {
+    route([listItem(RES_A, "Rafa M.", {})], {
+      ...SUMMARY,
+      applicable: false,
+    });
+    await renderConfirmed();
+    await screen.findByTestId(`reservation-item-${RES_A}`);
+    expect(screen.queryByTestId("payment-summary")).toBeNull();
+
+    route([listItem(RES_A, "Rafa M.", { paymentStatus: "Pending" })], null);
+    fireEvent.click(screen.getByTestId("organizer-tab-pending"));
+    fireEvent.click(screen.getByTestId("organizer-tab-confirmed"));
+    await screen.findByTestId(`payment-badge-${RES_A}`);
+    expect(screen.queryByTestId("payment-summary")).toBeNull();
+  });
+
+  it("atualiza o resumo depois de marcar o pagamento", async () => {
+    route([listItem(RES_A, "Rafa M.", { paymentStatus: "Pending" })]);
+    await renderConfirmed();
+    await screen.findByTestId("payment-summary");
+
+    route([listItem(RES_A, "Rafa M.", { paymentStatus: "Pending" })], {
+      ...SUMMARY,
+      paidCount: 2,
+      amountPaid: 40,
+      pendingCount: 1,
+      amountPending: 20,
+    });
+    fireEvent.click(screen.getByTestId(`payment-toggle-${RES_A}`));
+    await waitFor(() =>
+      expect(screen.getByTestId("payment-summary-paid").textContent).toMatch(
+        /^2 /,
+      ),
     );
   });
 });

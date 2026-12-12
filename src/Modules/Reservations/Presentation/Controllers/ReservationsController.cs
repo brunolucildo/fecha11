@@ -24,7 +24,8 @@ public sealed class ReservationsController(
     ReviewReservationUseCase reviewReservationUseCase,
     ListReservationsUseCase listReservationsUseCase,
     JoinWaitlistUseCase joinWaitlistUseCase,
-    SetPaymentStatusUseCase setPaymentStatusUseCase) : ControllerBase
+    SetPaymentStatusUseCase setPaymentStatusUseCase,
+    GetPaymentSummaryUseCase getPaymentSummaryUseCase) : ControllerBase
 {
     /// <summary>
     /// Organizador lista solicitações (<c>status=Pending</c>, padrão) ou
@@ -91,6 +92,37 @@ public sealed class ReservationsController(
                 result.PageSize,
                 result.HasNextPage)),
             ListReservationsOutcome.NotOrganizer => NotOrganizerListProblem(),
+            _ => MatchNotFoundProblem(),
+        };
+    }
+
+    /// <summary>
+    /// Resumo de pagamento da ocorrência para o organizador (spec 0028, R4): pagos, pendentes e valores
+    /// (preço atual × quantidade). <c>applicable: false</c> em partida gratuita. Nunca contém <c>userId</c>.
+    /// </summary>
+    [HttpGet("payment-summary")]
+    [ProducesResponseType(typeof(PaymentSummaryResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> PaymentSummary(Guid id, Guid occurrenceId, CancellationToken cancellationToken)
+    {
+        var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var result = await getPaymentSummaryUseCase.ExecuteAsync(id, occurrenceId, userId, cancellationToken);
+
+        return result.Outcome switch
+        {
+            GetPaymentSummaryOutcome.Found => Ok(new PaymentSummaryResponse(
+                result.Summary!.Applicable,
+                result.Summary.PricePerParticipant,
+                result.Summary.PaidCount,
+                result.Summary.PendingCount,
+                result.Summary.AmountPaid,
+                result.Summary.AmountPending)),
+            GetPaymentSummaryOutcome.NotOrganizer => Problem(
+                type: "https://fecha11.app/errors/not-organizer",
+                title: "Acesso negado",
+                detail: "Só o organizador da partida pode ver o resumo de pagamento.",
+                statusCode: StatusCodes.Status403Forbidden),
             _ => MatchNotFoundProblem(),
         };
     }
@@ -482,3 +514,12 @@ public sealed record SetPaymentStatusRequest(string? Status);
 
 /// <summary>Corpo do <c>200</c> do <c>PATCH .../payment-status</c>; nunca contém <c>userId</c>.</summary>
 public sealed record PaymentStatusResponse(Guid ReservationId, string PaymentStatus);
+
+/// <summary>Corpo do <c>200</c> de <c>GET .../reservations/payment-summary</c> (spec 0028).</summary>
+public sealed record PaymentSummaryResponse(
+    bool Applicable,
+    decimal? PricePerParticipant,
+    int PaidCount,
+    int PendingCount,
+    decimal AmountPaid,
+    decimal AmountPending);

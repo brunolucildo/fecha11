@@ -16,6 +16,40 @@ export const PAYMENT_LABELS: Record<PaymentStatus, string> = {
   Paid: "Pago",
 };
 
+export type PaymentSummary = {
+  applicable: boolean;
+  pricePerParticipant: number | null;
+  paidCount: number;
+  pendingCount: number;
+  amountPaid: number;
+  amountPending: number;
+};
+
+/** `null` quando falha: o card some e o resto do painel segue funcionando. */
+export async function fetchPaymentSummary(
+  matchId: string,
+  occurrenceId: string,
+): Promise<PaymentSummary | null> {
+  try {
+    const response = await apiFetch(
+      `/api/v1/matches/${encodeURIComponent(matchId)}/occurrences/${encodeURIComponent(occurrenceId)}/reservations/payment-summary`,
+    );
+    if (!response.ok) {
+      return null;
+    }
+    return (await response.json()) as PaymentSummary;
+  } catch {
+    return null;
+  }
+}
+
+export function formatBrl(value: number): string {
+  return new Intl.NumberFormat("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+  }).format(value);
+}
+
 export type PaymentAction =
   | { kind: "ok"; status: PaymentStatus }
   | { kind: "unauthorized" }
