@@ -1,6 +1,6 @@
 # Plano — Push notifications
 
-- **Status:** rascunho (aguardando revisão do Advisor)
+- **Status:** revisado (Advisor: APROVADO COM AJUSTES, 0 bloqueantes; ajustes A1–A16 abaixo, que prevalecem sobre o texto anterior); aguardando só o aval do Bruno para implementar
 - **Slug:** push-notifications
 - **Spec:** `.specs/0020-push-notifications.md`
 - **Data:** 2026-12-12
@@ -124,3 +124,24 @@ Integração com Postgres real e fakes; Vitest dos estados do toggle; E2E Playwr
 |---|---|---|---|
 | P-1 — Gerar o par VAPID e definir `VAPID_*` no Render | Produção | Não (dev usa fake) | Bruno |
 | P-2 — Push real em navegador/dispositivo com chaves reais | Verificação | Não | Bruno |
+
+## Revisão do Advisor (prevalece sobre o texto acima)
+
+Veredito: **APROVADO COM AJUSTES**, sem bloqueantes. Itens confirmados no código antes de aceitar (molde da 0019, `Program.cs`, `CrossModuleRelationships.cs`, `EmailVerificationTestSupport.cs`).
+
+- **A1 — LGPD:** o usuário nunca é apagado fisicamente (só anonimizado, e a anonimização ainda não existe), então a Cascade nunca dispara. Manter a Cascade como exceção justificada (como `UserProfile`, ADR 0008 item 2) e registrar em `DATA.md`/`SECURITY.md` que a futura anonimização **deve apagar `PushSubscriptions` do titular**.
+- **A2 — Logout:** o logout chama `DELETE /me/push/subscription` e `subscription.unsubscribe()` sem bloquear se falhar (aparelho compartilhado); entra no Vitest e no E2E.
+- **A3 — Teto:** no máximo **10 assinaturas por usuário**; ao passar, apaga a de `LastSeenAt` mais antigo. Teste de integração.
+- **A4 — Allowlist exata:** `HttpClient` do `IHttpClientFactory` com `AllowAutoRedirect = false` e timeout 10 s injetado no sender; host por `Uri.IdnHost` com fronteira de ponto (`== x` ou `EndsWith("." + x)`), sem IP literal, porta só 443, sem userinfo; **revalidada no envio**; só `web.push.apple.com` (sem `*.push.apple.com`); entradas de `Push:AllowedEndpointHosts` precisam ser nomes DNS (não IP nem `localhost`).
+- **A5 — Pacote `WebPush`:** a fatia 3 **começa com um spike**: restore, `dotnet list package --vulnerable` (BouncyCastle/Newtonsoft transitivos) e confirmar que o pacote entrega `aes128gcm` (RFC 8291), não só o `aesgcm` antigo (crítico para Safari). Lê o status HTTP de `WebPushException`. **Se falhar, a alternativa (`Lib.Net.Http.WebPush`) volta ao Bruno: trocar de dependência exige nova aprovação.**
+- **A6 — Classificação de respostas (D5 ampliado):** `404`/`410` apaga a assinatura; `400`/`401`/`403`/`413` = falha permanente **do dispositivo**, sem retry (403 = par VAPID trocado); `429`/`5xx`/rede = transitória. Se **todos** os dispositivos derem 404/410 o item vira `Skipped`. Documentar a troca de chave VAPID (limpar a tabela; o front se reinscreve ao abrir `/notificacoes`).
+- **A7 — Vazão:** antes do claim, um `UPDATE` em massa passa a `Skipped` as `Pending` de usuários sem assinatura; o check por item depois do claim permanece.
+- **A8 — Testes de host:** `VerificationTestHelpers.UseDefaultVapidSettings` na fatia 2 (como o Supabase) e teste do fail-closed: ausente, base64url inválido, `VAPID_SUBJECT` sem `mailto:`/`https:`, tamanho (pública 65 bytes, privada 32).
+- **A9 — Service worker:** lógica numa função pura (`lib/push-sw-logic`, coberta por Vitest e usada por `sw.js`): `push` sempre `event.waitUntil(showNotification)` (payload inválido → texto genérico); `notificationclick` só abre URL de **mesma origem** (`new URL(url, origin)`, rejeita `//` e `/\`, senão `/notificacoes`) e foca aba aberta. Toggle: com permissão concedida e assinatura existente, **reenvia o `PUT`** ao abrir a tela (cobre rotação e 410); se a `applicationServerKey` difere da chave do servidor, refaz a assinatura. Registro com `scope: "/"`, `updateViaCache: "none"`.
+- **A10 — Next:** `proxy.ts` não intercepta `/sw.js` e o rewrite `/api/v1/me/:path*` cobre `/me/push/*`; o E2E confirma que o corpo do `DELETE` chega ao back (endpoint no corpo, nunca na query).
+- **A11 — E2E:** `grantPermissions(["notifications"])` + `addInitScript` sobrescrevendo `PushManager.prototype.subscribe/getSubscription`; só valida o caminho servidor/fake. **Push real com chaves VAPID reais é verificação manual do Bruno (P-2) e entra no critério de pronto.**
+- **A12 — Dev:** par VAPID **fixo só de dev** em `appsettings.Development.json` (nunca usado fora de `Development`); `GET /api/v1/dev/last-push?userId=` (não pelo endpoint); `FakeWebPushSender.FailWith(status)` (404/410/429/500).
+- **A13 — R7:** nome da partida é texto livre do organizador (já público no preview, ADR 0012) — registrar no ADR 0024; remover controles/quebras e truncar em 60; data/hora formatada em `America/Sao_Paulo` (código e teste novos).
+- **A14 — Upsert:** SQL `INSERT ... ON CONFLICT ("Endpoint") DO UPDATE` (sem `DbUpdateException` com o endpoint no log); apagar por 410 filtrando por `Id` **e** chaves antigas (não remove reinscrição concorrente). Documentar que o endpoint é segredo de capacidade.
+- **A15 — Elegibilidade:** sem equivalente a `EmailConfirmed`; coberto por A1 (anonimização apaga assinaturas) e pela política `EmailVerified` nos endpoints.
+- **A16 — Testes extras:** fatia 2: `403` sem e-mail verificado, `DELETE` do endpoint de outro usuário preserva a assinatura dele. Fatia 3: dois jobs concorrentes sem duplicar, `ReleaseUnattempted` no cancelamento, um dispositivo 410 + outro OK no mesmo item.
