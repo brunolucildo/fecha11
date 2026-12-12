@@ -33,6 +33,16 @@ public sealed class NotificationConfiguration : IEntityTypeConfiguration<Notific
 
         builder.Property(notification => notification.EmailAttempts).HasDefaultValue((short)0);
 
+        builder.Property(notification => notification.PushStatus)
+            .HasConversion<short>()
+            .HasDefaultValue(NotificationPushStatus.None);
+
+        builder.Property(notification => notification.PushAttempts).HasDefaultValue((short)0);
+
+        builder.HasIndex(notification => notification.CreatedAt)
+            .HasDatabaseName("IX_Notifications_PushOutbox")
+            .HasFilter("\"PushStatus\" IN (1, 2)");
+
         builder.HasIndex(notification => notification.CreatedAt)
             .HasDatabaseName("IX_Notifications_EmailOutbox")
             .HasFilter("\"EmailStatus\" IN (1, 2)");

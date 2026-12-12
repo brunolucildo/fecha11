@@ -1,6 +1,6 @@
 # Plano — Push notifications
 
-- **Status:** revisado (Advisor: APROVADO COM AJUSTES, 0 bloqueantes; ajustes A1–A16 abaixo, que prevalecem sobre o texto anterior); aguardando só o aval do Bruno para implementar
+- **Status:** em implementação (fatia 1 concluída) (Advisor: APROVADO COM AJUSTES A1–A16, incorporados; Bruno autorizou em 2026-12-12 seguir sem pausas e confirmou fail-closed das `VAPID_*`)
 - **Slug:** push-notifications
 - **Spec:** `.specs/0020-push-notifications.md`
 - **Data:** 2026-12-12
@@ -85,7 +85,7 @@ Espelhar a 0019 (job, claim atômico, orphans, expiração) com `Push*`; reutili
 
 | # | Fatia | Requisitos | Testes | Status |
 |---|---|---|---|---|
-| 1 | Dados e contrato: `PushSubscription`, colunas `Push*`, migration, publisher/lembrete gravam `Pending`, ADR 0024 | base R2/R3 | Integração: publisher e lembrete criam `PushStatus = Pending`; migration aplica em banco com linhas legadas (`None`) | pendente |
+| 1 | Dados e contrato: `PushSubscription`, colunas `Push*`, migration, publisher/lembrete gravam `Pending`, ADR 0024 | base R2/R3 | Integração: publisher e lembrete criam `PushStatus = Pending`; migration aplica em banco com linhas legadas (`None`) | concluída — migration `AddPushNotifications`, `NotificationPushOutboxFoundationTests` 4/4, `dotnet format` ok, suíte `Notifications` 104/105 (a falha é só o teste que exige `FECHA11_TEST_DB_CONNECTION`) |
 | 2 | API de assinatura: `public-key`, `PUT`/`DELETE`, validação + allowlist, rate limit, variáveis VAPID fail-closed | R1, R4, R5 | Integração: upsert, dono trocado, delete idempotente e só do próprio, 401, endpoint não `https`/fora da allowlist/credencial na URL, chaves inválidas, `429`, fail-closed do host | pendente |
 | 3 | Envio: `IWebPushSender` (WebPush + fake), `NotificationPushRenderer`, `SendNotificationPushesJob` + registro recorrente + endpoints de dev | R2, R3, R6, R7 | Integração (fake): 9 tipos → 1 push por dispositivo; sem assinatura = zero chamadas e `Skipped`; `410` apaga; falha transitória reprograma; 3 tentativas → `Failed`; ação original intacta; texto sem endereço/nome de terceiros; expiração; órfãos | pendente |
 | 4 | Front: `sw.js`, `PushToggle` (estados: sem suporte, permissão negada, desativado, ativo, carregando, erro), integração em `/notificacoes` | R1, R4 | Vitest dos estados e das chamadas | pendente |

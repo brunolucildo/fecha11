@@ -38,4 +38,18 @@ public sealed class Notification
     public DateTimeOffset? EmailNextAttemptAt { get; set; }
 
     public DateTimeOffset? EmailSentAt { get; set; }
+
+    /// <summary>Estado do envio por push (outbox, spec 0020); <see cref="NotificationPushStatus.None"/> nas linhas legadas.</summary>
+    public NotificationPushStatus PushStatus { get; set; }
+
+    /// <summary>Tentativas de envio já reivindicadas pelo job de push.</summary>
+    public short PushAttempts { get; set; }
+
+    /// <summary>Quando o job reivindicou o item (<see cref="NotificationPushStatus.Sending"/>); base da detecção de órfãos.</summary>
+    public DateTimeOffset? PushClaimedAt { get; set; }
+
+    /// <summary>Não reenviar antes deste instante (espera entre tentativas).</summary>
+    public DateTimeOffset? PushNextAttemptAt { get; set; }
+
+    public DateTimeOffset? PushSentAt { get; set; }
 }
