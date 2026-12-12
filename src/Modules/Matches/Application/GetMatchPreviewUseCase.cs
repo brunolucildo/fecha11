@@ -12,7 +12,12 @@ public sealed record GetMatchPreviewInput(Guid MatchId, string? OccurrenceId = n
 /// sem descrição, organizador, nível, preço nem localização, porque o
 /// endpoint é anônimo (Open Graph para bots de preview de link).
 /// </summary>
-public sealed record MatchPreview(string Name, string SportCategoryId, DateTimeOffset StartsAt);
+public sealed record MatchPreview(
+    string Name,
+    string SportCategoryId,
+    DateTimeOffset StartsAt,
+    MatchCoverImageSource CoverImageSource = MatchCoverImageSource.None,
+    string? CoverImageKey = null);
 
 public enum GetMatchPreviewOutcome { Found, NotFound }
 
@@ -33,7 +38,7 @@ public sealed class GetMatchPreviewUseCase(DbContext dbContext, TimeProvider tim
         var match = await dbContext.Set<Match>()
             .AsNoTracking()
             .Where(m => m.Id == input.MatchId && m.Status != MatchStatus.Cancelled)
-            .Select(m => new { m.Name, m.SportCategoryId })
+            .Select(m => new { m.Name, m.SportCategoryId, m.CoverImageSource, m.CoverImageKey })
             .FirstOrDefaultAsync(cancellationToken);
 
         if (match is null)
@@ -48,6 +53,6 @@ public sealed class GetMatchPreviewUseCase(DbContext dbContext, TimeProvider tim
             ? new GetMatchPreviewResult(GetMatchPreviewOutcome.NotFound)
             : new GetMatchPreviewResult(
                 GetMatchPreviewOutcome.Found,
-                new MatchPreview(match.Name, match.SportCategoryId, occurrence.StartsAt));
+                new MatchPreview(match.Name, match.SportCategoryId, occurrence.StartsAt, match.CoverImageSource, match.CoverImageKey));
     }
 }

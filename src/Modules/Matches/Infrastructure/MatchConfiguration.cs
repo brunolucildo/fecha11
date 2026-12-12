@@ -30,6 +30,15 @@ public sealed class MatchConfiguration : IEntityTypeConfiguration<Match>
         builder.Property(match => match.PricePerParticipant).HasPrecision(10, 2);
         builder.Property(match => match.AdditionalInstructions).HasMaxLength(500);
 
+        // Capa (spec 0015, ADR 0023): origem em texto (legível e imune a
+        // reordenação do enum), chave do objeto e place_id do Google.
+        builder.Property(match => match.CoverImageSource)
+            .HasConversion<string>()
+            .HasMaxLength(20)
+            .HasDefaultValue(MatchCoverImageSource.None);
+        builder.Property(match => match.CoverImageKey).HasMaxLength(200);
+        builder.Property(match => match.CoverPlaceId).HasMaxLength(300);
+
         builder.HasOne<SportCategory>()
             .WithMany()
             .HasForeignKey(match => match.SportCategoryId)

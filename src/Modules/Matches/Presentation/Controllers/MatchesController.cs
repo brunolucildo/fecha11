@@ -37,7 +37,8 @@ public sealed class MatchesController(
     ListMatchesUseCase listMatchesUseCase,
     SearchMatchLocationUseCase searchMatchLocationUseCase,
     GetMatchDetailsUseCase getMatchDetailsUseCase,
-    GetMatchPreviewUseCase getMatchPreviewUseCase) : ControllerBase
+    GetMatchPreviewUseCase getMatchPreviewUseCase,
+    CoverImageUrlBuilder coverImageUrlBuilder) : ControllerBase
 {
     /// <summary>
     /// Prévia pública (R7, spec 0009 — fatia 1b) — orquestração em
@@ -70,7 +71,7 @@ public sealed class MatchesController(
                 result.Preview!.Name,
                 result.Preview.SportCategoryId,
                 result.Preview.StartsAt,
-                MatchCoverImage.FallbackUrl))
+                coverImageUrlBuilder.Build(result.Preview.CoverImageSource, result.Preview.CoverImageKey)))
             : MatchNotFoundProblem();
     }
 
@@ -877,7 +878,7 @@ public sealed class MatchesController(
         };
     }
 
-    private static MatchResponse ToResponse(Match match, IReadOnlyList<MatchOccurrence> occurrences, MatchLocation location)
+    private MatchResponse ToResponse(Match match, IReadOnlyList<MatchOccurrence> occurrences, MatchLocation location)
     {
         var occurrence = occurrences[0];
 
@@ -903,7 +904,7 @@ public sealed class MatchesController(
             location.AddressCity,
             location.AddressState,
             location.AddressZipCode,
-            MatchCoverImage.FallbackUrl,
+            coverImageUrlBuilder.Build(match.CoverImageSource, match.CoverImageKey),
             occurrences.Count,
             occurrences
                 .OrderBy(o => o.StartsAt)
@@ -917,7 +918,7 @@ public sealed class MatchesController(
     /// spec 0006) — o caso de uso (Application) não toca
     /// <see cref="MatchCoverImage"/>, só o controller.
     /// </summary>
-    private static MatchListItemResponse ToResponse(MatchListItem item)
+    private MatchListItemResponse ToResponse(MatchListItem item)
     {
         return new MatchListItemResponse(
             item.MatchId,
@@ -931,7 +932,7 @@ public sealed class MatchesController(
             item.PricePerParticipant,
             item.TotalCapacity,
             item.AvailableSlots,
-            MatchCoverImage.FallbackUrl,
+            coverImageUrlBuilder.Build(item.CoverImageSource, item.CoverImageKey),
             item.DistanceKm,
             item.Latitude,
             item.Longitude);
@@ -942,7 +943,7 @@ public sealed class MatchesController(
     /// (<c>TotalCapacity - ConfirmedCount</c>), <c>MyReservationStatus</c> e
     /// <c>Address</c> já chegam resolvidos do caso de uso (spec 0010).
     /// </summary>
-    private static MatchDetailsResponse ToResponse(MatchDetails details)
+    private MatchDetailsResponse ToResponse(MatchDetails details)
     {
         return new MatchDetailsResponse(
             details.MatchId,
@@ -973,12 +974,13 @@ public sealed class MatchesController(
             details.State,
             details.Address is { } address ? new MatchAddressResponse(address.Street, address.ZipCode) : null,
             details.DistanceKm,
-            MatchCoverImage.FallbackUrl,
+            coverImageUrlBuilder.Build(details.CoverImageSource, details.CoverImageKey),
             details.OccurrenceCount,
             details.Occurrences
                 .Select(o => new MatchDetailsOccurrenceResponse(o.OccurrenceId, o.StartsAt, o.Status.ToString(), o.AvailableSlots))
                 .ToList(),
-            details.OccurrenceStatus.ToString());
+            details.OccurrenceStatus.ToString(),
+            details.CoverImageSource.ToString());
     }
 
     /// <summary>
@@ -1387,7 +1389,8 @@ public sealed record MatchDetailsResponse(
     string CoverImageUrl,
     int OccurrenceCount,
     IReadOnlyList<MatchDetailsOccurrenceResponse> Occurrences,
-    string OccurrenceStatus);
+    string OccurrenceStatus,
+    string CoverImageSource);
 
 /// <summary>Uma data da partida em <see cref="MatchDetailsResponse"/> (spec 0013); <c>Status</c> é <c>Active</c> ou <c>Cancelled</c>.</summary>
 public sealed record MatchDetailsOccurrenceResponse(Guid OccurrenceId, DateTimeOffset StartsAt, string Status, int AvailableSlots);

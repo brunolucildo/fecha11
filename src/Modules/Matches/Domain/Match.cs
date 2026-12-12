@@ -3,9 +3,9 @@ namespace Fecha11.Modules.Matches.Domain;
 /// <summary>
 /// A partida (a "série" — R2, spec 0006): atributos compartilhados por todas
 /// as ocorrências da série quando a recorrência (P1) existir. Capacidade e
-/// vagas moram em <see cref="MatchOccurrence"/>, não aqui (ADR 0010). Sem
-/// coluna de imagem — <c>coverImageUrl</c> é uma constante de resposta da API,
-/// nunca persistida (R7).
+/// vagas moram em <see cref="MatchOccurrence"/>, não aqui (ADR 0010). A capa
+/// (spec 0015, ADR 0023) são três colunas: origem, chave do objeto no storage
+/// e <c>place_id</c> do Google; <c>None</c> mantém o fallback da marca (R7, 0006).
 /// </summary>
 public sealed class Match
 {
@@ -49,6 +49,15 @@ public sealed class Match
     public string? AdditionalInstructions { get; set; }
 
     public MatchStatus Status { get; set; } = MatchStatus.Active;
+
+    /// <summary>Origem da capa; <see cref="MatchCoverImageSource.None"/> = fallback da marca.</summary>
+    public MatchCoverImageSource CoverImageSource { get; set; } = MatchCoverImageSource.None;
+
+    /// <summary>Caminho do objeto no bucket; só com <see cref="MatchCoverImageSource.Upload"/>.</summary>
+    public string? CoverImageKey { get; set; }
+
+    /// <summary><c>place_id</c> do Google; só com <see cref="MatchCoverImageSource.GooglePlace"/>.</summary>
+    public string? CoverPlaceId { get; set; }
 
     /// <summary><see cref="TimeProvider.GetUtcNow"/> no momento da criação.</summary>
     public DateTimeOffset CreatedAt { get; set; }

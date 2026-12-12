@@ -15,6 +15,11 @@ public static class MatchesModuleExtensions
         // (não depender de um registro transitivo de outro módulo).
         services.TryAddSingleton(TimeProvider.System);
 
+        // Capa (spec 0015): sem storage configurado toda capa cai no fallback; o host
+        // sobrescreve este registro com a base pública do bucket.
+        services.TryAddSingleton(new CoverImageUrlOptions(null));
+        services.TryAddSingleton<CoverImageUrlBuilder>();
+
         services.AddScoped<CreateMatchUseCase>();
         services.AddScoped<UpdateMatchUseCase>();
         services.AddScoped<CancelMatchUseCase>();
