@@ -48,7 +48,15 @@ export function proxy(request: NextRequest) {
   }
 
   const loginUrl = new URL("/login", request.url);
-  loginUrl.searchParams.set("redirect", pathname);
+  // Spec 0016: a visão Mapa de `/explorar` sobrevive ao login. Só `view=mapa`
+  // é preservado (lista fechada) — nunca a query inteira.
+  const keepMapView =
+    pathname === "/explorar" &&
+    request.nextUrl.searchParams.get("view") === "mapa";
+  loginUrl.searchParams.set(
+    "redirect",
+    keepMapView ? "/explorar?view=mapa" : pathname,
+  );
   return NextResponse.redirect(loginUrl);
 }
 

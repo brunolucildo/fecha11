@@ -49,3 +49,15 @@ Em CI, o workflow vai subir um service container `postgis/postgis` antes do
 job chamar `npx playwright test` — nesse momento o Postgres já está pronto, e
 o array `webServer` só precisa subir front e back, exatamente como já está
 configurado aqui.
+
+## Mapa falso nos E2E (spec 0016)
+
+`playwright.config.ts` define `NEXT_PUBLIC_MAPS_FAKE=1` no `webServer` do
+front: a visão Mapa de `/explorar` usa um mapa falso (botões de pin em HTML),
+porque o headless não garante WebGL nem rede de tiles. A flag só vale fora de
+produção. A integração real com o MapLibre é verificada à mão (`QA.md`).
+
+**Atenção:** um `next dev` já em execução **sem** essa variável é reaproveitado
+(`reuseExistingServer`) e quebra `e2e/interactive-map.spec.ts` (aparece "O mapa
+não está disponível neste ambiente"). Encerre esse servidor, ou suba-o com
+`NEXT_PUBLIC_MAPS_FAKE=1`, antes de rodar a suíte.
