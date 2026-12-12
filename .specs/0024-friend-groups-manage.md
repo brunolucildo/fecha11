@@ -113,3 +113,4 @@ Como validar que a spec foi atendida:
 |---|---|---|
 | 2026-12-05 | Spec criada via `breakdown-specs` (modo lote) | Quinta spec do épico `p2-future` |
 | 2026-12-05 | Adicionado R10: excluir o grupo inteiro | Gap real: só havia "sair" e "remover membro"; o criador não tinha como desfazer o grupo de uma vez, só esvaziando-o manualmente |
+| 2026-12-12 | Decisões de Bruno na execução: busca por e-mail exato ou nome completo exato (diverge do "nome de exibição" do §9); só o criador convida/cancela; rate limit 5/min; convites geram notificação (uma por convite pendente) e seção "Meus convites"; limites 50 membros / 10 grupos criados / nome 2–60; criador sozinho "sair" exclui o grupo | Fechar lacunas de produto antes de implementar |
