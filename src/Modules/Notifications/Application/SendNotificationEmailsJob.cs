@@ -226,10 +226,16 @@ public sealed class SendNotificationEmailsJob(
         for (var index = 0; index < claimed.Count; index++)
         {
             var notification = claimed[index];
+            if (cancellationToken.IsCancellationRequested)
+            {
+                // Este item ainda não foi tentado: volta a Pending junto com os seguintes.
+                await ReleaseUnattemptedAsync(claimed, index);
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+
             Outcome outcome;
             try
             {
-                cancellationToken.ThrowIfCancellationRequested();
                 outcome = await SendOneAsync(
                     notification,
                     emails.GetValueOrDefault(notification.UserId),

@@ -381,6 +381,42 @@ public sealed class SendNotificationEmailsJobTests
     }
 
     [Fact]
+    public async Task Cancellation_between_items_releases_the_next_untried_item_too()
+    {
+        await using var factory = new EmailJobTestFactory();
+        using var client = factory.CreateClient();
+        var email = UniqueEmail($"{Prefix}-cancel-gap");
+        using var cts = new CancellationTokenSource();
+
+        try
+        {
+            var (userId, _) = await MatchCreationTests.CreateVerifiedUserAsync(factory, client, email);
+            await InsertBatchAsync(factory, userId, 3);
+
+            // O cancelamento chega durante o envio do 1º item (que termina bem); o 2º e o 3º nem foram tentados.
+            factory.Services.GetRequiredService<FakeNotificationEmailSender>().FailWith = _ =>
+            {
+                cts.Cancel();
+                return null;
+            };
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => RunJobWithTokenAsync(factory, cts.Token));
+
+            var rows = (await ReadAllForUserAsync(factory, userId)).OrderBy(r => r.CreatedAt).ToList();
+            Assert.Equal(NotificationEmailStatus.Sent, rows[0].EmailStatus);
+            Assert.All(rows.Skip(1), r =>
+            {
+                Assert.Equal(NotificationEmailStatus.Pending, r.EmailStatus);
+                Assert.Equal((short)0, r.EmailAttempts);
+            });
+        }
+        finally
+        {
+            await MatchCreationTests.CleanupAsync(factory, email);
+        }
+    }
+
+    [Fact]
     public async Task Cancellation_during_recipient_lookup_releases_the_whole_batch_to_pending()
     {
         using var cts = new CancellationTokenSource();
