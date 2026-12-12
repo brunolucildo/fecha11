@@ -2,6 +2,7 @@ using Fecha11.Modules.Identity.Domain;
 using Fecha11.Modules.Matches.Domain;
 using Fecha11.Modules.Notifications.Domain;
 using Fecha11.Modules.Achievements.Domain;
+using Fecha11.Modules.Groups.Domain;
 using Fecha11.Modules.Reservations.Domain;
 using Fecha11.Modules.Reviews.Domain;
 using Fecha11.Modules.Users.Domain;
@@ -105,6 +106,20 @@ internal static class CrossModuleRelationships
             .HasOne<ApplicationUser>()
             .WithMany()
             .HasForeignKey(badge => badge.UserId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // Group.CreatorId e GroupMember.UserId -> AspNetUsers.Id (spec 0024): Restrict (usuários são
+        // anonimizados, nunca apagados). Obrigação da futura anonimização/exclusão de conta: remover os
+        // `GroupMembers` do titular e excluir os grupos que ele criou.
+        modelBuilder.Entity<Group>()
+            .HasOne<ApplicationUser>()
+            .WithMany()
+            .HasForeignKey(group => group.CreatorId)
+            .OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<GroupMember>()
+            .HasOne<ApplicationUser>()
+            .WithMany()
+            .HasForeignKey(member => member.UserId)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

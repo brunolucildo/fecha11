@@ -18,6 +18,7 @@ using Fecha11.Modules.Notifications.Application;
 using Fecha11.Modules.Notifications.Infrastructure.EmailSending;
 using Fecha11.Modules.Notifications.Presentation;
 using Fecha11.Modules.Achievements.Presentation;
+using Fecha11.Modules.Groups.Presentation;
 using Fecha11.Modules.Reviews.Presentation;
 using Fecha11.Modules.Reservations.Presentation;
 using Fecha11.Modules.Users.Presentation;
@@ -46,7 +47,8 @@ builder.Services.AddControllers()
     .AddApplicationPart(typeof(ReservationsModuleExtensions).Assembly)
     .AddApplicationPart(typeof(NotificationsModuleExtensions).Assembly)
     .AddApplicationPart(typeof(ReviewsModuleExtensions).Assembly)
-    .AddApplicationPart(typeof(AchievementsModuleExtensions).Assembly);
+    .AddApplicationPart(typeof(AchievementsModuleExtensions).Assembly)
+    .AddApplicationPart(typeof(GroupsModuleExtensions).Assembly);
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
 
@@ -661,6 +663,7 @@ builder.Services
     .AddNotificationsModule()
     .AddReviewsModule()
     .AddAchievementsModule()
+    .AddGroupsModule()
     .AddMediaModule()
     .AddAdministrationModule();
 

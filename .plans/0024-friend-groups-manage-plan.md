@@ -1,6 +1,6 @@
 # Plano — Grupos de amigos: criar e gerenciar
 
-- **Status:** pronto para implementar (Advisor validou com ressalvas incorporadas abaixo; Bruno respondeu a pendência de permissão em 2026-12-12)
+- **Status:** em implementação (fatia 1 concluída) (Advisor validou com ressalvas incorporadas abaixo; Bruno respondeu a pendência de permissão em 2026-12-12)
 - **Slug:** friend-groups-manage
 - **Spec:** `.specs/0024-friend-groups-manage.md`
 - **Data:** 2026-12-12
@@ -46,7 +46,7 @@ R1–R10 da spec. Acrescentos deste plano: R11 limites (acima); R12 notificaçõ
 
 | # | Fatia | Requisitos | Testes | Status |
 |---|---|---|---|---|
-| 1 | Módulo `Groups` + migration `AddGroups`: criar (limite de 10 com advisory lock, nome 2–60), listar, detalhe, excluir, sair (R6; criador sozinho exclui), remover membro, permissões da D3, `IGroupNameLookup`; membros de teste inseridos por seed via DbContext (convites só na fatia 2); ADR 0028 | R1, R5–R10, R11 | Integração Postgres real: criador membro, nome 1/2/60/61 e trim, limite de 10 (exclusão libera; criações paralelas → exatamente 10), detalhe só de membro, 404 a não membro/convidado, JSON sem `userId`/e-mail, saída, criador recusado e sozinho exclui, remoção (403 a membro, 409 a si), cascata, 401/403 | pendente |
+| 1 | Módulo `Groups` + migration `AddGroups`: criar (limite de 10 com advisory lock, nome 2–60), listar, detalhe, excluir, sair (R6; criador sozinho exclui), remover membro, permissões da D3, `IGroupNameLookup`; membros de teste inseridos por seed via DbContext (convites só na fatia 2); ADR 0028 | R1, R5–R10, R11 | Integração Postgres real: criador membro, nome 1/2/60/61 e trim, limite de 10 (exclusão libera; criações paralelas → exatamente 10), detalhe só de membro, 404 a não membro/convidado, JSON sem `userId`/e-mail, saída, criador recusado e sozinho exclui, remoção (403 a membro, 409 a si), cascata, 401/403 | concluída (14 testes `GroupsManageTests`; migration `AddGroups` aplicada; ADR 0028 proposto) |
 | 2 | Convites: busca (e-mail/nome), convidar, cancelar, aceitar, recusar, listar meus convites; rate limit `GroupInvites` 5/min; limite de 50 | R2–R4 | Integração: e-mail exato, nome exato, ambíguo (homônimo com um só verificado = convida), não verificado/inexistente → 404, já membro/convidado, grupo cheio, si mesmo, aceite vira membro, recusa apaga, cancelar, convidado não vê o grupo, removido perde o acesso, **paralelos** (dois convites → 1 linha; 49 ocupados → exatamente 50; dois aceites → 204+404; aceite × cancelamento; aceite × exclusão; criador sozinho saindo × aceite), JSON sem e-mail/`userId`/`FullName`, 429 | pendente |
 | 3 | Notificações `GroupInvited`/`GroupInviteAccepted`: tipos, chave, `IsPendingDuplicate` corrigido, resolver/links, renderers feed/push/e-mail, dedupe, fallback de grupo excluído | R12 | Integração + renderers: uma por ação, recusa/cancelamento sem, reconvite sem nova, dois grupos → 2 linhas, atomicidade, HTML codificado, fallback; suíte inteira de Notifications verde | pendente |
 | 4 | Front: `lib/groups.ts`, `/grupos` (lista, criar, meus convites), `/grupos/[id]` (membros, convidar, cancelar, remover, sair/excluir), rewrite, proxy, entrada de navegação, link do feed | todos | Vitest: vazio "convide seus amigos", carregando, erros `user-ambiguous`/`group-full`/`group-limit-reached`, criador sozinho vê "excluir grupo" | pendente |

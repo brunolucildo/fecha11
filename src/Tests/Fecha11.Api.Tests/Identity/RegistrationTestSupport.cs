@@ -2,6 +2,7 @@
 using Fecha11.Api.Infrastructure;
 using Fecha11.Modules.Identity.Domain;
 using Fecha11.Modules.Achievements.Domain;
+using Fecha11.Modules.Groups.Domain;
 using Fecha11.Modules.Notifications.Domain;
 using Fecha11.Modules.Reservations.Domain;
 using Microsoft.AspNetCore.Hosting;
@@ -110,6 +111,13 @@ public static class RegistrationTestCleanup
             .ExecuteDeleteAsync();
         await db.Set<UserBadge>()
             .Where(badge => userIds.Contains(badge.UserId))
+            .ExecuteDeleteAsync();
+        // Grupos criados pelos usuários (a cascata leva as associações) e depois as participações em grupos de outros.
+        await db.Set<Group>()
+            .Where(group => userIds.Contains(group.CreatorId))
+            .ExecuteDeleteAsync();
+        await db.Set<GroupMember>()
+            .Where(member => userIds.Contains(member.UserId))
             .ExecuteDeleteAsync();
 
         db.Users.RemoveRange(users);
