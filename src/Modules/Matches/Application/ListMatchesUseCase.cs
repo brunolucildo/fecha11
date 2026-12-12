@@ -1,3 +1,4 @@
+using Fecha11.Shared.Contracts.Reviews;
 using Fecha11.Modules.Matches.Domain;
 using Microsoft.EntityFrameworkCore;
 using NetTopologySuite.Geometries;
@@ -96,7 +97,8 @@ public sealed record MatchListItem(
     double Latitude,
     double Longitude,
     MatchCoverImageSource CoverImageSource = MatchCoverImageSource.None,
-    string? CoverImageKey = null);
+    string? CoverImageKey = null,
+    OrganizerRating? OrganizerRating = null);
 
 /// <summary>
 /// Resultado paginado de <see cref="ListMatchesUseCase.ExecuteAsync"/> (R2).
@@ -124,7 +126,10 @@ public sealed record ListMatchesResult(
 /// e, nesta fatia, localização/raio/distância via PostGIS
 /// (<c>MatchLocation.Coordinates</c>, <c>IsWithinDistance</c>/<c>Distance</c>).
 /// </summary>
-public sealed class ListMatchesUseCase(DbContext dbContext, TimeProvider timeProvider)
+public sealed class ListMatchesUseCase(
+    DbContext dbContext,
+    TimeProvider timeProvider,
+    IOrganizerRatingLookup organizerRatingLookup)
 {
     private const int DefaultPageSize = 20;
     private const int MaxPageSize = 50;
@@ -349,7 +354,8 @@ public sealed class ListMatchesUseCase(DbContext dbContext, TimeProvider timePro
                     x.location.Coordinates.Distance(referencePoint) / 1000.0,
                     x.location.Coordinates,
                     x.match.CoverImageSource,
-                    x.match.CoverImageKey))
+                    x.match.CoverImageKey,
+                    x.match.OrganizerId))
                 .ToListAsync(cancellationToken)
             : await pagedQuery
                 .Select(x => new RawListItem(
@@ -367,10 +373,15 @@ public sealed class ListMatchesUseCase(DbContext dbContext, TimeProvider timePro
                     (double?)null,
                     x.location.Coordinates,
                     x.match.CoverImageSource,
-                    x.match.CoverImageKey))
+                    x.match.CoverImageKey,
+                    x.match.OrganizerId))
                 .ToListAsync(cancellationToken);
 
-        var items = rows.Select(ToItem).ToList();
+        // Spec 0021: nota agregada do organizador (uma consulta em lote; o OrganizerId nunca sai do use case).
+        var ratings = await organizerRatingLookup.GetAsync(
+            rows.Select(r => r.OrganizerId).Distinct().ToList(),
+            cancellationToken);
+        var items = rows.Select(r => ToItem(r, ratings)).ToList();
 
         var hasNextPage = (long)page * pageSize < totalCount;
 
@@ -399,9 +410,10 @@ public sealed class ListMatchesUseCase(DbContext dbContext, TimeProvider timePro
         double? DistanceKm,
         Point Coordinates,
         MatchCoverImageSource CoverImageSource,
-        string? CoverImageKey);
+        string? CoverImageKey,
+        Guid OrganizerId);
 
-    private static MatchListItem ToItem(RawListItem row) => new(
+    private static MatchListItem ToItem(RawListItem row, IReadOnlyDictionary<Guid, OrganizerRating> ratings) => new(
         row.MatchId,
         row.OccurrenceId,
         row.Name,
@@ -417,7 +429,8 @@ public sealed class ListMatchesUseCase(DbContext dbContext, TimeProvider timePro
         Round(row.Coordinates.Y, CoordinateDecimals),
         Round(row.Coordinates.X, CoordinateDecimals),
         row.CoverImageSource,
-        row.CoverImageKey);
+        row.CoverImageKey,
+        ratings.TryGetValue(row.OrganizerId, out var rating) ? rating : null);
 
     /// <summary>
     /// <c>AwayFromZero</c>, como em <c>GetMatchDetailsUseCase</c>; normaliza o

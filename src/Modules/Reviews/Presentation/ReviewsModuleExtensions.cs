@@ -11,6 +11,7 @@ public static class ReviewsModuleExtensions
     {
         services.AddScoped<IOrganizerRatingLookup, OrganizerRatingLookup>();
         services.AddScoped<ReviewUseCases>();
+        services.AddScoped<ReceivedReviewsUseCase>();
 
         return services;
     }
