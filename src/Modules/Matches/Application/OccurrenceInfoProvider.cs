@@ -12,6 +12,39 @@ namespace Fecha11.Modules.Matches.Application;
 /// </summary>
 public sealed class OccurrenceInfoProvider(DbContext dbContext, TimeProvider timeProvider) : IOccurrenceInfoProvider
 {
+    public async Task<NextOpenOccurrence?> GetNextOpenAsync(Guid matchId, CancellationToken cancellationToken)
+    {
+        var organizerId = await dbContext.Set<Match>()
+            .AsNoTracking()
+            .Where(match => match.Id == matchId)
+            .Select(match => (Guid?)match.OrganizerId)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (organizerId is not { } organizer)
+        {
+            return null;
+        }
+
+        var now = timeProvider.GetUtcNow();
+        var occurrenceId = await dbContext.Set<MatchOccurrence>()
+            .AsNoTracking()
+            .Where(occurrence => occurrence.MatchId == matchId
+                && occurrence.Status == MatchOccurrenceStatus.Active
+                && occurrence.StartsAt > now)
+            .Join(
+                dbContext.Set<Match>().AsNoTracking().Where(match => match.Status == MatchStatus.Active),
+                occurrence => occurrence.MatchId,
+                match => match.Id,
+                (occurrence, _) => new { occurrence.Id, occurrence.StartsAt })
+            .OrderBy(row => row.StartsAt)
+            .ThenBy(row => row.Id)
+            .Select(row => (Guid?)row.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        var info = occurrenceId is { } id ? await GetAsync(matchId, id, cancellationToken) : null;
+        return new NextOpenOccurrence(organizer, info);
+    }
+
     public async Task<OccurrenceInfo?> GetAsync(Guid matchId, Guid occurrenceId, CancellationToken cancellationToken)
     {
         var row = await dbContext.Set<MatchOccurrence>()

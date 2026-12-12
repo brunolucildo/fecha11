@@ -14,4 +14,12 @@ public interface IOccurrenceInfoProvider
     /// rastreamento e sem trava.
     /// </summary>
     Task<OccurrenceInfo?> GetAsync(Guid matchId, Guid occurrenceId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Próxima ocorrência aberta da partida (spec 0025): partida e ocorrência ativas e <c>StartsAt</c> no
+    /// futuro, a de menor <c>StartsAt</c> (desempate por <c>Id</c>). <c>null</c> quando a partida não existe;
+    /// sem nenhuma aberta devolve o organizador e <see cref="NextOpenOccurrence.Occurrence"/> nulo (a checagem de
+    /// permissão vem antes de "sem data aberta"). Não considera vagas: uma data lotada continua sendo a próxima.
+    /// </summary>
+    Task<NextOpenOccurrence?> GetNextOpenAsync(Guid matchId, CancellationToken cancellationToken);
 }

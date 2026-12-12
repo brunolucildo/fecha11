@@ -1,6 +1,6 @@
 # Plano — Grupos de amigos: integração com partidas
 
-- **Status:** pronto para implementar (Advisor validou com ressalvas A1–A16 incorporadas abaixo; Bruno respondeu os bloqueantes em 2026-12-12)
+- **Status:** em implementação (fatia 1 concluída) (Advisor validou com ressalvas A1–A16 incorporadas abaixo; Bruno respondeu os bloqueantes em 2026-12-12)
 - **Slug:** friend-groups-match-integration
 - **Spec:** `.specs/0025-friend-groups-match-integration.md`
 - **Data:** 2026-12-12
@@ -39,7 +39,7 @@ Decisões adicionais de Bruno (quiz, 2026-12-12, após o Advisor): **(i)** uma t
 
 | # | Fatia | Requisitos | Testes | Status |
 |---|---|---|---|---|
-| 1 | Contratos `IGroupMembersLookup`/`IGroupPeersLookup` (Groups), `GetNextOpenAsync` (Matches), núcleo reutilizável de reserva (`ExecuteCoreAsync`), endpoint `group-invites` com resultado por membro, rate limit, notificação `MatchGroupInvited` (feed/push/e-mail) | R1, R2, R3, R5 | Integração (Postgres real): completo, parcial por capacidade/idade, membro já reservado, não verificado, manual → Pending, não organizador 403 antes de sondar grupo, não membro 404, sem ocorrência aberta 409, lotada não avança de data, reconvite pula quem cancelou, sem vazamento de ids, concorrência, rate limit, notificação | pendente |
+| 1 | Contratos `IGroupMembersLookup`/`IGroupPeersLookup` (Groups), `GetNextOpenAsync` (Matches), núcleo reutilizável de reserva (`ExecuteCoreAsync`), endpoint `group-invites` com resultado por membro, rate limit, notificação `MatchGroupInvited` (feed/push/e-mail) | R1, R2, R3, R5 | Integração (Postgres real): completo, parcial por capacidade/idade, membro já reservado, não verificado, manual → Pending, não organizador 403 antes de sondar grupo, não membro 404, sem ocorrência aberta 409, lotada não avança de data, reconvite pula quem cancelou, sem vazamento de ids, concorrência, rate limit, notificação | concluída: `GroupMatchInviteTests` 10/10; regressão Reservations+Notifications+Groups+RequestReservation+Statistics 466/466; `dotnet format` ok |
 | 2 | Filtro `fromMyGroups` em `GET /api/v1/matches` + `fromMyGroups` | R4 | Integração: só organizadores de pares, exclui o próprio usuário, sem grupos → vazio, valor inválido ignorado, combinado com outros filtros | pendente |
 | 3 | Front: seleção de grupo(s) na criação (só se houver grupos), resultado parcial por membro, chip "Minha turma" na descoberta (grupos em que é membro confirmado) | R1–R4 | Vitest (criar e explorar); lint, tsc, build | pendente |
 | 4 | E2E Playwright (organizador cria partida convidando grupo; membro vê notificação e reserva; filtro da turma) + docs (`API`, `SECURITY`, `ARCHITECTURE`, `TESTING`, `QA`, `INFRASTRUCTURE`, `BUSINESS`) + ADR 0029 + gates finais | todos | E2E | pendente |

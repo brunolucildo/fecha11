@@ -65,6 +65,9 @@ public sealed class NotificationPushRenderer(NotificationContentResolver resolve
             NotificationTypes.BadgeUnlocked => item.BadgeCount > 1
                 ? ("Novos emblemas", $"Você conquistou {item.BadgeCount} emblemas.")
                 : ("Novo emblema", item.BadgeName is null ? "Você conquistou um novo emblema." : $"Você conquistou: {item.BadgeName}."),
+            NotificationTypes.MatchGroupInvited => item.PendingApproval
+                ? ("Convite para a partida", $"Você foi convidado para {match}{onWhen}: aguardando aprovação.")
+                : ("Convite para a partida", $"Você foi convidado para {match}{onWhen}: vaga confirmada."),
             NotificationTypes.GroupInvited => ("Convite de grupo", $"Você foi convidado para o grupo {CleanName(item.GroupName) ?? GroupFallback}."),
             NotificationTypes.GroupInviteAccepted => ("Novo no grupo", $"Alguém aceitou seu convite para o grupo {CleanName(item.GroupName) ?? GroupFallback}."),
             _ => default((string, string)?),

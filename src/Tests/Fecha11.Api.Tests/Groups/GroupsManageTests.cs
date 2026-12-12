@@ -14,7 +14,7 @@ using static Fecha11.Api.Tests.Identity.VerificationTestHelpers;
 namespace Fecha11.Api.Tests.Groups;
 
 /// <summary>Fábrica de teste dos grupos (spec 0024): Development, sem Hangfire.</summary>
-internal sealed class GroupsTestFactory(string invitesPermitLimit = "1000") : WebApplicationFactory<Program>
+internal sealed class GroupsTestFactory(string invitesPermitLimit = "1000", string matchInvitesPermitLimit = "1000") : WebApplicationFactory<Program>
 {
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -23,6 +23,7 @@ internal sealed class GroupsTestFactory(string invitesPermitLimit = "1000") : We
         builder.UseSetting("JWT_SIGNING_KEY", DefaultTestJwtSigningKey);
         builder.UseSetting("GOOGLE_MAPS_API_KEY", DefaultTestGoogleMapsApiKey);
         builder.UseSetting("RateLimiting:GroupInvites:PermitLimit", invitesPermitLimit);
+        builder.UseSetting("RateLimiting:GroupMatchInvites:PermitLimit", matchInvitesPermitLimit);
     }
 }
 

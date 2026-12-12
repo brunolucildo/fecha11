@@ -22,7 +22,11 @@ public enum RequestReservationOutcome
     BirthDateRequired,
 }
 
-/// <summary>Entrada de <see cref="RequestReservationUseCase.ExecuteAsync"/> — <c>UserId</c> sempre do claim do JWT.</summary>
+/// <summary>
+/// Entrada de <see cref="RequestReservationUseCase.ExecuteAsync"/> — <c>UserId</c> sempre do claim do JWT. Única
+/// exceção: o convite de grupo do organizador (spec 0025, ADR 0029), que usa <c>ExecuteForGroupInviteAsync</c> com o
+/// <c>UserId</c> de cada membro do grupo.
+/// </summary>
 public sealed record RequestReservationInput(Guid MatchId, Guid OccurrenceId, Guid UserId);
 
 /// <summary>Resultado de <see cref="RequestReservationUseCase.ExecuteAsync"/>; <see cref="Reservation"/> só é não nula em <see cref="RequestReservationOutcome.Created"/>.</summary>
@@ -56,8 +60,25 @@ public sealed class RequestReservationUseCase(
     TimeProvider timeProvider,
     ILogger<RequestReservationUseCase> logger)
 {
-    public async Task<RequestReservationResult> ExecuteAsync(
+    public Task<RequestReservationResult> ExecuteAsync(
         RequestReservationInput input,
+        CancellationToken cancellationToken) =>
+        ExecuteCoreAsync(input, null, cancellationToken);
+
+    /// <summary>
+    /// Reserva em nome de um membro de grupo convidado pelo organizador (spec 0025): mesmas regras, trava e
+    /// transação por chamada; a única diferença é a notificação (só <c>MatchGroupInvited</c> ao membro, nada ao
+    /// organizador nem <c>ReservationApproved</c>).
+    /// </summary>
+    internal Task<RequestReservationResult> ExecuteForGroupInviteAsync(
+        RequestReservationInput input,
+        Guid organizerId,
+        CancellationToken cancellationToken) =>
+        ExecuteCoreAsync(input, organizerId, cancellationToken);
+
+    private async Task<RequestReservationResult> ExecuteCoreAsync(
+        RequestReservationInput input,
+        Guid? invitedByOrganizerId,
         CancellationToken cancellationToken)
     {
         // Atalhos antes da transação (D5): todos com AsNoTracking e sem trava.
@@ -156,21 +177,35 @@ public sealed class RequestReservationUseCase(
 
         // Mesma transação e mesmo lote da reserva; se o catch abaixo limpar o
         // ChangeTracker, a notificação some junto.
-        notificationPublisher.Publish(info.IsAutomaticApproval
+        notificationPublisher.Publish(invitedByOrganizerId is { } organizerId
             ? new NotificationRequest(
-                NotificationTypes.ReservationApproved,
+                NotificationTypes.MatchGroupInvited,
                 input.UserId,
-                null,
+                organizerId,
                 input.MatchId,
                 input.OccurrenceId,
-                null)
-            : new NotificationRequest(
-                NotificationTypes.ReservationRequested,
-                info.OrganizerId,
-                input.UserId,
-                input.MatchId,
-                input.OccurrenceId,
-                null));
+                new Dictionary<string, string>
+                {
+                    [NotificationDataKeys.ReservationStatus] = info.IsAutomaticApproval
+                        ? NotificationDataKeys.ReservationStatusConfirmed
+                        : NotificationDataKeys.ReservationStatusPending,
+                },
+                $"match-group-invite:{input.OccurrenceId}:{input.UserId}")
+            : info.IsAutomaticApproval
+                ? new NotificationRequest(
+                    NotificationTypes.ReservationApproved,
+                    input.UserId,
+                    null,
+                    input.MatchId,
+                    input.OccurrenceId,
+                    null)
+                : new NotificationRequest(
+                    NotificationTypes.ReservationRequested,
+                    info.OrganizerId,
+                    input.UserId,
+                    input.MatchId,
+                    input.OccurrenceId,
+                    null));
 
         try
         {

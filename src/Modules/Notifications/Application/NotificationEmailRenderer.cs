@@ -112,6 +112,13 @@ public sealed class NotificationEmailRenderer(NotificationContentResolver resolv
                 $"Abriu uma vaga em {match} e você foi convidado, por estar na lista de espera.",
                 "Entra na partida para garantir seu lugar.",
                 "Ver a partida"),
+            NotificationTypes.MatchGroupInvited => new EmailContent(
+                $"{actor} convidou você para {match}",
+                item.PendingApproval
+                    ? $"{actor} convidou seu grupo para {match}. Seu pedido foi enviado e aguarda a aprovação do organizador."
+                    : $"{actor} convidou seu grupo para {match}. Sua vaga está confirmada.",
+                "Se não puder ir, cancele a vaga para liberar o lugar.",
+                "Ver a partida"),
             NotificationTypes.BadgeUnlocked => BuildBadgeContent(item),
             NotificationTypes.GroupInvited => BuildGroupContent(item, actor, invited: true),
             NotificationTypes.GroupInviteAccepted => BuildGroupContent(item, actor, invited: false),

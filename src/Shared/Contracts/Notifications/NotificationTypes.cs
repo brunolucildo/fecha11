@@ -23,6 +23,12 @@ public static class NotificationTypes
     /// <summary>Convite para um grupo de amigos (spec 0024); destinatário é o convidado, ator é o criador. Link <c>/grupos</c>.</summary>
     public const string GroupInvited = "GroupInvited";
 
+    /// <summary>
+    /// Organizador convidou o grupo do destinatário para uma partida (spec 0025); a reserva já foi criada em nome
+    /// dele (<c>Confirmed</c> ou <c>Pending</c>, ver <see cref="NotificationDataKeys.ReservationStatus"/>). Link da partida.
+    /// </summary>
+    public const string MatchGroupInvited = "MatchGroupInvited";
+
     /// <summary>Convidado aceitou o convite (spec 0024); destinatário é o criador, ator é o convidado. Link <c>/grupos/{id}</c>.</summary>
     public const string GroupInviteAccepted = "GroupInviteAccepted";
 }
