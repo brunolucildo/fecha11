@@ -1,6 +1,6 @@
 # Plano — Mensagem direta (DM) 1:1
 
-- **Status:** em implementação (Advisor validou sem bloqueantes de produto; ajustes A1–A15 abaixo)
+- **Status:** concluído (Advisor validou sem bloqueantes de produto; ajustes A1–A15 abaixo; PR pendente)
 - **Spec:** `.specs/0027-direct-messages.md`
 - **Branch:** `feat/0027-direct-messages` (a partir de `main` @ `c7c5e85`; o commit de aceite da ADR 0030 foi levado junto)
 - **ADR previsto:** 0031 (módulo `Messages`, destinatário por contexto compartilhado, denúncia com evidência, aviso agregado)
@@ -61,7 +61,7 @@ R1–R7 da spec, mais: R8 (premissa nova) iniciar só por contexto compartilhado
 | 2 | Bloqueio/desbloqueio + denúncia: `UserBlocks`, `UserReports` com evidência, aplicação no envio e no iniciar | R4, R5, R6 | Integração: bloqueado recusado sem revelar motivo, quem bloqueou recebe `blocked-by-me`, histórico visível, desbloquear restaura, iniciar com quem bloqueou dá 404, denúncia grava evidência e é idempotente, denunciar conversa alheia 404 | concluída — `Messages` 22/22 (8 novos de bloqueio/denúncia, incluindo corrida bloqueio × envios); `dotnet format` ok |
 | 3 | Aviso agregado: `ConversationReadStates`, tipo `DirectMessage` (feed/push, sem e-mail), unread da lista | R9 | Integração: um aviso por conversa até abrir, reabre, autor não é avisado, sem texto no payload, e-mail `Skipped`, atomicidade | concluída — `Messages` 27/27 (5 de aviso/não lidas); regressão Notifications+Chat 200/200; `dotnet format` ok |
 | 4 | Front: `lib/messages.ts`, `/mensagens`, `/mensagens/[id]` com polling, bloquear/denunciar, pontos de entrada | R1–R9 | Vitest (lista, conversa, polling com timers falsos, bloqueio, denúncia, entradas); lint, tsc, build | concluída — Vitest 857/857 (12 novos em `tests/messages.test.tsx` + proxy), eslint e tsc limpos, `npm run build` ok |
-| 5 | E2E Playwright (participante abre DM com o organizador pela partida; trocam mensagens; bloqueio impede; terceiro sem acesso) + docs (`API`, `DATA`, `SECURITY`, `ARCHITECTURE`, `TESTING`, `QA`, `INFRASTRUCTURE`) + ADR 0031 + gates finais | todos | E2E | pendente |
+| 5 | E2E Playwright (participante abre DM com o organizador pela partida; trocam mensagens; bloqueio impede; terceiro sem acesso) + docs (`API`, `DATA`, `SECURITY`, `ARCHITECTURE`, `TESTING`, `QA`, `INFRASTRUCTURE`) + ADR 0031 + gates finais | todos | E2E | concluída — E2E `direct-messages.spec.ts` 5/5; regressão E2E (match-details, notifications, friend-groups, match-chat, reservation-request/review) verde; docs e ADR 0031 (proposto) |
 
 ## Checklist de registro do módulo
 
@@ -76,4 +76,11 @@ R1–R7 da spec, mais: R8 (premissa nova) iniciar só por contexto compartilhado
 
 ## Gates finais
 
-(a preencher)
+| Gate | Resultado |
+|---|---|
+| `dotnet test Fecha11.slnx` | 1227 passaram / 2 falharam — pré-existentes (`MatchListingTests.Item_has_all_card_fields_with_expected_values` e `Free_match_card_has_null_pricePerParticipant`, banco local com 52 ocorrências futuras) |
+| `dotnet format Fecha11.slnx --verify-no-changes` | ok |
+| `npx eslint .`, `npx tsc --noEmit` | limpos |
+| `npx vitest run` | 857/857 |
+| `npm run build` | ok (`/mensagens` e `/mensagens/[id]` geradas) |
+| E2E Playwright | `direct-messages` 5/5; regressão verde (reservation-request/review falharam uma vez por login em rajada de specs e passaram isoladas 11/11) |
