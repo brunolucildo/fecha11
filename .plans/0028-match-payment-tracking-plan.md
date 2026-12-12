@@ -1,6 +1,6 @@
 # Plano — Controle manual de pagamento por ocorrência
 
-- **Status:** em implementação (decisões de produto confirmadas por Bruno em 2026-12-12; validação do Advisor: ver "Ajustes do Advisor")
+- **Status:** em implementação (decisões de produto confirmadas por Bruno em 2026-12-12; Advisor validou sem bloqueantes de produto; ajustes A1–A8 abaixo prevalecem)
 - **Spec:** `.specs/0028-match-payment-tracking.md`
 - **Branch:** `feat/0028-match-payment-tracking`
 - **ADR:** 0032 (proposto, na fatia 3)
@@ -35,16 +35,23 @@ R1–R7 da spec. Critério extra: partida gratuita e linha do organizador sem co
 
 ## Ajustes do Advisor
 
-(preenchido após a validação)
+- **A1 Fatias verticais:** reorganizadas abaixo (marcar/reverter com UI; resumo com card; participante; E2E+docs).
+- **A2 Trava:** o `PATCH` segue o `ReviewReservationUseCase`: 404 e 403 em leitura `AsNoTracking`; abre transação; `IOccurrenceSeatGate.LockOccurrenceAsync`; sob a trava confere `IsCancelled`, aplicabilidade e status; `UPDATE` condicional `WHERE Id AND Status='Confirmed'`. (Cancelar ocorrência/partida não muda o status das reservas, só trava as ocorrências.)
+- **A3 `UpdatedAt` intocado:** o `PATCH` grava só `PaymentStatus` e `PaymentUpdatedAt` (o desfecho "último status" ordena por `UpdatedAt`); teste dedicado.
+- **A4 Enum/migration:** `ReservationPaymentStatus { Pending = 0, Paid = 1 }`, `HasConversion<string>().HasMaxLength(10)`, propriedade inicializada em `Pending` e default `'Pending'` só na migration; sem `HasDefaultValue` no modelo.
+- **A5 Contratos:** campos novos documentados com `<param>`; `myPaymentStatus` só com reserva ativa `Confirmed`.
+- **A6 R6/R7:** nova reserva é outra linha (nasce `Pending`); convidado da espera (`Waitlisted`→`Confirmed`) segue `Pending`; teste dedicado.
+- **A7 Privacidade:** nenhuma resposta traz `userId`; logs só com ids.
+- **A8 Premissa (preço):** os valores do resumo usam o preço atual da partida; numa série com preço alterado depois, o valor pode divergir do combinado (registrado como risco aceito).
 
 ## Fatias de implementação
 
 | # | Fatia | Requisitos | Testes | Status |
 |---|---|---|---|---|
-| 1 | Back: coluna + migration, contrato `OccurrenceInfo`, `PATCH payment-status`, `paymentStatus` na lista, `payment-summary` | R1, R2, R4, R5, R6, R7, decisões 1–3 | integração `Reservations/PaymentTrackingTests` (marcar/reverter/idempotência, não organizador 403, gratuita/organizador/não confirmado/cancelada 409, 404 cruzado, sobrevive a cancelar/remover, nova reserva pendente, resumo, corrida com cancelamento) | pendente |
-| 2 | Participante vê o status: `MyReservationInfo`, `myPaymentStatus` nos detalhes | R3 | integração em `Matches` (participante, pendente, organizador/gratuita nulo) | pendente |
-| 3 | Front: `lib/payments.ts`, painel do organizador (resumo, selo, botões), detalhe da partida; Vitest | R1–R4, aviso | Vitest; lint, tsc, build | pendente |
-| 4 | E2E Playwright + docs (`API`, `DATA`, `SECURITY`, `TESTING`, `QA`, `ARCHITECTURE`) + ADR 0032 + gates finais | todos | E2E | pendente |
+| 1 | Marcar/reverter ponta a ponta: coluna + migration `AddReservationPaymentStatus`, `OccurrenceInfo` (`IsFree`, `PricePerParticipant`, `IsCancelled`), `PATCH payment-status`, `paymentStatus` na lista, `lib/payments.ts`, selo e botões no painel do organizador (com aviso de pagamento fora do app) | R1, R2, R5, R6, R7, decisões 1–3 | integração `Reservations/PaymentTrackingTests` (marcar/reverter/idempotência, 403, 404 cruzado, gratuita/organizador/não confirmado/cancelada 409, `UpdatedAt` intocado, sobrevive a cancelar/remover, nova reserva e convidado da espera pendentes, corrida com cancelamento) + Vitest do painel | pendente |
+| 2 | Resumo: `GET payment-summary` + card de resumo no painel | R4 | integração (contagens e valores, gratuita `applicable:false`, organizador excluído, 403/404) + Vitest | pendente |
+| 3 | Participante vê o status: `MyReservationInfo.PaymentStatus`, `myPaymentStatus` nos detalhes e linha "Pagamento" na tela da partida | R3 | integração em `Matches` + Vitest (`match-details`) | pendente |
+| 4 | E2E Playwright (organizador marca/reverte; participante vê; gratuita sem controle) + docs (`API`, `DATA`, `SECURITY`, `TESTING`, `QA`, `ARCHITECTURE`) + ADR 0032 + gates finais | todos | E2E | pendente |
 
 ## Riscos e rollback
 
