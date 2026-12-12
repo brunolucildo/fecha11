@@ -2,6 +2,7 @@ using Fecha11.Modules.Identity.Domain;
 using Fecha11.Modules.Matches.Domain;
 using Fecha11.Modules.Notifications.Domain;
 using Fecha11.Modules.Reservations.Domain;
+using Fecha11.Modules.Reviews.Domain;
 using Fecha11.Modules.Users.Domain;
 using Microsoft.EntityFrameworkCore;
 
@@ -75,5 +76,26 @@ internal static class CrossModuleRelationships
             .WithMany()
             .HasForeignKey(subscription => subscription.UserId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        // Review.AuthorId / Review.OrganizerId -> AspNetUsers.Id e Review.OccurrenceId ->
+        // MatchOccurrences.Id (spec 0021): Restrict nos três (usuários são anonimizados,
+        // nunca apagados; ocorrência não é apagada).
+        modelBuilder.Entity<Review>()
+            .HasOne<ApplicationUser>()
+            .WithMany()
+            .HasForeignKey(review => review.AuthorId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<Review>()
+            .HasOne<ApplicationUser>()
+            .WithMany()
+            .HasForeignKey(review => review.OrganizerId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<Review>()
+            .HasOne<MatchOccurrence>()
+            .WithMany()
+            .HasForeignKey(review => review.OccurrenceId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }

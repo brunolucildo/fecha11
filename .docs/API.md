@@ -304,6 +304,21 @@ Rotas autenticadas (`EmailVerified`), no prefixo `/api/v1/me/push` (já coberto 
 
 O endpoint e as chaves nunca aparecem em resposta de erro nem em log. **Endpoints de desenvolvimento (só `Development`, `404` fora dele, coberto por teste):** `GET /api/v1/dev/last-push?userId=<guid>` (`200` com o último payload `{ title, body, url, tag }` capturado pelo `FakeWebPushSender` para as assinaturas desse usuário) e `POST /api/v1/dev/run-notification-pushes` (`204`; uma rodada de `SendNotificationPushesJob`).
 
+## Avaliações do organizador (spec 0021, ADR 0025)
+
+Rotas autenticadas (`EmailVerified`). **A nota entra na média pública do organizador; o comentário é privado** (só o organizador avaliado, sem o autor, e o próprio autor o leem). O `OrganizerId` nunca é exposto: a reputação aparece só como agregado na partida.
+
+| Rota | Corpo | Resposta |
+|---|---|---|
+| `POST /api/v1/matches/{id}/occurrences/{occurrenceId}/reviews` | `{ rating: 1..5 (inteiro), comment?: string ≤ 500 }` | `201` na primeira avaliação, `200` ao editar (mesma linha, `createdAt` preservado): `{ rating, comment, createdAt, canEditUntil }`. Política `ReviewMutations` (`429`). |
+| `GET /api/v1/matches/{id}/occurrences/{occurrenceId}/reviews/mine` | — | `200` `{ canReview, reason, review: { rating, comment, createdAt, canEditUntil, canEdit } \| null }`; nunca devolve a avaliação de outro usuário. |
+| `GET /api/v1/me/reviews/received?page&pageSize` | — | `200` `{ items: [{ rating, comment, createdAt, matchName, occurrenceStartsAt }], page, pageSize, totalCount, average, hasNextPage }`; filtra pelo usuário do token, ordena por `createdAt` desc, `pageSize` ≤ 50, **sem autor**. |
+
+**Ordem fixa de erros no `POST`:** `400 invalid-review` (nota fora de 1–5 ou não inteira; comentário > 500 após higienização) → `404 not-found` (ocorrência inexistente ou de outra partida, a mesma resposta) → `403 review-own-match` → `403 review-not-participant` (só reserva `Confirmed` avalia) → `409 review-occurrence-cancelled` → `409 review-occurrence-not-ended` (`EndsAt <= agora` libera) → `409 review-edit-window-closed` (edição até `createdAt + 7 dias`, exclusivo). Avaliações já feitas de partida cancelada continuam na média.
+
+**Agregado:** `organizerRating: { average (1 casa, arredondado AwayFromZero), count } | null` em `GET /api/v1/matches/{id}` e em cada item de `GET /api/v1/matches`; **não** existe no preview anônimo, em `/me/matches` nem em `/me/reservations`. O comentário nunca aparece nesses payloads.
+
+**Endpoint de desenvolvimento (só `Development`, `404` fora dele, coberto por teste):** `POST /api/v1/dev/occurrences/{id}/move-to-past` (`204`; início há 3 h e término há 1 h, para os E2E, já que criar partida passada é impossível).
 ## Estatísticas de jogador (spec 0022, ADR 0026)
 
 `GET /api/v1/users/{id}/statistics` (`EmailVerified`; qualquer usuário verificado lê as de qualquer outro por id; no front, rewrite `/api/v1/users/*`). Resposta `200` com `Cache-Control: no-store`, **só agregados**:

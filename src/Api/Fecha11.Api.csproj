@@ -31,6 +31,7 @@
     <ProjectReference Include="..\Modules\Reservations\Fecha11.Modules.Reservations.csproj" />
     <ProjectReference Include="..\Modules\Discovery\Fecha11.Modules.Discovery.csproj" />
     <ProjectReference Include="..\Modules\Notifications\Fecha11.Modules.Notifications.csproj" />
+    <ProjectReference Include="..\Modules\Reviews\Fecha11.Modules.Reviews.csproj" />
     <ProjectReference Include="..\Modules\Media\Fecha11.Modules.Media.csproj" />
     <ProjectReference Include="..\Modules\Administration\Fecha11.Modules.Administration.csproj" />
   </ItemGroup>

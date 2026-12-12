@@ -238,6 +238,13 @@ Cobertura (detalhe em `TESTING.md`): back-end em `src/Tests/Fecha11.Api.Tests/No
 
 **Dívidas e limites desta spec:** sem preferência por tipo de evento (liga/desliga único por aparelho); iOS exige o app na tela inicial (PWA); hibernação do Render atrasa os avisos; a rotina futura de anonimização deve apagar `PushSubscriptions`.
 
+## Testes da spec 0021 (avaliação do organizador)
+
+- **Comandos:** `dotnet test Fecha11.slnx` (`--filter "FullyQualifiedName~Reviews"`), `npm run lint`, `npm run test` e `npx playwright test e2e/match-reviews.spec.ts` (em `/web`; o E2E usa o endpoint de dev `move-to-past`, só em `Development`).
+- **Resultado da implementação:** números finais de testes e gates registrados no plano `.plans/0021-match-organizer-reviews-plan.md`.
+- **Passo manual (responsável):** aplicar a migration `AddReviews` no banco de produção antes do deploy do back-end (o `Program` não aplica migrations sozinho).
+
+**Premissas ainda não confirmadas:** janela de edição de 7 dias contada do primeiro envio; sem idade máxima para avaliar; a média aparece já a partir da primeira avaliação (sem mínimo). **Limites:** sem perfil público do organizador, sem denúncia/moderação de comentário, sem resposta do organizador.
 ## Testes da spec 0022 (estatísticas de jogador)
 
 - **Comandos:** `dotnet test Fecha11.slnx` (`--filter "FullyQualifiedName~PlayerStatisticsTests"`), `npm run lint`, `npm run test` e `npx playwright test e2e/player-statistics.spec.ts` (em `/web`; o E2E usa o endpoint de dev `move-to-past`, só em `Development`).
