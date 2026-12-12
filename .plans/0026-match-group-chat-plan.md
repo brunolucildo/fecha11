@@ -1,6 +1,6 @@
 # Plano — Chat de grupo por ocorrência
 
-- **Status:** rascunho (aguardando validação do Advisor)
+- **Status:** pronto para implementar (Advisor validou sem bloqueantes; ajustes A1–A15 incorporados abaixo)
 - **Slug:** match-group-chat
 - **Spec:** `.specs/0026-match-group-chat.md`
 - **Data:** 2026-12-12
@@ -35,6 +35,21 @@ R1–R9 da spec. Mapeamento: R1/R2 → `POST`/`GET` do chat; R3/R9 → autoriza�
 - **D8 — Front:** componente `MatchChat` montado em `match-details-view.tsx` quando `isOrganizer || myReservationStatus === "Confirmed"`; carregando, vazio ("nenhuma mensagem ainda, comece a conversa"), erro de envio mantém o texto no campo, `canWrite=false` mostra "Chat encerrado" sem o campo; polling por cursor a cada 10 s (pausa em `document.hidden`, retoma ao voltar), para em 401/403/404 repetidos.
 - **D9 — LGPD:** `Text` é dado pessoal potencial digitado pelo titular. Obrigação da futura anonimização/exclusão de conta: `Text = NULL` nas mensagens do titular (autor aparece como "Participante"); FK `Restrict` bloqueia apagar o usuário enquanto houver linhas; apagar também os `ChatReadStates` do titular. Registrar em `DATA.md`/`SECURITY.md` a distinção da spec §9 (dado digitado voluntariamente vs. PII de perfil).
 - **D10 — ADR 0030:** novo módulo, acesso derivado da reserva, polling por cursor, aviso agregado com estado de leitura próprio, mensagens removíveis (texto nulo).
+
+## Ajustes do Advisor (reconciliam D1–D10; prevalecem sobre o texto acima)
+
+- **A1/A2 — Trava por ocorrência no `POST` e ordem do cursor:** o envio abre transação e chama `IOccurrenceSeatGate.LockOccurrenceAsync(matchId, occurrenceId)` **antes** do INSERT (retorna `null` para ocorrência inexistente ou `matchId` divergente → `404 chat-not-found`). Serializa os envios da ocorrência (o `Id` identity passa a seguir a ordem de confirmação dentro dela, então o polling por `after` nunca perde mensagem) e dá acesso, `canWrite` e destinatários exatos contra cancelar/remover/aprovar/cancelar ocorrência (mesma trava, ADR 0014). Depois da trava, `EndsAt`/status vêm de `IOccurrenceSummaryLookup`. Atualizar o comentário do contrato (hoje só Reservations o consome) e registrar na ADR 0030.
+- **A3 — Aviso não vira spam para quem está com o chat aberto:** `ChatReadStates.LastSeenAt`. O `GET` grava só se o valor tem mais de ~20 s; o envio marca `NoticePending` só para quem não abriu o chat nos últimos ~30 s (`LastSeenAt IS NULL OR LastSeenAt < agora - 30 s`). Continua fiel a "um aviso até ele abrir o chat".
+- **A4 — SQL do aviso:** `Distinct` e ordenar os `UserId` (organizador costuma ter reserva `Confirmed`); no mesmo envio zerar `NoticePending` de quem tem estado mas deixou de ser destinatário (quem sai e volta volta a ser avisado). Com a trava (A1) não há deadlock.
+- **A5 — Sem e-mail de verdade:** conjunto de tipos "sem e-mail" no módulo Notifications; o publisher cria a linha já com `EmailStatus = Skipped` (fora do índice do outbox), sem ocupar o lote do job. Teste confere o status logo depois do `POST`.
+- **A6 — Notificação:** `IsKnownType`, `#chat` em `BuildLink`, texto de feed e push (só nome e data da partida); no front, tratar `#chat` como `#pedidos` (rolar depois que o chat montar).
+- **A7 — `GET`:** política própria `ChatReads` (`RateLimiting:ChatReads:PermitLimit`, padrão 60/min por usuário) e `Cache-Control: no-store`; sem itens novos, pular a busca de nomes. O efeito colateral do `GET` é mínimo (só zera aviso e atualiza `LastSeenAt`).
+- **A8 — Higienização própria do Chat** (sem referenciar Reviews): normaliza `\r\n`, mantém só `\n`, remove formato Unicode e controles, colapsa 3+ quebras, `trim`, mede `string.Length`. Ordem das validações: acesso (404) → `409 chat-closed` → conteúdo (`400`). `after` e `before` juntos → `400`; `limit` normalizado (padrão 50, máx 100).
+- **A9 — 404 uniforme:** teste compara o ProblemDetails inteiro entre inexistente, `matchId` divergente e sem acesso; texto nunca em log, erro ou payload.
+- **A10 — Ciclo de vida:** `canWrite` = partida e ocorrência ativas e `agora < EndsAt` (`TimeProvider`). Cancelar a ocorrência não muda as reservas: `Confirmed` mantém leitura.
+- **A11 — Front:** no primeiro `404` o polling para e mostra "Você não participa mais deste chat"; 401/403 usam limite de falhas consecutivas (como `lib/notifications.ts`); repetir a busca enquanto `hasMore`.
+- **A12 — LGPD:** autor anonimizado aparece como "Participante" pelo fallback `null` de `IUserDisplayNameLookup`; `RegistrationTestCleanup` apaga `ChatMessages` e `ChatReadStates` antes do usuário; retenção sem expurgo segue como dívida.
+- **A13–A15:** o módulo Chat só usa `Shared` (resumo da ocorrência, reserva, destinatários, nomes, `IOccurrenceSeatGate`, `INotificationPublisher`); testes extras: duas mensagens concorrentes + polling, cancelar × enviar, supressão do aviso com o chat aberto, quem sai e volta, e-mail `Skipped` na criação; E2E espera até ~15 s pelo ciclo ou recarrega. Atualizar `ARCHITECTURE.md` (regra por tipo no Notifications) e `SECURITY.md` (distinção da spec §9, `GET` com efeito colateral).
 
 ## Fatias de implementação
 
