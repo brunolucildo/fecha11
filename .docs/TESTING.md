@@ -26,7 +26,7 @@ Quanto mais alto o teste (unitário → integração → E2E), mais componentes 
 ## Como o ambiente de teste é montado
 
 - **Banco:** testes de integração usam um banco PostgreSQL real (local ou containerizado), nunca mock do EF Core — a regra mais crítica do sistema (capacidade/concorrência) só é provada contra o banco real.
-- **Rede (integrações externas):** Google Maps, Resend e Supabase Storage são substituídos por fakes/stubs em teste automatizado — nenhum teste deve depender de rede real ou consumir cota de free tier.
+- **Rede (integrações externas):** Google Maps (geocodificação), Resend, Supabase Storage e o provedor de tiles do mapa (MapLibre) são substituídos por fakes/stubs em teste automatizado — nenhum teste deve depender de rede real ou consumir cota de free tier.
 - **Relógio:** testes que dependem de data/hora (ex.: "partida já começou", "lembrete X horas antes") usam um relógio controlável (injeção de `TimeProvider`/equivalente), nunca `DateTime.Now` direto no teste.
 - **E2E:** roda contra uma instância real da aplicação (ambiente local ou de preview), com banco de teste próprio.
 
@@ -61,7 +61,7 @@ Entre módulos: o teste de integração de um módulo que consome o contrato pú
 ## Como testar partes não determinísticas
 
 - **Tempo:** relógio controlável (acima).
-- **Rede/integrações externas:** fakes/stubs (acima); nenhum teste real deve depender de Google Maps, Resend ou Supabase Storage estarem no ar.
+- **Rede/integrações externas:** fakes/stubs (acima); nenhum teste real deve depender de Google Maps, do provedor de tiles do mapa, Resend ou Supabase Storage estarem no ar (o mapa real é verificado à mão; testes automatizados usam `FakeMapView`).
 - **Concorrência:** testes de integração disparam chamadas concorrentes de propósito para provar a trava transacional de capacidade.
 
 Não há componente de IA no Fecha11; esta seção não se aplica.

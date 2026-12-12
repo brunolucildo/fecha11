@@ -25,7 +25,7 @@ Fecha11 é uma plataforma que conecta pessoas que querem jogar futebol amador co
 | Modelar dados, entender entidades e retenção | `DATA.md` |
 | Desenhar ou consumir um endpoint | `API.md` |
 | Lidar com autenticação, PII, LGPD | `SECURITY.md` |
-| Integrar Google Maps, Resend ou Supabase Storage | `INTEGRATIONS.md` |
+| Integrar Google Maps (back-end), mapa no navegador (MapLibre), Resend ou Supabase Storage | `INTEGRATIONS.md` |
 | Fazer UI, saber cores/tipografia/componentes | `DESIGN.md`, `DESIGN_SYSTEM.md` |
 | Implementar uma tela e ver o design aprovado | `assets/screens/README.md` (telas), `assets/tokens.css` (valores), `assets/logo/` (logo) |
 | Escrever copy, entender tom de voz e identidade | `BRAND.md` |
@@ -116,3 +116,4 @@ spec pronta ────► plano em .plans/ (obrigatório) ─► implement-me 
 | `refactor-slices` não instalada | decidido | G3, 2026-12-04 — projeto do zero, sem código para auditar | Sem gate automático de arquitetura até ser instalada | Bruno, quando houver código |
 | Referência de telas/tokens/logo em `assets/` citada na tabela "Leia antes de trabalhar" | decidido | Adicionada em 2026-12-05, após `BRAND.md`/`DESIGN.md`/`DESIGN_SYSTEM.md` ganharem telas e tokens reais | Agente implementando UI sabe onde conferir o design aprovado antes de inventar valor | — |
 | Status/estrutura do repositório atualizados para refletir a spec 0001 implementada | decidido | Sincronização pós-merge da PR #7, 2026-12-06 | Evita doc dizendo "nada implementado" com `/web`/`/src` já reais | — |
+| Mapa no navegador: MapLibre GL JS + supercluster, tiles OpenStreetMap sem chave (substitui o Google Maps JavaScript previsto; Google segue só no back-end) | decidido | Bruno Silva, 2026-12-11, ADR 0021 | Sem chave de navegador nem cobrança por carga; provedor de tiles a confirmar | Bruno (confirmar provedor) |

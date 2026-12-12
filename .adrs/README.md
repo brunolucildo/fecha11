@@ -20,13 +20,14 @@ Crie um ADR quando a decisão muda estrutura de pastas, adiciona dependência re
 | 0008 | Identity, DbContext único e integridade entre módulos | aceito |
 | 0009 | Esquema de sessão: JWT de acesso + refresh token rotativo | aceito |
 | 0010 | Capacidade (`TotalCapacity`/`MinimumPlayers`) mora em `MatchOccurrence`, não em `Match` | aceito |
-| 0011 | Paginação por offset/limit na listagem de partidas | proposto |
-| 0012 | Detalhes da partida: preview público (Open Graph), destino pós-autenticação e contrato de nome do organizador | proposto |
-| 0013 | Trava de capacidade: contador `ConfirmedCount` + `CHECK` + `UPDATE` condicional atômico sob lock de linha | proposto |
-| 0014 | Ciclo de vida da reserva: transições condicionais sob o lock da ocorrência | proposto |
-| 0015 | Minhas Partidas: leitura agregada entre módulos, paginação em memória e classificação das reservas | proposto |
-| 0016 | Recorrência: série como `Match` com N `MatchOccurrence`, geração atômica na criação e guarda de série | proposto |
-| 0017 | Edição e cancelamento por ocorrência e por série: lock em lote, campo congelado recusa a série e resultado por campo | proposto |
-| 0018 | Lista de espera como status `Waitlisted` de `MatchReservation`: checagem sob o lock da ocorrência, convite como aprovação com estado esperado e sem migration | proposto |
-| 0019 | Notificações in-app: contrato de publicação transacional, texto renderizado na leitura e lembrete por job recorrente | proposto |
-| 0020 | Notificações por e-mail: outbox na própria `Notification` e job recorrente de envio | proposto |
+| 0011 | Paginação por offset/limit na listagem de partidas | aceito |
+| 0012 | Detalhes da partida: preview público (Open Graph), destino pós-autenticação e contrato de nome do organizador | aceito |
+| 0013 | Trava de capacidade: contador `ConfirmedCount` + `CHECK` + `UPDATE` condicional atômico sob lock de linha | aceito |
+| 0014 | Ciclo de vida da reserva: transições condicionais sob o lock da ocorrência | aceito |
+| 0015 | Minhas Partidas: leitura agregada entre módulos, paginação em memória e classificação das reservas | aceito |
+| 0016 | Recorrência: série como `Match` com N `MatchOccurrence`, geração atômica na criação e guarda de série | aceito |
+| 0017 | Edição e cancelamento por ocorrência e por série: lock em lote, campo congelado recusa a série e resultado por campo | aceito |
+| 0018 | Lista de espera como status `Waitlisted` de `MatchReservation`: checagem sob o lock da ocorrência, convite como aprovação com estado esperado e sem migration | aceito |
+| 0019 | Notificações in-app: contrato de publicação transacional, texto renderizado na leitura e lembrete por job recorrente | aceito |
+| 0020 | Notificações por e-mail: outbox na própria `Notification` e job recorrente de envio | aceito |
+| 0021 | Mapa no navegador: MapLibre GL JS + supercluster, com tiles do OpenStreetMap sem chave | aceito |
