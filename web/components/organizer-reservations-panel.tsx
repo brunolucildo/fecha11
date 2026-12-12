@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { apiFetch } from "@/lib/session";
 import { readErrorCode } from "@/lib/api-error";
 import { Button } from "@/components/ui/button";
+import { StartConversationButton } from "@/components/start-conversation-button";
 
 /**
  * Painel do organizador na tela de detalhes (spec 0011, Fatia 3): pedidos
@@ -437,6 +438,19 @@ export function OrganizerReservationsPanel({
                       </span>
                     )}
                   </p>
+                  {!item.isOrganizer && (
+                    <StartConversationButton
+                      target={{
+                        kind: "MatchParticipant",
+                        matchId,
+                        reservationId: id,
+                      }}
+                      label="Mensagem"
+                      ariaLabel={`Enviar mensagem para ${item.displayName}`}
+                      testId={`reservation-message-${id}`}
+                      variant="ghost"
+                    />
+                  )}
                   {!closed && (
                     <div className="flex gap-2">
                       {tab === "Pending" && (

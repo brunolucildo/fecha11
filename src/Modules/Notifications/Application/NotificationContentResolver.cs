@@ -46,6 +46,7 @@ public sealed class NotificationContentResolver(
     private const string ActorFallback = "Participante";
     private const string BadgesLink = "/perfil";
     private const string GroupsLink = "/grupos";
+    private const string MessagesLink = "/mensagens";
 
     public async Task<IReadOnlyList<ResolvedNotification>> ResolveAsync(
         IReadOnlyList<Notification> notifications,
@@ -113,7 +114,12 @@ public sealed class NotificationContentResolver(
                 summary?.Name,
                 isSeries,
                 isSeries ? ParseSeriesDateCount(payload) : 0,
-                BuildLink(notification.Type, matchId, isSeries ? null : occurrenceId, groupName is null ? null : groupId),
+                BuildLink(
+                    notification.Type,
+                    matchId,
+                    isSeries ? null : occurrenceId,
+                    groupName is null ? null : groupId,
+                    NotificationPayload.GetGuid(payload, NotificationDataKeys.ConversationId)),
                 summary?.StartsAt,
                 payload.TryGetValue(NotificationDataKeys.BadgeId, out var badgeId) ? badgeCatalogLookup.GetName(badgeId) : null,
                 ParseCount(payload, NotificationDataKeys.BadgeCount),
@@ -146,8 +152,13 @@ public sealed class NotificationContentResolver(
         or NotificationTypes.MatchGroupInvited
         or NotificationTypes.MatchChatMessages;
 
-    private static string? BuildLink(string type, Guid? matchId, Guid? occurrenceId, Guid? existingGroupId)
+    private static string? BuildLink(string type, Guid? matchId, Guid? occurrenceId, Guid? existingGroupId, Guid? conversationId)
     {
+        if (type == NotificationTypes.DirectMessage)
+        {
+            return conversationId is { } conversation ? $"{MessagesLink}/{conversation}" : MessagesLink;
+        }
+
         if (type == NotificationTypes.BadgeUnlocked)
         {
             return BadgesLink;

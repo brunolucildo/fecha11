@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { StartConversationButton } from "@/components/start-conversation-button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/lib/auth-context";
 import {
@@ -202,6 +203,19 @@ export function GroupView() {
                   {member.isMe ? " (você)" : ""}
                   {member.role === "Creator" ? " · criador" : ""}
                 </span>
+                {!member.isMe && (
+                  <StartConversationButton
+                    target={{
+                      kind: "GroupMember",
+                      groupId: id,
+                      memberId: member.memberId,
+                    }}
+                    label="Mensagem"
+                    ariaLabel={`Enviar mensagem para ${member.displayName}`}
+                    testId={`group-message-${member.memberId}`}
+                    variant="ghost"
+                  />
+                )}
                 {group.isCreator && !member.isMe && (
                   <Button
                     type="button"

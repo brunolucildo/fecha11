@@ -63,3 +63,12 @@ describe("proxy: /grupos (spec 0024)", () => {
     );
   });
 });
+
+describe("proxy: /mensagens (spec 0027)", () => {
+  it("/mensagens está em PROTECTED_ROUTE_PREFIXES e o matcher cobre as subrotas", () => {
+    expect(PROTECTED_ROUTE_PREFIXES).toContain("/mensagens");
+    expect(config.matcher).toEqual(
+      expect.arrayContaining(["/mensagens", "/mensagens/:path*"]),
+    );
+  });
+});

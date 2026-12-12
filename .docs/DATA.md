@@ -225,6 +225,13 @@ Uma ocorrência às 01:00 de sábado (hora local) conta como **"sábado" + "Noit
 - **LGPD (obrigação da futura anonimização/exclusão de conta, ainda não implementada):** o texto é dado pessoal potencial. Ao anonimizar o titular, **gravar `Text = NULL`** nas mensagens dele (o autor passa a "Participante" e a leitura mostra "mensagem removida") e apagar os `ChatReadStates` dele; a FK `Restrict` bloqueia apagar o usuário enquanto houver linhas.
 - **Migration** aditiva `AddChat` (tabelas novas, sem backfill). O `Down` apaga as mensagens.
 
+### `Conversations`, `ConversationMessages`, `ConversationReadStates`, `UserBlocks` e `UserReports` (spec 0027, ADR 0031)
+
+- **`Conversations`:** `Id`, `UserLowId`/`UserHighId` (par ordenado pela ordem do `uuid` do Postgres; `CHECK UserLowId < UserHighId`; índice único do par), `CreatedById`, `CreatedAt`, `LastMessageAt` (nulo = vazia). **`ConversationMessages`:** `Id` (`bigint`, cursor), `ConversationId`, `AuthorId`, `Text` (`varchar(2000)`, nulo = removida), `CreatedAt`. **`ConversationReadStates`:** PK `(ConversationId, UserId)`, `NoticePending`, `LastSeenAt`, `LastReadMessageId` (só avança), `UpdatedAt`. **`UserBlocks`:** PK `(BlockerId, BlockedId)`, `CreatedAt`. **`UserReports`:** `Id`, `ReporterId`, `ReportedUserId`, `TargetType`, `ConversationId` (sem FK), `Reason` (≤ 500), `EvidenceJson` (`jsonb`: ≤ 20 mensagens `{author:"reporter"|"reported", text, createdAt}`, sem nomes nem ids), `CreatedAt`.
+- **FKs (só no host):** `Restrict` para `AspNetUsers`; mensagens e estados em `Cascade` para `Conversations`; `UserReports` sem FK para a conversa (a evidência sobrevive).
+- **LGPD (obrigação da futura exclusão de conta, ainda não implementada):** gravar `Text = NULL` nas mensagens do titular, apagar `ConversationReadStates` e `UserBlocks` dele. A **evidência das denúncias é retida**; **prazo de retenção: A DEFINIR (Bruno)** — bloqueante para a spec de exclusão de conta e para o lançamento com usuários reais.
+- **Migration** aditiva `AddDirectMessages` (cinco tabelas, sem backfill). O `Down` apaga as tabelas.
+
 ### Estatísticas de jogador: sem persistência (spec 0022, ADR 0026)
 
 Nenhuma tabela, coluna ou migration: as estatísticas são calculadas na leitura a partir de `MatchReservation` (`Confirmed`) e de `Match`/`MatchOccurrence` (categoria, nível, organizador, `EndsAt`, status), por contratos em `Shared`. Não há retenção própria: o dado deriva do histórico de reservas.

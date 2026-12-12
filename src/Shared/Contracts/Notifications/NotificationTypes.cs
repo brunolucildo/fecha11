@@ -37,4 +37,10 @@ public static class NotificationTypes
     /// chat. Só feed e push (sem e-mail); nunca carrega nome do autor nem texto.
     /// </summary>
     public const string MatchChatMessages = "MatchChatMessages";
+
+    /// <summary>
+    /// Aviso agregado de mensagem direta nova (spec 0027): um por conversa e destinatário até ele abrir a
+    /// conversa. Só feed e push (sem e-mail); ator = autor; nunca carrega o texto da mensagem.
+    /// </summary>
+    public const string DirectMessage = "DirectMessage";
 }

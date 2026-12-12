@@ -374,6 +374,18 @@ Todos `EmailVerified`; no front, rewrite `/api/v1/groups/:path*`. A API **nunca 
 - **Erros (nesta ordem):** `404 chat-not-found` (ocorrência inexistente, de outra partida ou chamador sem acesso, incluindo `Pending`/`Waitlisted`: resposta idêntica), `409 chat-closed` (ocorrência/partida cancelada ou `now >= EndsAt`: só leitura; vem antes da validação do conteúdo), `400 invalid-message`, `401`, `403` e-mail não verificado, `429`.
 - **Notificação `MatchChatMessages`** (só feed e push, **sem e-mail**; link `/matches/{id}?occurrenceId={occ}#chat`): um aviso por destinatário até ele abrir o chat; não carrega texto nem autor.
 
+### Mensagens diretas (spec 0027, ADR 0031)
+
+Base `/api/v1/conversations` (`EmailVerified`; todas as respostas com `Cache-Control: no-store` na leitura). Nenhuma resposta traz `userId`; o interlocutor é só o nome de exibição.
+
+- `POST /api/v1/conversations` — inicia ou reabre (idempotente, sempre `200 { id, counterpartName }`). Corpo por contexto compartilhado: `{ kind: "MatchOrganizer", matchId }`, `{ kind: "GroupMember", groupId, memberId }` ou `{ kind: "MatchParticipant", matchId, reservationId }`. Rate limit `DmActions` (`RateLimiting:DmActions:PermitLimit`, 10/min). Erros: `400 invalid-target`, `400 cannot-message-self`, `404 target-not-found` (uniforme para qualquer outra falha de contexto).
+- `GET /api/v1/conversations` — lista (até 50, mais recente primeiro): `{ items: [{ id, counterpartName, lastMessageAt, preview (≤80), unread, blockedByMe }] }`. Conversa vazia só aparece para quem a iniciou. Rate limit `DmReads` (60/min).
+- `GET /api/v1/conversations/{id}/messages?after=&before=&limit=` — mesmo contrato de cursor do chat (`400 invalid-cursor`); resposta `{ counterpartName, blockedByMe, canWrite, items: [{ id, isMine, text, createdAt }], hasMore }`; `text` nulo = removida. `canWrite = !blockedByMe` (o bloqueio feito pela outra pessoa **nunca** aparece). Abrir zera o aviso agregado (efeito colateral do GET). `404 conversation-not-found` para quem não é parte. Rate limit `DmReads`.
+- `POST /api/v1/conversations/{id}/messages { text }` — `201`. Rate limit `DmMessages` (20/min). Ordem dos erros: `404 conversation-not-found`, `409 blocked-by-me`, `409 message-not-sent` (a outra pessoa bloqueou; genérico), `400 invalid-message` (1–2000).
+- `PUT|DELETE /api/v1/conversations/{id}/block` — bloqueia/desbloqueia (`204`, idempotente; `DmActions`).
+- `POST /api/v1/conversations/{id}/report { reason? }` — `201` (criada) ou `200` (já denunciada nas últimas 24 h); corpo `{ received: true }`; motivo ≤ 500 (`400 invalid-report`); guarda as últimas ≤ 20 mensagens como evidência.
+- **Notificação `DirectMessage`** (feed e push, **sem e-mail**; link `/mensagens/{id}`): uma por conversa até a pessoa abri-la; sem texto nem autor no payload.
+
 **Problem Details (RFC 7807)** (sugestão aprovada). Exemplo de forma:
 
 ```json

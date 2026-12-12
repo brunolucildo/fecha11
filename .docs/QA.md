@@ -278,6 +278,11 @@ Cobertura (detalhe em `TESTING.md`): back-end em `src/Tests/Fecha11.Api.Tests/No
 - **Comandos:** `dotnet test Fecha11.slnx` (`--filter "FullyQualifiedName~Fecha11.Api.Tests.Chat"`), `npm run lint`, `npm run test` e `npx playwright test e2e/match-chat.spec.ts` (em `/web`). Migration `AddChat` (aditiva).
 - **Resultado da implementação:** números finais no plano `.plans/0026-match-group-chat-plan.md`.
 
+## Testes da spec 0027 (mensagens diretas)
+
+- **Comandos:** `dotnet test Fecha11.slnx` (`--filter "FullyQualifiedName~Fecha11.Api.Tests.Messages"`), `npm run lint`, `npm run test` e `npx playwright test e2e/direct-messages.spec.ts` (em `/web`). Migration `AddDirectMessages` (aditiva).
+- **Resultado da implementação:** números finais no plano `.plans/0027-direct-messages-plan.md`.
+
 **Premissas e limites:** só texto, 2000 caracteres; sem websocket (polling de ~10 s); sem denúncia, moderação nem purga; aviso agregado sem e-mail.
 
 ## Testes da spec 0015 (capa da partida)

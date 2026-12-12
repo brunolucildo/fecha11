@@ -495,6 +495,14 @@ export default function PerfilPage() {
           </Link>
 
           <Link
+            href="/mensagens"
+            data-testid="mensagens-link"
+            className="text-sm font-medium text-foreground underline underline-offset-4"
+          >
+            Mensagens
+          </Link>
+
+          <Link
             href="/explorar"
             data-testid="explorar-link"
             className="text-sm font-medium text-foreground underline underline-offset-4"

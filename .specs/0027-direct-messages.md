@@ -3,7 +3,7 @@
 > Spec executável. Preencha todas as seções; `TODO` é lacuna, não requisito.
 > Use `create-spec` para criar, `refine-spec` para auditar e `implement-me` para executar.
 
-- **Status:** pronta
+- **Status:** implementada (PR pendente)
 - **Slug:** direct-messages
 - **Data:** 2026-12-05
 - **Atualizado em:** 2026-12-05
@@ -15,7 +15,8 @@
 ### Dentro do escopo
 
 - Mensagem direta (1:1) entre dois usuários, independentemente de partida.
-- Iniciar conversa a partir do perfil de um usuário (ex.: organizador) ou de uma conversa já existente.
+- Iniciar conversa **só por contexto compartilhado** (decisão de Bruno, 2026-12-12): com o organizador de uma partida, com um membro confirmado de um grupo em comum ou, sendo organizador, com um participante da própria partida; o destinatário é identificado por id opaco (não há perfil público). Depois de iniciada, a conversa existe por si.
+- Aviso agregado de mensagem nova (feed e push, sem e-mail), como no chat da partida (R9).
 - Bloquear um usuário (deixar de receber mensagens dele).
 - Denunciar uma conversa/mensagem (reaproveitando `UserReport`, `DATA.md`).
 
@@ -83,7 +84,7 @@
 
 | Tipo | Descrição | Mitigação |
 |---|---|---|
-| Dependência | Depende de `0003` (sessão) e `0005` (perfil, para buscar/exibir o outro usuário) | Ordem do mapa já garante isso |
+| Dependência | Depende de `0003` (sessão) e `0005` (nome de exibição do outro usuário); o contexto compartilhado usa `0010` (reservas), `0024` (grupos) e `0006` (partida) | Ordem do mapa já garante isso |
 | Risco | Maior superfície de abuso que o chat por partida (conversa não ligada a contexto de jogo) | Bloqueio e denúncia fazem parte do escopo desde o início (R4/R6), não ficam para depois |
 
 ## 10. Resultado
@@ -99,7 +100,9 @@ Como validar que a spec foi atendida:
 | Pergunta/Premissa | Impacto | Bloqueante? | Quem decide |
 |---|---|---|---|
 | Limite de caracteres por mensagem (premissa: 2000, igual a `0026`) | Baixo | Não | Bruno |
-| Quem pode iniciar DM com quem (premissa: qualquer usuário com qualquer outro, sem exigir conexão prévia como "amigos") | Médio — sem restrição, abre a porta para spam; mitigado por bloqueio/denúncia (R4/R6) | Não | Bruno |
+| Quem pode iniciar DM com quem | **Decidido (Bruno, 2026-12-12): só por contexto compartilhado** (organizador de partida, membro de grupo em comum, participante da própria partida do organizador); substitui a premissa "qualquer usuário com qualquer outro" | Resolvido | Bruno |
+| `UserReport` (R6) | **Decidido (Bruno, 2026-12-12):** não existe no código; criar a tabela mínima `UserReports` com o texto denunciado preservado como evidência, sem tela de moderação. Retenção da evidência: A DEFINIR (Bruno), bloqueante para a spec de exclusão de conta e para o lançamento com usuários reais | Resolvido (retenção pendente) | Bruno |
+| R9 Aviso de mensagem nova | **Decidido (Bruno, 2026-12-12):** aviso agregado (uma notificação por conversa até abrir; feed e push, sem e-mail, sem texto) e polling de ~10 s | Resolvido | Bruno |
 
 ## 12. Refinamento
 
@@ -107,3 +110,4 @@ Como validar que a spec foi atendida:
 |---|---|---|
 | 2026-12-05 | Spec criada via `breakdown-specs` (modo lote) | Oitava spec do épico `p2-future` |
 | 2026-12-05 | Auditada via `refine-spec`; sem achados que exigissem mudança (bloqueio/denúncia já cobriam o principal risco de abuso) | Checklist já estava satisfeito |
+| 2026-12-12 | Iniciar só por contexto compartilhado (sem perfil público), tabela `UserReports` criada por esta spec, aviso agregado (R9) | Decisões de Bruno no quiz da implementação |
