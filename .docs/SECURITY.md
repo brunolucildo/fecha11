@@ -96,6 +96,14 @@
 - **VAPID fail-closed** fora de `Development`; chave privada só em variável de ambiente.
 - **LGPD/retenção:** `PushSubscriptions` guarda `Cascade` ao apagar o usuário (exceção justificada: dado de dispositivo sem valor sem o dono). Como usuários são anonimizados e não apagados, **a futura rotina de anonimização deve apagar as assinaturas do titular**.
 
+## Avaliações do organizador (spec 0021, ADR 0025)
+
+- **Quem avalia:** só reserva `Confirmed`, depois do término e nunca o próprio organizador; ocorrência de outra partida responde o mesmo `404`. O organizador do token é o dono do `OrganizerId` gravado; nada vem do corpo.
+- **Comentário privado:** só o organizador avaliado (sem o autor) e o próprio autor o leem. Os payloads de detalhes/listagem trazem apenas `organizerRating`; `GET /me/reviews/received` filtra pelo claim, nunca por parâmetro, e não devolve o autor. A UI **não promete anonimato**: diz "o organizador lê o comentário, sem o seu nome". Na tela de "recebidas" a UI mostra só a data da avaliação, não o horário.
+- **Higienização (A12):** o comentário é limpo **antes** do limite de 500 caracteres: remove caracteres de formato Unicode (bidi, largura zero), troca controles por espaço, colapsa espaços e vira `NULL` se ficar vazio. React escapa na renderização.
+- **Anti-abuso:** política `ReviewMutations` por usuário (`RateLimiting:ReviewMutations:PermitLimit`, padrão 10/min); janela de edição de 7 dias a partir do primeiro envio. **Risco aceito:** o organizador pode cancelar a data antes de avaliações negativas para que ninguém avalie (cancelada não é avaliável), mas as notas já dadas permanecem na média.
+- **Retenção/LGPD:** ver `DATA.md` (comentário zerado na anonimização do autor ou do organizador). Comentário nunca em log.
+
 ## Isolamento entre tenants
 
 Não aplicável — o Fecha11 é single-tenant (ADR 0004). Não há isolamento por organização a garantir.

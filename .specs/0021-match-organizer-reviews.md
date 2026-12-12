@@ -4,7 +4,7 @@
 > Use `create-spec` para criar, `refine-spec` para auditar e `implement-me` para executar.
 > Escopo confirmado por Bruno em 2026-12-12 (reputação só como agregado na partida; comentário privado), ver seções 11 e 12.
 
-- **Status:** pronta
+- **Status:** implementada (plano `.plans/0021-match-organizer-reviews-plan.md`)
 - **Slug:** match-organizer-reviews
 - **Data:** 2026-12-05
 - **Atualizado em:** 2026-12-05
