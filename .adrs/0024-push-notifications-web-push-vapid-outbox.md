@@ -1,6 +1,6 @@
 # 0024 — Push notifications: Web Push direto (VAPID), outbox na `Notification` e assinaturas por dispositivo
 
-- **Status:** proposto (decisões de provedor, dependência, texto e gatilho: Bruno Silva, 2026-12-12; ADR passa a `aceito` com a aprovação dele)
+- **Status:** aceito (Bruno Silva, 2026-12-12: provedor Web Push direto com VAPID, dependência `Lib.Net.Http.WebPush` após o spike, texto por tipo sem endereço, outbox na `Notification`)
 - **Data:** 2026-12-12
 
 ## Contexto
