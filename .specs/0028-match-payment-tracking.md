@@ -102,4 +102,5 @@ Como validar que a spec foi atendida:
 | Data | O que mudou | Motivo |
 |---|---|---|
 | 2026-12-05 | Spec criada via `breakdown-specs` (modo lote) | Nona spec do épico `p2-future` |
+| 2026-12-12 | Decisões de Bruno: partida gratuita e reserva do organizador sem controle; resumo com valor a receber (pendentes × preço); só `Confirmed`, permitido após o jogo e bloqueado em cancelada; sem notificação ao participante | Quiz da execução (`implement-me`), ver `.plans/0028-match-payment-tracking-plan.md` |
 | 2026-12-05 | Adicionado R7: status de pagamento sobrevive ao cancelamento/remoção da reserva | Gap real: não estava claro se o status era apagado/revertido quando a reserva mudava de estado depois de marcada |
