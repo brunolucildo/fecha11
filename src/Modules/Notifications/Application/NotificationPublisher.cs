@@ -13,6 +13,9 @@ namespace Fecha11.Modules.Notifications.Application;
 /// </summary>
 public sealed class NotificationPublisher(DbContext dbContext, TimeProvider timeProvider) : INotificationPublisher
 {
+    /// <summary>Tipos sem e-mail (só feed e push): a linha já nasce <c>Skipped</c>, sem depender de o job ignorá-la.</summary>
+    private static readonly HashSet<string> NoEmailTypes = [NotificationTypes.MatchChatMessages];
+
     public void Publish(NotificationRequest request)
     {
         if (request.ActorUserId is { } actor && actor == request.RecipientUserId)
@@ -40,7 +43,7 @@ public sealed class NotificationPublisher(DbContext dbContext, TimeProvider time
             PayloadJson = payloadJson,
             DedupeKey = request.DedupeKey,
             CreatedAt = timeProvider.GetUtcNow(),
-            EmailStatus = NotificationEmailStatus.Pending,
+            EmailStatus = NoEmailTypes.Contains(request.Type) ? NotificationEmailStatus.Skipped : NotificationEmailStatus.Pending,
             PushStatus = NotificationPushStatus.Pending,
         });
     }

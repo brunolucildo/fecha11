@@ -143,7 +143,8 @@ public sealed class NotificationContentResolver(
         or NotificationTypes.MatchCancelled
         or NotificationTypes.MatchReminder
         or NotificationTypes.WaitlistInvited
-        or NotificationTypes.MatchGroupInvited;
+        or NotificationTypes.MatchGroupInvited
+        or NotificationTypes.MatchChatMessages;
 
     private static string? BuildLink(string type, Guid? matchId, Guid? occurrenceId, Guid? existingGroupId)
     {
@@ -174,6 +175,11 @@ public sealed class NotificationContentResolver(
             link += $"?occurrenceId={occurrence}";
         }
 
-        return type == NotificationTypes.ReservationRequested ? link + "#pedidos" : link;
+        return type switch
+        {
+            NotificationTypes.ReservationRequested => link + "#pedidos",
+            NotificationTypes.MatchChatMessages => link + "#chat",
+            _ => link,
+        };
     }
 }

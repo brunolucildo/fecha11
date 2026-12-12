@@ -21,7 +21,8 @@ public enum SeatGateResult
 /// capacidade de uma ocorrência (spec 0010, D1/D2/D5). Único caminho que
 /// altera <c>ConfirmedCount</c> depois da criação. Ambas as operações rodam na
 /// transação corrente do <c>DbContext</c> compartilhado: quem chama abre e
-/// confirma a transação. Implementado por Matches.
+/// confirma a transação. Implementado por Matches. A trava (<c>LockOccurrenceAsync</c>)
+/// também serializa os envios do chat da ocorrência (spec 0026, ADR 0030), usado pelo módulo Chat.
 /// </summary>
 public interface IOccurrenceSeatGate
 {
