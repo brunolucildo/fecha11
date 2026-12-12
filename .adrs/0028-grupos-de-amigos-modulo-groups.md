@@ -1,6 +1,6 @@
 # 0028 — Grupos de amigos: módulo Groups, membership com convite, só o criador gerencia e travas por grupo
 
-- **Status:** proposto
+- **Status:** aceito (Bruno Silva, 2026-12-12)
 - **Data:** 2026-12-12
 
 ## Contexto

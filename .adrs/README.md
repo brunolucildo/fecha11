@@ -37,4 +37,4 @@ Crie um ADR quando a decisão muda estrutura de pastas, adiciona dependência re
 | 0025 | Avaliações da partida/organizador: módulo Reviews, comentário privado e agregado sem perfil público | aceito |
 | 0026 | Estatísticas de jogador: derivadas na leitura, sem persistência, visíveis a qualquer usuário verificado | aceito |
 | 0027 | Emblemas: módulo Achievements, concessão ao abrir o perfil (GET idempotente) e emblema permanente | aceito |
-| 0028 | Grupos de amigos: módulo Groups, membership com convite, só o criador gerencia e travas por grupo | proposto |
+| 0028 | Grupos de amigos: módulo Groups, membership com convite, só o criador gerencia e travas por grupo | aceito |
