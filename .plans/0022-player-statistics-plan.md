@@ -1,6 +1,6 @@
 # Plano — Estatísticas de jogador
 
-- **Status:** em implementação (fatias 1–2 concluídas); Bruno aprovou em 2026-12-12 e autorizou seguir sem pausas; sequência ignora data cancelada e cada encontro conta (confirmados)
+- **Status:** concluído (fatias 1–3; ADR 0026 `proposto` aguarda aceite; PR a pedido de Bruno); Bruno aprovou em 2026-12-12 e autorizou seguir sem pausas; sequência ignora data cancelada e cada encontro conta (confirmados)
 - **Slug:** player-statistics
 - **Spec:** `.specs/0022-player-statistics.md`
 - **Data:** 2026-12-12
@@ -42,7 +42,7 @@ R1–R6 da spec, com as definições acima. Resposta (todos inteiros ≥ 0; list
 |---|---|---|---|---|
 | 1 | Back: contratos (`CompetitionLevelId`, `IMatchSeriesLookup`), `PlayerStatisticsUseCase`, `GET /api/v1/users/{id}/statistics`, rate limit, ADR 0026 | R1–R6 | Integração Postgres real com histórico conhecido: total, categoria, nível, organizadas, sequência (série com buraco, série com data cancelada, duas séries), cancelada passada não conta, reserva Pending/Waitlisted/Cancelled não conta, ainda não encerrada não conta, usuário sem histórico → zeros, outro usuário só agregados (JSON sem ids/nomes), 404 inexistente, 401, 403 e-mail não verificado, 429 | **concluída** — contratos `IPlayerStatisticsSource` e `IUserExistenceLookup` (sem mexer em `OccurrenceSummary`, A1), `PlayerStatisticsUseCase`, endpoint, rate limit `PlayerStatistics`, ADR 0026 `proposto`; `PlayerStatisticsTests` 16/16; grupos Reservations+Matches+Identity+Statistics 842/842; `dotnet format` ok |
 | 2 | Front: `lib/statistics.ts`, `PlayerStatistics` em `/perfil`, rewrite `/api/v1/users` | R1–R3, R6 | Vitest: números, vazio, carregando, erro com retry, 401 | **concluída** — `lib/statistics.ts`, `PlayerStatistics` em `/perfil`, rewrite `/api/v1/users/:path*`; Vitest 794/794 (6 novos); lint, tsc e build ok |
-| 3 | E2E Playwright + docs (`API`, `DATA`, `SECURITY`, `ARCHITECTURE`, `TESTING`, `QA`, `INFRASTRUCTURE`) + gates finais | todos | E2E: usuário vê zeros; joga uma partida (dev `move-to-past` não existe nesta branch — ver risco) e o contador sobe | pendente |
+| 3 | E2E Playwright + docs (`API`, `DATA`, `SECURITY`, `ARCHITECTURE`, `TESTING`, `QA`, `INFRASTRUCTURE`) + gates finais | todos | E2E: usuário vê zeros; joga uma partida (dev `move-to-past` não existe nesta branch — ver risco) e o contador sobe | **concluída** — E2E `player-statistics.spec.ts` 4/4; regressão de perfil e recuperação de senha verde (o primeiro teste de `profile-preferences` falhou duas vezes ao rodar logo após partida a frio do servidor e passou isolado, 3/3); endpoint dev `move-to-past` copiado byte a byte da 0021 (A9) com teste (404 em Production); docs atualizadas |
 
 ## Testes
 
@@ -77,3 +77,7 @@ Veredito: APROVADO COM AJUSTES. Pendência bloqueante curta (duas confirmações
 - **A8 — Sequência:** ocorrência encerrada em que o usuário ficou Pending, Rejected, Waitlisted ou Cancelled **quebra** a corrida; ordem pelo `StartsAt` atual (pode ter sido editado, spec 0014). Cobrir com teste.
 - **A9 — E2E:** copiar **byte a byte** o endpoint `move-to-past` de `feat/0021-match-organizer-reviews:src/Api/Program.cs` (≈ linha 818) e os testes "só em Development"/404, para a mesclagem não conflitar.
 - **A10 — Testes extras na fatia 1:** casos de A2 e A4; série cancelada por `CancelSeries` ainda conta as ocorrências passadas; 404 para id inexistente e 200 com zeros para existente sem perfil; rate limit baixo configurado no teste.
+
+## Resultado final
+
+Backend 1082/1082, `dotnet format` ok; Vitest 794/794, lint, tsc e build ok; E2E `player-statistics.spec.ts` 4/4. Premissas D3 (data cancelada ignorada) e cada encontro = um jogo confirmadas por Bruno em 2026-12-12; P1 virou fato do código (`Cancel`/`Remove` bloqueados após o início).

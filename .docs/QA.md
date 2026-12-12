@@ -238,6 +238,13 @@ Cobertura (detalhe em `TESTING.md`): back-end em `src/Tests/Fecha11.Api.Tests/No
 
 **Dívidas e limites desta spec:** sem preferência por tipo de evento (liga/desliga único por aparelho); iOS exige o app na tela inicial (PWA); hibernação do Render atrasa os avisos; a rotina futura de anonimização deve apagar `PushSubscriptions`.
 
+## Testes da spec 0022 (estatísticas de jogador)
+
+- **Comandos:** `dotnet test Fecha11.slnx` (`--filter "FullyQualifiedName~PlayerStatisticsTests"`), `npm run lint`, `npm run test` e `npx playwright test e2e/player-statistics.spec.ts` (em `/web`; o E2E usa o endpoint de dev `move-to-past`, só em `Development`).
+- **Resultado da implementação:** números finais registrados no plano `.plans/0022-player-statistics-plan.md`. Sem migration.
+
+**Premissas e limites:** sequência por série ignora data cancelada; cada encontro conta como um jogo; sem controle de presença (quem faltou conta); sem página de estatísticas de terceiros no front (só o endpoint); cálculo na leitura, sem cache (revisitar com volume).
+
 ## Testes da spec 0015 (capa da partida)
 
 Cobertura (detalhe em `TESTING.md`): back-end em `src/Tests/Fecha11.Api.Tests/Media/` e `Matches/` (`MatchImageUploadTests`, `MatchPlaceImageTests`, `GooglePlacesImageProviderTests`, `MatchCoverImageResponseTests`), front em `web/tests/cover-image-picker.test.tsx`, `web/tests/match-details-cover.test.tsx` e E2E `web/e2e/match-cover.spec.ts`.

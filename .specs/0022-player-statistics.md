@@ -4,7 +4,7 @@
 > Use `create-spec` para criar, `refine-spec` para auditar e `implement-me` para executar.
 > ⚠ **Escopo proposto nesta quebra, não confirmado por Bruno** — o PRD não detalha "estatísticas de jogador"; veja a seção 11.
 
-- **Status:** pronta
+- **Status:** implementada (plano `.plans/0022-player-statistics-plan.md`)
 - **Slug:** player-statistics
 - **Data:** 2026-12-05
 - **Atualizado em:** 2026-12-05
@@ -101,4 +101,5 @@ Como validar que a spec foi atendida:
 | Data | O que mudou | Motivo |
 |---|---|---|
 | 2026-12-05 | Spec criada via `breakdown-specs` (modo lote) | Terceira spec do épico `p2-future` |
+| 2026-12-12 | Decisões de Bruno na implementação: leitura por id aberta a qualquer usuário verificado (R5); sequência por série, data cancelada ignorada (R4); cada encontro conta como um jogo, `organized` conta partidas | Quiz da execução; ver ADR 0026 |
 | 2026-12-05 | R1 e R3 reescritos para excluir ocorrências/partidas canceladas da contagem | Gap real: "ocorrência já encerrada" incluiria, sem essa exclusão, partidas canceladas cuja data simplesmente já passou |

@@ -483,4 +483,39 @@ public sealed class PlayerStatisticsTests
             await CleanAsync(factory, emails);
         }
     }
+
+    [Fact]
+    public async Task Dev_move_to_past_makes_a_future_confirmed_occurrence_count_and_does_not_exist_in_production()
+    {
+        await using var factory = new StatisticsTestFactory();
+        using var client = factory.CreateClient();
+        var emails = new List<string>();
+        try
+        {
+            var (orgId, _) = await UserAsync(factory, client, emails, "dvo");
+            var (playerId, playerToken) = await UserAsync(factory, client, emails, "dvp");
+            var fixture = await ReservationTestSupport.InsertOccurrenceAsync(factory, orgId, 10);
+            await ReserveAsync(factory, fixture.OccurrenceId, playerId, MatchReservationStatus.Confirmed);
+            Assert.Equal(0, (await StatsAsync(client, playerId, playerToken)).GetProperty("totalPlayed").GetInt32());
+
+            using (var move = await client.PostAsync($"/api/v1/dev/occurrences/{fixture.OccurrenceId}/move-to-past", null))
+            {
+                Assert.Equal(HttpStatusCode.NoContent, move.StatusCode);
+            }
+
+            Assert.Equal(1, (await StatsAsync(client, playerId, playerToken)).GetProperty("totalPlayed").GetInt32());
+
+            using var unknown = await client.PostAsync($"/api/v1/dev/occurrences/{Guid.NewGuid()}/move-to-past", null);
+            Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
+        }
+        finally
+        {
+            await CleanAsync(factory, emails);
+        }
+
+        await using var production = new Fecha11.Api.Tests.Identity.VerificationTestFactory("Production", resendApiKey: "re_teste_chave_falsa");
+        using var prodClient = production.CreateClient();
+        using var prodMove = await prodClient.PostAsync($"/api/v1/dev/occurrences/{Guid.NewGuid()}/move-to-past", null);
+        Assert.Equal(HttpStatusCode.NotFound, prodMove.StatusCode);
+    }
 }

@@ -96,6 +96,13 @@
 - **VAPID fail-closed** fora de `Development`; chave privada só em variável de ambiente.
 - **LGPD/retenção:** `PushSubscriptions` guarda `Cascade` ao apagar o usuário (exceção justificada: dado de dispositivo sem valor sem o dono). Como usuários são anonimizados e não apagados, **a futura rotina de anonimização deve apagar as assinaturas do titular**.
 
+## Estatísticas de jogador (spec 0022, ADR 0026)
+
+- **Visibilidade:** qualquer usuário autenticado e verificado lê as agregadas de outro por id (decisão do responsável). Hoje nenhuma resposta da API expõe o `userId` de terceiros, então a leitura só é alcançável com um id obtido por fora; **no dia em que um recurso (perfil público, chat, grupos) expuser `userId`, essa leitura passa a valer de verdade** e deve ser reavaliada.
+- **Inferência:** consultar os números de alguém em torno do fim de um jogo conhecido revela se a pessoa foi. Mitigação parcial: sem horário nas respostas, rate limit por usuário (`PlayerStatistics`, 30/min) e `Cache-Control: no-store`.
+- **Conteúdo:** só contagens; nunca lista de partidas, ids de partida/ocorrência/participante ou nomes (testado no JSON bruto). Usuário inexistente → `404`.
+- **Obrigação para a futura anonimização/exclusão de conta:** o usuário anonimizado deve devolver `false` em `IUserExistenceLookup` (logo `404`), para que o histórico de um titular apagado não continue legível.
+
 ## Isolamento entre tenants
 
 Não aplicável — o Fecha11 é single-tenant (ADR 0004). Não há isolamento por organização a garantir.

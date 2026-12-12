@@ -809,6 +809,27 @@ if (app.Environment.IsDevelopment())
         return Results.NoContent();
     });
 
+    // Endpoint de desenvolvimento (spec 0021): desloca uma ocorrência para o passado
+    // (início há 3 h, término há 1 h) para os testes E2E de avaliação, já que criar
+    // partida exige data futura.
+    app.MapPost("/api/v1/dev/occurrences/{id:guid}/move-to-past", async (
+        Guid id,
+        Fecha11.Api.Infrastructure.Fecha11DbContext db,
+        TimeProvider clock,
+        CancellationToken cancellationToken) =>
+    {
+        var now = clock.GetUtcNow();
+        var updated = await db.Set<Fecha11.Modules.Matches.Domain.MatchOccurrence>()
+            .Where(occurrence => occurrence.Id == id)
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(occurrence => occurrence.StartsAt, now.AddHours(-3))
+                    .SetProperty(occurrence => occurrence.EndsAt, now.AddHours(-1)),
+                cancellationToken);
+
+        return updated == 0 ? Results.NotFound() : Results.NoContent();
+    });
+
     // Endpoints de desenvolvimento (spec 0020): último push capturado por
     // usuário (via endpoints das assinaturas dele) e uma rodada do job de push.
     app.Logger.LogWarning(

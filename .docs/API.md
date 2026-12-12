@@ -304,6 +304,20 @@ Rotas autenticadas (`EmailVerified`), no prefixo `/api/v1/me/push` (já coberto 
 
 O endpoint e as chaves nunca aparecem em resposta de erro nem em log. **Endpoints de desenvolvimento (só `Development`, `404` fora dele, coberto por teste):** `GET /api/v1/dev/last-push?userId=<guid>` (`200` com o último payload `{ title, body, url, tag }` capturado pelo `FakeWebPushSender` para as assinaturas desse usuário) e `POST /api/v1/dev/run-notification-pushes` (`204`; uma rodada de `SendNotificationPushesJob`).
 
+## Estatísticas de jogador (spec 0022, ADR 0026)
+
+`GET /api/v1/users/{id}/statistics` (`EmailVerified`; qualquer usuário verificado lê as de qualquer outro por id; no front, rewrite `/api/v1/users/*`). Resposta `200` com `Cache-Control: no-store`, **só agregados**:
+
+`{ totalPlayed, byCategory: [{ id, count }], byLevel: [{ id, count }], organized, longestStreak }`
+
+- **Unidades:** `totalPlayed`, `byCategory` e `byLevel` contam **jogos** (cada ocorrência); `organized` conta **partidas**. Listas ordenadas por `count` desc e `id` asc; vazias (e zeros) para quem não tem histórico.
+- **Jogo:** reserva `Confirmed` em ocorrência com `EndsAt <= agora`, ocorrência e partida não canceladas (quem faltou também conta; não há controle de presença). Cancelar uma ocorrência já passada a tira do total de todos.
+- **Organizada:** partida do usuário, não cancelada, com ao menos uma ocorrência encerrada e não cancelada (independe de reserva).
+- **Sequência:** maior corrida de jogos consecutivos da mesma série; uma data encerrada em que o usuário não ficou `Confirmed` quebra a corrida; data cancelada é ignorada.
+- **Erros:** `404 not-found` (usuário inexistente), `401`, `403` (e-mail não verificado), `429` (política `PlayerStatistics`, `RateLimiting:PlayerStatistics:PermitLimit`, padrão 30/min por usuário). A resposta nunca traz ids de partida/ocorrência/participante nem nomes.
+
+**Endpoint de desenvolvimento (só `Development`, `404` fora dele, coberto por teste):** `POST /api/v1/dev/occurrences/{id}/move-to-past` (`204`; início há 3 h e término há 1 h, para os E2E; mesma rota da spec 0021).
+
 ## Formato de erro
 
 **Problem Details (RFC 7807)** (sugestão aprovada). Exemplo de forma:
