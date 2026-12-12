@@ -43,6 +43,17 @@
 - **Dados trocados e PII:** e-mail do destinatário, nome de exibição, conteúdo da notificação (nunca dados sensíveis como endereço completo). **Nas notificações (0019) vão ao Resend o endereço do destinatário, o assunto e o corpo, que contêm o nome de exibição de terceiros ("Primeiro U.") e o nome da partida**; o endereço é lido no envio e nunca gravado em `Notification` (ver `SECURITY.md`). Sem opt-out (dívida).
 - **Dono:** Bruno.
 
+## Web Push (spec 0020, ADR 0024)
+
+- **Propósito:** aviso no aparelho (navegador/PWA) dos mesmos 8 eventos das notificações in-app e do e-mail, mesmo com o Fecha11 fechado.
+- **Como:** Web Push direto com **VAPID** (RFC 8292) e payload criptografado `aes128gcm` (RFC 8291), sem FCM nem conta de terceiro além dos serviços de push dos navegadores. Pacote NuGet **`Lib.Net.Http.WebPush` 3.3.1** (a `WebPush`/web-push-csharp foi avaliada e descartada num spike: só gera o encoding legado `aesgcm`, sem Safari/Apple).
+- **Autenticação:** par de chaves VAPID nas variáveis `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` e `VAPID_SUBJECT` (`mailto:` ou `https:`). **Fail-closed:** fora de `Development` o host não sobe sem as três válidas. Em `Development` há um par fixo de DEV (`appsettings.Development.json`, nunca usado fora dele).
+- **Destinos:** o back faz `POST` no `endpoint` que o navegador entrega, então há **allowlist exata** (anti-SSRF): `fcm.googleapis.com`, `push.services.mozilla.com`, `notify.windows.com`, `web.push.apple.com` (e subdomínios), `https`, porta 443, sem credencial na URL, sem IP; revalidada também no envio. Cliente HTTP via `IHttpClientFactory`, sem redirecionamento, timeout de 10 s, TTL 6 h.
+- **Texto:** por tipo, só o nome da partida e data/hora (America/Sao_Paulo); nunca endereço nem nome de outras pessoas (a tela de bloqueio é pública).
+- **Erros do serviço de push:** `404`/`410` apaga a assinatura; `400`/`401`/`403`/`413` é recusa permanente daquele aparelho (sem retry); `429`/`5xx`/rede é transitório (até 3 tentativas, esperas de 1 e 5 min).
+- **Rotação das chaves VAPID:** trocar o par invalida todas as assinaturas existentes (o navegador reassina ao abrir `/notificacoes` com permissão concedida); limpar `PushSubscriptions` ao rotacionar.
+- **Teste real:** com chaves VAPID reais e um navegador real, ativar em `/notificacoes`, gerar um evento e conferir o aviso (verificação manual; os testes automatizados usam o sender fake).
+
 ## Supabase Storage
 
 - **Propósito (implementado, spec 0015, ADR 0023):** armazenar as imagens de capa enviadas pelo organizador, em um bucket **público** (leitura anônima por URL; só o back escreve). Contrato `IImageStorage` em `Shared`, implementado por `SupabaseImageStorage` (módulo Media) fora de `Development` e por `FakeImageStorage` (em memória, servido por `GET /api/v1/dev/images/{**key}`) em `Development`/testes.

@@ -71,6 +71,7 @@ public sealed class VerificationTestFactory(
         {
             builder.UseSetting("FRONTEND_URL", VerificationTestHelpers.DefaultTestFrontendUrl);
             VerificationTestHelpers.UseDefaultSupabaseSettings(builder);
+            VerificationTestHelpers.UseDefaultVapidSettings(builder);
         }
 
         if (resendApiKey is not null)
@@ -119,6 +120,18 @@ public static class VerificationTestHelpers
         builder.UseSetting("SUPABASE_STORAGE_KEY", "fecha11-test-only-supabase-storage-key");
         builder.UseSetting("SUPABASE_STORAGE_BUCKET", "match-covers");
     }
+
+    /// <summary>Par VAPID de teste (só para hosts "Production" dos testes; o mesmo par de DEV, sem valor secreto).</summary>
+    public static void UseDefaultVapidSettings(Microsoft.AspNetCore.Hosting.IWebHostBuilder builder)
+    {
+        builder.UseSetting("VAPID_PUBLIC_KEY", DefaultTestVapidPublicKey);
+        builder.UseSetting("VAPID_PRIVATE_KEY", DefaultTestVapidPrivateKey);
+        builder.UseSetting("VAPID_SUBJECT", "mailto:test@fecha11.test");
+    }
+
+    public const string DefaultTestVapidPublicKey = "BHb6ESLXpwWa0mEXS_GdLVL-AzetLQ9VVlvqhEKbSnrClX1tFBBtalJFpHCGTqhhJkucc0_bsr9jtJUzhs982pE";
+
+    public const string DefaultTestVapidPrivateKey = "YpdpNvGMX1-ci2uIbKvZMCfAxkJTq1ZbTeXHqJ_PxAA";
 
     /// <summary>URL de front de teste (https, sem barra final) para satisfazer o fail-closed de <c>FRONTEND_URL</c> (spec 0019).</summary>
     public const string DefaultTestFrontendUrl = "https://fecha11.test";

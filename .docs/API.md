@@ -292,6 +292,18 @@ Quatro rotas sob `/api/v1/me/notifications`, só do próprio usuário. Autentica
 | `GET /api/v1/dev/last-notification-email?to=<email>` | `200` `{ to, subject, html, text }` do último e-mail capturado pelo `FakeNotificationEmailSender`; `404` se não houver | E2E e conferência manual |
 | `POST /api/v1/dev/run-notification-emails` | `204`; executa uma rodada de `SendNotificationEmailsJob` num escopo novo | E2E (não depender do minuto do recorrente) |
 
+### Push no aparelho (spec 0020, ADR 0024)
+
+Rotas autenticadas (`EmailVerified`), no prefixo `/api/v1/me/push` (já coberto pelo rewrite `/api/v1/me/*` do front):
+
+| Rota | Corpo | Resposta |
+|---|---|---|
+| `GET /api/v1/me/push/public-key` | — | `200` `{ publicKey }` (chave pública VAPID, base64url) |
+| `PUT /api/v1/me/push/subscription` | `{ endpoint, keys: { p256dh, auth } }` | `200`; upsert por `endpoint` (o mesmo navegador em outra conta troca de dono); teto de **10 assinaturas por usuário** (a mais antiga por `LastSeenAt` sai); `400 invalid-push-subscription` para endpoint fora da allowlist/`https`/porta 443/credencial na URL/IP, ou chaves malformadas (`p256dh` 65 bytes com prefixo `0x04`, `auth` 16 bytes); `429` com a política `PushSubscriptions` (`RateLimiting:PushSubscriptions:PermitLimit`, padrão 20) |
+| `DELETE /api/v1/me/push/subscription` | `{ endpoint }` **no corpo** (nunca na query: o endpoint é segredo de capacidade) | `204` sempre (idempotente; só apaga assinatura do próprio usuário) |
+
+O endpoint e as chaves nunca aparecem em resposta de erro nem em log. **Endpoints de desenvolvimento (só `Development`, `404` fora dele, coberto por teste):** `GET /api/v1/dev/last-push?userId=<guid>` (`200` com o último payload `{ title, body, url, tag }` capturado pelo `FakeWebPushSender` para as assinaturas desse usuário) e `POST /api/v1/dev/run-notification-pushes` (`204`; uma rodada de `SendNotificationPushesJob`).
+
 ## Formato de erro
 
 **Problem Details (RFC 7807)** (sugestão aprovada). Exemplo de forma:

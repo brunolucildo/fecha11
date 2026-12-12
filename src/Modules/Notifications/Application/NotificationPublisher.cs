@@ -40,6 +40,7 @@ public sealed class NotificationPublisher(DbContext dbContext, TimeProvider time
             PayloadJson = payloadJson,
             CreatedAt = timeProvider.GetUtcNow(),
             EmailStatus = NotificationEmailStatus.Pending,
+            PushStatus = NotificationPushStatus.Pending,
         });
     }
 

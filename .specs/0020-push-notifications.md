@@ -3,7 +3,7 @@
 > Spec executável. Preencha todas as seções; `TODO` é lacuna, não requisito.
 > Use `create-spec` para criar, `refine-spec` para auditar e `implement-me` para executar.
 
-- **Status:** pronta
+- **Status:** implementada (2026-12-12) — pendente: par VAPID de produção e `VAPID_*` no Render antes do deploy, e verificação manual do push real com essas chaves (Bruno); ADR 0024 `aceito`
 - **Slug:** push-notifications
 - **Data:** 2026-12-05
 - **Atualizado em:** 2026-12-05

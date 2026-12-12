@@ -15,6 +15,7 @@ import {
 } from "@/lib/session";
 import { clearSearchLocation } from "@/lib/search-location";
 import { clearPostAuthRedirect } from "@/lib/post-auth-redirect";
+import { unsubscribePushOnLogout } from "@/lib/push";
 
 /**
  * `AuthProvider` (Fatia 3, `.plans/0003-login-session-protected-routes-plan.md`,
@@ -117,6 +118,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // termine depois e regrave o cookie/token como se a sessão ainda
     // existisse (I8).
     await waitForPendingRefresh();
+
+    // Spec 0020: tira a assinatura de push deste aparelho enquanto o token
+    // ainda vale (espera curta, nunca trava a saída).
+    await unsubscribePushOnLogout().catch(() => undefined);
 
     try {
       await fetch("/api/v1/auth/logout", { method: "POST" });

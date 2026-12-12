@@ -64,5 +64,16 @@ internal static class CrossModuleRelationships
             .WithMany()
             .HasForeignKey(notification => notification.UserId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        // PushSubscription.UserId -> AspNetUsers.Id (spec 0020): Cascade, exceção
+        // justificada como a de UserProfile — a assinatura de push não tem existência
+        // própria sem o usuário. Como o usuário é anonimizado e não apagado, a
+        // anonimização (ainda inexistente) DEVE apagar as assinaturas do titular
+        // (`.docs/DATA.md`/`SECURITY.md`); a Cascade cobre só um delete físico.
+        modelBuilder.Entity<PushSubscription>()
+            .HasOne<ApplicationUser>()
+            .WithMany()
+            .HasForeignKey(subscription => subscription.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }
