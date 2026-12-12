@@ -273,6 +273,13 @@ Cobertura (detalhe em `TESTING.md`): back-end em `src/Tests/Fecha11.Api.Tests/No
 
 **Premissas e limites:** convite só para a próxima ocorrência; sem ordenação por turma (só filtro); membro que sai durante o convite ainda pode receber a reserva; notificação em massa sem opt-out.
 
+## Testes da spec 0026 (chat da partida)
+
+- **Comandos:** `dotnet test Fecha11.slnx` (`--filter "FullyQualifiedName~Fecha11.Api.Tests.Chat"`), `npm run lint`, `npm run test` e `npx playwright test e2e/match-chat.spec.ts` (em `/web`). Migration `AddChat` (aditiva).
+- **Resultado da implementação:** números finais no plano `.plans/0026-match-group-chat-plan.md`.
+
+**Premissas e limites:** só texto, 2000 caracteres; sem websocket (polling de ~10 s); sem denúncia, moderação nem purga; aviso agregado sem e-mail.
+
 ## Testes da spec 0015 (capa da partida)
 
 Cobertura (detalhe em `TESTING.md`): back-end em `src/Tests/Fecha11.Api.Tests/Media/` e `Matches/` (`MatchImageUploadTests`, `MatchPlaceImageTests`, `GooglePlacesImageProviderTests`, `MatchCoverImageResponseTests`), front em `web/tests/cover-image-picker.test.tsx`, `web/tests/match-details-cover.test.tsx` e E2E `web/e2e/match-cover.spec.ts`.

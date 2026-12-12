@@ -131,6 +131,16 @@
 - **Conteúdo:** só contagens; nunca lista de partidas, ids de partida/ocorrência/participante ou nomes (testado no JSON bruto). Usuário inexistente → `404`.
 - **Obrigação para a futura anonimização/exclusão de conta:** o usuário anonimizado deve devolver `false` em `IUserExistenceLookup` (logo `404`), para que o histórico de um titular apagado não continue legível.
 
+## Chat da ocorrência (spec 0026, ADR 0030)
+
+- **Quem lê e escreve:** só o organizador e o participante `Confirmed` da ocorrência. Qualquer outro caso (incluindo `Pending`/`Waitlisted`, ocorrência inexistente ou de outra partida) devolve o **mesmo** `404 chat-not-found`, para não vazar a existência da ocorrência nem o status da reserva. O acesso é conferido a cada requisição (quem cancela ou é removido perde o chat na hora; o organizador mantém o histórico).
+- **Distinção da spec 0021/0022:** o chat expõe o **nome de exibição** dos autores (decisão do responsável), mas **nunca o `userId`**; a ressalva sobre "no dia em que um recurso expuser ids de terceiros" das estatísticas segue valendo e o chat **não** a aciona.
+- **Conteúdo:** texto puro (React escapa; sem HTML interpretado), higienizado no servidor (controles e caracteres de formato Unicode removidos), 1–2000 caracteres. Sem denúncia nem moderação nesta spec (risco aceito: comportamento abusivo só é tratado fora da plataforma).
+- **Abuso:** rate limit por usuário (`ChatMessages` 20/min no envio, `ChatReads` 60/min na leitura); GET com `Cache-Control: no-store`. O envio trava a ocorrência (mesma trava das reservas), serializando envios.
+- **Efeito colateral do GET:** abrir o chat zera o aviso agregado e atualiza `LastSeenAt` (só quando velho, ~20 s). É idempotente e só toca o estado do próprio chamador.
+- **Aviso agregado:** `MatchChatMessages` não leva texto, autor nem nome na notificação; o push mostra só nome e data da partida; não há e-mail (a linha nasce `Skipped`).
+- **LGPD:** obrigação da futura anonimização/exclusão de conta em `DATA.md` (apagar o texto e o estado de leitura do titular).
+
 ## Isolamento entre tenants
 
 Não aplicável — o Fecha11 é single-tenant (ADR 0004). Não há isolamento por organização a garantir.
