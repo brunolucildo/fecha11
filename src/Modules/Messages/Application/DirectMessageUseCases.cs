@@ -1,6 +1,7 @@
 using Fecha11.Modules.Messages.Domain;
 using Fecha11.Shared.Contracts.Groups;
 using Fecha11.Shared.Contracts.Matches;
+using Fecha11.Shared.Contracts.Notifications;
 using Fecha11.Shared.Contracts.Reservations;
 using Fecha11.Shared.Contracts.Users;
 using Microsoft.EntityFrameworkCore;
@@ -68,6 +69,7 @@ public sealed class DirectMessageUseCases(
     IGroupMembersLookup groupMembers,
     IReservationParticipantLookup participants,
     IUserDisplayNameLookup displayNames,
+    INotificationPublisher notificationPublisher,
     TimeProvider timeProvider)
 {
     public const int DefaultLimit = 50;
@@ -75,6 +77,8 @@ public sealed class DirectMessageUseCases(
     private const int ListLimit = 50;
     private const int PreviewLength = 80;
     private const string Fallback = "Participante";
+    private static readonly TimeSpan NoticeQuietWindow = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan SeenRefresh = TimeSpan.FromSeconds(20);
     private const int UserReportConfigurationLimit = 500;
     private const int EvidenceLimit = 20;
     private static readonly TimeSpan ReportWindow = TimeSpan.FromHours(24);
@@ -144,6 +148,16 @@ public sealed class DirectMessageUseCases(
             .Select(b => b.BlockedId)
             .ToListAsync(cancellationToken)).ToHashSet();
 
+        var ids = rows.Select(r => r.Id).ToList();
+        var lastRead = await dbContext.Set<ConversationReadState>().AsNoTracking()
+            .Where(s => s.UserId == callerId && ids.Contains(s.ConversationId))
+            .ToDictionaryAsync(s => s.ConversationId, s => s.LastReadMessageId, cancellationToken);
+        var lastFromOther = await dbContext.Set<ConversationMessage>().AsNoTracking()
+            .Where(m => ids.Contains(m.ConversationId) && m.AuthorId != callerId)
+            .GroupBy(m => m.ConversationId)
+            .Select(g => new { ConversationId = g.Key, MaxId = g.Max(m => m.Id) })
+            .ToDictionaryAsync(g => g.ConversationId, g => g.MaxId, cancellationToken);
+
         var items = new List<ConversationListItem>(rows.Count);
         foreach (var row in rows)
         {
@@ -159,7 +173,7 @@ public sealed class DirectMessageUseCases(
                 name,
                 row.LastMessageAt,
                 Preview(last?.Text),
-                Unread: false,
+                Unread: lastFromOther.TryGetValue(row.Id, out var maxOther) && maxOther > lastRead.GetValueOrDefault(row.Id),
                 BlockedByMe: blocked.Contains(other)));
         }
 
@@ -207,6 +221,8 @@ public sealed class DirectMessageUseCases(
             hasMore = rows.Count > take;
             rows = rows.Take(take).OrderBy(m => m.Id).ToList();
         }
+
+        await MarkSeenAsync(callerId, conversationId, rows.Count == 0 ? 0 : rows.Max(m => m.Id), cancellationToken);
 
         var other = conversation.UserLowId == callerId ? conversation.UserHighId : conversation.UserLowId;
         var name = await displayNames.GetDisplayNameAsync(other, cancellationToken) ?? Fallback;
@@ -271,8 +287,69 @@ public sealed class DirectMessageUseCases(
             $"""UPDATE "Conversations" SET "LastMessageAt" = {now} WHERE "Id" = {conversationId}""",
             cancellationToken);
 
+        await NotifyAsync(callerId, other, conversationId, now, cancellationToken);
+        await dbContext.SaveChangesAsync(cancellationToken);
+
         await transaction.CommitAsync(cancellationToken);
         return new DmResult<DmMessageView>(DmOutcome.Ok, new DmMessageView(message.Id, true, message.Text, message.CreatedAt));
+    }
+
+    /// <summary>
+    /// Aviso agregado (spec 0027, R9), na mesma transação da mensagem e depois da checagem de bloqueio: o
+    /// destinatário passa de "sem aviso" a "avisado" por um <c>UPDATE</c> condicional atômico (e só então
+    /// recebe <c>DirectMessage</c>); quem leu a conversa há menos de 30 s não é avisado.
+    /// </summary>
+    private async Task NotifyAsync(Guid authorId, Guid recipientId, Guid conversationId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        await dbContext.Database.ExecuteSqlInterpolatedAsync(
+            $"""
+            INSERT INTO "ConversationReadStates" ("ConversationId", "UserId", "NoticePending", "LastSeenAt", "LastReadMessageId", "UpdatedAt")
+            VALUES ({conversationId}, {recipientId}, false, NULL, 0, {now})
+            ON CONFLICT ("ConversationId", "UserId") DO NOTHING
+            """,
+            cancellationToken);
+
+        var quietBefore = now - NoticeQuietWindow;
+        var toNotify = await dbContext.Database.SqlQuery<Guid>(
+            $"""
+            UPDATE "ConversationReadStates" SET "NoticePending" = true, "UpdatedAt" = {now}
+            WHERE "ConversationId" = {conversationId} AND "UserId" = {recipientId}
+              AND NOT "NoticePending" AND ("LastSeenAt" IS NULL OR "LastSeenAt" < {quietBefore})
+            RETURNING "UserId" AS "Value"
+            """).ToListAsync(cancellationToken);
+
+        foreach (var recipient in toNotify)
+        {
+            notificationPublisher.Publish(new NotificationRequest(
+                NotificationTypes.DirectMessage,
+                recipient,
+                authorId,
+                null,
+                null,
+                new Dictionary<string, string> { [NotificationDataKeys.ConversationId] = conversationId.ToString() }));
+        }
+    }
+
+    /// <summary>
+    /// Abrir a conversa zera o aviso, marca a leitura e faz <c>LastReadMessageId</c> só avançar (uma página
+    /// antiga, com <c>before</c>, não o regride). Um único statement, sem travar a conversa.
+    /// </summary>
+    private async Task MarkSeenAsync(Guid userId, Guid conversationId, long maxReturnedId, CancellationToken cancellationToken)
+    {
+        var now = timeProvider.GetUtcNow();
+        var stale = now - SeenRefresh;
+        await dbContext.Database.ExecuteSqlInterpolatedAsync(
+            $"""
+            INSERT INTO "ConversationReadStates" AS s ("ConversationId", "UserId", "NoticePending", "LastSeenAt", "LastReadMessageId", "UpdatedAt")
+            VALUES ({conversationId}, {userId}, false, {now}, {maxReturnedId}, {now})
+            ON CONFLICT ("ConversationId", "UserId") DO UPDATE
+              SET "NoticePending" = false,
+                  "LastSeenAt" = {now},
+                  "LastReadMessageId" = GREATEST(s."LastReadMessageId", {maxReturnedId}),
+                  "UpdatedAt" = {now}
+              WHERE s."NoticePending" OR s."LastSeenAt" IS NULL OR s."LastSeenAt" < {stale} OR s."LastReadMessageId" < {maxReturnedId}
+            """,
+            cancellationToken);
     }
 
     /// <summary>
