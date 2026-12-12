@@ -1,6 +1,6 @@
 # Plano — Emblemas de conquista
 
-- **Status:** rascunho (aguarda validação do Advisor e aprovação de Bruno)
+- **Status:** rascunho (Advisor: aprovado com ajustes A1–A11; aguarda decisão A5 e aprovação de Bruno)
 - **Slug:** achievement-badges
 - **Spec:** `.specs/0023-achievement-badges.md`
 - **Data:** 2026-12-12
@@ -64,3 +64,19 @@ Gates de `QA.md` verdes (back, front, E2E); ADR 0027 registrado (`proposto`); do
 ## Perguntas abertas
 
 Nenhuma bloqueante. Premissa P1 (sem progresso).
+
+## Revisão do Advisor (prevalece sobre o texto acima)
+
+Veredito: APROVADO COM AJUSTES. Sem pendência bloqueante para a fatia 1; uma decisão de produto (A5) antes da fatia 2.
+
+- **A1 — Bug no publicador (fatia 2):** `NotificationPublisher.IsPendingDuplicate` (`NotificationPublisher.cs:51-61`) compara destinatário + tipo + `MatchId` + `OccurrenceId`; para `BadgeUnlocked` ambos são nulos e, com dois emblemas no mesmo `SaveChanges`, só a primeira notificação seria gravada. Incluir `badgeId` na chave de duplicata (ou publicar uma só por avaliação, ver A5). Teste com 2+ emblemas na mesma chamada.
+- **A2 — Concorrência (substitui D3):** dentro de `BeginTransactionAsync`: `INSERT INTO "UserBadges" … ON CONFLICT ("UserId","BadgeId") DO NOTHING RETURNING "BadgeId"`; `Publish` só para os ids devolvidos; `SaveChangesAsync`; `Commit`. A transação explícita é obrigatória (sem ela o INSERT confirma sozinho e o emblema pode ficar sem notificação). Teste de chamadas paralelas já na fatia 1 (uma linha por emblema, notificação uma vez).
+- **A3 — Contrato de `NotificationRequest`** ("só ids, nomes resolvidos na leitura"): **não gravar `badgeName`**. Gravar só `badgeId` (nova chave em `NotificationDataKeys`); o nome sai de um novo contrato `Shared/Contracts/Achievements/IBadgeCatalogLookup`, implementado em Achievements (padrão do `IOrganizerRatingLookup`); `badgeId` desconhecido cai no texto genérico. Substitui D5.
+- **A4 — Renderers (fatia 2):** `ResolvedNotification` ganha `BadgeName?`; `BuildLink`/`IsKnownType` incluem `BadgeUnlocked` → `/perfil`; feed "Você conquistou o emblema {nome}"; push título "Novo emblema", corpo "Você conquistou: {nome}."; e-mail com assunto/corpo equivalentes e CTA "Ver meus emblemas" (sem dado de terceiro nem nome de partida). Sem esses ramos o e-mail/push voltam `null` e o job marca `Skipped`. Testes: tipo desconhecido e `badgeId` desconhecido seguem genéricos.
+- **A5 — Notificação em lote (decisão de Bruno antes da fatia 2):** no primeiro acesso, quem já tem histórico pode ganhar até 8 emblemas de uma vez. Pergunta no quiz abaixo.
+- **A6 — GET mantido:** idempotente, só afeta o próprio usuário, bearer evita CSRF; exigir `Cache-Control: no-store` (como `PlayerStatisticsController.cs:30`) e registrar no ADR 0027.
+- **A7 — Spec desatualizada:** §7.3 ("não recalculando do zero") e §9 ("só os critérios relevantes ao evento") conflitam com D3/D4; registrar a decisão de Bruno em §12 da spec (feito nesta revisão).
+- **A8 — LGPD:** comentário em `CrossModuleRelationships.cs` (como `PushSubscriptions`), `DATA.md` e `SECURITY.md`: a futura anonimização apaga os `UserBadges` do titular; retenção enquanto a conta existir. Rate limit 30/min.
+- **A9 — Textos dos critérios:** sequência = "N jogos seguidos da mesma partida recorrente" (partida avulsa nunca passa de 1); organizada = "partida organizada **realizada**" (só conta com ocorrência já encerrada e ativa).
+- **A10 — Checklist de registro:** `Fecha11.slnx`, `Api.csproj` (ProjectReference), `Program.cs` (`using`, `AddApplicationPart`, `AddAchievementsModule`, `RateLimiting:Badges:PermitLimit` + policy), `Fecha11DbContext` (`ApplyConfigurationsFromAssembly`), `CrossModuleRelationships`, migration + snapshot, contratos `IPlayerStatisticsReader` e `IBadgeCatalogLookup`, e limpeza dos testes: apagar `UserBadge` em `RegistrationTestCleanup.DeleteUsersAsync` (`RegistrationTestSupport.cs:102-109`), ao lado de Notifications (a FK `Restrict` quebraria a limpeza de todas as suítes).
+- **A11 — Fatias:** ordem mantida. Fatia 1 já com transação + `ON CONFLICT` e teste paralelo; A1/A3/A4 na fatia 2. No E2E (fatia 4), usuário novo por teste (rate limit; avaliação dispara ao carregar o perfil).
