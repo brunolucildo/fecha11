@@ -38,4 +38,5 @@ Crie um ADR quando a decisão muda estrutura de pastas, adiciona dependência re
 | 0026 | Estatísticas de jogador: derivadas na leitura, sem persistência, visíveis a qualquer usuário verificado | aceito |
 | 0027 | Emblemas: módulo Achievements, concessão ao abrir o perfil (GET idempotente) e emblema permanente | aceito |
 | 0028 | Grupos de amigos: módulo Groups, membership com convite, só o criador gerencia e travas por grupo | aceito |
-| 0029 | Convite de grupo a uma partida: reserva em nome de terceiros, uma transação por membro e filtro "minha turma" | proposto |
+| 0029 | Convite de grupo a uma partida: reserva em nome de terceiros, uma transação por membro e filtro "minha turma" | aceito |
+| 0030 | Chat da ocorrência: módulo Chat, trava por ocorrência, polling por cursor e aviso agregado | proposto |

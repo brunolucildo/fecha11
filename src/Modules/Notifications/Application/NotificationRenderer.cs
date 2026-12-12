@@ -60,6 +60,7 @@ public sealed class NotificationRenderer(NotificationContentResolver resolver)
             NotificationTypes.MatchGroupInvited => item.PendingApproval
                 ? $"{actor} convidou você para {match}: pedido enviado, aguardando aprovação"
                 : $"{actor} convidou você para {match}: sua vaga está confirmada",
+            NotificationTypes.MatchChatMessages => $"Novas mensagens em {match}",
             NotificationTypes.GroupInvited => $"{actor} convidou você para o grupo {item.GroupName ?? GroupFallback}",
             NotificationTypes.GroupInviteAccepted => $"{actor} entrou no grupo {item.GroupName ?? GroupFallback}",
             _ => GenericText,

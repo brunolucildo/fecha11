@@ -2,6 +2,7 @@
 using Fecha11.Api.Infrastructure;
 using Fecha11.Modules.Identity.Domain;
 using Fecha11.Modules.Achievements.Domain;
+using Fecha11.Modules.Chat.Domain;
 using Fecha11.Modules.Groups.Domain;
 using Fecha11.Modules.Notifications.Domain;
 using Fecha11.Modules.Reservations.Domain;
@@ -111,6 +112,12 @@ public static class RegistrationTestCleanup
             .ExecuteDeleteAsync();
         await db.Set<UserBadge>()
             .Where(badge => userIds.Contains(badge.UserId))
+            .ExecuteDeleteAsync();
+        await db.Set<ChatMessage>()
+            .Where(message => userIds.Contains(message.AuthorId))
+            .ExecuteDeleteAsync();
+        await db.Set<ChatReadState>()
+            .Where(state => userIds.Contains(state.UserId))
             .ExecuteDeleteAsync();
         // Grupos criados pelos usuários (a cascata leva as associações) e depois as participações em grupos de outros.
         await db.Set<Group>()

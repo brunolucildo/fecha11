@@ -366,6 +366,14 @@ Todos `EmailVerified`; no front, rewrite `/api/v1/groups/:path*`. A API **nunca 
 - `GET /api/v1/matches?fromMyGroups=true` (valor exato `true`; qualquer outro é ignorado): só partidas de organizadores que dividem um grupo (confirmado) com o usuário, nunca as dele; sem grupos, página vazia. Cada item da listagem traz o booleano `fromMyGroups` (nunca o id do organizador). Sem nova ordenação.
 
 
+### Chat da ocorrência (spec 0026, ADR 0030)
+
+- `GET /api/v1/matches/{id}/occurrences/{occurrenceId}/chat?after=&before=&limit=` (`EmailVerified`; rate limit `ChatReads`, `RateLimiting:ChatReads:PermitLimit`, padrão 60/min por usuário) e `POST` na mesma rota `{ text }` (rate limit `ChatMessages`, `RateLimiting:ChatMessages:PermitLimit`, padrão 20/min). Só **o organizador e o participante `Confirmed`** da ocorrência leem e escrevem.
+- **Leitura:** sem cursor devolve as últimas 50 em ordem crescente; `after` devolve até 100 mais novas (polling); `before` devolve até 50 mais antigas; `after` e `before` juntos → `400 invalid-cursor`; `limit` padrão 50, máximo 100. Resposta `{ items: [{ id, authorName, isMine, text, createdAt }], canWrite, hasMore }`, `Cache-Control: no-store`. `text` nulo = mensagem removida. **Nunca** devolve o `userId` do autor (só o nome de exibição; sem nome, "Participante"). Abrir o chat zera o aviso agregado (efeito colateral do GET; ver SECURITY).
+- **Envio:** `201` com o item criado. Texto higienizado (quebras `\n`, sem controles nem caracteres de formato Unicode, 3+ quebras viram 2, aparado) e de 1 a 2000 caracteres.
+- **Erros (nesta ordem):** `404 chat-not-found` (ocorrência inexistente, de outra partida ou chamador sem acesso, incluindo `Pending`/`Waitlisted`: resposta idêntica), `409 chat-closed` (ocorrência/partida cancelada ou `now >= EndsAt`: só leitura; vem antes da validação do conteúdo), `400 invalid-message`, `401`, `403` e-mail não verificado, `429`.
+- **Notificação `MatchChatMessages`** (só feed e push, **sem e-mail**; link `/matches/{id}?occurrenceId={occ}#chat`): um aviso por destinatário até ele abrir o chat; não carrega texto nem autor.
+
 **Problem Details (RFC 7807)** (sugestão aprovada). Exemplo de forma:
 
 ```json

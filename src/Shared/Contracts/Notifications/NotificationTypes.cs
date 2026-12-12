@@ -31,4 +31,10 @@ public static class NotificationTypes
 
     /// <summary>Convidado aceitou o convite (spec 0024); destinatário é o criador, ator é o convidado. Link <c>/grupos/{id}</c>.</summary>
     public const string GroupInviteAccepted = "GroupInviteAccepted";
+
+    /// <summary>
+    /// Aviso agregado de mensagens novas no chat da ocorrência (spec 0026): um por destinatário até ele abrir o
+    /// chat. Só feed e push (sem e-mail); nunca carrega nome do autor nem texto.
+    /// </summary>
+    public const string MatchChatMessages = "MatchChatMessages";
 }
