@@ -3,7 +3,7 @@
 > Spec executável. Preencha todas as seções; `TODO` é lacuna, não requisito.
 > Use `create-spec` para criar, `refine-spec` para auditar e `implement-me` para executar.
 
-- **Status:** pronta
+- **Status:** implementada (2026-12-12) — pendente: verificação manual com tiles reais (B4), aceitação do ADR 0022 e PR
 - **Slug:** interactive-map
 - **Data:** 2026-12-05
 - **Atualizado em:** 2026-12-11
