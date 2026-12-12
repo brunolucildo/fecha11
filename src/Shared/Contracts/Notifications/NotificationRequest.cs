@@ -10,10 +10,15 @@ namespace Fecha11.Shared.Contracts.Notifications;
 /// <param name="MatchId">Partida relacionada.</param>
 /// <param name="OccurrenceId">Ocorrência relacionada (em série, a representante).</param>
 /// <param name="Data">Fatos não pessoais e não recuperáveis depois (ex.: <see cref="NotificationDataKeys.OccurrenceCount"/>).</param>
+/// <param name="DedupeKey">
+/// Chave de deduplicação (até 128): se já existe notificação do mesmo destinatário e tipo com essa chave, o
+/// pedido é ignorado (ex.: um convite de grupo repetido não notifica de novo; spec 0024).
+/// </param>
 public sealed record NotificationRequest(
     string Type,
     Guid RecipientUserId,
     Guid? ActorUserId,
     Guid? MatchId,
     Guid? OccurrenceId,
-    IReadOnlyDictionary<string, string>? Data);
+    IReadOnlyDictionary<string, string>? Data,
+    string? DedupeKey = null);

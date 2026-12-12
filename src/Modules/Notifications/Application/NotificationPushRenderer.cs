@@ -29,6 +29,7 @@ public sealed class NotificationPushRenderer(NotificationContentResolver resolve
     private const int MaxMatchNameLength = 60;
     private const string FallbackUrl = "/notificacoes";
     private const string MatchFallback = "uma partida";
+    private const string GroupFallback = "um grupo";
 
     private static readonly TimeZoneInfo SaoPaulo = TimeZoneInfo.FindSystemTimeZoneById("America/Sao_Paulo");
 
@@ -64,6 +65,8 @@ public sealed class NotificationPushRenderer(NotificationContentResolver resolve
             NotificationTypes.BadgeUnlocked => item.BadgeCount > 1
                 ? ("Novos emblemas", $"Você conquistou {item.BadgeCount} emblemas.")
                 : ("Novo emblema", item.BadgeName is null ? "Você conquistou um novo emblema." : $"Você conquistou: {item.BadgeName}."),
+            NotificationTypes.GroupInvited => ("Convite de grupo", $"Você foi convidado para o grupo {CleanName(item.GroupName) ?? GroupFallback}."),
+            NotificationTypes.GroupInviteAccepted => ("Novo no grupo", $"Alguém aceitou seu convite para o grupo {CleanName(item.GroupName) ?? GroupFallback}."),
             _ => default((string, string)?),
         };
 

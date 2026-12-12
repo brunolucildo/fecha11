@@ -1,4 +1,5 @@
 using Fecha11.Modules.Groups.Domain;
+using Fecha11.Shared.Contracts.Notifications;
 using Fecha11.Shared.Contracts.Users;
 using Microsoft.EntityFrameworkCore;
 
@@ -20,6 +21,7 @@ public sealed class GroupInvitationUseCases(
     IUserIdsByFullNameLookup nameLookup,
     IUserVerificationLookup verificationLookup,
     IUserDisplayNameLookup displayNames,
+    INotificationPublisher notificationPublisher,
     TimeProvider timeProvider)
 {
     public const int MaxQueryLength = 254;
@@ -73,6 +75,16 @@ public sealed class GroupInvitationUseCases(
                 InvitedAt = timeProvider.GetUtcNow(),
             };
             dbContext.Set<GroupMember>().Add(member);
+
+            // Um aviso por (grupo, convidado): reconvidar depois de cancelar/recusar não notifica de novo (ADR 0028).
+            notificationPublisher.Publish(new NotificationRequest(
+                NotificationTypes.GroupInvited,
+                target,
+                userId,
+                null,
+                null,
+                new Dictionary<string, string> { [NotificationDataKeys.GroupId] = groupId.ToString() },
+                $"group-invite:{groupId}:{target}"));
 
             var names = await displayNames.GetDisplayNamesAsync([target], cancellationToken);
             var name = names.GetValueOrDefault(target) is { Length: > 0 } display ? display : Fallback;
@@ -134,7 +146,7 @@ public sealed class GroupInvitationUseCases(
 
     /// <summary>Aceitar/recusar: o convidado age (não é membro ainda); sem convite → o mesmo 404.</summary>
     private Task<GroupResult<bool>> RespondAsync(Guid userId, Guid groupId, bool accept, CancellationToken cancellationToken) =>
-        GroupLocking.RunAsync<bool>(dbContext, groupId, async (_, rows) =>
+        GroupLocking.RunAsync<bool>(dbContext, groupId, async (group, rows) =>
         {
             var mine = rows.FirstOrDefault(m => m.UserId == userId && m.Status == GroupMemberStatus.Invited);
             if (mine is null)
@@ -152,7 +164,24 @@ public sealed class GroupInvitationUseCases(
                 : await dbContext.Set<GroupMember>()
                     .Where(m => m.Id == mine.Id && m.Status == GroupMemberStatus.Invited)
                     .ExecuteDeleteAsync(cancellationToken);
-            return changed == 1 ? GroupResult<bool>.Success(true) : GroupResult<bool>.Of(GroupOutcome.InvitationNotFound);
+            if (changed != 1)
+            {
+                return GroupResult<bool>.Of(GroupOutcome.InvitationNotFound);
+            }
+
+            // Só quem aceita avisa o criador; recusa e cancelamento não notificam. Mesma transação (atomicidade).
+            if (accept)
+            {
+                notificationPublisher.Publish(new NotificationRequest(
+                    NotificationTypes.GroupInviteAccepted,
+                    group.CreatorId,
+                    userId,
+                    null,
+                    null,
+                    new Dictionary<string, string> { [NotificationDataKeys.GroupId] = groupId.ToString() }));
+            }
+
+            return GroupResult<bool>.Success(true);
         }, cancellationToken);
 
     /// <summary>

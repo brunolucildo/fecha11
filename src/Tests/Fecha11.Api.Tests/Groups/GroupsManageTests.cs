@@ -38,7 +38,7 @@ public sealed class GroupsManageTests
 
     internal sealed record User(Guid Id, string Token, string Email);
 
-    internal static async Task<User> UserAsync(GroupsTestFactory factory, HttpClient client, List<string> emails, string name)
+    internal static async Task<User> UserAsync(WebApplicationFactory<Program> factory, HttpClient client, List<string> emails, string name)
     {
         var email = UniqueEmail($"{Prefix}-{name}");
         emails.Add(email);
@@ -82,7 +82,7 @@ public sealed class GroupsManageTests
         return body.TryGetProperty("type", out var type) ? type.GetString() : null;
     }
 
-    internal static async Task<Guid> SeedMemberAsync(GroupsTestFactory factory, Guid groupId, Guid userId, GroupMemberStatus status)
+    internal static async Task<Guid> SeedMemberAsync(WebApplicationFactory<Program> factory, Guid groupId, Guid userId, GroupMemberStatus status)
     {
         var member = new GroupMember
         {
@@ -101,7 +101,7 @@ public sealed class GroupsManageTests
         return member.Id;
     }
 
-    internal static async Task<(int Groups, int Members)> CountsAsync(GroupsTestFactory factory, Guid groupId)
+    internal static async Task<(int Groups, int Members)> CountsAsync(WebApplicationFactory<Program> factory, Guid groupId)
     {
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<Fecha11DbContext>();
@@ -110,7 +110,7 @@ public sealed class GroupsManageTests
             await db.Set<GroupMember>().CountAsync(m => m.GroupId == groupId));
     }
 
-    internal static async Task CleanAsync(GroupsTestFactory factory, List<string> emails)
+    internal static async Task CleanAsync(WebApplicationFactory<Program> factory, List<string> emails)
     {
         foreach (var email in emails)
         {

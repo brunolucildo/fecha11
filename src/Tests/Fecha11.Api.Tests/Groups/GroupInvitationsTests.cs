@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using Fecha11.Api.Infrastructure;
 using Fecha11.Api.Tests.Matches;
 using Fecha11.Modules.Groups.Domain;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using static Fecha11.Api.Tests.Groups.GroupsManageTests;
@@ -30,7 +31,7 @@ public sealed class GroupInvitationsTests
         return await response.Content.ReadFromJsonAsync<JsonElement>();
     }
 
-    private static async Task<int> RowsAsync(GroupsTestFactory factory, Guid groupId, GroupMemberStatus status)
+    private static async Task<int> RowsAsync(WebApplicationFactory<Program> factory, Guid groupId, GroupMemberStatus status)
     {
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<Fecha11DbContext>();

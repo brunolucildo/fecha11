@@ -27,7 +27,7 @@ public sealed class NotificationPublisher(DbContext dbContext, TimeProvider time
 
         var payloadJson = JsonSerializer.Serialize(payload);
 
-        if (IsPendingDuplicate(request))
+        if (IsPendingDuplicate(request) || HasDedupeKey(request))
         {
             return;
         }
@@ -38,6 +38,7 @@ public sealed class NotificationPublisher(DbContext dbContext, TimeProvider time
             UserId = request.RecipientUserId,
             Type = request.Type,
             PayloadJson = payloadJson,
+            DedupeKey = request.DedupeKey,
             CreatedAt = timeProvider.GetUtcNow(),
             EmailStatus = NotificationEmailStatus.Pending,
             PushStatus = NotificationPushStatus.Pending,
@@ -53,8 +54,31 @@ public sealed class NotificationPublisher(DbContext dbContext, TimeProvider time
             {
                 var existing = NotificationPayload.Parse(entry.Entity.PayloadJson);
                 return existing.GetValueOrDefault(NotificationPayload.MatchId) == request.MatchId?.ToString()
-                    && existing.GetValueOrDefault(NotificationPayload.OccurrenceId) == request.OccurrenceId?.ToString();
+                    && existing.GetValueOrDefault(NotificationPayload.OccurrenceId) == request.OccurrenceId?.ToString()
+                    && existing.GetValueOrDefault(NotificationDataKeys.GroupId) == request.Data?.GetValueOrDefault(NotificationDataKeys.GroupId);
             });
+
+    /// <summary>
+    /// Chave de deduplicação já usada (no banco ou na mesma unidade de trabalho): o pedido é ignorado, o que
+    /// também evita a violação do índice único parcial <c>(UserId, Type, DedupeKey)</c>.
+    /// </summary>
+    private bool HasDedupeKey(NotificationRequest request)
+    {
+        if (request.DedupeKey is not { } key)
+        {
+            return false;
+        }
+
+        return dbContext.ChangeTracker.Entries<Notification>().Any(entry =>
+                entry.State == EntityState.Added
+                && entry.Entity.UserId == request.RecipientUserId
+                && entry.Entity.Type == request.Type
+                && entry.Entity.DedupeKey == key)
+            || dbContext.Set<Notification>().AsNoTracking().Any(notification =>
+                notification.UserId == request.RecipientUserId
+                && notification.Type == request.Type
+                && notification.DedupeKey == key);
+    }
 
     private static void SetOrRemove(Dictionary<string, string> payload, string key, Guid? value)
     {
