@@ -34,7 +34,7 @@ internal sealed class MessagesTestFactory(string messages = "1000", string reads
 /// <summary>Iniciar, listar, ler e enviar mensagem direta (spec 0027, ADR 0031): contexto compartilhado, isolamento, validação e privacidade.</summary>
 public sealed class ConversationsTests
 {
-    internal const string Path = "/api/v1/conversations";
+    internal const string BasePath = "/api/v1/conversations";
     internal const string TargetNotFound = "https://fecha11.app/errors/target-not-found";
     internal const string ConversationNotFound = "https://fecha11.app/errors/conversation-not-found";
     internal const string InvalidMessage = "https://fecha11.app/errors/invalid-message";
@@ -90,14 +90,14 @@ public sealed class ConversationsTests
 
     internal static async Task<Guid> StartAsync(HttpClient client, User caller, object target)
     {
-        using var response = await CallAsync(client, HttpMethod.Post, Path, caller.Token, target);
+        using var response = await CallAsync(client, HttpMethod.Post, BasePath, caller.Token, target);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         return (await JsonAsync(response)).GetProperty("id").GetGuid();
     }
 
     internal static async Task<long> SendAsync(HttpClient client, User caller, Guid conversationId, string text)
     {
-        using var response = await CallAsync(client, HttpMethod.Post, $"{Path}/{conversationId}/messages", caller.Token, new { text });
+        using var response = await CallAsync(client, HttpMethod.Post, $"{BasePath}/{conversationId}/messages", caller.Token, new { text });
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         return (await JsonAsync(response)).GetProperty("id").GetInt64();
     }
@@ -157,10 +157,10 @@ public sealed class ConversationsTests
             Assert.NotEqual(Guid.Empty, id);
 
             // memberId de outro grupo, ou de um grupo de que o chamador não faz parte: mesmo 404.
-            using var foreign = await CallAsync(client, HttpMethod.Post, Path, a.Token, new { kind = "GroupMember", groupId, memberId = memberOther });
+            using var foreign = await CallAsync(client, HttpMethod.Post, BasePath, a.Token, new { kind = "GroupMember", groupId, memberId = memberOther });
             Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
             Assert.Equal(TargetNotFound, await ProblemTypeAsync(foreign));
-            using var notMember = await CallAsync(client, HttpMethod.Post, Path, c.Token, new { kind = "GroupMember", groupId, memberId = memberB });
+            using var notMember = await CallAsync(client, HttpMethod.Post, BasePath, c.Token, new { kind = "GroupMember", groupId, memberId = memberB });
             Assert.Equal(HttpStatusCode.NotFound, notMember.StatusCode);
         }
         finally
@@ -192,7 +192,7 @@ public sealed class ConversationsTests
             string? reference = null;
             foreach (var (caller, body) in denied)
             {
-                using var response = await CallAsync(client, HttpMethod.Post, Path, caller.Token, body);
+                using var response = await CallAsync(client, HttpMethod.Post, BasePath, caller.Token, body);
                 Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
                 var raw = await response.Content.ReadAsStringAsync();
                 var doc = JsonDocument.Parse(raw).RootElement;
@@ -204,12 +204,12 @@ public sealed class ConversationsTests
 
             foreach (var body in new object[] { new { kind = "Nope" }, new { kind = "MatchOrganizer" }, new { kind = "GroupMember", groupId = Guid.NewGuid() } })
             {
-                using var response = await CallAsync(client, HttpMethod.Post, Path, w.Participant.Token, body);
+                using var response = await CallAsync(client, HttpMethod.Post, BasePath, w.Participant.Token, body);
                 Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
                 Assert.Equal("https://fecha11.app/errors/invalid-target", await ProblemTypeAsync(response));
             }
 
-            using var self = await CallAsync(client, HttpMethod.Post, Path, w.Organizer.Token, new { kind = "MatchOrganizer", matchId = w.MatchId });
+            using var self = await CallAsync(client, HttpMethod.Post, BasePath, w.Organizer.Token, new { kind = "MatchOrganizer", matchId = w.MatchId });
             Assert.Equal(HttpStatusCode.BadRequest, self.StatusCode);
             Assert.Equal("https://fecha11.app/errors/cannot-message-self", await ProblemTypeAsync(self));
         }
@@ -232,7 +232,7 @@ public sealed class ConversationsTests
             await SendAsync(client, w.Participant, id, "Oi, organizador!");
             await SendAsync(client, w.Organizer, id, "  Oi!\r\n\r\n\r\n\r\nTem vaga.  ");
 
-            using var read = await CallAsync(client, HttpMethod.Get, $"{Path}/{id}/messages", w.Organizer.Token);
+            using var read = await CallAsync(client, HttpMethod.Get, $"{BasePath}/{id}/messages", w.Organizer.Token);
             Assert.Equal(HttpStatusCode.OK, read.StatusCode);
             Assert.Contains("no-store", read.Headers.CacheControl?.ToString());
             var raw = await read.Content.ReadAsStringAsync();
@@ -250,9 +250,9 @@ public sealed class ConversationsTests
 
             foreach (var (method, path, payload) in new (HttpMethod, string, object?)[]
             {
-                (HttpMethod.Get, $"{Path}/{id}/messages", null),
-                (HttpMethod.Post, $"{Path}/{id}/messages", new { text = "intruso" }),
-                (HttpMethod.Get, $"{Path}/{Guid.NewGuid()}/messages", null),
+                (HttpMethod.Get, $"{BasePath}/{id}/messages", null),
+                (HttpMethod.Post, $"{BasePath}/{id}/messages", new { text = "intruso" }),
+                (HttpMethod.Get, $"{BasePath}/{Guid.NewGuid()}/messages", null),
             })
             {
                 using var denied = await CallAsync(client, method, path, w.Stranger.Token, payload);
@@ -285,7 +285,7 @@ public sealed class ConversationsTests
 
             async Task<List<JsonElement>> ListAsync(User user)
             {
-                using var response = await CallAsync(client, HttpMethod.Get, Path, user.Token);
+                using var response = await CallAsync(client, HttpMethod.Get, BasePath, user.Token);
                 Assert.Equal(HttpStatusCode.OK, response.StatusCode);
                 var raw = await response.Content.ReadAsStringAsync();
                 Assert.DoesNotContain(user.Id.ToString(), raw);
@@ -321,7 +321,7 @@ public sealed class ConversationsTests
         {
             var w = await WorldAsync(factory, client, emails);
             var id = await StartAsync(client, w.Participant, new { kind = "MatchOrganizer", matchId = w.MatchId });
-            using var response = await CallAsync(client, HttpMethod.Post, $"{Path}/{id}/messages", w.Participant.Token, new { text });
+            using var response = await CallAsync(client, HttpMethod.Post, $"{BasePath}/{id}/messages", w.Participant.Token, new { text });
             Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
             Assert.Equal(InvalidMessage, await ProblemTypeAsync(response));
         }
@@ -342,12 +342,12 @@ public sealed class ConversationsTests
             var w = await WorldAsync(factory, client, emails);
             var id = await StartAsync(client, w.Participant, new { kind = "MatchOrganizer", matchId = w.MatchId });
 
-            using var ok = await CallAsync(client, HttpMethod.Post, $"{Path}/{id}/messages", w.Participant.Token, new { text = new string('a', 2000) });
+            using var ok = await CallAsync(client, HttpMethod.Post, $"{BasePath}/{id}/messages", w.Participant.Token, new { text = new string('a', 2000) });
             Assert.Equal(HttpStatusCode.Created, ok.StatusCode);
-            using var tooLong = await CallAsync(client, HttpMethod.Post, $"{Path}/{id}/messages", w.Participant.Token, new { text = new string('a', 2001) });
+            using var tooLong = await CallAsync(client, HttpMethod.Post, $"{BasePath}/{id}/messages", w.Participant.Token, new { text = new string('a', 2001) });
             Assert.Equal(HttpStatusCode.BadRequest, tooLong.StatusCode);
 
-            using var html = await CallAsync(client, HttpMethod.Post, $"{Path}/{id}/messages", w.Participant.Token, new { text = "a​b\u0007c <b>x</b>" });
+            using var html = await CallAsync(client, HttpMethod.Post, $"{BasePath}/{id}/messages", w.Participant.Token, new { text = "a​b\u0007c <b>x</b>" });
             Assert.Equal("ab c <b>x</b>", (await JsonAsync(html)).GetProperty("text").GetString());
         }
         finally
@@ -374,7 +374,7 @@ public sealed class ConversationsTests
 
             async Task<(List<string> Texts, bool HasMore)> Read(string query)
             {
-                using var r = await CallAsync(client, HttpMethod.Get, $"{Path}/{id}/messages{query}", w.Organizer.Token);
+                using var r = await CallAsync(client, HttpMethod.Get, $"{BasePath}/{id}/messages{query}", w.Organizer.Token);
                 Assert.Equal(HttpStatusCode.OK, r.StatusCode);
                 var b = await JsonAsync(r);
                 return (b.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("text").GetString()!).ToList(), b.GetProperty("hasMore").GetBoolean());
@@ -388,7 +388,7 @@ public sealed class ConversationsTests
             Assert.Equal(["m3", "m4"], (await Read($"?after={ids[1]}&limit=2")).Texts);
             Assert.Empty((await Read($"?after={ids[4]}")).Texts);
 
-            using var both = await CallAsync(client, HttpMethod.Get, $"{Path}/{id}/messages?after=1&before=2", w.Organizer.Token);
+            using var both = await CallAsync(client, HttpMethod.Get, $"{BasePath}/{id}/messages?after=1&before=2", w.Organizer.Token);
             Assert.Equal(HttpStatusCode.BadRequest, both.StatusCode);
         }
         finally
@@ -443,28 +443,28 @@ public sealed class ConversationsTests
         var emails = new List<string>();
         try
         {
-            using var anonymous = await CallAsync(client, HttpMethod.Get, Path, null);
+            using var anonymous = await CallAsync(client, HttpMethod.Get, BasePath, null);
             Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
 
             var w = await WorldAsync(factory, client, emails);
             var target = new { kind = "MatchOrganizer", matchId = w.MatchId };
             var id = await StartAsync(client, w.Participant, target);
             await StartAsync(client, w.Participant, target);
-            using var startBlocked = await CallAsync(client, HttpMethod.Post, Path, w.Participant.Token, target);
+            using var startBlocked = await CallAsync(client, HttpMethod.Post, BasePath, w.Participant.Token, target);
             Assert.Equal(HttpStatusCode.TooManyRequests, startBlocked.StatusCode);
 
             await SendAsync(client, w.Participant, id, "1");
             await SendAsync(client, w.Participant, id, "2");
-            using var sendBlocked = await CallAsync(client, HttpMethod.Post, $"{Path}/{id}/messages", w.Participant.Token, new { text = "3" });
+            using var sendBlocked = await CallAsync(client, HttpMethod.Post, $"{BasePath}/{id}/messages", w.Participant.Token, new { text = "3" });
             Assert.Equal(HttpStatusCode.TooManyRequests, sendBlocked.StatusCode);
 
             for (var i = 0; i < 2; i++)
             {
-                using var ok = await CallAsync(client, HttpMethod.Get, $"{Path}/{id}/messages", w.Participant.Token);
+                using var ok = await CallAsync(client, HttpMethod.Get, $"{BasePath}/{id}/messages", w.Participant.Token);
                 Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
             }
 
-            using var readBlocked = await CallAsync(client, HttpMethod.Get, Path, w.Participant.Token);
+            using var readBlocked = await CallAsync(client, HttpMethod.Get, BasePath, w.Participant.Token);
             Assert.Equal(HttpStatusCode.TooManyRequests, readBlocked.StatusCode);
         }
         finally

@@ -21,6 +21,14 @@ public enum DmOutcome
 
     InvalidMessage,
     InvalidCursor,
+
+    /// <summary>Quem enviou bloqueou a contraparte: informação do próprio chamador, pode ser explícita.</summary>
+    BlockedByMe,
+
+    /// <summary>Genérico: o chamador foi bloqueado pela contraparte (nunca revela o motivo).</summary>
+    MessageNotSent,
+
+    InvalidReport,
 }
 
 public sealed record DmResult<T>(DmOutcome Outcome, T? Value = default)
@@ -40,6 +48,8 @@ public sealed record ConversationListItem(
     string? Preview,
     bool Unread,
     bool BlockedByMe);
+
+public sealed record ReportReceipt(bool Created);
 
 public sealed record DmMessageView(long Id, bool IsMine, string? Text, DateTimeOffset CreatedAt);
 
@@ -65,6 +75,9 @@ public sealed class DirectMessageUseCases(
     private const int ListLimit = 50;
     private const int PreviewLength = 80;
     private const string Fallback = "Participante";
+    private const int UserReportConfigurationLimit = 500;
+    private const int EvidenceLimit = 20;
+    private static readonly TimeSpan ReportWindow = TimeSpan.FromHours(24);
 
     public async Task<DmResult<ConversationRef>> StartAsync(Guid callerId, DmTarget target, CancellationToken cancellationToken)
     {
@@ -125,6 +138,12 @@ public sealed class DirectMessageUseCases(
             .Take(ListLimit)
             .ToListAsync(cancellationToken);
 
+        var others = rows.Select(r => r.UserLowId == callerId ? r.UserHighId : r.UserLowId).ToList();
+        var blocked = (await dbContext.Set<UserBlock>().AsNoTracking()
+            .Where(b => b.BlockerId == callerId && others.Contains(b.BlockedId))
+            .Select(b => b.BlockedId)
+            .ToListAsync(cancellationToken)).ToHashSet();
+
         var items = new List<ConversationListItem>(rows.Count);
         foreach (var row in rows)
         {
@@ -141,7 +160,7 @@ public sealed class DirectMessageUseCases(
                 row.LastMessageAt,
                 Preview(last?.Text),
                 Unread: false,
-                BlockedByMe: false));
+                BlockedByMe: blocked.Contains(other)));
         }
 
         return items;
@@ -193,12 +212,17 @@ public sealed class DirectMessageUseCases(
         var name = await displayNames.GetDisplayNameAsync(other, cancellationToken) ?? Fallback;
         var items = rows.Select(m => new DmMessageView(m.Id, m.AuthorId == callerId, m.Text, m.CreatedAt)).ToList();
 
-        return new DmResult<DmPage>(DmOutcome.Ok, new DmPage(name, BlockedByMe: false, CanWrite: true, items, hasMore));
+        // `canWrite` só reflete o bloqueio feito pelo próprio chamador, nunca o da contraparte (spec 0027, §8).
+        var blockedByMe = await dbContext.Set<UserBlock>().AsNoTracking()
+            .AnyAsync(b => b.BlockerId == callerId && b.BlockedId == other, cancellationToken);
+
+        return new DmResult<DmPage>(DmOutcome.Ok, new DmPage(name, blockedByMe, CanWrite: !blockedByMe, items, hasMore));
     }
 
     public async Task<DmResult<DmMessageView>> SendAsync(Guid callerId, Guid conversationId, string? text, CancellationToken cancellationToken)
     {
-        if (await FindForAsync(callerId, conversationId, cancellationToken) is null)
+        var conversation = await FindForAsync(callerId, conversationId, cancellationToken);
+        if (conversation is null)
         {
             return DmResult<DmMessageView>.Of(DmOutcome.ConversationNotFound);
         }
@@ -212,6 +236,23 @@ public sealed class DirectMessageUseCases(
         {
             await transaction.RollbackAsync(cancellationToken);
             return DmResult<DmMessageView>.Of(DmOutcome.ConversationNotFound);
+        }
+
+        // Sob a trava da conversa (o bloqueio usa a mesma): bloqueio e envio nunca se cruzam.
+        var other = conversation.UserLowId == callerId ? conversation.UserHighId : conversation.UserLowId;
+        var blocks = await dbContext.Set<UserBlock>().AsNoTracking()
+            .Where(b => (b.BlockerId == callerId && b.BlockedId == other) || (b.BlockerId == other && b.BlockedId == callerId))
+            .ToListAsync(cancellationToken);
+        if (blocks.Any(b => b.BlockerId == callerId))
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            return DmResult<DmMessageView>.Of(DmOutcome.BlockedByMe);
+        }
+
+        if (blocks.Count > 0)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            return DmResult<DmMessageView>.Of(DmOutcome.MessageNotSent);
         }
 
         var clean = MessageText.Clean(text);
@@ -232,6 +273,110 @@ public sealed class DirectMessageUseCases(
 
         await transaction.CommitAsync(cancellationToken);
         return new DmResult<DmMessageView>(DmOutcome.Ok, new DmMessageView(message.Id, true, message.Text, message.CreatedAt));
+    }
+
+    /// <summary>
+    /// Bloqueia (<paramref name="block"/>) ou desbloqueia a contraparte. Trava a linha da conversa (a mesma do
+    /// envio), então depois que a chamada responde nenhuma mensagem do bloqueado é confirmada. Idempotente.
+    /// </summary>
+    public async Task<DmOutcome> SetBlockAsync(Guid callerId, Guid conversationId, bool block, CancellationToken cancellationToken)
+    {
+        var conversation = await FindForAsync(callerId, conversationId, cancellationToken);
+        if (conversation is null)
+        {
+            return DmOutcome.ConversationNotFound;
+        }
+
+        var other = conversation.UserLowId == callerId ? conversation.UserHighId : conversation.UserLowId;
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+
+        var locked = await dbContext.Database
+            .SqlQuery<int>($"""SELECT 1 AS "Value" FROM "Conversations" WHERE "Id" = {conversationId} FOR NO KEY UPDATE""")
+            .ToListAsync(cancellationToken);
+        if (locked.Count == 0)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            return DmOutcome.ConversationNotFound;
+        }
+
+        if (block)
+        {
+            await dbContext.Database.ExecuteSqlInterpolatedAsync(
+                $"""
+                INSERT INTO "UserBlocks" ("BlockerId", "BlockedId", "CreatedAt")
+                VALUES ({callerId}, {other}, {timeProvider.GetUtcNow()})
+                ON CONFLICT ("BlockerId", "BlockedId") DO NOTHING
+                """,
+                cancellationToken);
+        }
+        else
+        {
+            await dbContext.Database.ExecuteSqlInterpolatedAsync(
+                $"""DELETE FROM "UserBlocks" WHERE "BlockerId" = {callerId} AND "BlockedId" = {other}""",
+                cancellationToken);
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+        return DmOutcome.Ok;
+    }
+
+    /// <summary>
+    /// Denuncia a conversa (spec 0027, R6): grava um <c>UserReport</c> com a cópia das últimas mensagens como
+    /// evidência (autor <c>reporter</c>/<c>reported</c>, sem nomes nem ids). Dentro de 24 h da última denúncia do
+    /// mesmo autor nesta conversa, não grava outra (idempotente). Nada disso é devolvido nem logado.
+    /// </summary>
+    public async Task<DmResult<ReportReceipt>> ReportAsync(Guid callerId, Guid conversationId, string? reason, CancellationToken cancellationToken)
+    {
+        var conversation = await FindForAsync(callerId, conversationId, cancellationToken);
+        if (conversation is null)
+        {
+            return DmResult<ReportReceipt>.Of(DmOutcome.ConversationNotFound);
+        }
+
+        string? cleanReason = null;
+        if (!string.IsNullOrWhiteSpace(reason))
+        {
+            cleanReason = MessageText.Clean(reason, UserReportConfigurationLimit);
+            if (cleanReason is null)
+            {
+                return DmResult<ReportReceipt>.Of(DmOutcome.InvalidReport);
+            }
+        }
+
+        var now = timeProvider.GetUtcNow();
+        var windowStart = now - ReportWindow;
+        var already = await dbContext.Set<UserReport>().AsNoTracking()
+            .AnyAsync(r => r.ReporterId == callerId && r.ConversationId == conversationId && r.CreatedAt > windowStart, cancellationToken);
+        if (already)
+        {
+            return new DmResult<ReportReceipt>(DmOutcome.Ok, new ReportReceipt(false));
+        }
+
+        var reported = conversation.UserLowId == callerId ? conversation.UserHighId : conversation.UserLowId;
+        var recent = await dbContext.Set<ConversationMessage>().AsNoTracking()
+            .Where(m => m.ConversationId == conversationId)
+            .OrderByDescending(m => m.Id)
+            .Take(EvidenceLimit)
+            .ToListAsync(cancellationToken);
+        var evidence = recent
+            .OrderBy(m => m.Id)
+            .Select(m => new { author = m.AuthorId == callerId ? "reporter" : "reported", text = m.Text, createdAt = m.CreatedAt })
+            .ToList();
+
+        dbContext.Set<UserReport>().Add(new UserReport
+        {
+            Id = Guid.NewGuid(),
+            ReporterId = callerId,
+            ReportedUserId = reported,
+            TargetType = "Conversation",
+            ConversationId = conversationId,
+            Reason = cleanReason,
+            EvidenceJson = System.Text.Json.JsonSerializer.Serialize(evidence),
+            CreatedAt = now,
+        });
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        return new DmResult<ReportReceipt>(DmOutcome.Ok, new ReportReceipt(true));
     }
 
     private static bool IsWellFormed(DmTarget target) => target.Kind switch

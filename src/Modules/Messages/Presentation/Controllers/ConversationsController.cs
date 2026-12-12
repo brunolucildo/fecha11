@@ -23,6 +23,10 @@ public sealed record DmPageResponse(string CounterpartName, bool BlockedByMe, bo
 
 public sealed record SendDmRequest(string? Text);
 
+public sealed record ReportRequest(string? Reason);
+
+public sealed record ReportResponse(bool Received);
+
 /// <summary>
 /// Mensagem direta 1:1 (spec 0027, ADR 0031). Nunca devolve <c>userId</c>; o destinatário é identificado por
 /// contexto compartilhado e a conversa por id opaco.
@@ -104,12 +108,54 @@ public sealed class ConversationsController(DirectMessageUseCases useCases) : Co
             : ProblemFor(result.Outcome);
     }
 
+    [HttpPut("{id:guid}/block")]
+    [EnableRateLimiting(RateLimiterPolicyNames.DmActions)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
+    public Task<IActionResult> Block(Guid id, CancellationToken cancellationToken) => SetBlock(id, true, cancellationToken);
+
+    [HttpDelete("{id:guid}/block")]
+    [EnableRateLimiting(RateLimiterPolicyNames.DmActions)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
+    public Task<IActionResult> Unblock(Guid id, CancellationToken cancellationToken) => SetBlock(id, false, cancellationToken);
+
+    [HttpPost("{id:guid}/report")]
+    [EnableRateLimiting(RateLimiterPolicyNames.DmActions)]
+    [ProducesResponseType(typeof(ReportResponse), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ReportResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
+    public async Task<IActionResult> Report(Guid id, [FromBody] ReportRequest? request, CancellationToken cancellationToken)
+    {
+        var result = await useCases.ReportAsync(CurrentUserId, id, request?.Reason, cancellationToken);
+        if (result.Outcome != DmOutcome.Ok)
+        {
+            return ProblemFor(result.Outcome);
+        }
+
+        var body = new ReportResponse(true);
+        return result.Value!.Created ? StatusCode(StatusCodes.Status201Created, body) : Ok(body);
+    }
+
+    private async Task<IActionResult> SetBlock(Guid id, bool block, CancellationToken cancellationToken)
+    {
+        var outcome = await useCases.SetBlockAsync(CurrentUserId, id, block, cancellationToken);
+        return outcome == DmOutcome.Ok ? NoContent() : ProblemFor(outcome);
+    }
+
     private ObjectResult ProblemFor(DmOutcome outcome) => outcome switch
     {
         DmOutcome.InvalidTarget => Problem(StatusCodes.Status400BadRequest, "invalid-target", "Destinatário inválido", "Informe o contexto da conversa."),
         DmOutcome.CannotMessageSelf => Problem(StatusCodes.Status400BadRequest, "cannot-message-self", "Conversa inválida", "Você não pode enviar mensagem para si mesmo."),
         DmOutcome.TargetNotFound => Problem(StatusCodes.Status404NotFound, "target-not-found", "Não foi possível iniciar a conversa", "Não foi possível iniciar a conversa."),
         DmOutcome.ConversationNotFound => Problem(StatusCodes.Status404NotFound, "conversation-not-found", "Conversa não encontrada", "Esta conversa não existe ou você não tem acesso a ela."),
+        DmOutcome.BlockedByMe => Problem(StatusCodes.Status409Conflict, "blocked-by-me", "Você bloqueou esta pessoa", "Desbloqueie para enviar mensagens."),
+        DmOutcome.MessageNotSent => Problem(StatusCodes.Status409Conflict, "message-not-sent", "Mensagem não enviada", "Não foi possível enviar a mensagem."),
+        DmOutcome.InvalidReport => Problem(StatusCodes.Status400BadRequest, "invalid-report", "Denúncia inválida", "O motivo deve ter até 500 caracteres."),
         DmOutcome.InvalidMessage => Problem(StatusCodes.Status400BadRequest, "invalid-message", "Mensagem inválida", "A mensagem deve ter de 1 a 2000 caracteres."),
         _ => Problem(StatusCodes.Status400BadRequest, "invalid-cursor", "Cursor inválido", "Use apenas um entre 'after' e 'before'."),
     };

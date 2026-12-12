@@ -14,7 +14,7 @@ public static partial class MessageText
     /// formato Unicode como bidi e largura zero, viram espaço ou somem), colapsa 3+ quebras em 2 e aparta as pontas.
     /// Devolve <c>null</c> quando o resultado é vazio ou maior que <see cref="MaxLength"/>.
     /// </summary>
-    public static string? Clean(string? raw)
+    public static string? Clean(string? raw, int maxLength = MaxLength)
     {
         if (string.IsNullOrEmpty(raw))
         {
@@ -47,7 +47,7 @@ public static partial class MessageText
 
         var cleaned = TooManyBreaks().Replace(builder.ToString(), "\n\n").Trim();
 
-        return cleaned.Length is 0 or > MaxLength ? null : cleaned;
+        return cleaned.Length == 0 || cleaned.Length > maxLength ? null : cleaned;
     }
 
     [GeneratedRegex("\n{3,}")]
