@@ -30,6 +30,22 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  async headers() {
+    // Spec 0020: o service worker de push e sua lógica nunca ficam em cache
+    // do navegador/CDN, para uma correção chegar na próxima verificação.
+    return [
+      {
+        source: "/:file(sw\\.js|sw-logic\\.js)",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "no-cache, no-store, must-revalidate",
+          },
+          { key: "Service-Worker-Allowed", value: "/" },
+        ],
+      },
+    ];
+  },
   async rewrites() {
     // Reescreve só as rotas de sessão (`login`/`refresh`/`logout`/`me`) para
     // o back, fazendo o navegador enxergar tudo como mesma origem — elimina

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { useNotificationFeed } from "@/lib/notifications";
 import { NotificationFeed } from "@/components/notification-feed";
+import { PushToggle } from "@/components/push-toggle";
 
 /**
  * Página `/notificacoes` (spec 0018, Fatia 4): o mesmo feed do sino em tela
@@ -51,6 +52,8 @@ export function NotificationsView() {
       >
         Explorar partidas
       </Link>
+
+      <PushToggle />
 
       <div className="w-full max-w-2xl">
         <NotificationFeed feed={feed} />
