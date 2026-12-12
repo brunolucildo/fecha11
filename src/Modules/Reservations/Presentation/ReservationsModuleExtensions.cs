@@ -21,6 +21,7 @@ public static class ReservationsModuleExtensions
         services.AddScoped<ReviewReservationUseCase>();
         services.AddScoped<ListReservationsUseCase>();
         services.AddScoped<ListMyReservationsUseCase>();
+        services.AddScoped<PlayerStatisticsUseCase>();
 
         return services;
     }
