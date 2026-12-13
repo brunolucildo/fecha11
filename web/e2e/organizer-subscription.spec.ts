@@ -9,7 +9,7 @@ import {
 
 /**
  * E2E da assinatura do organizador (spec 0029): front real -> back real (gateway simulado) -> banco real.
- * Sem assinatura o organizador tem no máximo 3 partidas ativas (o 4º pedido recebe 409 match-limit-reached);
+ * Sem assinatura o organizador tem no máximo 50 partidas ativas no E2E (limite configurado; o 51º pedido recebe 409 match-limit-reached);
  * assina pela tela `/assinatura` (checkout simulado), passa a criar sem limite, a partida dele sai com
  * `isFeatured` na busca; cancela pela tela e mantém o benefício até o fim do período. Sequencial; usuário novo
  * por execução. Exige a API com `Billing__Provider=Fake` (ver `playwright.config.ts`).
@@ -114,9 +114,23 @@ let organizerContext: BrowserContext;
 let organizerPage: Page;
 
 // Um dia distante e aleatório, para a busca por data conter só as partidas deste teste.
+// Limite gratuito configurado na API do E2E (`Billing__FreeActiveMatchLimit` em `playwright.config.ts`).
+const FREE_LIMIT = 50;
+
 const DAY_OFFSET = 400 + Math.floor(Math.random() * 300);
 
+// Partidas criadas aqui são canceladas ao final: o assinante fica em destaque (primeiro na busca) e, se elas
+// continuassem ativas, empurrariam as partidas de outros specs para fora da primeira página da listagem.
+const createdMatchIds: string[] = [];
+
 test.afterAll(async () => {
+  for (const id of createdMatchIds) {
+    await organizerContext?.request
+      .post(`${API_URL}/api/v1/matches/${id}/cancel`, {
+        headers: { Authorization: `Bearer ${organizer.token}` },
+      })
+      .catch(() => undefined);
+  }
   await Promise.all(
     openContexts.map((context) => context.close().catch(() => undefined)),
   );
@@ -124,32 +138,39 @@ test.afterAll(async () => {
 
 async function postMatch(name: string, hour: number) {
   const startsAt = isoInDays(DAY_OFFSET, hour);
-  return organizerContext.request.post(`${API_URL}/api/v1/matches`, {
-    headers: { Authorization: `Bearer ${organizer.token}` },
-    data: {
-      name,
-      description: "Partida da assinatura",
-      sportCategoryId: "Futsal",
-      competitionLevelId: "Recreativo",
-      minAge: null,
-      maxAge: null,
-      isFree: true,
-      pricePerParticipant: null,
-      approvalMode: "Automatic",
-      additionalInstructions: null,
-      startsAt,
-      endsAt: new Date(
-        new Date(startsAt).getTime() + 60 * 60 * 1000,
-      ).toISOString(),
-      totalCapacity: 10,
-      minimumPlayers: 1,
-      addressStreet: "Rua das Flores, 100",
-      addressNeighborhood: "Centro",
-      addressCity: "São Paulo",
-      addressState: "SP",
-      addressZipCode: "01310100",
+  const response = await organizerContext.request.post(
+    `${API_URL}/api/v1/matches`,
+    {
+      headers: { Authorization: `Bearer ${organizer.token}` },
+      data: {
+        name,
+        description: "Partida da assinatura",
+        sportCategoryId: "Futsal",
+        competitionLevelId: "Recreativo",
+        minAge: null,
+        maxAge: null,
+        isFree: true,
+        pricePerParticipant: null,
+        approvalMode: "Automatic",
+        additionalInstructions: null,
+        startsAt,
+        endsAt: new Date(
+          new Date(startsAt).getTime() + 60 * 60 * 1000,
+        ).toISOString(),
+        totalCapacity: 10,
+        minimumPlayers: 1,
+        addressStreet: "Rua das Flores, 100",
+        addressNeighborhood: "Centro",
+        addressCity: "São Paulo",
+        addressState: "SP",
+        addressZipCode: "01310100",
+      },
     },
-  });
+  );
+  if (response.status() === 201) {
+    createdMatchIds.push(((await response.json()) as { id: string }).id);
+  }
+  return response;
 }
 
 test("prepara: organizador novo, logado, com a cobrança simulada ligada", async ({
@@ -173,12 +194,12 @@ test("prepara: organizador novo, logado, com a cobrança simulada ligada", async
   ).toBe(true);
 });
 
-test("sem assinatura: 3 partidas passam e a 4ª recebe 409 match-limit-reached", async () => {
-  for (let i = 1; i <= 3; i++) {
-    const response = await postMatch(`Limite ${i}`, 17 + i);
+test("sem assinatura: 50 partidas passam e a 51ª recebe 409 match-limit-reached", async () => {
+  for (let i = 1; i <= FREE_LIMIT; i++) {
+    const response = await postMatch(`Limite ${i}`, 8 + (i % 14));
     expect(response.status()).toBe(201);
   }
-  const blocked = await postMatch("Limite 4", 22);
+  const blocked = await postMatch(`Limite ${FREE_LIMIT + 1}`, 22);
   expect(blocked.status()).toBe(409);
   expect(((await blocked.json()) as { type: string }).type).toBe(
     "https://fecha11.app/errors/match-limit-reached",
@@ -194,7 +215,7 @@ test("assina pela tela com o checkout simulado e passa a criar sem limite", asyn
 
   await expect(
     organizerPage.getByTestId("subscription-benefits"),
-  ).toContainText("até 3");
+  ).toContainText(`até ${FREE_LIMIT}`);
   await organizerPage.getByTestId("subscription-subscribe").click();
 
   await organizerPage.waitForURL("**/assinatura/checkout-simulado");

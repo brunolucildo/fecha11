@@ -64,8 +64,10 @@ export default defineConfig({
       // O back usa FRONTEND_URL para CORS e links de e-mail.
       env: {
         FRONTEND_URL: webOrigin,
-        // Gateway de cobrança simulado (spec 0029): liga a assinatura de organizador (limite de 3 partidas
-        // ativas, destaque e checkout simulado). Só vale em Development.
+        // Gateway de cobrança simulado (spec 0029): liga a assinatura de organizador (limite, destaque e
+        // checkout simulado). Só vale em Development. O limite sobe para 50 porque outros specs semeiam mais de
+        // 3 partidas por organizador; o spec `organizer-subscription` testa o limite com esse valor.
+        Billing__FreeActiveMatchLimit: "50",
         Billing__Provider: "Fake",
         Billing__WebhookSecret: "e2e-webhook-secret",
         Billing__PlanPriceLabel: "R$ 0,00/mês (simulado)",
