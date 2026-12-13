@@ -1,6 +1,6 @@
 # Plano — Assinatura do organizador (partidas ilimitadas e destaque)
 
-- **Status:** em implementação (Advisor validou; P1 confirmada por Bruno; ajustes A2–A13 prevalecem sobre D1–D11)
+- **Status:** concluído (PR pendente; Advisor validou; P1 confirmada por Bruno; ajustes A2–A13 prevalecem sobre D1–D11)
 - **Spec:** `.specs/0029-organizer-subscription-plans.md`
 - **Branch:** `feat/0029-organizer-subscription-plans`
 - **ADR:** 0033 (proposto, na fatia 4)
@@ -68,7 +68,7 @@ R1–R7 da spec.
 | 1b | Job de reconciliação, notificação `SubscriptionPaymentFailed` (R6), tela `/assinatura` e link no perfil | R5, R6 | integração (job chamado direto, aviso sem e-mail) + Vitest da tela | concluída — back: Subscriptions+Notification* 207/207; front: Vitest subscription+proxy 15/15, eslint e tsc limpos (dedupe do aviso por assinatura+fim de período, em vez do id do evento) |
 | 2 | Limite de partidas (R1/R2): contagem por `Match`, trava consultiva, `409 match-limit-reached`, aviso e link na criação de partida | R1, R2 | integração (3 ok/4ª recusada, série conta 1, assinante sem limite, cancelada libera vaga, expiração volta o limite, concorrência, provedor desligado = sem limite) + Vitest | concluída — MatchLimitTests 5/5 (inclui concorrência com trava advisory); Vitest criar-partida 13/13; eslint e tsc limpos |
 | 3 | Destaque (R4/R7): `IOrganizerSubscriptionLookup` na listagem, ordenação com assinante primeiro, `isFeatured`, selo "Destaque" | R4, R7 | integração (ordem por cada `sortBy`, não assinante não destaca, assinatura expirada não destaca, formato do item) + Vitest do cartão | concluída — FeaturedListingTests 1/1 (todas as ordenações, contagem intacta, cobrança desligada igual); listagem existente 47/49 (2 falhas pré-existentes do banco local); Vitest match-card 9/9; eslint e tsc limpos |
-| 4 | E2E Playwright + docs (`API`, `DATA`, `SECURITY`, `INFRASTRUCTURE`, `ARCHITECTURE`, `TESTING`, `QA`) + ADR 0033 + gates finais | todos | E2E | pendente |
+| 4 | E2E Playwright + docs (`API`, `DATA`, `SECURITY`, `INFRASTRUCTURE`, `ARCHITECTURE`, `TESTING`, `QA`) + ADR 0033 + gates finais | todos | E2E | concluída — E2E `organizer-subscription` 5/5; docs e ADR 0033 (proposto); gates finais abaixo |
 
 ## Riscos e rollback
 
@@ -81,4 +81,17 @@ R1–R7 da spec.
 
 ## Gates finais
 
-(a preencher)
+| Gate | Resultado |
+|---|---|
+| `dotnet test Fecha11.slnx` | 1268 passaram, 3 falharam: `MatchListingTests.Item_has_all_card_fields_with_expected_values`, `MatchListingTests.Free_match_card_has_null_pricePerParticipant` (pré-existentes, banco local com muitas ocorrências futuras) e `MatchDiscoveryFiltersTests.Distance_sort_without_location_falls_back_to_soon` (depende de o dia +16 estar vazio no banco local; as execuções de E2E deixaram outras partidas nele; mesma classe de dado sujo, não relacionada à 0029) |
+| `dotnet test --filter Subscriptions` | `SubscriptionTests` 16 + job 1, `MatchLimitTests` 5, `FeaturedListingTests` 1: todos verdes |
+| `dotnet format Fecha11.slnx --verify-no-changes` | ok |
+| `npm run lint` / `npx tsc --noEmit` | limpos |
+| `npx vitest run` | 876/876 |
+| `npm run build` | ok |
+| E2E `organizer-subscription` (Playwright) | 5/5 isolado e na suíte |
+| E2E suíte completa (1 worker) | 99 passaram, 7 falharam (+ não executados em cadeia): 6 por "link de verificação inválido ou expirou" na confirmação de e-mail pela UI e 1 de card fora da primeira página. **A `main` limpa, no mesmo ambiente, também falha**: 97 passaram, 5 falharam (mesmos sintomas). São instabilidades pré-existentes do ambiente, cada spec passa isolado (ex.: `register.spec` 9/9). |
+
+**Achado de regressão (A7) tratado:** vários specs de E2E semeiam mais de 3 partidas por organizador; por isso a API do E2E roda com `Billing__FreeActiveMatchLimit=50` (`playwright.config.ts`) e o spec da assinatura testa o limite com 50 e cancela as partidas ao final.
+
+**Fora desta entrega (§10 da spec):** o checkout real em sandbox do gateway não foi feito (adaptador Stripe na spec seguinte); a funcionalidade fica desligada em produção (`Billing:Provider=None`).
