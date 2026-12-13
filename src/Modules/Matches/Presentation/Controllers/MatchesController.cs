@@ -367,6 +367,7 @@ public sealed class MatchesController(
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status503ServiceUnavailable)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Create(CreateMatchRequest request, CancellationToken cancellationToken)
     {
         var organizerId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
@@ -420,6 +421,13 @@ public sealed class MatchesController(
 
             case CreateMatchOutcome.AddressNotGeocoded:
                 return AddressNotGeocodedProblem();
+
+            case CreateMatchOutcome.MatchLimitReached:
+                return Problem(
+                    type: "https://fecha11.app/errors/match-limit-reached",
+                    title: "Limite de partidas atingido",
+                    detail: $"Você já tem {result.Limit} partidas ativas. Assine o plano de organizador para criar partidas ilimitadas ou finalize/cancele uma das atuais.",
+                    statusCode: StatusCodes.Status409Conflict);
 
             default:
                 foreach (var error in result.Errors)
@@ -1183,7 +1191,8 @@ public sealed class MatchesController(
             item.Latitude,
             item.Longitude,
             ToRatingResponse(item.OrganizerRating),
-            item.FromMyGroups);
+            item.FromMyGroups,
+            item.IsFeatured);
     }
 
     private static OrganizerRatingResponse? ToRatingResponse(OrganizerRating? rating) =>
@@ -1672,6 +1681,7 @@ public sealed record MatchPreviewResponse(
 /// <param name="Latitude">Latitude **aproximada** (2 casas decimais, ≈ 1,1 km) do local da partida, só para o pin do mapa (spec 0016, ADR 0022). Nunca a coordenada armazenada.</param>
 /// <param name="Longitude">Longitude aproximada, mesma regra de <paramref name="Latitude"/>.</param>
 /// <param name="FromMyGroups"><c>true</c> quando o organizador divide um grupo com o usuário autenticado (spec 0025); só o booleano, nunca o id do organizador.</param>
+/// <param name="IsFeatured"><c>true</c> quando o organizador tem assinatura vigente (spec 0029): vem primeiro dentro da ordenação e leva o selo "Destaque"; sempre <c>false</c> com a cobrança desligada.</param>
 public sealed record MatchListItemResponse(
     Guid MatchId,
     Guid OccurrenceId,
@@ -1689,7 +1699,8 @@ public sealed record MatchListItemResponse(
     double Latitude,
     double Longitude,
     OrganizerRatingResponse? OrganizerRating,
-    bool FromMyGroups);
+    bool FromMyGroups,
+    bool IsFeatured);
 
 /// <summary>Limites do upload de capa (spec 0015, D3).</summary>
 /// <summary>

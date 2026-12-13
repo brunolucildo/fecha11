@@ -4,7 +4,7 @@
 > Use `create-spec` para criar, `refine-spec` para auditar e `implement-me` para executar.
 > ⚠ Introduz, pela primeira vez, um **limite de partidas simultâneas** para quem não assina — ver seção 11.
 
-- **Status:** pronta
+- **Status:** implementada (PR pendente; checkout real do gateway fica para a spec do adaptador Stripe)
 - **Slug:** organizer-subscription-plans
 - **Data:** 2026-12-05
 - **Atualizado em:** 2026-12-05
@@ -116,4 +116,5 @@ Como validar que a spec foi atendida:
 | Data | O que mudou | Motivo |
 |---|---|---|
 | 2026-12-05 | Spec criada via `breakdown-specs` (modo lote) | Décima e última spec do épico `p2-future` |
+| 2026-12-13 | Decisões de Bruno: gateway por porta + fake (adaptador Stripe em spec seguinte); limite 3 confirmado; preço configurável; destaque = assinante primeiro dentro da ordenação, com selo; **assinatura desligada em produção até haver meio real de pagar** (R1–R7 só valem com provedor ligado; evidência de checkout sandbox real adiada); série de assinante destaca todas as ocorrências; reativar antes do fim do período → 409 | Quiz da execução (`implement-me`), ver `.plans/0029-organizer-subscription-plans-plan.md` |
 | 2026-12-05 | R1 reescrito para contar por partida/série (`Match`), não por ocorrência (`MatchOccurrence`); adicionada dependência explícita de `0013` | Gap crítico: sem essa distinção, uma única série recorrente de `0013` estouraria o limite sozinha, tornando a assinatura quase obrigatória para qualquer uso de recorrência |

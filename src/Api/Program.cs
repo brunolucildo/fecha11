@@ -21,6 +21,7 @@ using Fecha11.Modules.Achievements.Presentation;
 using Fecha11.Modules.Chat.Presentation;
 using Fecha11.Modules.Groups.Presentation;
 using Fecha11.Modules.Messages.Presentation;
+using Fecha11.Modules.Subscriptions.Presentation;
 using Fecha11.Modules.Reviews.Presentation;
 using Fecha11.Modules.Reservations.Presentation;
 using Fecha11.Modules.Users.Presentation;
@@ -52,7 +53,8 @@ builder.Services.AddControllers()
     .AddApplicationPart(typeof(AchievementsModuleExtensions).Assembly)
     .AddApplicationPart(typeof(GroupsModuleExtensions).Assembly)
     .AddApplicationPart(typeof(ChatModuleExtensions).Assembly)
-    .AddApplicationPart(typeof(MessagesModuleExtensions).Assembly);
+    .AddApplicationPart(typeof(MessagesModuleExtensions).Assembly)
+    .AddApplicationPart(typeof(SubscriptionsModuleExtensions).Assembly);
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
 
@@ -484,6 +486,8 @@ var chatReadsPermitLimit = builder.Configuration.GetValue("RateLimiting:ChatRead
 var dmMessagesPermitLimit = builder.Configuration.GetValue("RateLimiting:DmMessages:PermitLimit", 20);
 var dmReadsPermitLimit = builder.Configuration.GetValue("RateLimiting:DmReads:PermitLimit", 60);
 var dmActionsPermitLimit = builder.Configuration.GetValue("RateLimiting:DmActions:PermitLimit", 10);
+var subscriptionActionsPermitLimit = builder.Configuration.GetValue("RateLimiting:SubscriptionActions:PermitLimit", 10);
+var billingWebhookPermitLimit = builder.Configuration.GetValue("RateLimiting:BillingWebhook:PermitLimit", 120);
 var groupInvitesPermitLimit = builder.Configuration.GetValue("RateLimiting:GroupInvites:PermitLimit", 5);
 var reviewMutationsPermitLimit = builder.Configuration.GetValue("RateLimiting:ReviewMutations:PermitLimit", 10);
 var placeLookupsPermitLimit = builder.Configuration.GetValue("RateLimiting:PlaceLookups:PermitLimit", 10);
@@ -629,6 +633,29 @@ builder.Services.AddRateLimiter(options =>
                 QueueLimit = 0,
             }));
 
+    options.AddPolicy(Fecha11.Modules.Subscriptions.Infrastructure.RateLimiterPolicyNames.SubscriptionActions, httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)
+                ?? httpContext.Connection.RemoteIpAddress?.ToString()
+                ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = subscriptionActionsPermitLimit,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+            }));
+
+    // Webhook do gateway: anônimo, então por IP.
+    options.AddPolicy(Fecha11.Modules.Subscriptions.Infrastructure.RateLimiterPolicyNames.BillingWebhook, httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = billingWebhookPermitLimit,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+            }));
+
     options.AddPolicy(Fecha11.Modules.Chat.Infrastructure.RateLimiterPolicyNames.ChatMessages, httpContext =>
         RateLimitPartition.GetFixedWindowLimiter(
             httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)
@@ -750,6 +777,46 @@ builder.Services.AddRateLimiter(options =>
     };
 });
 
+// Cobrança da assinatura do organizador (spec 0029, ADR 0033). `Billing:Provider`: `None` (padrão — sem
+// assinatura, sem limite e sem destaque; é o estado de produção até existir um meio real de pagar), `Fake`
+// (gateway em memória, só em Development) ou, no futuro, `Stripe` (adaptador ainda não implementado). Qualquer
+// outro valor, `Fake` fora de Development, `Stripe` agora ou provedor ligado sem `Billing:WebhookSecret`
+// derrubam a inicialização (mesmo padrão fail-closed dos blocos do Resend e do Google acima).
+var billingOptions = new Fecha11.Modules.Subscriptions.Application.BillingOptions
+{
+    Provider = builder.Configuration["Billing:Provider"]?.Trim() is { Length: > 0 } billingProvider
+        ? billingProvider
+        : Fecha11.Modules.Subscriptions.Application.BillingOptions.None,
+    WebhookSecret = builder.Configuration["Billing:WebhookSecret"]?.Trim() ?? string.Empty,
+    PlanPriceLabel = builder.Configuration["Billing:PlanPriceLabel"]?.Trim() ?? string.Empty,
+    GraceDays = Math.Max(0, builder.Configuration.GetValue("Billing:GraceDays", 3)),
+    FreeActiveMatchLimit = Math.Max(1, builder.Configuration.GetValue("Billing:FreeActiveMatchLimit", 3)),
+};
+builder.Services.AddSingleton(billingOptions);
+builder.Services.AddSingleton(TimeProvider.System);
+if (!billingOptions.Enabled)
+{
+    builder.Services.AddSingleton<Fecha11.Modules.Subscriptions.Application.IBillingGateway,
+        Fecha11.Modules.Subscriptions.Application.NullBillingGateway>();
+}
+else if (string.Equals(billingOptions.Provider, Fecha11.Modules.Subscriptions.Application.BillingOptions.Fake, StringComparison.OrdinalIgnoreCase)
+    && builder.Environment.IsDevelopment())
+{
+    if (string.IsNullOrEmpty(billingOptions.WebhookSecret))
+    {
+        throw new InvalidOperationException("Billing:WebhookSecret é obrigatório com a cobrança ligada.");
+    }
+
+    builder.Services.AddSingleton<Fecha11.Modules.Subscriptions.Application.FakeBillingGateway>();
+    builder.Services.AddSingleton<Fecha11.Modules.Subscriptions.Application.IBillingGateway>(
+        sp => sp.GetRequiredService<Fecha11.Modules.Subscriptions.Application.FakeBillingGateway>());
+}
+else
+{
+    throw new InvalidOperationException(
+        $"Billing:Provider '{billingOptions.Provider}' inválido ou indisponível neste ambiente (use None; Fake só em Development; Stripe ainda não implementado).");
+}
+
 builder.Services
     .AddUsersModule()
     .AddMatchesModule()
@@ -761,6 +828,7 @@ builder.Services
     .AddGroupsModule()
     .AddChatModule()
     .AddMessagesModule()
+    .AddSubscriptionsModule()
     .AddMediaModule()
     .AddAdministrationModule();
 
@@ -780,6 +848,22 @@ if (app.Configuration.GetValue("Hangfire:StartServer", true))
     catch (Exception ex)
     {
         app.Logger.LogError(ex, "Falha ao registrar o job recorrente match-reminders na subida.");
+    }
+
+    // Reconciliação das assinaturas de organizador (spec 0029): de hora em hora, só com a cobrança ligada.
+    if (app.Services.GetRequiredService<Fecha11.Modules.Subscriptions.Application.BillingOptions>().Enabled)
+    {
+        try
+        {
+            app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<Fecha11.Modules.Subscriptions.Application.ReconcileSubscriptionsJob>(
+                "reconcile-subscriptions",
+                job => job.ExecuteAsync(CancellationToken.None),
+                "7 * * * *");
+        }
+        catch (Exception ex)
+        {
+            app.Logger.LogError(ex, "Falha ao registrar o job recorrente reconcile-subscriptions na subida.");
+        }
     }
 
     // E-mail das notificações (spec 0019): recorrente a cada minuto sobre o outbox.
@@ -907,6 +991,29 @@ if (app.Environment.IsDevelopment())
         sender.TryGetLastLink(to, out var resetLink)
             ? Results.Ok(new { to, resetLink })
             : Results.NotFound());
+
+    // Endpoint de desenvolvimento (spec 0029): conclui o checkout simulado do usuário autenticado. Gera um webhook
+    // assinado e o entrega ao MESMO handler do webhook real (nada de escrita direta de estado). Só existe com
+    // `Billing:Provider=Fake`.
+    if (app.Services.GetService<Fecha11.Modules.Subscriptions.Application.FakeBillingGateway>() is not null)
+    {
+        app.Logger.LogWarning(
+            "Endpoint de desenvolvimento mapeado: POST /api/v1/dev/billing/complete-checkout (só disponível em Development com Billing:Provider=Fake).");
+
+        app.MapPost("/api/v1/dev/billing/complete-checkout", async (
+            ClaimsPrincipal user,
+            Fecha11.Modules.Subscriptions.Application.FakeBillingGateway fake,
+            Fecha11.Modules.Subscriptions.Application.SubscriptionUseCases subscriptions,
+            CancellationToken cancellationToken) =>
+        {
+            var userId = Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
+            var subscriptionId = fake.StartSubscription(userId);
+            var (body, signature) = fake.CreateSignedEvent(
+                Fecha11.Modules.Subscriptions.Application.BillingEventTypes.CheckoutCompleted, subscriptionId, userId);
+            await subscriptions.HandleWebhookAsync(body, signature, cancellationToken);
+            return Results.NoContent();
+        }).RequireAuthorization(Fecha11.Shared.Authorization.Policies.EmailVerified);
+    }
 
     // Endpoint de desenvolvimento (spec 0015): serve os bytes gravados no
     // `FakeImageStorage`, para a <img> da capa carregar no navegador/E2E.

@@ -8,6 +8,7 @@ import { apiFetch } from "@/lib/session";
 import { Button } from "@/components/ui/button";
 import { NotificationBell } from "@/components/notification-bell";
 import { Badges } from "@/components/badges";
+import { SubscriptionLink } from "@/components/subscription-link";
 import { PlayerStatistics } from "@/components/player-statistics";
 import { ReceivedReviews } from "@/components/received-reviews";
 import { Input } from "@/components/ui/input";
@@ -469,6 +470,8 @@ export default function PerfilPage() {
           >
             Trocar senha
           </Link>
+
+          <SubscriptionLink />
 
           <Link
             href="/partidas/criar"

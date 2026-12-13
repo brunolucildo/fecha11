@@ -14,7 +14,7 @@ namespace Fecha11.Modules.Notifications.Application;
 public sealed class NotificationPublisher(DbContext dbContext, TimeProvider timeProvider) : INotificationPublisher
 {
     /// <summary>Tipos sem e-mail (só feed e push): a linha já nasce <c>Skipped</c>, sem depender de o job ignorá-la.</summary>
-    private static readonly HashSet<string> NoEmailTypes = [NotificationTypes.MatchChatMessages, NotificationTypes.DirectMessage];
+    private static readonly HashSet<string> NoEmailTypes = [NotificationTypes.MatchChatMessages, NotificationTypes.DirectMessage, NotificationTypes.SubscriptionPaymentFailed];
 
     public void Publish(NotificationRequest request)
     {

@@ -20,7 +20,7 @@ O Fecha11 é uma plataforma de descoberta, organização e participação em par
 O que o produto **não é** (decidido):
 
 - Não é uma plataforma de gestão profissional de futebol.
-- Não inclui, na primeira versão: reviews/reputação, notificações push, chat, pagamentos online, grupos, estatísticas de jogador, gamificação ou assinaturas de organizador — tudo fora do MVP (P2, ver `ROADMAP.md`).
+- Não inclui, na primeira versão: reviews/reputação, notificações push, chat, pagamentos online, grupos, estatísticas de jogador, gamificação ou assinaturas de organizador — tudo fora do MVP (P2, ver `ROADMAP.md`). A assinatura de organizador (spec 0029) existe no código, porém **desligada em produção** (`Billing:Provider=None`) até haver um meio real de pagar.
 
 ## Usuários e papéis
 

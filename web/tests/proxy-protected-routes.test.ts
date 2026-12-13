@@ -72,3 +72,12 @@ describe("proxy: /mensagens (spec 0027)", () => {
     );
   });
 });
+
+describe("proxy: /assinatura (spec 0029)", () => {
+  it("/assinatura está em PROTECTED_ROUTE_PREFIXES e o matcher cobre as subrotas", () => {
+    expect(PROTECTED_ROUTE_PREFIXES).toContain("/assinatura");
+    expect(config.matcher).toEqual(
+      expect.arrayContaining(["/assinatura", "/assinatura/:path*"]),
+    );
+  });
+});

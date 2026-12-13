@@ -298,6 +298,13 @@ Cobertura (detalhe em `TESTING.md`): back-end em `src/Tests/Fecha11.Api.Tests/Me
 - **Passo manual (Bruno, depois de provisionar):** (1) criar o bucket público no Supabase e definir `SUPABASE_URL`, `SUPABASE_STORAGE_KEY` e `SUPABASE_STORAGE_BUCKET` no Render; (2) em preview deploy do Vercel, enviar uma foto de ~5 MB (o limite de corpo do rewrite é o ponto não verificado — plano B: upload direto para a API com CORS); (3) com `GOOGLE_MAPS_API_KEY` real e a Places API (New) habilitada, usar "Usar imagem do local" e conferir a foto e a atribuição nos detalhes; (4) definir teto de gasto/cota diária da Places API no Google Cloud (P-4).
 - **Dívidas e limites desta spec:** sem barra de progresso do upload (`apiFetch` usa `fetch`); caminho de rejeição de WebP animado sem teste automatizado (difícil de gerar o arquivo); objetos órfãos no storage após falha ao apagar são aceitos (só logados); a URL do Google é temporária e não há cache no servidor, então cada abertura de detalhes com capa do Google gera uma consulta paga (limitada por rate limit e `max-age=120`); trocar o endereço da partida **não** refaz a escolha da foto do local (o `place_id` antigo permanece até o organizador escolher outra capa).
 
+## Testes da spec 0029 (assinatura do organizador)
+
+- **Comandos:** `dotnet test Fecha11.slnx` (`--filter "FullyQualifiedName~Subscriptions"`), `npm run lint`, `npm run test` e `npx playwright test e2e/organizer-subscription.spec.ts` (em `/web`; a API do E2E sobe com `Billing__Provider=Fake` via `playwright.config.ts`). Migration `AddOrganizerSubscriptions` aplicada (`dotnet ef database update --project Api`).
+- **Resultado da implementação:** números finais no plano `.plans/0029-organizer-subscription-plans-plan.md`.
+- **Passo manual:** com `Billing__Provider=Fake` e `Billing__WebhookSecret` definidos em Development, abrir `/assinatura`, assinar pelo checkout simulado e conferir limite/destaque. Em produção a cobrança fica `None`: `/assinatura` mostra indisponível e o link do perfil não aparece.
+- **Limites:** o adaptador real do Stripe e o checkout real (§10 da spec) ficam para a spec seguinte; sem ele a funcionalidade não é ligada em produção.
+
 ## Template de evidência
 
 ```markdown

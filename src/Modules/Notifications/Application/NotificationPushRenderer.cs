@@ -69,6 +69,7 @@ public sealed class NotificationPushRenderer(NotificationContentResolver resolve
                 ? ("Convite para a partida", $"Você foi convidado para {match}{onWhen}: aguardando aprovação.")
                 : ("Convite para a partida", $"Você foi convidado para {match}{onWhen}: vaga confirmada."),
             NotificationTypes.DirectMessage => ("Nova mensagem", "Você tem uma nova mensagem."),
+            NotificationTypes.SubscriptionPaymentFailed => ("Assinatura encerrada", "O pagamento da sua assinatura de organizador falhou e ela foi encerrada."),
             NotificationTypes.MatchChatMessages => ("Novas mensagens", $"Tem conversa nova em {match}{onWhen}."),
             NotificationTypes.GroupInvited => ("Convite de grupo", $"Você foi convidado para o grupo {CleanName(item.GroupName) ?? GroupFallback}."),
             NotificationTypes.GroupInviteAccepted => ("Novo no grupo", $"Alguém aceitou seu convite para o grupo {CleanName(item.GroupName) ?? GroupFallback}."),

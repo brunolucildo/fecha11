@@ -874,6 +874,69 @@ namespace Fecha11.Api.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Fecha11.Modules.Subscriptions.Domain.BillingWebhookEvent", b =>
+                {
+                    b.Property<string>("EventId")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTimeOffset>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("EventId")
+                        .HasName("PK_BillingWebhookEvents");
+
+                    b.ToTable("BillingWebhookEvents", (string)null);
+                });
+
+            modelBuilder.Entity("Fecha11.Modules.Subscriptions.Domain.OrganizerSubscription", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("CancelAtPeriodEnd")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("CurrentPeriodEnd")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("GatewayCustomerId")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("GatewaySubscriptionId")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GatewaySubscriptionId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_OrganizerSubscriptions_GatewaySubscriptionId");
+
+                    b.HasIndex("UserId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_OrganizerSubscriptions_UserId");
+
+                    b.ToTable("OrganizerSubscriptions", (string)null);
+                });
+
             modelBuilder.Entity("Fecha11.Modules.Users.Domain.UserPreference", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1282,6 +1345,15 @@ namespace Fecha11.Api.Infrastructure.Migrations
                     b.HasOne("Fecha11.Modules.Identity.Domain.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("OrganizerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Fecha11.Modules.Subscriptions.Domain.OrganizerSubscription", b =>
+                {
+                    b.HasOne("Fecha11.Modules.Identity.Domain.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

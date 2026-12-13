@@ -12,6 +12,9 @@
   <Folder Name="/Modules/Messages/">
     <Project Path="Modules/Messages/Fecha11.Modules.Messages.csproj" />
   </Folder>
+  <Folder Name="/Modules/Subscriptions/">
+    <Project Path="Modules/Subscriptions/Fecha11.Modules.Subscriptions.csproj" />
+  </Folder>
   <Folder Name="/Modules/Groups/">
     <Project Path="Modules/Groups/Fecha11.Modules.Groups.csproj" />
   </Folder>
