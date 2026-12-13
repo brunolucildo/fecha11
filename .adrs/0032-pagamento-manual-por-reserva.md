@@ -1,6 +1,6 @@
 # 0032 — Pagamento manual por reserva: coluna em `MatchReservation`, escrita sob a trava da ocorrência e sem processar dinheiro
 
-- **Status:** proposto
+- **Status:** aceito (Bruno Silva, 2026-12-13)
 - **Data:** 2026-12-12
 
 ## Contexto
