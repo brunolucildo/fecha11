@@ -124,9 +124,9 @@ export function CoverImagePicker({
     <section
       aria-labelledby={`${testIdPrefix}-title`}
       data-testid={`${testIdPrefix}-picker`}
-      className="flex w-full flex-col gap-3 text-left"
+      className="flex w-full flex-col gap-4 text-left"
     >
-      <h2 id={`${testIdPrefix}-title`} className="text-sm font-semibold">
+      <h2 id={`${testIdPrefix}-title`} className="headline text-2xl">
         Capa da partida
       </h2>
 
@@ -136,7 +136,7 @@ export function CoverImagePicker({
         width={640}
         height={240}
         data-testid={previewTestId ?? `${testIdPrefix}-preview`}
-        className="h-32 w-full rounded-md object-cover"
+        className="h-40 w-full rounded-xl object-cover"
       />
 
       {cover.coverImageSource === "GooglePlace" && (
@@ -198,7 +198,7 @@ export function CoverImagePicker({
         )}
       </div>
 
-      <p className="text-xs text-muted-foreground">
+      <p className="text-sm text-muted-foreground">
         JPEG, PNG ou WebP, até 5 MB. A foto é regravada pelo Fecha11 (sem dados
         de localização).
       </p>
@@ -206,21 +206,18 @@ export function CoverImagePicker({
       {suggestion && (
         <div
           data-testid={`${testIdPrefix}-suggestion`}
-          className="flex flex-col gap-2 rounded-md border border-border p-3"
+          className="flex flex-col gap-2 rounded-xl border border-border p-3"
         >
-          <CoverImage
+          <SuggestionPhoto
+            key={suggestion.selectionToken}
             src={suggestion.photoUri}
-            alt="Foto sugerida do local da partida"
-            width={640}
-            height={240}
-            data-testid={`${testIdPrefix}-suggestion-photo`}
-            className="h-32 w-full rounded-md object-cover"
+            testId={`${testIdPrefix}-suggestion-photo`}
           />
           <PlaceAttributionLine
             attributions={suggestion.attributions}
             testId={`${testIdPrefix}-suggestion-attribution`}
           />
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button
               type="button"
               disabled={disabled}
@@ -246,7 +243,7 @@ export function CoverImagePicker({
         <div
           role="alert"
           data-testid={`${testIdPrefix}-error`}
-          className="flex flex-col items-start gap-2 rounded-md bg-[var(--color-danger-bg)] px-3 py-2 text-sm font-medium text-[var(--color-danger)]"
+          className="flex flex-col items-start gap-2 rounded-xl bg-danger-bg px-4 py-3 text-sm font-medium text-danger"
         >
           <p>{error}</p>
           {retryRef.current && (
@@ -308,3 +305,38 @@ export function PlaceAttributionLine({
 }
 
 const FALLBACK_COVER = "/brand/match-cover-fallback.svg";
+
+/**
+ * Prévia da foto sugerida. A URL do Google é temporária e pode falhar no
+ * navegador (bloqueio de referer, expiração); a gravação é feita pelo servidor,
+ * então a prévia quebrada não impede de usar a foto. Mostra o aviso no lugar da
+ * imagem quebrada.
+ */
+function SuggestionPhoto({ src, testId }: { src: string; testId: string }) {
+  const [failed, setFailed] = useState(false);
+
+  if (failed) {
+    return (
+      <div
+        role="status"
+        data-testid={`${testId}-fallback`}
+        className="pitch flex h-40 w-full items-center justify-center rounded-xl p-4 text-center text-sm font-medium text-white"
+      >
+        A prévia não carregou, mas você ainda pode usar a foto do local.
+      </div>
+    );
+  }
+
+  return (
+    <CoverImage
+      src={src}
+      alt="Foto sugerida do local da partida"
+      width={640}
+      height={240}
+      referrerPolicy="no-referrer"
+      onError={() => setFailed(true)}
+      data-testid={testId}
+      className="h-40 w-full rounded-xl object-cover"
+    />
+  );
+}

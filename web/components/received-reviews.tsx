@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { SectionTitle } from "@/components/ui/page";
 import {
   fetchReceivedReviews,
   formatRating,
@@ -66,11 +67,9 @@ export function ReceivedReviews() {
   return (
     <section
       data-testid="received-reviews"
-      className="flex w-full flex-col gap-4 rounded-lg border border-border bg-card p-6 text-card-foreground"
+      className="flex w-full flex-col gap-4"
     >
-      <h2 className="font-display text-xl font-semibold uppercase tracking-tight">
-        Avaliações recebidas
-      </h2>
+      <SectionTitle>Avaliações recebidas</SectionTitle>
 
       {state.kind === "loading" && (
         <p className="text-sm text-muted-foreground">Carregando…</p>
@@ -96,9 +95,15 @@ export function ReceivedReviews() {
 
       {state.kind === "loaded" && state.page.totalCount > 0 && (
         <>
-          <p data-testid="received-reviews-average" className="text-sm">
-            Média <strong>{formatRating(state.page.average ?? 0)}</strong> ·{" "}
-            {state.page.totalCount}{" "}
+          <p
+            data-testid="received-reviews-average"
+            className="flex items-baseline gap-2 text-sm text-muted-foreground"
+          >
+            Média{" "}
+            <strong className="score text-[40px] leading-none text-foreground">
+              {formatRating(state.page.average ?? 0)}
+            </strong>{" "}
+            · {state.page.totalCount}{" "}
             {state.page.totalCount === 1 ? "avaliação" : "avaliações"}
           </p>
           <ul className="flex flex-col gap-3">
@@ -106,10 +111,13 @@ export function ReceivedReviews() {
               <li
                 key={`${item.createdAt}-${index}`}
                 data-testid="received-review"
-                className="flex flex-col gap-1 rounded-lg border border-border p-3"
+                className="flex flex-col gap-1 rounded-xl border border-border bg-card p-4"
               >
                 <p className="text-sm font-semibold">
-                  <span aria-label={`${item.rating} de 5`}>
+                  <span
+                    aria-label={`${item.rating} de 5`}
+                    className="text-warning"
+                  >
                     {"★".repeat(item.rating)}
                     {"☆".repeat(5 - item.rating)}
                   </span>{" "}

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { SectionTitle, Surface } from "@/components/ui/page";
 import {
   CHAT_MAX_LENGTH,
   chatSendErrorMessage,
@@ -230,18 +231,15 @@ export function MatchChat({
   };
 
   return (
-    <section
+    <Surface
       id="chat"
       aria-labelledby="match-chat-title"
       data-testid="match-chat"
-      className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4"
+      className="gap-3"
     >
-      <h2
-        id="match-chat-title"
-        className="font-display text-2xl font-bold uppercase"
-      >
+      <SectionTitle id="match-chat-title" className="text-[22px]">
         Conversa da partida
-      </h2>
+      </SectionTitle>
 
       {status === "loading" && (
         <p className="text-sm text-muted-foreground" data-testid="chat-loading">
@@ -257,6 +255,7 @@ export function MatchChat({
           <Button
             variant="outline"
             size="sm"
+            className="self-start"
             onClick={() => {
               setStatus("loading");
               void (async () => {
@@ -282,6 +281,7 @@ export function MatchChat({
             <Button
               variant="outline"
               size="sm"
+              className="self-center"
               onClick={() => void loadOlder()}
               data-testid="chat-load-older"
             >
@@ -305,27 +305,31 @@ export function MatchChat({
                   el.scrollHeight - el.scrollTop - el.clientHeight < 48;
               }}
               aria-live="polite"
-              className="flex max-h-96 flex-col gap-2 overflow-y-auto"
+              className="flex max-h-96 flex-col gap-2 overflow-y-auto overscroll-contain"
               data-testid="chat-messages"
             >
               {messages.map((message) => (
                 <li
                   key={message.id}
                   data-testid="chat-message"
-                  className={`flex max-w-[85%] flex-col gap-0.5 rounded-xl px-3 py-2 text-sm ${
+                  className={`flex max-w-[85%] flex-col gap-0.5 rounded-2xl px-3.5 py-2.5 text-sm ${
                     message.isMine
-                      ? "self-end bg-primary/10"
-                      : "self-start bg-muted"
+                      ? "self-end rounded-br-md bg-primary text-primary-foreground"
+                      : "self-start rounded-bl-md bg-muted"
                   }`}
                 >
-                  <span className="text-xs font-semibold text-muted-foreground">
+                  <span
+                    className={`text-xs font-semibold ${
+                      message.isMine
+                        ? "text-primary-foreground/80"
+                        : "text-muted-foreground"
+                    }`}
+                  >
                     {message.isMine ? "Você" : message.authorName} ·{" "}
                     {formatTime(message.createdAt)}
                   </span>
                   {message.text === null ? (
-                    <span className="italic text-muted-foreground">
-                      mensagem removida
-                    </span>
+                    <span className="italic opacity-80">mensagem removida</span>
                   ) : (
                     <span className="whitespace-pre-wrap break-words">
                       {message.text}
@@ -349,13 +353,13 @@ export function MatchChat({
                 rows={2}
                 disabled={sending}
                 onChange={(event) => setText(event.target.value)}
-                className="rounded-lg border border-border bg-background p-2 text-sm"
+                className="min-h-16 w-full rounded-xl border border-border bg-surface px-4 py-3 text-base text-foreground outline-none placeholder:text-muted-foreground hover:border-muted-foreground/50 focus-visible:border-ring focus-visible:bg-background focus-visible:ring-3 focus-visible:ring-ring/40 disabled:opacity-50"
                 placeholder="Escreva uma mensagem"
               />
               {sendError && (
                 <p
                   role="alert"
-                  className="text-sm text-destructive"
+                  className="text-sm font-medium text-danger"
                   data-testid="chat-send-error"
                 >
                   {sendError}
@@ -385,6 +389,6 @@ export function MatchChat({
           )}
         </>
       )}
-    </section>
+    </Surface>
   );
 }

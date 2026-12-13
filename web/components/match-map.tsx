@@ -169,7 +169,7 @@ export function MatchMap({
       <div
         role="alert"
         data-testid="map-error"
-        className="flex flex-col items-center gap-4 rounded-lg border border-border bg-card p-6 text-center"
+        className="flex flex-col items-center gap-4 rounded-2xl border border-border bg-card p-6 text-center"
       >
         <p className="text-sm text-foreground">
           {ERROR_MESSAGES[errorKind ?? "unconfigured"]}
@@ -204,7 +204,7 @@ export function MatchMap({
         <div
           role="status"
           data-testid="map-partial-error"
-          className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card px-4 py-2 text-sm"
+          className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card px-4 py-2 text-sm"
         >
           <span>Alguns resultados não carregaram.</span>
           {onRetryPartial && (
@@ -221,7 +221,7 @@ export function MatchMap({
         </div>
       )}
 
-      <div className="relative h-[28rem] overflow-hidden rounded-lg border border-border bg-muted">
+      <div className="relative h-[60dvh] min-h-[22rem] overflow-hidden rounded-2xl border border-border bg-muted shadow-card md:h-[34rem]">
         <Suspense
           fallback={
             <p className="p-4 text-sm text-muted-foreground">
@@ -244,7 +244,7 @@ export function MatchMap({
           <p
             role="status"
             data-testid="map-loading"
-            className="absolute left-3 top-3 rounded-md bg-card px-3 py-1 text-sm text-muted-foreground shadow"
+            className="absolute left-3 top-3 rounded-full bg-card px-3 py-1.5 text-sm text-muted-foreground shadow-lift"
           >
             Carregando partidas…
           </p>
@@ -253,7 +253,7 @@ export function MatchMap({
         {isEmpty && (
           <p
             data-testid="map-empty"
-            className="absolute inset-x-3 top-3 rounded-md bg-card px-3 py-2 text-sm text-muted-foreground shadow"
+            className="absolute inset-x-3 top-3 rounded-xl bg-card px-3 py-2 text-sm text-muted-foreground shadow-lift"
           >
             {emptyMessage}
           </p>
@@ -301,7 +301,7 @@ function MatchMiniCard({
       aria-label={pinAriaLabel(pin)}
       data-testid="map-mini-card"
       onKeyDown={handleKeyDown}
-      className="flex flex-col gap-2 rounded-lg border border-border bg-card p-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+      className="flex flex-col gap-2 rounded-2xl border border-border bg-card p-4 shadow-card outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
     >
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-sm font-semibold text-foreground">

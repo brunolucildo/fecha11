@@ -21,6 +21,7 @@ export function MatchDetailsCover({
   coverImageSource: string | undefined;
 }) {
   const [place, setPlace] = useState<PlaceImage | null>(null);
+  const [placeFailed, setPlaceFailed] = useState(false);
 
   useEffect(() => {
     if (coverImageSource !== "GooglePlace") {
@@ -35,7 +36,8 @@ export function MatchDetailsCover({
     return () => controller.abort();
   }, [matchId, coverImageSource]);
 
-  const showPlace = coverImageSource === "GooglePlace" && place !== null;
+  const showPlace =
+    coverImageSource === "GooglePlace" && place !== null && !placeFailed;
 
   return (
     <>
@@ -45,6 +47,12 @@ export function MatchDetailsCover({
         width={640}
         height={256}
         priority
+        referrerPolicy="no-referrer"
+        onError={() => {
+          if (showPlace) {
+            setPlaceFailed(true);
+          }
+        }}
         data-testid="match-details-cover"
         className="h-full w-full object-cover"
       />

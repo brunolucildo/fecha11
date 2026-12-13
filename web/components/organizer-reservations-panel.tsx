@@ -6,6 +6,10 @@ import { useRouter } from "next/navigation";
 import { apiFetch } from "@/lib/session";
 import { readErrorCode } from "@/lib/api-error";
 import { Button } from "@/components/ui/button";
+import { Chip } from "@/components/ui/chip";
+import { SectionTitle, Surface } from "@/components/ui/page";
+import { SlotDot, initialsOf } from "@/components/ui/slot-dot";
+import { StatusPill } from "@/components/ui/status-pill";
 import {
   PAYMENT_LABELS,
   fetchPaymentSummary,
@@ -383,32 +387,31 @@ export function OrganizerReservationsPanel({
   }
 
   return (
-    <section
+    <Surface
       id="pedidos"
       aria-labelledby="match-details-organizer-panel-title"
       data-testid="match-details-organizer-panel"
-      className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4"
+      className="scroll-mt-4 gap-3 p-4 md:p-5"
     >
-      <h2
+      <SectionTitle
         id="match-details-organizer-panel-title"
         tabIndex={-1}
-        className="font-display text-2xl font-bold uppercase"
+        className="text-[22px] outline-none"
       >
         Pedidos e jogadores
-      </h2>
+      </SectionTitle>
 
-      <div className="flex gap-2">
+      <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:px-0">
         {(Object.keys(TAB_LABELS) as ReservationTab[]).map((key) => (
-          <Button
+          <Chip
             key={key}
-            type="button"
-            variant={tab === key ? "default" : "outline"}
+            selected={tab === key}
             aria-pressed={tab === key}
             onClick={() => selectTab(key)}
             data-testid={`organizer-tab-${key.toLowerCase()}`}
           >
             {TAB_LABELS[key]}
-          </Button>
+          </Chip>
         ))}
       </div>
 
@@ -421,17 +424,17 @@ export function OrganizerReservationsPanel({
         {feedback !== null && (
           <p
             role={feedback.tone === "error" ? "alert" : undefined}
-            className={`flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md px-4 py-3 text-sm font-medium ${
+            className={`flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl px-4 py-3 text-sm font-medium ${
               feedback.tone === "error"
-                ? "bg-[var(--color-danger-bg)] text-[var(--color-danger)]"
-                : "bg-[var(--color-success-bg)] text-[var(--color-success)]"
+                ? "bg-danger-bg text-danger"
+                : "bg-success-bg text-success"
             }`}
           >
             <span>{feedback.message}</span>
             {feedback.link && (
               <Link
                 href={feedback.link.href}
-                className="font-semibold underline underline-offset-4"
+                className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
               >
                 {feedback.link.label}
               </Link>
@@ -453,7 +456,7 @@ export function OrganizerReservationsPanel({
         <div
           role="alert"
           data-testid="organizer-list-error"
-          className="flex flex-col items-start gap-3 rounded-md bg-[var(--color-danger-bg)] px-4 py-3 text-sm font-medium text-[var(--color-danger)]"
+          className="flex flex-col items-start gap-3 rounded-xl bg-danger-bg px-4 py-3 text-sm font-medium text-danger"
         >
           <p>Não foi possível carregar a lista agora. Tente novamente.</p>
           <Button
@@ -494,13 +497,13 @@ export function OrganizerReservationsPanel({
         <>
           {tab === "Confirmed" && summary?.applicable && (
             <dl
-              className="grid grid-cols-2 gap-2 rounded-lg border border-border p-3 text-sm"
+              className="grid grid-cols-2 divide-x divide-border py-1 text-center text-sm"
               data-testid="payment-summary"
             >
               <div>
                 <dt className="text-xs text-muted-foreground">Pagaram</dt>
                 <dd
-                  className="font-semibold"
+                  className="score text-lg"
                   data-testid="payment-summary-paid"
                 >
                   {summary.paidCount} ({formatBrl(summary.amountPaid)})
@@ -509,7 +512,7 @@ export function OrganizerReservationsPanel({
               <div>
                 <dt className="text-xs text-muted-foreground">Faltam</dt>
                 <dd
-                  className="font-semibold"
+                  className="score text-lg"
                   data-testid="payment-summary-pending"
                 >
                   {summary.pendingCount} ({formatBrl(summary.amountPending)})
@@ -534,10 +537,17 @@ export function OrganizerReservationsPanel({
                 <li
                   key={id}
                   data-testid={`reservation-item-${id}`}
-                  className="flex flex-col gap-2 py-3"
+                  className="flex flex-col gap-3 py-4 first:pt-1 last:pb-1"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-sm font-semibold">
+                  <div className="flex items-center gap-3">
+                    <span aria-hidden="true" className="contents">
+                      <SlotDot
+                        kind="filled"
+                        label={initialsOf(item.displayName)}
+                        className="size-10"
+                      />
+                    </span>
+                    <p className="min-w-0 flex-1 text-[15px] leading-tight font-semibold">
                       {item.displayName}
                       {item.isOrganizer && (
                         <span className="ml-2 text-xs font-medium text-muted-foreground">
@@ -558,12 +568,15 @@ export function OrganizerReservationsPanel({
                         variant="ghost"
                       />
                     )}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 empty:hidden">
                     {!closed && (
-                      <div className="flex gap-2">
+                      <>
                         {tab === "Pending" && (
                           <>
                             <Button
                               type="button"
+                              size="sm"
                               disabled={busy !== null}
                               aria-busy={rowBusy}
                               aria-label={`Aprovar pedido de ${item.displayName}`}
@@ -575,6 +588,7 @@ export function OrganizerReservationsPanel({
                             <Button
                               type="button"
                               variant="outline"
+                              size="sm"
                               disabled={busy !== null}
                               aria-label={`Rejeitar pedido de ${item.displayName}`}
                               onClick={() => void runAction(item, "reject")}
@@ -588,6 +602,7 @@ export function OrganizerReservationsPanel({
                           <Button
                             type="button"
                             variant="outline"
+                            size="sm"
                             disabled={busy !== null}
                             aria-label={`Remover ${item.displayName} da partida`}
                             onClick={() => setConfirmRemoveId(id)}
@@ -596,11 +611,12 @@ export function OrganizerReservationsPanel({
                             Remover
                           </Button>
                         )}
-                      </div>
+                      </>
                     )}
                     {tab === "Waitlisted" && (
                       <Button
                         type="button"
+                        size="sm"
                         disabled={
                           busy !== null || closed || availableSlots === 0
                         }
@@ -615,16 +631,14 @@ export function OrganizerReservationsPanel({
                   </div>
                   {tab === "Confirmed" && item.paymentStatus != null && (
                     <div className="flex flex-wrap items-center gap-2 text-sm">
-                      <span
-                        className={
-                          item.paymentStatus === "Paid"
-                            ? "rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold"
-                            : "rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground"
+                      <StatusPill
+                        tone={
+                          item.paymentStatus === "Paid" ? "success" : "neutral"
                         }
                         data-testid={`payment-badge-${id}`}
                       >
                         {PAYMENT_LABELS[item.paymentStatus]}
-                      </span>
+                      </StatusPill>
                       <Button
                         type="button"
                         variant="outline"
@@ -658,9 +672,13 @@ export function OrganizerReservationsPanel({
                       aria-label={`Confirmar remoção de ${item.displayName}`}
                       className="flex flex-wrap items-center gap-2 text-sm"
                     >
-                      <span>Tem certeza? A vaga volta a ficar livre.</span>
+                      <span className="w-full font-medium">
+                        Tem certeza? A vaga volta a ficar livre.
+                      </span>
                       <Button
                         type="button"
+                        variant="destructive"
+                        size="sm"
                         disabled={busy !== null}
                         onClick={() => void runAction(item, "remove")}
                         data-testid={`reservation-remove-confirm-${id}`}
@@ -670,6 +688,7 @@ export function OrganizerReservationsPanel({
                       <Button
                         type="button"
                         variant="outline"
+                        size="sm"
                         onClick={() => setConfirmRemoveId(null)}
                         data-testid={`reservation-remove-dismiss-${id}`}
                       >
@@ -688,6 +707,7 @@ export function OrganizerReservationsPanel({
         <Button
           type="button"
           variant="outline"
+          size="sm"
           disabled={loadingMore}
           onClick={() => void loadMore()}
           data-testid="organizer-list-load-more"
@@ -695,6 +715,6 @@ export function OrganizerReservationsPanel({
           {loadingMore ? "Carregando…" : "Carregar mais"}
         </Button>
       )}
-    </section>
+    </Surface>
   );
 }

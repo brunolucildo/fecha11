@@ -5,9 +5,15 @@ import Link from "next/link";
 import { apiFetch } from "@/lib/session";
 import { readProblem } from "@/lib/api-error";
 import { extractFieldErrors } from "@/lib/match-form";
+import {
+  openSlotsText,
+  parseWholeNumber,
+  PREFILLED_SLOTS_HELP,
+  validatePrefilledSlots,
+} from "@/lib/prefilled-slots";
 import { isoToSaoPauloInput, saoPauloInputToIso } from "@/lib/match-schedule";
 import type { EditableMatchDetails } from "@/lib/match-series-edit";
-import { FieldError } from "@/components/match-form-fields";
+import { FieldError, FormSection } from "@/components/match-form-fields";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -24,6 +30,7 @@ type OccurrenceFields = {
   endsAt: string;
   totalCapacity: string;
   minimumPlayers: string;
+  prefilledSlots: string;
 };
 
 type OccurrenceFieldErrors = Partial<Record<keyof OccurrenceFields, string>>;
@@ -33,15 +40,22 @@ const FIELD_NAMES: readonly (keyof OccurrenceFields)[] = [
   "endsAt",
   "totalCapacity",
   "minimumPlayers",
+  "prefilledSlots",
 ];
 
 const GENERIC_ERROR = "Não deu pra salvar agora. Tente de novo.";
 const VALIDATION_ERROR = "Confira os campos destacados e tente de novo.";
 
-function buildConflictMessage(code: string | null): string {
+function buildConflictMessage(
+  code: string | null,
+  detail: string | null = null,
+): string {
   switch (code) {
     case "capacity-below-confirmed":
-      return "A capacidade não pode ser menor que o número de jogadores já confirmados.";
+      return (
+        detail ??
+        "A capacidade não pode ser menor que o número de jogadores já confirmados."
+      );
     case "match-frozen":
       return "Já há jogadores confirmados: só a capacidade pode mudar.";
     case "occurrence-already-started":
@@ -66,12 +80,23 @@ export function EditOccurrenceForm({
   isSingle: boolean;
   onUnauthorized: () => void;
 }) {
+  const initialPrefilledSlots = String(match.prefilledSlots ?? 1);
   const [fields, setFields] = useState<OccurrenceFields>({
     startsAt: isoToSaoPauloInput(match.startsAt),
     endsAt: isoToSaoPauloInput(match.endsAt),
     totalCapacity: String(match.totalCapacity),
     minimumPlayers: String(match.minimumPlayers),
+    prefilledSlots: initialPrefilledSlots,
   });
+  const dirty =
+    JSON.stringify(fields) !==
+    JSON.stringify({
+      startsAt: isoToSaoPauloInput(match.startsAt),
+      endsAt: isoToSaoPauloInput(match.endsAt),
+      totalCapacity: String(match.totalCapacity),
+      minimumPlayers: String(match.minimumPlayers),
+      prefilledSlots: initialPrefilledSlots,
+    });
   const [fieldErrors, setFieldErrors] = useState<OccurrenceFieldErrors>({});
   const [message, setMessage] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -117,6 +142,15 @@ export function EditOccurrenceForm({
       return;
     }
 
+    const prefilledError = validatePrefilledSlots(
+      fields.prefilledSlots,
+      parseWholeNumber(fields.totalCapacity),
+    );
+    if (prefilledError !== null) {
+      showFailure(VALIDATION_ERROR, { prefilledSlots: prefilledError });
+      return;
+    }
+
     submittingRef.current = true;
     setSubmitting(true);
     setSaved(false);
@@ -134,6 +168,10 @@ export function EditOccurrenceForm({
             endsAt: endsAtIso,
             totalCapacity: Number(fields.totalCapacity),
             minimumPlayers: Number(fields.minimumPlayers),
+            ...(fields.prefilledSlots.trim() !== "" &&
+              fields.prefilledSlots !== initialPrefilledSlots && {
+                prefilledSlots: Number(fields.prefilledSlots),
+              }),
           }),
         },
       );
@@ -176,7 +214,16 @@ export function EditOccurrenceForm({
         return;
       }
       if (response.status === 409) {
-        showFailure(buildConflictMessage(problem.code));
+        if (problem.code === "prefilled-slots-exceed-capacity") {
+          showFailure(VALIDATION_ERROR, {
+            prefilledSlots:
+              problem.maxPrefilledSlots !== null
+                ? `O máximo agora é ${problem.maxPrefilledSlots}, porque já há jogadores confirmados pela plataforma.`
+                : "Esse valor passa da capacidade, porque já há jogadores confirmados pela plataforma.",
+          });
+          return;
+        }
+        showFailure(buildConflictMessage(problem.code, problem.detail));
         return;
       }
       if (response.status === 429) {
@@ -200,14 +247,10 @@ export function EditOccurrenceForm({
       data-testid="editar-partida-occurrence-form"
       className="flex flex-col gap-6"
     >
-      <fieldset
+      <FormSection
+        legend={isSingle ? "Data e capacidade" : "Esta data"}
         disabled={blocked !== null || saved}
-        className="flex flex-col gap-4"
       >
-        <legend className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-          {isSingle ? "Data e capacidade" : "Esta data"}
-        </legend>
-
         {!isSingle && (
           <p className="text-sm text-muted-foreground">
             Só esta data muda. Nome, preço, endereço e o resto ficam na aba
@@ -218,7 +261,7 @@ export function EditOccurrenceForm({
         {match.confirmedCount > 1 && (
           <p
             data-testid="editar-partida-confirmed-notice"
-            className="rounded-md bg-[var(--color-warning-bg)] px-3 py-2 text-sm font-medium text-[var(--color-warning)]"
+            className="rounded-xl bg-warning-bg px-4 py-3 text-sm font-medium text-warning"
           >
             Já há jogadores confirmados: só a capacidade pode mudar
             {match.confirmedCount === 2
@@ -227,8 +270,8 @@ export function EditOccurrenceForm({
           </p>
         )}
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="flex flex-col gap-1.5">
+        <div className="grid gap-5 sm:grid-cols-2">
+          <div className="flex flex-col gap-2">
             <Label htmlFor="occurrenceStartsAt">Início</Label>
             <Input
               id="occurrenceStartsAt"
@@ -246,7 +289,7 @@ export function EditOccurrenceForm({
             />
           </div>
 
-          <div className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-2">
             <Label htmlFor="occurrenceEndsAt">Término</Label>
             <Input
               id="occurrenceEndsAt"
@@ -265,8 +308,8 @@ export function EditOccurrenceForm({
           </div>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="flex flex-col gap-1.5">
+        <div className="grid gap-5 sm:grid-cols-2">
+          <div className="flex flex-col gap-2">
             <Label htmlFor="occurrenceTotalCapacity">Capacidade total</Label>
             <Input
               id="occurrenceTotalCapacity"
@@ -288,7 +331,7 @@ export function EditOccurrenceForm({
             />
           </div>
 
-          <div className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-2">
             <Label htmlFor="occurrenceMinimumPlayers">
               Mínimo de jogadores
             </Label>
@@ -311,13 +354,53 @@ export function EditOccurrenceForm({
             />
           </div>
         </div>
-      </fieldset>
+
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="occurrencePrefilledSlots">
+            Já confirmados (incluindo você)
+          </Label>
+          <Input
+            id="occurrencePrefilledSlots"
+            name="prefilledSlots"
+            type="text"
+            inputMode="numeric"
+            aria-invalid={Boolean(fieldErrors.prefilledSlots)}
+            aria-describedby="occurrencePrefilledSlots-help occurrencePrefilledSlots-open"
+            value={fields.prefilledSlots}
+            onChange={(event) => update({ prefilledSlots: event.target.value })}
+            data-testid="editar-partida-prefilled-slots-input"
+          />
+          <p
+            id="occurrencePrefilledSlots-help"
+            className="text-sm text-muted-foreground"
+          >
+            {PREFILLED_SLOTS_HELP}
+          </p>
+          <p
+            id="occurrencePrefilledSlots-open"
+            role="status"
+            className="text-sm font-medium"
+            data-testid="editar-partida-open-slots"
+          >
+            {openSlotsText(
+              fields.prefilledSlots,
+              parseWholeNumber(fields.totalCapacity),
+              Math.max(0, match.confirmedCount - 1),
+              initialPrefilledSlots,
+            )}
+          </p>
+          <FieldError
+            testId="editar-partida-prefilled-slots-error"
+            message={fieldErrors.prefilledSlots}
+          />
+        </div>
+      </FormSection>
 
       {blocked !== null && (
         <p
           role="alert"
           data-testid="editar-partida-blocked"
-          className="rounded-md bg-[var(--color-danger-bg)] px-4 py-3 text-sm font-medium text-[var(--color-danger)]"
+          className="rounded-xl bg-danger-bg px-4 py-3 text-sm font-medium text-danger"
         >
           {blocked}
         </p>
@@ -333,7 +416,7 @@ export function EditOccurrenceForm({
         {message !== null && (
           <p
             data-testid="editar-partida-error"
-            className="rounded-md bg-[var(--color-danger-bg)] px-4 py-3 text-sm font-medium text-[var(--color-danger)]"
+            className="rounded-xl bg-danger-bg px-4 py-3 text-sm font-medium text-danger"
           >
             {message}
           </p>
@@ -341,17 +424,18 @@ export function EditOccurrenceForm({
         {saved && (
           <p
             data-testid="editar-partida-success"
-            className="rounded-md bg-[var(--color-success-bg)] px-4 py-3 text-sm font-medium text-[var(--color-success)]"
+            className="rounded-xl bg-success-bg px-4 py-3 text-sm font-medium text-success"
           >
             Pronto! Data atualizada.
           </p>
         )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
         <Button
           type="submit"
-          disabled={submitting || saved || blocked !== null}
+          size="lg"
+          disabled={submitting || saved || blocked !== null || !dirty}
           aria-busy={submitting}
           data-testid="editar-partida-submit"
         >
@@ -360,7 +444,7 @@ export function EditOccurrenceForm({
         <Link
           href={detailsHref}
           data-testid="editar-partida-back"
-          className="inline-flex h-8 items-center rounded-lg border border-border px-2.5 text-sm font-medium outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="inline-flex h-12 items-center justify-center rounded-full border border-border bg-card px-6 text-[15px] font-semibold transition-colors outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
         >
           {saved ? "Voltar para a partida" : "Cancelar"}
         </Link>

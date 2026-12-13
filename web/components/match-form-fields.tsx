@@ -1,5 +1,9 @@
 "use client";
 
+import { formatPrice, priceFromTyped } from "@/lib/currency-mask";
+import { OptionPicker } from "@/components/ui/option-picker";
+import { CEP_STATUS_MESSAGES, useCepAutofill } from "@/lib/use-cep-autofill";
+import { AlertCircle } from "lucide-react";
 import {
   COMPETITION_LEVELS,
   SPORT_CATEGORIES,
@@ -21,10 +25,43 @@ import { Label } from "@/components/ui/label";
  */
 
 export const selectClassName =
-  "h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-base transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30";
+  "h-12 w-full min-w-0 rounded-xl border border-border bg-surface px-4 py-2 text-base text-foreground transition-[border-color,box-shadow,background-color] duration-150 outline-none hover:border-muted-foreground/50 focus-visible:border-ring focus-visible:bg-background focus-visible:ring-3 focus-visible:ring-ring/40 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20";
 
-const textareaClassName =
-  "w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-2 text-base transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30";
+export const textareaClassName =
+  "w-full min-w-0 rounded-xl border border-border bg-surface px-4 py-3 text-base text-foreground transition-[border-color,box-shadow,background-color] duration-150 outline-none placeholder:text-muted-foreground hover:border-muted-foreground/50 focus-visible:border-ring focus-visible:bg-background focus-visible:ring-3 focus-visible:ring-ring/40 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20";
+
+/** Classe do bloco de campo (rótulo + controle + erro). */
+export const fieldClassName = "flex flex-col gap-2";
+
+/**
+ * Seção do formulário: cartão com `fieldset`/`legend` (acessibilidade) e o
+ * título no estilo das seções da marca.
+ */
+export function FormSection({
+  legend,
+  hint,
+  disabled,
+  children,
+}: {
+  legend: string;
+  hint?: string;
+  disabled?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="rounded-xl border border-border bg-card p-5 text-card-foreground md:p-6">
+      <fieldset disabled={disabled} className="flex min-w-0 flex-col gap-5">
+        <legend className="headline mb-4 p-0 text-2xl">{legend}</legend>
+        {hint && (
+          <p className="-mt-2 text-sm leading-relaxed text-muted-foreground">
+            {hint}
+          </p>
+        )}
+        {children}
+      </fieldset>
+    </div>
+  );
+}
 
 export function FieldError({
   testId,
@@ -41,9 +78,10 @@ export function FieldError({
     <p
       role="alert"
       data-testid={testId}
-      className="text-sm font-medium text-[var(--color-danger)]"
+      className="flex items-start gap-1.5 text-sm font-medium text-danger"
     >
-      {message}
+      <AlertCircle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+      <span>{message}</span>
     </p>
   );
 }
@@ -62,12 +100,8 @@ export function MatchBasicsFieldset({
   testIdPrefix,
 }: SectionProps) {
   return (
-    <fieldset className="flex flex-col gap-4">
-      <legend className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-        Informações básicas
-      </legend>
-
-      <div className="flex flex-col gap-1.5">
+    <FormSection legend="Sobre a partida">
+      <div className={fieldClassName}>
         <Label htmlFor="name">Nome da partida</Label>
         <Input
           id="name"
@@ -86,7 +120,7 @@ export function MatchBasicsFieldset({
         />
       </div>
 
-      <div className="flex flex-col gap-1.5">
+      <div className={fieldClassName}>
         <Label htmlFor="description">Descrição (opcional)</Label>
         <textarea
           id="description"
@@ -105,8 +139,8 @@ export function MatchBasicsFieldset({
         />
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="flex flex-col gap-1.5">
+      <div className="grid gap-5 sm:grid-cols-2">
+        <div className={fieldClassName}>
           <Label htmlFor="sportCategoryId">Categoria esportiva</Label>
           <select
             id="sportCategoryId"
@@ -135,7 +169,7 @@ export function MatchBasicsFieldset({
           />
         </div>
 
-        <div className="flex flex-col gap-1.5">
+        <div className={fieldClassName}>
           <Label htmlFor="competitionLevelId">Nível de competição</Label>
           <select
             id="competitionLevelId"
@@ -165,8 +199,8 @@ export function MatchBasicsFieldset({
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="flex flex-col gap-1.5">
+      <div className="grid gap-5 sm:grid-cols-2">
+        <div className={fieldClassName}>
           <Label htmlFor="minAge">Idade mínima (opcional)</Label>
           <Input
             id="minAge"
@@ -185,7 +219,7 @@ export function MatchBasicsFieldset({
           />
         </div>
 
-        <div className="flex flex-col gap-1.5">
+        <div className={fieldClassName}>
           <Label htmlFor="maxAge">Idade máxima (opcional)</Label>
           <Input
             id="maxAge"
@@ -204,7 +238,7 @@ export function MatchBasicsFieldset({
           />
         </div>
       </div>
-    </fieldset>
+    </FormSection>
   );
 }
 
@@ -215,12 +249,8 @@ export function MatchPricingFieldset({
   testIdPrefix,
 }: SectionProps) {
   return (
-    <fieldset className="flex flex-col gap-4">
-      <legend className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-        Preço e aprovação
-      </legend>
-
-      <div className="flex items-center gap-2">
+    <FormSection legend="Preço e aprovação">
+      <div className="flex min-h-12 items-center gap-3 rounded-xl border border-border bg-surface px-4">
         <input
           id="isFree"
           name="isFree"
@@ -234,26 +264,31 @@ export function MatchPricingFieldset({
             )
           }
           data-testid={`${testIdPrefix}-is-free-checkbox`}
-          className="h-4 w-4 rounded border-input accent-[var(--color-accent)]"
+          className="size-5 rounded border-input accent-primary"
         />
-        <Label htmlFor="isFree">Partida gratuita</Label>
+        <Label htmlFor="isFree" className="flex-1 py-3">
+          Partida gratuita
+        </Label>
       </div>
 
-      <div className="flex flex-col gap-1.5">
+      <div className={fieldClassName}>
         <Label htmlFor="pricePerParticipant">Preço por participante (R$)</Label>
         <Input
           id="pricePerParticipant"
           name="pricePerParticipant"
-          type="number"
-          step="0.01"
-          min="0.01"
-          max="100000"
+          type="text"
+          inputMode="numeric"
+          autoComplete="off"
+          placeholder="R$ 0,00"
+          maxLength={14}
           disabled={values.isFree}
           required={!values.isFree}
           aria-invalid={Boolean(fieldErrors.pricePerParticipant)}
-          value={values.pricePerParticipant}
+          value={formatPrice(values.pricePerParticipant)}
           onChange={(event) =>
-            onChange({ pricePerParticipant: event.target.value })
+            onChange({
+              pricePerParticipant: priceFromTyped(event.target.value),
+            })
           }
           data-testid={`${testIdPrefix}-price-input`}
         />
@@ -263,7 +298,7 @@ export function MatchPricingFieldset({
         />
       </div>
 
-      <div className="flex flex-col gap-1.5">
+      <div className={fieldClassName}>
         <Label htmlFor="approvalMode">Modo de aprovação</Label>
         <select
           id="approvalMode"
@@ -290,7 +325,7 @@ export function MatchPricingFieldset({
         />
       </div>
 
-      <div className="flex flex-col gap-1.5">
+      <div className={fieldClassName}>
         <Label htmlFor="additionalInstructions">
           Instruções adicionais (opcional)
         </Label>
@@ -312,7 +347,7 @@ export function MatchPricingFieldset({
           message={fieldErrors.additionalInstructions}
         />
       </div>
-    </fieldset>
+    </FormSection>
   );
 }
 
@@ -322,13 +357,58 @@ export function MatchAddressFieldset({
   onChange,
   testIdPrefix,
 }: SectionProps) {
-  return (
-    <fieldset className="flex flex-col gap-4">
-      <legend className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-        Endereço
-      </legend>
+  const cep = useCepAutofill({
+    values: {
+      addressStreet: values.addressStreet,
+      addressNeighborhood: values.addressNeighborhood,
+      addressCity: values.addressCity,
+      addressState: values.addressState,
+    },
+    fields: {
+      street: "addressStreet",
+      neighborhood: "addressNeighborhood",
+      city: "addressCity",
+      state: "addressState",
+    },
+    onFill: onChange,
+  });
 
-      <div className="flex flex-col gap-1.5">
+  return (
+    <FormSection legend="Local">
+      <div className={fieldClassName}>
+        <Label htmlFor="addressZipCode">CEP</Label>
+        <Input
+          id="addressZipCode"
+          name="addressZipCode"
+          type="text"
+          inputMode="numeric"
+          autoComplete="postal-code"
+          required
+          maxLength={9}
+          placeholder="00000-000"
+          aria-invalid={Boolean(fieldErrors.addressZipCode)}
+          aria-describedby="addressZipCode-status"
+          value={values.addressZipCode}
+          onChange={(event) =>
+            onChange({ addressZipCode: cep.onZipChange(event.target.value) })
+          }
+          data-testid={`${testIdPrefix}-address-zip-code-input`}
+        />
+        <p
+          id="addressZipCode-status"
+          role="status"
+          data-testid={`${testIdPrefix}-address-cep-status`}
+          className="min-h-5 text-sm text-muted-foreground empty:hidden"
+        >
+          {CEP_STATUS_MESSAGES[cep.status]}
+        </p>
+        <FieldError
+          testId={`${testIdPrefix}-address-zip-code-error`}
+          message={fieldErrors.addressZipCode}
+        />
+      </div>
+
+      <div className={fieldClassName}>
         <Label htmlFor="addressStreet">Rua e número</Label>
         <Input
           id="addressStreet"
@@ -347,8 +427,8 @@ export function MatchAddressFieldset({
         />
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="flex flex-col gap-1.5">
+      <div className="grid gap-5 sm:grid-cols-2">
+        <div className={fieldClassName}>
           <Label htmlFor="addressNeighborhood">Bairro</Label>
           <Input
             id="addressNeighborhood"
@@ -369,7 +449,7 @@ export function MatchAddressFieldset({
           />
         </div>
 
-        <div className="flex flex-col gap-1.5">
+        <div className={fieldClassName}>
           <Label htmlFor="addressCity">Cidade</Label>
           <Input
             id="addressCity"
@@ -389,57 +469,28 @@ export function MatchAddressFieldset({
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="flex flex-col gap-1.5">
+      <div className="grid gap-5 sm:grid-cols-2">
+        <div className={fieldClassName}>
           <Label htmlFor="addressState">UF</Label>
-          <select
+          <OptionPicker
             id="addressState"
-            name="addressState"
             required
-            aria-invalid={Boolean(fieldErrors.addressState)}
+            invalid={Boolean(fieldErrors.addressState)}
             value={values.addressState}
-            onChange={(event) => onChange({ addressState: event.target.value })}
-            data-testid={`${testIdPrefix}-address-state-select`}
-            className={selectClassName}
-          >
-            <option value="" disabled>
-              Selecione a UF
-            </option>
-            {BRAZILIAN_STATES.map(([code, name]) => (
-              <option key={code} value={code}>
-                {code} — {name}
-              </option>
-            ))}
-          </select>
+            onValueChange={(code) => onChange({ addressState: code })}
+            options={BRAZILIAN_STATES.map(([code, name]) => ({
+              value: code,
+              label: `${code} — ${name}`,
+            }))}
+            placeholder="Selecione a UF"
+            testId={`${testIdPrefix}-address-state-select`}
+          />
           <FieldError
             testId={`${testIdPrefix}-address-state-error`}
             message={fieldErrors.addressState}
           />
         </div>
-
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="addressZipCode">CEP</Label>
-          <Input
-            id="addressZipCode"
-            name="addressZipCode"
-            type="text"
-            inputMode="numeric"
-            required
-            maxLength={9}
-            placeholder="00000000"
-            aria-invalid={Boolean(fieldErrors.addressZipCode)}
-            value={values.addressZipCode}
-            onChange={(event) =>
-              onChange({ addressZipCode: event.target.value })
-            }
-            data-testid={`${testIdPrefix}-address-zip-code-input`}
-          />
-          <FieldError
-            testId={`${testIdPrefix}-address-zip-code-error`}
-            message={fieldErrors.addressZipCode}
-          />
-        </div>
       </div>
-    </fieldset>
+    </FormSection>
   );
 }

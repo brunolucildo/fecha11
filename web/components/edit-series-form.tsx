@@ -24,6 +24,7 @@ import {
 } from "@/lib/match-series-edit";
 import {
   FieldError,
+  FormSection,
   MatchAddressFieldset,
   MatchBasicsFieldset,
   MatchPricingFieldset,
@@ -120,7 +121,7 @@ function OccurrenceResultList({
   items: SeriesOccurrenceResult[];
 }) {
   return (
-    <ul className="flex flex-col gap-1.5 text-sm">
+    <ul className="flex flex-col gap-2 text-sm">
       {items.map((item) => (
         <li
           key={item.occurrenceId}
@@ -162,6 +163,9 @@ export function EditSeriesForm({
   const [values, setValues] = useState<SeriesFormValues>(() =>
     toSeriesFormValues(match, address),
   );
+  const dirty =
+    JSON.stringify(values) !==
+    JSON.stringify(toSeriesFormValues(match, address));
   const [fieldErrors, setFieldErrors] = useState<SeriesFormFieldErrors>({});
   const [phase, setPhase] = useState<Phase>("edit");
   const [failure, setFailure] = useState<Failure | null>(null);
@@ -256,12 +260,12 @@ export function EditSeriesForm({
     >
       <p
         data-testid="editar-partida-series-notice"
-        className="rounded-md bg-[var(--color-warning-bg)] px-3 py-2 text-sm font-medium text-[var(--color-warning)]"
+        className="rounded-xl bg-warning-bg px-4 py-3 text-sm font-medium text-warning"
       >
         Mudanças nos dados da série aparecem também nas datas já realizadas.
       </p>
 
-      <fieldset disabled={formLocked} className="flex flex-col gap-6">
+      <fieldset disabled={formLocked} className="flex min-w-0 flex-col gap-5">
         <legend className="sr-only">
           {isSingle ? "Dados da partida" : "Toda a série"}
         </legend>
@@ -280,18 +284,15 @@ export function EditSeriesForm({
           testIdPrefix="editar-partida"
         />
 
-        <fieldset className="flex flex-col gap-4">
-          <legend className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-            Horário e capacidade das datas futuras
-          </legend>
-          <p className="text-sm text-muted-foreground">
+        <FormSection legend="Horário e capacidade das datas futuras">
+          <p className="-mt-3 text-sm text-muted-foreground">
             Opcional: deixe em branco para manter como está. Vale só para as
             datas que ainda não aconteceram e não têm jogadores confirmados; a
             data de cada uma não muda.
           </p>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="flex flex-col gap-1.5">
+          <div className="grid gap-5 sm:grid-cols-2">
+            <div className="flex flex-col gap-2">
               <Label htmlFor="seriesStartTime">Novo horário de início</Label>
               <Input
                 id="seriesStartTime"
@@ -308,7 +309,7 @@ export function EditSeriesForm({
               />
             </div>
 
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-2">
               <Label htmlFor="seriesDurationMinutes">Duração (minutos)</Label>
               <Input
                 id="seriesDurationMinutes"
@@ -330,8 +331,8 @@ export function EditSeriesForm({
             </div>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="flex flex-col gap-1.5">
+          <div className="grid gap-5 sm:grid-cols-2">
+            <div className="flex flex-col gap-2">
               <Label htmlFor="seriesTotalCapacity">Nova capacidade total</Label>
               <Input
                 id="seriesTotalCapacity"
@@ -352,7 +353,7 @@ export function EditSeriesForm({
               />
             </div>
 
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-2">
               <Label htmlFor="seriesMinimumPlayers">
                 Novo mínimo de jogadores
               </Label>
@@ -374,7 +375,7 @@ export function EditSeriesForm({
               />
             </div>
           </div>
-        </fieldset>
+        </FormSection>
 
         <MatchAddressFieldset
           values={values}
@@ -398,7 +399,7 @@ export function EditSeriesForm({
                 ? "editar-partida-frozen-error"
                 : "editar-partida-error"
             }
-            className="flex flex-col gap-2 rounded-md bg-[var(--color-danger-bg)] px-4 py-3 text-sm font-medium text-[var(--color-danger)]"
+            className="flex flex-col gap-2 rounded-xl bg-danger-bg px-4 py-3 text-sm font-medium text-danger"
           >
             <p>{failure.message}</p>
             {failure.frozen !== null && failure.frozen.length > 0 && (
@@ -422,7 +423,7 @@ export function EditSeriesForm({
         {phase === "review" && summary !== null && (
           <div
             data-testid="editar-partida-series-dryrun-summary"
-            className="flex flex-col gap-2 rounded-md border border-border bg-card px-4 py-3 text-sm"
+            className="flex flex-col gap-2 rounded-xl border border-border bg-card px-4 py-3 text-sm"
           >
             <p className="font-semibold">
               {formatSeriesSummary(summary, "preview")}
@@ -442,7 +443,7 @@ export function EditSeriesForm({
         {phase === "done" && summary !== null && (
           <div
             data-testid="editar-partida-series-result"
-            className="flex flex-col gap-2 rounded-md bg-[var(--color-success-bg)] px-4 py-3 text-sm text-[var(--color-success)]"
+            className="flex flex-col gap-2 rounded-xl bg-success-bg px-4 py-3 text-sm text-success"
           >
             <p className="font-semibold">
               Pronto! {formatSeriesSummary(summary, "done")}
@@ -457,11 +458,12 @@ export function EditSeriesForm({
         )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
         {(phase === "edit" || phase === "checking") && (
           <Button
             type="submit"
-            disabled={busy}
+            size="lg"
+            disabled={busy || !dirty}
             aria-busy={busy}
             data-testid="editar-partida-submit"
           >
@@ -473,6 +475,7 @@ export function EditSeriesForm({
           <>
             <Button
               type="button"
+              size="lg"
               disabled={busy}
               aria-busy={busy}
               onClick={() => void send(false)}
@@ -512,7 +515,7 @@ export function EditSeriesForm({
         <Link
           href={detailsHref}
           data-testid="editar-partida-back"
-          className="inline-flex h-8 items-center rounded-lg border border-border px-2.5 text-sm font-medium outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="inline-flex h-12 items-center justify-center rounded-full border border-border bg-card px-6 text-[15px] font-semibold transition-colors outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
         >
           {phase === "done" ? "Voltar para a partida" : "Cancelar"}
         </Link>

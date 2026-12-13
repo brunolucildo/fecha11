@@ -1,17 +1,17 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LogOut } from "lucide-react";
 import { NotificationBell } from "@/components/notification-bell";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { Button } from "@/components/ui/button";
+import { BrandLogo } from "@/components/brand-logo";
 import { useAuth } from "@/lib/auth-context";
 import {
   getNavItems,
   isAuthFlowRoute,
+  isBandContinuationRoute,
   isMatchDetailsRoute,
   isNavItemActive,
   type NavItem,
@@ -31,7 +31,7 @@ import { cn } from "@/lib/utils";
  */
 
 const FOCUS_RING =
-  "outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
+  "outline-none focus-visible:ring-3 focus-visible:ring-brand-lime/60";
 
 const subscribeNever = () => () => {};
 
@@ -80,28 +80,20 @@ function Logo() {
       data-testid="nav-logo"
       className={cn("flex min-h-11 items-center rounded-md", FOCUS_RING)}
     >
-      <Image
-        src="/fecha11-horizontal-light.svg"
-        alt="Fecha11"
-        width={220}
-        height={62}
-        priority
-        className="h-8 w-auto dark:hidden"
-      />
-      <Image
-        src="/fecha11-horizontal-dark.svg"
-        alt="Fecha11"
-        width={220}
-        height={62}
-        priority
-        className="hidden h-8 w-auto dark:block"
-      />
+      <BrandLogo onBand priority />
     </Link>
   );
 }
 
+/**
+ * Faixa de marca (DESIGN.md): verde-grafite nos dois temas, cantos inferiores
+ * arredondados no celular. No desktop vira barra fixa de largura total. Em
+ * `/explorar` (e na home) a faixa continua na página (local + dias), então o
+ * canto inferior some e a página fecha a curva.
+ */
 const HEADER_CLASS =
-  "sticky top-0 z-30 h-14 items-center gap-3 border-b border-border bg-background px-4";
+  "relative z-30 min-h-16 items-center gap-3 bg-brand-band px-5 pt-[env(safe-area-inset-top)] text-[#eef5ee] md:sticky md:top-0 md:rounded-none md:px-[max(2rem,calc((100vw-72rem)/2))]";
+const HEADER_ROUNDED = "rounded-b-3xl";
 
 /** Esqueleto neutro: logo e espaço dos itens (sessão `loading` ou prerender). */
 export function AppHeaderSkeleton({
@@ -112,7 +104,11 @@ export function AppHeaderSkeleton({
   return (
     <header
       data-testid="app-header"
-      className={cn(HEADER_CLASS, onMatchDetails ? "hidden md:flex" : "flex")}
+      className={cn(
+        HEADER_CLASS,
+        HEADER_ROUNDED,
+        onMatchDetails ? "hidden md:flex" : "flex",
+      )}
     >
       <Logo />
     </header>
@@ -127,11 +123,11 @@ function TopLink({ item, active }: { item: NavItem; active: boolean }) {
       data-testid={`nav-top-item-${item.id}`}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "inline-flex min-h-11 items-center gap-2 rounded-md px-3 text-sm font-medium",
+        "inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-medium transition-colors",
         FOCUS_RING,
         active
-          ? "font-semibold text-primary"
-          : "text-muted-foreground hover:bg-muted hover:text-foreground",
+          ? "bg-white/10 font-semibold text-brand-lime"
+          : "text-[#c9d8cd] hover:bg-white/10 hover:text-white",
       )}
     >
       <Icon aria-hidden="true" className="size-4" />
@@ -165,10 +161,16 @@ export function AppHeader() {
     }
   }
 
+  const bandContinues = isBandContinuationRoute(pathname);
+
   return (
     <header
       data-testid="app-header"
-      className={cn(HEADER_CLASS, onMatchDetails ? "hidden md:flex" : "flex")}
+      className={cn(
+        HEADER_CLASS,
+        !bandContinues && HEADER_ROUNDED,
+        onMatchDetails ? "hidden md:flex" : "flex",
+      )}
     >
       <Logo />
       <nav
@@ -188,18 +190,19 @@ export function AppHeader() {
         {!onMatchDetails && <NotificationBell />}
         <ThemeToggle className="min-h-11" />
         {authenticated && (
-          <Button
+          <button
             type="button"
-            variant="outline"
-            size="sm"
             onClick={() => void handleLogout()}
             disabled={loggingOut}
             data-testid="nav-top-logout"
-            className="hidden min-h-11 md:inline-flex"
+            className={cn(
+              "hidden min-h-11 items-center gap-2 rounded-full border border-white/15 px-4 text-sm font-medium text-[#eef5ee] transition-colors hover:bg-white/10 disabled:opacity-50 md:inline-flex",
+              FOCUS_RING,
+            )}
           >
-            <LogOut aria-hidden="true" />
+            <LogOut aria-hidden="true" className="size-4" />
             Sair
-          </Button>
+          </button>
         )}
       </div>
     </header>
@@ -207,7 +210,7 @@ export function AppHeader() {
 }
 
 const BOTTOM_BAR_CLASS =
-  "fixed inset-x-0 bottom-0 z-40 h-(--app-bottom-nav-h) border-t border-border bg-background md:hidden";
+  "fixed inset-x-0 bottom-0 z-40 h-(--app-bottom-nav-h) border-t border-border bg-background shadow-bar md:hidden";
 
 /** Esqueleto da barra inferior: reserva o espaço sem itens de nenhum estado. */
 export function AppBottomNavSkeleton() {
@@ -221,10 +224,14 @@ export function AppBottomNavSkeleton() {
   );
 }
 
+const BOTTOM_FOCUS =
+  "outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
+
 function BottomLink({ item, active }: { item: NavItem; active: boolean }) {
   const Icon = item.icon;
 
   if (item.prominent) {
+    // "Criar" central elevado: quadrado arredondado escuro com "+" limão (B).
     return (
       <Link
         href={item.href}
@@ -232,12 +239,12 @@ function BottomLink({ item, active }: { item: NavItem; active: boolean }) {
         aria-current={active ? "page" : undefined}
         data-testid={`nav-bottom-item-${item.id}`}
         className={cn(
-          "-mt-5 flex size-[52px] items-center justify-center justify-self-center rounded-2xl bg-primary text-primary-foreground shadow-lg",
-          FOCUS_RING,
-          active && "ring-2 ring-foreground/40",
+          "-mt-7 flex size-14 items-center justify-center justify-self-center rounded-2xl bg-brand-band text-brand-lime shadow-lift ring-4 ring-background transition-transform duration-150 active:scale-95 dark:bg-brand-lime dark:text-[#0f1a13]",
+          BOTTOM_FOCUS,
+          active && "outline-2 outline-offset-2 outline-primary",
         )}
       >
-        <Icon aria-hidden="true" className="size-6" strokeWidth={2.6} />
+        <Icon aria-hidden="true" className="size-7" strokeWidth={2.8} />
       </Link>
     );
   }
@@ -248,15 +255,26 @@ function BottomLink({ item, active }: { item: NavItem; active: boolean }) {
       aria-current={active ? "page" : undefined}
       data-testid={`nav-bottom-item-${item.id}`}
       className={cn(
-        "flex min-h-11 flex-col items-center justify-center gap-1 rounded-md text-[11px] leading-none",
-        FOCUS_RING,
+        "relative flex min-h-11 flex-col items-center justify-center gap-1 rounded-xl text-[11px] leading-none transition-colors",
+        BOTTOM_FOCUS,
         active
           ? "font-semibold text-primary"
           : "font-medium text-muted-foreground",
       )}
     >
-      <Icon aria-hidden="true" className="size-[22px]" />
-      {item.label}
+      <Icon
+        aria-hidden="true"
+        className="size-6"
+        strokeWidth={active ? 2.4 : 1.9}
+      />
+      {item.shortLabel ? (
+        <>
+          <span aria-hidden="true">{item.shortLabel}</span>
+          <span className="sr-only">{item.label}</span>
+        </>
+      ) : (
+        <span className="max-w-full truncate">{item.label}</span>
+      )}
     </Link>
   );
 }
@@ -286,7 +304,7 @@ export function AppBottomNav() {
       data-testid="nav-bottom"
       className={cn(
         BOTTOM_BAR_CLASS,
-        "grid items-center px-3 pb-[env(safe-area-inset-bottom)]",
+        "grid items-center px-2 pb-[env(safe-area-inset-bottom)]",
         items.length <= 3 ? "grid-cols-3" : "grid-cols-5",
       )}
     >
