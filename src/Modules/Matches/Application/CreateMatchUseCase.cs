@@ -1,6 +1,7 @@
 using Fecha11.Modules.Matches.Domain;
 using Microsoft.EntityFrameworkCore;
 using Fecha11.Shared.Contracts.Reservations;
+using Fecha11.Shared.Contracts.Subscriptions;
 using NetTopologySuite.Geometries;
 
 namespace Fecha11.Modules.Matches.Application;
@@ -13,6 +14,9 @@ public enum CreateMatchOutcome
     InvalidSportCategory,
     InvalidCompetitionLevel,
     AddressNotGeocoded,
+
+    /// <summary>Organizador sem assinatura já tem o máximo de partidas ativas (spec 0029, R1).</summary>
+    MatchLimitReached,
 }
 
 /// <summary>Um erro de validação de negócio, com o campo do request a que se refere (controller traduz em <c>ModelState</c>).</summary>
@@ -90,6 +94,12 @@ public sealed class CreateMatchResult
 
     public static CreateMatchResult AddressNotGeocoded() =>
         new(CreateMatchOutcome.AddressNotGeocoded, null, [], null, []);
+
+    public static CreateMatchResult MatchLimitReached(int limit) =>
+        new(CreateMatchOutcome.MatchLimitReached, null, [], null, []) { Limit = limit };
+
+    /// <summary>Limite de partidas ativas sem assinatura; só em <see cref="CreateMatchOutcome.MatchLimitReached"/>.</summary>
+    public int Limit { get; private init; }
 }
 
 /// <summary>
@@ -114,8 +124,12 @@ public sealed class CreateMatchUseCase(
     DbContext dbContext,
     IAddressGeocoder addressGeocoder,
     IOrganizerReservationInitializer organizerReservationInitializer,
+    IOrganizerSubscriptionLookup subscriptionLookup,
     TimeProvider timeProvider)
 {
+    /// <summary>Namespace (classid) da trava advisory de criação por organizador (spec 0029, A9).</summary>
+    private const int MatchCreationLockClass = 0x0029_0001;
+
     public async Task<CreateMatchResult> ExecuteAsync(CreateMatchInput input, CancellationToken cancellationToken)
     {
         var errors = ValidatePure(input, timeProvider);
@@ -233,7 +247,38 @@ public sealed class CreateMatchUseCase(
         // Match + MatchOccurrence(s) + MatchLocation + reservas do organizador gravados numa única chamada
         // (atomicidade da transação implícita do EF Core) — nunca
         // parcialmente, só depois de a geocodificação ter sucesso.
+        //
+        // Limite de partidas ativas (spec 0029, R1/R2/A9): só com a cobrança ligada e para quem não tem direito
+        // ao benefício. A contagem e a gravação rodam sob uma trava advisory por organizador (depois da
+        // geocodificação, para não segurar a trava durante a chamada externa), senão duas criações simultâneas
+        // passariam do limite.
+        if (!subscriptionLookup.IsEnabled || await subscriptionLookup.IsEntitledAsync(input.OrganizerId, cancellationToken))
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+            return CreateMatchResult.Created(match, occurrences, location);
+        }
+
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        var lockKey = BitConverter.ToInt32(input.OrganizerId.ToByteArray(), 0);
+        await dbContext.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT pg_advisory_xact_lock({MatchCreationLockClass}, {lockKey})",
+            cancellationToken);
+
+        var nowUtc = timeProvider.GetUtcNow();
+        var activeMatches = await dbContext.Set<Match>()
+            .AsNoTracking()
+            .Where(m => m.OrganizerId == input.OrganizerId
+                && m.Status == MatchStatus.Active
+                && dbContext.Set<MatchOccurrence>().Any(o => o.MatchId == m.Id && o.Status == MatchOccurrenceStatus.Active && o.StartsAt > nowUtc))
+            .CountAsync(cancellationToken);
+        if (activeMatches >= subscriptionLookup.FreeActiveMatchLimit)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            return CreateMatchResult.MatchLimitReached(subscriptionLookup.FreeActiveMatchLimit);
+        }
+
         await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
 
         return CreateMatchResult.Created(match, occurrences, location);
     }

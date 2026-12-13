@@ -382,6 +382,32 @@ describe("CriarPartidaPage", () => {
     ).toHaveTextContent("The JSON value could not be converted.");
   });
 
+  it("mostra o limite de partidas com link para a assinatura ao receber 409 match-limit-reached (spec 0029)", async () => {
+    apiFetchMock.mockResolvedValueOnce(
+      jsonResponse(409, {
+        type: "https://fecha11.app/errors/match-limit-reached",
+        title: "Limite de partidas atingido",
+        detail: "Você já tem 3 partidas ativas.",
+        status: 409,
+      }),
+    );
+
+    render(<CriarPartidaPage />);
+    fillRequiredFields();
+    submit();
+
+    expect(await screen.findByTestId("criar-partida-limit")).toHaveTextContent(
+      "Você já tem 3 partidas ativas.",
+    );
+    expect(screen.getByTestId("criar-partida-limit-assinar")).toHaveAttribute(
+      "href",
+      "/assinatura",
+    );
+    expect(
+      screen.queryByTestId("criar-partida-success"),
+    ).not.toBeInTheDocument();
+  });
+
   it("mostra a mensagem específica de endereço não encontrado ao receber 400 address-not-geocoded", async () => {
     apiFetchMock.mockResolvedValueOnce(
       jsonResponse(400, {

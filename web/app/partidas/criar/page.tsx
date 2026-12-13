@@ -153,7 +153,7 @@ type MatchResponse = {
   occurrences: { occurrenceId: string; startsAt: string; endsAt: string }[];
 };
 
-type ProblemDetails = { type?: string; title?: string };
+type ProblemDetails = { type?: string; title?: string; detail?: string };
 type ValidationProblemDetails = { errors?: Record<string, string[]> };
 
 /** Resultado do convite de um grupo logo depois de criar a partida (spec 0025). */
@@ -174,6 +174,7 @@ type SubmitState =
     }
   | { kind: "address-not-geocoded" }
   | { kind: "geocoding-unavailable" }
+  | { kind: "match-limit-reached"; message: string }
   | { kind: "invalid-reference"; message: string }
   | {
       kind: "validation-error";
@@ -185,6 +186,10 @@ type SubmitState =
 
 const ADDRESS_NOT_GEOCODED_TYPE =
   "https://fecha11.app/errors/address-not-geocoded";
+const MATCH_LIMIT_REACHED_TYPE =
+  "https://fecha11.app/errors/match-limit-reached";
+const MATCH_LIMIT_FALLBACK_MESSAGE =
+  "Você atingiu o limite de partidas ativas do plano gratuito.";
 const INVALID_SPORT_CATEGORY_TYPE =
   "https://fecha11.app/errors/invalid-sport-category";
 const INVALID_COMPETITION_LEVEL_TYPE =
@@ -364,6 +369,20 @@ export default function CriarPartidaPage() {
               : [GENERIC_VALIDATION_MESSAGE],
         });
         return;
+      }
+
+      if (response.status === 409) {
+        // Limite de partidas ativas sem assinatura (spec 0029, R1).
+        const problem = (await response
+          .json()
+          .catch(() => null)) as ProblemDetails | null;
+        if (problem?.type === MATCH_LIMIT_REACHED_TYPE) {
+          setState({
+            kind: "match-limit-reached",
+            message: problem.detail ?? MATCH_LIMIT_FALLBACK_MESSAGE,
+          });
+          return;
+        }
       }
 
       if (response.status === 503) {
@@ -814,6 +833,23 @@ export default function CriarPartidaPage() {
           >
             {topLevelMessage}
           </p>
+        )}
+
+        {state.kind === "match-limit-reached" && (
+          <div
+            role="alert"
+            data-testid="criar-partida-limit"
+            className="flex flex-col gap-2 rounded-md bg-[var(--color-danger-bg)] px-4 py-3 text-sm font-medium text-[var(--color-danger)]"
+          >
+            <p>{state.message}</p>
+            <Link
+              href="/assinatura"
+              data-testid="criar-partida-limit-assinar"
+              className="underline underline-offset-4"
+            >
+              Ver a assinatura de organizador
+            </Link>
+          </div>
         )}
 
         {generalMessages.length > 0 && (

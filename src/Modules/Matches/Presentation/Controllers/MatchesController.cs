@@ -367,6 +367,7 @@ public sealed class MatchesController(
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status503ServiceUnavailable)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Create(CreateMatchRequest request, CancellationToken cancellationToken)
     {
         var organizerId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
@@ -420,6 +421,13 @@ public sealed class MatchesController(
 
             case CreateMatchOutcome.AddressNotGeocoded:
                 return AddressNotGeocodedProblem();
+
+            case CreateMatchOutcome.MatchLimitReached:
+                return Problem(
+                    type: "https://fecha11.app/errors/match-limit-reached",
+                    title: "Limite de partidas atingido",
+                    detail: $"Você já tem {result.Limit} partidas ativas. Assine o plano de organizador para criar partidas ilimitadas ou finalize/cancele uma das atuais.",
+                    statusCode: StatusCodes.Status409Conflict);
 
             default:
                 foreach (var error in result.Errors)
