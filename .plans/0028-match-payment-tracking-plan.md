@@ -1,6 +1,6 @@
 # Plano — Controle manual de pagamento por ocorrência
 
-- **Status:** concluído (PR pendente) (decisões de produto confirmadas por Bruno em 2026-12-12; Advisor validou sem bloqueantes de produto; ajustes A1–A8 abaixo prevalecem)
+- **Status:** concluído (PR #39 mesclado) (decisões de produto confirmadas por Bruno em 2026-12-12; Advisor validou sem bloqueantes de produto; ajustes A1–A8 abaixo prevalecem)
 - **Spec:** `.specs/0028-match-payment-tracking.md`
 - **Branch:** `feat/0028-match-payment-tracking`
 - **ADR:** 0032 (proposto, na fatia 3)

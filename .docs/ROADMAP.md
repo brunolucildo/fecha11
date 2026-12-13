@@ -2,12 +2,14 @@
 
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo (reflete o que o responsável definiu; não cria prioridade nova).
-> **Status:** alvo (projeto novo: nada implementado)
-> **Última revisão aprovada por:** Bruno Silva em 2026-12-04
+> **Status:** P0, P1 e P2 implementados (specs `0001`–`0029`); resta o adaptador real de pagamento (Stripe) e itens novos
+> **Última revisão aprovada por:** Bruno Silva em 2026-12-04 · sincronização de status em 2026-12-13 (specs 0001–0029), ainda sem revisão formal de Bruno
 
 Esta ordem foi definida pelo responsável no PRD inicial (decidido). Não implementar item de P2 sem pedido explícito.
 
 ## P0 — Core MVP
+
+> Todos os itens de P0, P1 e P2 abaixo estão **implementados** (specs `0001`–`0029`, ver `.specs/README.md`). Exceção: *Assinaturas de organizador* e *Pagamentos* estão implementados só como controle manual/porta de gateway; a cobrança real (adaptador Stripe) é uma spec futura e a assinatura fica desligada em produção até lá.
 
 - Fundação do projeto.
 - Autenticação.
@@ -34,16 +36,16 @@ Esta ordem foi definida pelo responsável no PRD inicial (decidido). Não implem
 - Notificações por e-mail.
 - Compartilhamento de partida.
 
-## P2 — Futuro (não implementar sem pedido explícito)
+## P2 — Futuro (implementado; novos itens só com pedido explícito)
 
 - Reviews e reputação.
 - Notificações push.
 - Chat.
-- Pagamentos.
+- Pagamentos (controle manual de pagamento por reserva, spec 0028; processamento real de dinheiro fora do escopo).
 - Grupos.
 - Estatísticas de jogador.
 - Gamificação.
-- Assinaturas de organizador.
+- Assinaturas de organizador (spec 0029; gateway real pendente).
 
 ## Decisões e premissas
 

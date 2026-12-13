@@ -1,6 +1,6 @@
 # Plano — Chat de grupo por ocorrência
 
-- **Status:** concluído (PR pendente; ADR 0030 aceito)
+- **Status:** concluído (PR #37 mesclado; ADR 0030 aceito)
 - **Slug:** match-group-chat
 - **Spec:** `.specs/0026-match-group-chat.md`
 - **Data:** 2026-12-12

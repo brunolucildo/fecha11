@@ -2,8 +2,8 @@
 
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo.
-> **Status:** alvo (projeto novo: nada implementado)
-> **Última revisão aprovada por:** Bruno Silva em 2026-12-05 (direção de telas; telas de referência e tokens adicionados ao repositório)
+> **Status:** implementado — telas e tokens aplicados no front pelas specs `0001`–`0029`; escalas ainda A DEFINIR estão marcadas no texto
+> **Última revisão aprovada por:** Bruno Silva em 2026-12-05 (direção de telas; telas de referência e tokens adicionados ao repositório) · sincronização de status em 2026-12-13 (specs 0001–0029), ainda sem revisão formal de Bruno
 
 ## Direção visual
 
@@ -79,7 +79,7 @@ Ver `BRAND.md` para tom de voz e exemplos de microcopy. Textos de erro sempre di
 
 ## Estado da implementação
 
-Nada implementado — projeto do zero. Este documento é o alvo para quando as primeiras telas forem especificadas (P0: descoberta, detalhes da partida, criação de partida).
+As telas das specs `0001`–`0029` estão implementadas em `/web/app`. Este documento continua sendo a referência de design para telas novas.
 
 ## Decisões e premissas
 

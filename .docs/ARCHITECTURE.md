@@ -2,8 +2,8 @@
 
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo.
-> **Status:** parcialmente implementado — fundação (spec `0001`), módulo Identity com cadastro/verificação de e-mail (spec `0002`) e sessão (login/renovação/logout, JWT + refresh rotativo, spec `0003`), módulo Users com perfil/preferências (spec `0005`) e módulo Matches com criação/edição/cancelamento de partida (spec `0006`), listagem paginada de ocorrências futuras (spec `0007`) e descoberta por localização/filtros/ordenação (spec `0008`) e detalhes da partida (spec `0009`); demais módulos ainda são alvo
-> **Última revisão aprovada por:** Bruno Silva em 2026-12-04 (seção de autenticação atualizada em 2026-12-06 após a implementação da spec 0003; dívida de NetTopologySuite e ADR 0010 adicionados em 2026-12-06 após a implementação da spec 0006; listagem de partidas (spec 0007) e ADR 0011 adicionados em 2026-12-07; descoberta por localização/filtros (spec 0008) adicionada e módulo `/Discovery` removido da árvore-alvo em 2026-12-07, por estar inconsistente com o restante deste documento e com a implementação real; detalhes da partida (spec 0009) e ADR 0012 adicionados em 2026-12-07)
+> **Status:** implementado — specs `0001`–`0029` mescladas na `main` (assinatura do organizador desligada em produção até existir adaptador real de pagamento); módulos Identity, Users, Matches, Reservations, Notifications, Media, Reviews, Achievements, Groups, Chat, Messages, Subscriptions e Shared (Administration e Discovery ainda são stubs vazios)
+> **Última revisão aprovada por:** Bruno Silva em 2026-12-04 (seção de autenticação atualizada em 2026-12-06 após a implementação da spec 0003; dívida de NetTopologySuite e ADR 0010 adicionados em 2026-12-06 após a implementação da spec 0006; listagem de partidas (spec 0007) e ADR 0011 adicionados em 2026-12-07; descoberta por localização/filtros (spec 0008) adicionada e módulo `/Discovery` removido da árvore-alvo em 2026-12-07, por estar inconsistente com o restante deste documento e com a implementação real; detalhes da partida (spec 0009) e ADR 0012 adicionados em 2026-12-07) · sincronização de status em 2026-12-13 (specs 0001–0029), ainda sem revisão formal de Bruno
 
 ## Visão em uma frase
 
@@ -127,7 +127,7 @@ Entidades principais (detalhamento completo em `DATA.md`): `User`, `UserProfile`
 Detalhamento completo em `INTEGRATIONS.md`. Resumo:
 
 - **Google Maps Platform** — **só no back-end**: geocodificação, busca de endereço, imagens de local (Google Places), respeitando termos de atribuição.
-- **MapLibre GL JS + supercluster + tiles OpenStreetMap** — mapa exibido no navegador, sem chave (ADR 0021; alvo, spec `0016-interactive-map`).
+- **MapLibre GL JS + supercluster + tiles OpenStreetMap** — mapa exibido no navegador, sem chave (ADR 0021; implementado, spec `0016-interactive-map`).
 - **Resend** — envio de e-mail transacional.
 - **Supabase Storage** — upload de imagens de partida (S3-compatível).
 

@@ -2,8 +2,8 @@
 
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo.
-> **Status:** alvo (projeto novo: identidade a criar — nada abaixo existia antes desta sessão)
-> **Última revisão aprovada por:** Bruno Silva em 2026-12-05 (logo e arquivos finais, tagline, accent claro, cores semânticas, direção de telas, tokens de marca extras e microcopy validada em telas reais)
+> **Status:** implementado — identidade e telas aplicadas no front (`/web`) pelas specs `0001`–`0029`
+> **Última revisão aprovada por:** Bruno Silva em 2026-12-05 (logo e arquivos finais, tagline, accent claro, cores semânticas, direção de telas, tokens de marca extras e microcopy validada em telas reais) · sincronização de status em 2026-12-13 (specs 0001–0029), ainda sem revisão formal de Bruno
 
 > Nada aqui foi herdado de um arquivo de marca pronto — nasceu da sugestão do PRD e foi refinado e aprovado nesta e na sessão seguinte (logo, cores semânticas, ajuste de contraste e direção de telas). O que ainda estiver marcado A DEFINIR continua em aberto; o resto já é decisão.
 

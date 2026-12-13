@@ -1,6 +1,6 @@
 # Plano — Assinatura do organizador (partidas ilimitadas e destaque)
 
-- **Status:** concluído (PR pendente; Advisor validou; P1 confirmada por Bruno; ajustes A2–A13 prevalecem sobre D1–D11)
+- **Status:** concluído (PR #40 mesclado em 2026-12-13; Advisor validou; P1 confirmada por Bruno; ajustes A2–A13 prevalecem sobre D1–D11)
 - **Spec:** `.specs/0029-organizer-subscription-plans.md`
 - **Branch:** `feat/0029-organizer-subscription-plans`
 - **ADR:** 0033 (aceito por Bruno Silva em 2026-12-13)

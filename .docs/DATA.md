@@ -2,8 +2,8 @@
 
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo (modelo lógico); o schema real, quando existir, é a fonte de verdade técnica.
-> **Status:** parcialmente implementado — `User`/`RefreshToken` (specs 0002/0003), `UserProfile`/`UserPreference` (spec 0005) e `SportCategory`/`CompetitionLevel`/`Match`/`MatchOccurrence`/`MatchLocation` (spec 0006) e `MatchReservation` + `MatchOccurrence.ConfirmedCount` (spec 0010) já existem de verdade; o restante do modelo abaixo continua sendo o alvo.
-> **Última revisão aprovada por:** Bruno Silva em 2026-12-04 (seção "Schema real implementado" adicionada em 2026-12-06 após a spec 0005; seção de partidas atualizada em 2026-12-06 após a implementação da spec 0006)
+> **Status:** implementado — specs `0001`–`0029` mescladas na `main` (assinatura do organizador desligada em produção até existir adaptador real de pagamento); schema real descrito nas seções por módulo
+> **Última revisão aprovada por:** Bruno Silva em 2026-12-04 (seção "Schema real implementado" adicionada em 2026-12-06 após a spec 0005; seção de partidas atualizada em 2026-12-06 após a implementação da spec 0006) · sincronização de status em 2026-12-13 (specs 0001–0029), ainda sem revisão formal de Bruno
 
 ## Entidades e relacionamentos
 
