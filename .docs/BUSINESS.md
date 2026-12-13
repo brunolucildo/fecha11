@@ -35,16 +35,17 @@ Não há conta de organizador separada (decidido, PRD §3.7).
 
 ## Conceitos do domínio (glossário curto)
 
-| Termo | Significado |
-|---|---|
-| Partida (Match) | Evento de futebol organizado, com categoria esportiva, nível de competição e configuração própria. |
-| Ocorrência (MatchOccurrence) | Data/horário específico de uma partida (única ou de série recorrente), com capacidade e participantes próprios. |
-| Categoria esportiva | Futsal, Society ou Campo (arquitetura extensível para novas categorias). |
-| Nível de competição | Recreativo, Rachão ou Campeonato. |
-| Reserva (Reservation) | Pedido de participação de um usuário numa ocorrência, com estado próprio (pendente/confirmada/rejeitada/cancelada/removida/em lista de espera). |
-| Lista de espera (Waitlist) | Fila de usuários aguardando vaga quando a ocorrência está lotada. Implementada (spec 0017, ADR 0018) como reservas `Waitlisted` (sem consumir vaga), em ordem de chegada; o organizador convida manualmente quem quiser (confirma a reserva com a mesma trava de capacidade) e o usuário pode sair a qualquer momento. Sem promoção automática; o convidado recebe notificação in-app (spec 0018), sem e-mail (0019). |
-| Aprovação manual | Toda reserva depende de aprovação do organizador. |
-| Aprovação automática | Reserva é confirmada automaticamente enquanto houver capacidade. |
+| Termo                           | Significado                                                                                                                                                                                                                                                                                                                                                                                                           |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Partida (Match)                 | Evento de futebol organizado, com categoria esportiva, nível de competição e configuração própria.                                                                                                                                                                                                                                                                                                                    |
+| Ocorrência (MatchOccurrence)    | Data/horário específico de uma partida (única ou de série recorrente), com capacidade e participantes próprios.                                                                                                                                                                                                                                                                                                       |
+| Categoria esportiva             | Futsal, Society ou Campo (arquitetura extensível para novas categorias).                                                                                                                                                                                                                                                                                                                                              |
+| Nível de competição             | Recreativo, Rachão ou Campeonato.                                                                                                                                                                                                                                                                                                                                                                                     |
+| Reserva (Reservation)           | Pedido de participação de um usuário numa ocorrência, com estado próprio (pendente/confirmada/rejeitada/cancelada/removida/em lista de espera).                                                                                                                                                                                                                                                                       |
+| Lista de espera (Waitlist)      | Fila de usuários aguardando vaga quando a ocorrência está lotada. Implementada (spec 0017, ADR 0018) como reservas `Waitlisted` (sem consumir vaga), em ordem de chegada; o organizador convida manualmente quem quiser (confirma a reserva com a mesma trava de capacidade) e o usuário pode sair a qualquer momento. Sem promoção automática; o convidado recebe notificação in-app (spec 0018), sem e-mail (0019). |
+| Vagas já preenchidas (externas) | Spec 0033: o organizador informa, ao criar a partida ou editar uma data, quantas vagas já estão ocupadas por gente combinada fora da plataforma (incluindo ele mesmo). Ocupam vaga como as confirmadas, mas sem conta, nome ou rosto; aparecem só como contagem. Só o organizador vê o valor.                                                                                                                         |
+| Aprovação manual                | Toda reserva depende de aprovação do organizador.                                                                                                                                                                                                                                                                                                                                                                     |
+| Aprovação automática            | Reserva é confirmada automaticamente enquanto houver capacidade.                                                                                                                                                                                                                                                                                                                                                      |
 
 ## Fluxo de valor
 
@@ -77,7 +78,7 @@ Decidido pelo responsável; sem medição ainda, porque o produto não existe:
 ## Regras de produto que o código deve respeitar
 
 1. Só usuários com e-mail verificado acessam as funcionalidades principais da plataforma. **Exceção (spec 0031, ADR 0035, decisão de Bruno em 2026-12-13):** o visitante sem conta vê a **listagem de partidas** (`/explorar`, sem coordenadas, sem mapa), filtra e busca por localização (GPS ou endereço digitado), com limite de uso por IP. Reservar, lista de espera, chat, mensagens, grupos, avaliações, estatísticas, detalhe da partida e mapa seguem exigindo conta com e-mail verificado; ao clicar numa partida, o visitante vai ao login e volta ao detalhe depois de entrar. A exceção anterior (preview anônimo para bots, spec 0009) não muda.
-2. Uma partida/ocorrência nunca pode exceder sua capacidade máxima — apenas reservas **confirmadas** consomem vaga; reservas pendentes não consomem.
+2. Uma partida/ocorrência nunca pode exceder sua capacidade máxima — apenas reservas **confirmadas** e as **vagas já preenchidas externas** (spec 0033) consomem vaga; reservas pendentes não consomem. Confirmadas + externas nunca passam da capacidade.
 3. Um usuário não pode reservar a mesma ocorrência mais de uma vez.
 4. Organizadores não podem aprovar reservas depois que a ocorrência estiver fechada ou cancelada.
 5. Antes da aprovação, a localização exibida é aproximada (bairro, cidade, mapa aproximado, distância); o endereço completo só é revelado ao participante confirmado. O endereço residencial do organizador nunca é exposto publicamente.
@@ -86,12 +87,12 @@ Decidido pelo responsável; sem medição ainda, porque o produto não existe:
 
 ## Decisões e premissas
 
-| Item | Estado | Origem | Impacto | Dono (se pendente) |
-|---|---|---|---|---|
-| Problema, público, proposta de valor | decidido | PRD inicial do responsável | Base de todo o produto | — |
-| Single-tenant (sem isolamento por organização) | decidido | Esclarecido em 2026-12-04, após resposta inicial ambígua | Define o modelo de dados de usuários/partidas; ver ADR 0004 | — |
-| Papel único de usuário (organizador = participante) | decidido | PRD §3.7 | Simplifica o modelo de autorização | — |
-| MVP Must/Should/Won't (P0/P1/P2) | decidido | PRD §9 | Define a ordem de especificação das primeiras specs | — |
-| Métricas de sucesso | decidido (hipótese, ainda não medida) | Resposta aberta do responsável, 2026-12-04 | Nenhuma medição existe ainda; revisitar após o primeiro lançamento | Bruno |
-| Prazo e tamanho de equipe | A DEFINIR | Não respondido; reversível, sem insistência | Pode afetar a ordem de execução das specs, não a arquitetura | Bruno |
-| Como o problema é resolvido hoje (concorrência) | decidido | Resposta aberta: grupos de WhatsApp, indicação, outros apps | Contexto competitivo; não bloqueia desenvolvimento | — |
+| Item                                                | Estado                                | Origem                                                      | Impacto                                                            | Dono (se pendente) |
+| --------------------------------------------------- | ------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------ | ------------------ |
+| Problema, público, proposta de valor                | decidido                              | PRD inicial do responsável                                  | Base de todo o produto                                             | —                  |
+| Single-tenant (sem isolamento por organização)      | decidido                              | Esclarecido em 2026-12-04, após resposta inicial ambígua    | Define o modelo de dados de usuários/partidas; ver ADR 0004        | —                  |
+| Papel único de usuário (organizador = participante) | decidido                              | PRD §3.7                                                    | Simplifica o modelo de autorização                                 | —                  |
+| MVP Must/Should/Won't (P0/P1/P2)                    | decidido                              | PRD §9                                                      | Define a ordem de especificação das primeiras specs                | —                  |
+| Métricas de sucesso                                 | decidido (hipótese, ainda não medida) | Resposta aberta do responsável, 2026-12-04                  | Nenhuma medição existe ainda; revisitar após o primeiro lançamento | Bruno              |
+| Prazo e tamanho de equipe                           | A DEFINIR                             | Não respondido; reversível, sem insistência                 | Pode afetar a ordem de execução das specs, não a arquitetura       | Bruno              |
+| Como o problema é resolvido hoje (concorrência)     | decidido                              | Resposta aberta: grupos de WhatsApp, indicação, outros apps | Contexto competitivo; não bloqueia desenvolvimento                 | —                  |
