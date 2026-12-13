@@ -396,6 +396,19 @@ O Fecha11 não processa dinheiro: o organizador só registra o que combinou fora
 - `GET /api/v1/matches/{id}` ganha `myPaymentStatus` (`Pending`/`Paid`) **só** para o dono de reserva `Confirmed` em partida paga; `null` para os demais (organizador e partida gratuita inclusos).
 
 **Problem Details (RFC 7807)** (sugestão aprovada). Exemplo de forma:
+### Assinatura do organizador (spec 0029, ADR 0033)
+
+Só vale com a cobrança ligada (`Billing:Provider` diferente de `None`); em produção, até existir um meio real de pagar, fica **desligada**: `enabled:false`, sem limite e sem destaque. Nenhuma resposta traz ids do gateway nem `userId`.
+
+- `GET /api/v1/me/subscription` (`EmailVerified`) — `{ enabled, status (none|active|pastdue|ended), entitled, cancelAtPeriodEnd, currentPeriodEnd, freeMatchLimit, planPriceLabel }`. `entitled` = assinatura vigente (até o fim do período pago; sem cancelamento pedido, mais a carência `Billing:GraceDays`, padrão 3 dias).
+- `POST /api/v1/me/subscription/checkout` — `200 { checkoutUrl }`; `409 already-subscribed` com o direito em vigor; `503 billing-unavailable` com a cobrança desligada (`SubscriptionActions`).
+- `POST /api/v1/me/subscription/cancel` — `204` (idempotente; cancela ao fim do período pago, benefício mantido até lá); `409 no-active-subscription`; `503 billing-unavailable`.
+- `POST /api/v1/billing/webhook` — **anônimo**, do gateway: cabeçalho `X-Billing-Signature: t=<unix>,v1=<hex>` (HMAC-SHA256 de `"<t>.<corpo bruto>"`, tolerância de 5 min), corpo ≤ 64 KB (`413`), `400 invalid-signature`, `404` com a cobrança desligada. Evento desconhecido, repetido ou de assinatura que o gateway não conhece → `200` sem efeito. O estado vem sempre de `GetSubscriptionAsync` no gateway, nunca do corpo. Limitado por IP (`BillingWebhook`).
+- `POST /api/v1/dev/billing/complete-checkout` — **só em Development com `Billing:Provider=Fake`**: conclui o checkout simulado do usuário autenticado alimentando o mesmo handler do webhook.
+- `POST /api/v1/matches` ganha `409 match-limit-reached`: com a cobrança ligada, quem não tem direito ao benefício só pode ter **3** partidas ativas (com ao menos uma ocorrência futura não cancelada; série conta como 1); só bloqueia criar (a contagem é sob trava advisory por organizador).
+- `GET /api/v1/matches` ganha `isFeatured` por item (`true` para organizador com assinatura vigente): esses vêm **primeiro dentro da ordenação escolhida**; `totalCount` não muda; sempre `false` com a cobrança desligada.
+- **Notificação `SubscriptionPaymentFailed`** (feed e push, **sem e-mail**; link `/assinatura`): quando a assinatura acaba por falha de pagamento.
+
 
 ```json
 {

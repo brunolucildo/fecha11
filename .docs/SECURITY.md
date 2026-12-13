@@ -159,6 +159,13 @@
 - **Retenção/LGPD:** é dado de relação organizador–participante ligado à reserva; acompanha a reserva (a futura exclusão de conta anonimiza o titular e não precisa apagar o status).
 - **LGPD:** obrigação da futura anonimização/exclusão de conta em `DATA.md` (apagar o texto e o estado de leitura do titular).
 
+## Assinatura do organizador (spec 0029, ADR 0033)
+
+- **Sem dados de pagamento:** o Fecha11 guarda só o estado da assinatura; cartão e cobrança ficam no gateway. Ids do gateway nunca saem pela API.
+- **Webhook anônimo:** a autenticação é a assinatura HMAC-SHA256 (`Billing:WebhookSecret`, segredo de ambiente nunca registrado em log), comparada em tempo constante, com janela de 5 min contra replay, corpo bruto ≤ 64 KB e limite por IP. O corpo **não** é confiado: após assinatura válida o estado é consultado no gateway; o usuário só vem do que o servidor gravou no checkout. Idempotente por `EventId` (violação da PK concorrente → 200).
+- **Fail-closed:** provedor desconhecido, `Stripe` (ainda sem adaptador), `Fake` fora de `Development` ou provedor ligado sem segredo derrubam a inicialização; o endpoint de checkout simulado só é mapeado em `Development` com `Fake`.
+- **Acesso por prazo:** o direito expira por data (fim do período + carência), mesmo sem webhook ou job.
+
 ## Isolamento entre tenants
 
 Não aplicável — o Fecha11 é single-tenant (ADR 0004). Não há isolamento por organização a garantir.
