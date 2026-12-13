@@ -4,7 +4,7 @@
 > Use `create-spec` para criar, `refine-spec` para auditar e `implement-me` para executar.
 > ⚠ Abre uma **exceção à regra de negócio 1** (`BUSINESS.md`: só e-mail verificado acessa as funcionalidades principais) e amplia a superfície de privacidade da listagem. Decisão de Bruno em 2026-12-13, registrada na seção 11.
 
-- **Status:** rascunho
+- **Status:** concluída, com a verificação manual (janela anônima em 390×844 e 1280×800) e o aceite da ADR 0035 pendentes de Bruno
 - **Slug:** public-explore
 - **Data:** 2026-12-13
 - **Atualizado em:** 2026-12-13
@@ -163,3 +163,4 @@ Como validar que a spec foi atendida:
 | 2026-12-13 | Criação da spec (rascunho) | Decisão de Bruno de tornar `/explorar` público, separada da spec `0030` por mudar regra de acesso e privacidade |
 | 2026-12-13 | R2 enumera os 16 campos reais do item (faltavam `organizerRating`, `fromMyGroups`, `isFeatured`); R5 só para anônimo e com chave de configuração; R6 reaproveita `LocationSearch` e herda R4; R8 com link codificado; R11 só na página (metadado via layout); novo R15 (`fromMyGroups` para anônimo); testes que vão quebrar e CGNAT em riscos; passos de implementação ajustados | Auditoria contra `MatchesController`, `ListMatchesUseCase`, `Program.cs` (rate limit, JWT), `proxy.ts`, `explorar/page.tsx` e os testes existentes |
 | 2026-12-13 | Respostas de Bruno registradas: `distanceKm` igual ao logado, limite padrão 60/min por IP, campos extras mantidos | Fechar as perguntas abertas da seção 11 |
+| 2026-12-13 | Implementação concluída (fatias 1 a 3 do plano) e documentação sincronizada (`BUSINESS`, `SECURITY`, `API`, `INFRASTRUCTURE`, `DESIGN`, `QA`, `TESTING`, ADR 0035 `proposto`, nota na ADR 0034); ressalvas de verificação em `QA.md` ("Testes da spec 0031") | Fechamento da spec |

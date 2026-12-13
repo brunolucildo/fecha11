@@ -66,4 +66,12 @@ public static class RateLimiterPolicyNames
     /// (padrão 60/min): <c>GET place-image</c> dos detalhes (chama a Places API, paga).
     /// </summary>
     public const string PlaceImage = "PlaceImage";
+
+    /// <summary>
+    /// Janela fixa por IP, <c>RateLimiting:PublicMatchList:PermitLimit</c> (padrão 60/min), em
+    /// <c>GET /api/v1/matches</c> (spec 0031, R5). Só conta requisições não autenticadas: com
+    /// identidade válida não há limite; token inválido continua anônimo e consome a cota do IP
+    /// (a partição nunca depende da mera presença do cabeçalho <c>Authorization</c>).
+    /// </summary>
+    public const string PublicMatchList = "PublicMatchList";
 }

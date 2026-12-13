@@ -12,7 +12,7 @@ import {
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
-import { apiFetch } from "@/lib/session";
+import { apiFetch, getAccessToken } from "@/lib/session";
 import { getCurrentLocation, roundCoordinate } from "@/lib/geolocation";
 import { clearSearchLocation, setSearchLocation } from "@/lib/search-location";
 import { MatchCard, type MatchListItem } from "@/components/match-card";
@@ -31,10 +31,10 @@ import { Label } from "@/components/ui/label";
  * Tela "Explorar partidas" (spec 0007, `.plans/0007-match-listing-plan.md`,
  * R1–R5; estendida pela spec 0008,
  * `.plans/0008-location-discovery-filters-plan.md`, Fatia 2a, R1/R2/R4/R11
- * `distance`/R13). Protegida — mesmo padrão de `/perfil`/`/partidas/criar`
- * (ADR 0009, item 6): se, depois de resolvida a renovação silenciosa, o
- * estado virar `"anonymous"`, redireciona para `/login?redirect=/explorar` a
- * partir do cliente.
+ * `distance`/R13). Pública desde a spec 0031: o anônimo vê a lista (sem
+ * coordenadas nem "Minha turma"; no lugar do mapa, um convite a entrar). Se um
+ * logado perde a sessão (renovação falha após `401`), a chamada é refeita uma
+ * vez sem token, como anônimo.
  *
  * Consome `GET /api/v1/matches?page=N[&lat=&lng=&radiusKm=&sortBy=]` via
  * `apiFetch` (caminho relativo, encaminhado pelo rewrite já existente em
@@ -123,11 +123,14 @@ const INITIAL_MAP_STATE: MapPinsState = {
 
 const MAP_MAX_PAGES = MAP_ITEM_CAP / MAP_PAGE_SIZE;
 
-type LoadMoreState = { kind: "idle" } | { kind: "loading" } | { kind: "error" };
+type LoadMoreState =
+  | { kind: "idle" }
+  | { kind: "loading" }
+  | { kind: "error"; rateLimited?: boolean };
 
 type PageState =
   | { kind: "loading" }
-  | { kind: "error" }
+  | { kind: "error"; rateLimited: boolean }
   | {
       kind: "loaded";
       items: MatchListItem[];
@@ -157,6 +160,8 @@ const RADIUS_OPTIONS_KM = [5, 10, 20, 30, 50] as const;
 const LOAD_ERROR_MESSAGE =
   "Não foi possível carregar as partidas agora. Tente novamente.";
 
+const MAP_INVITE_LOGIN_HREF = `/login?redirect=${encodeURIComponent("/explorar?view=mapa")}`;
+
 // Vazio (0008, "Fluxos e estados"): a sugestão de "ampliar o raio" só faz
 // sentido quando há localização de referência conhecida; sem ela, só
 // "remover filtros" é acionável — por isso o texto é condicionado, não um
@@ -178,6 +183,26 @@ const RATE_LIMITED_MESSAGE =
   "Muitas buscas em pouco tempo. Aguarde um instante e tente de novo.";
 const GENERIC_SEARCH_ERROR_MESSAGE =
   "Não foi possível buscar esse endereço agora. Tente novamente.";
+
+/**
+ * `apiFetch` com queda para anônimo: se a renovação da sessão falhou após um
+ * `401`, o token já foi descartado e a mesma chamada é refeita uma vez sem
+ * `Authorization` (a listagem e a busca de endereço aceitam anônimo).
+ * `onSessionLost` avisa o `AuthProvider` para a tela passar a se comportar
+ * como anônima (sem "Minha turma", mapa vira convite).
+ */
+async function apiFetchOrAnonymous(
+  path: string,
+  options: RequestInit = {},
+  onSessionLost?: () => void,
+): Promise<Response> {
+  const response = await apiFetch(path, options);
+  if (response.status === 401 && getAccessToken() === null) {
+    onSessionLost?.();
+    return apiFetch(path, options);
+  }
+  return response;
+}
 
 function buildMatchesQuery(opts: {
   page: number;
@@ -253,6 +278,7 @@ export default function ExplorarPage() {
 function ExplorarContent() {
   const router = useRouter();
   const auth = useAuth();
+  const { markAnonymous } = auth;
   const searchParams = useSearchParams();
 
   // Ausente ou inválido => Lista. Derivada da URL (não de estado inicial): na
@@ -348,7 +374,11 @@ function ExplorarContent() {
 
       const query = buildMatchesQuery(opts);
 
-      apiFetch(`/api/v1/matches?${query}`, { signal: controller.signal })
+      apiFetchOrAnonymous(
+        `/api/v1/matches?${query}`,
+        { signal: controller.signal },
+        markAnonymous,
+      )
         .then(async (response) => {
           if (requestId !== requestIdRef.current) {
             return;
@@ -358,11 +388,20 @@ function ExplorarContent() {
             if (opts.append) {
               setState((prev) =>
                 prev.kind === "loaded"
-                  ? { ...prev, loadMore: { kind: "error" } }
+                  ? {
+                      ...prev,
+                      loadMore: {
+                        kind: "error",
+                        rateLimited: response.status === 429,
+                      },
+                    }
                   : prev,
               );
             } else {
-              setState({ kind: "error" });
+              setState({
+                kind: "error",
+                rateLimited: response.status === 429,
+              });
             }
             return;
           }
@@ -407,11 +446,11 @@ function ExplorarContent() {
                 : prev,
             );
           } else {
-            setState({ kind: "error" });
+            setState({ kind: "error", rateLimited: false });
           }
         });
     },
-    [],
+    [markAnonymous],
   );
 
   const updateLocationState = useCallback((next: LocationState) => {
@@ -432,8 +471,12 @@ function ExplorarContent() {
     setFilters(next);
   }, []);
 
+  // Só "pronto/não pronto": a troca authenticated -> anonymous (sessão perdida,
+  // `markAnonymous`) não deve refazer a busca inicial nem a geolocalização.
+  const authReady = auth.status !== "loading";
+
   useEffect(() => {
-    if (auth.status !== "authenticated") {
+    if (!authReady) {
       return;
     }
 
@@ -489,7 +532,7 @@ function ExplorarContent() {
 
       updateLocationState({ kind: outcome.kind });
     });
-  }, [auth.status, performSearch, updateLocationState, chooseSort]);
+  }, [authReady, performSearch, updateLocationState, chooseSort]);
 
   function handleRetryFirstPage() {
     performSearch({
@@ -517,23 +560,6 @@ function ExplorarContent() {
       clearSearchLocation();
     }
   }, [location]);
-
-  useEffect(() => {
-    if (auth.status === "anonymous") {
-      // Lê a URL real (e não `view`): se o estado anônimo já estiver resolvido
-      // na hidratação, `useSearchParams` ainda pode vir vazio nesse instante.
-      const currentView =
-        viewOverride ??
-        (new URLSearchParams(window.location.search).get("view") === "mapa"
-          ? "mapa"
-          : "lista");
-      router.replace(
-        currentView === "mapa"
-          ? `/login?redirect=${encodeURIComponent("/explorar?view=mapa")}`
-          : "/login?redirect=/explorar",
-      );
-    }
-  }, [auth.status, router, viewOverride]);
 
   const loadMapPins = useCallback(
     async (opts: {
@@ -807,11 +833,15 @@ function ExplorarContent() {
 
     setAddressSearch({ kind: "loading" });
 
-    apiFetch("/api/v1/matches/search-location", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ address: trimmed }),
-    })
+    apiFetchOrAnonymous(
+      "/api/v1/matches/search-location",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ address: trimmed }),
+      },
+      markAnonymous,
+    )
       .then(async (response) => {
         if (response.ok) {
           const data = (await response.json()) as {
@@ -871,13 +901,15 @@ function ExplorarContent() {
       });
   }
 
-  if (auth.status !== "authenticated") {
+  if (auth.status === "loading") {
     return (
       <main className="flex flex-1 flex-col items-center justify-center gap-6 bg-background px-6 py-16 text-foreground">
         <p className="text-sm text-muted-foreground">Carregando…</p>
       </main>
     );
   }
+
+  const isAnonymous = auth.status === "anonymous";
 
   const locationHintMessage =
     location.kind === "denied" || location.kind === "unavailable"
@@ -892,13 +924,15 @@ function ExplorarContent() {
         Explorar partidas
       </h1>
 
-      <Link
-        href="/minhas-partidas"
-        data-testid="explorar-minhas-partidas-link"
-        className="text-sm font-medium text-foreground underline underline-offset-4"
-      >
-        Minhas partidas
-      </Link>
+      {!isAnonymous && (
+        <Link
+          href="/minhas-partidas"
+          data-testid="explorar-minhas-partidas-link"
+          className="text-sm font-medium text-foreground underline underline-offset-4"
+        >
+          Minhas partidas
+        </Link>
+      )}
 
       <div className="flex w-full max-w-2xl flex-col gap-6">
         <section
@@ -994,6 +1028,7 @@ function ExplorarContent() {
           value={filters}
           onChange={handleFiltersChange}
           onClear={handleClearFilters}
+          hideFromMyGroups={isAnonymous}
         />
 
         <div
@@ -1015,7 +1050,25 @@ function ExplorarContent() {
           ))}
         </div>
 
-        {mapOpened && (
+        {isAnonymous && view === "mapa" && (
+          <div
+            data-testid="explorar-mapa-convite"
+            className="flex flex-col items-start gap-3 rounded-lg border border-border bg-card p-4 text-sm"
+          >
+            <p className="font-semibold text-foreground">
+              Entre para ver o mapa
+            </p>
+            <p className="text-muted-foreground">
+              O mapa mostra onde estão as partidas perto de você. Entre ou crie
+              sua conta para abrir.
+            </p>
+            <Button asChild data-testid="explorar-mapa-convite-link">
+              <Link href={MAP_INVITE_LOGIN_HREF}>Entrar</Link>
+            </Button>
+          </div>
+        )}
+
+        {!isAnonymous && mapOpened && (
           <div hidden={view !== "mapa"} data-testid="explorar-map-panel">
             <MatchMap
               items={mapState.items}
@@ -1059,7 +1112,9 @@ function ExplorarContent() {
             data-testid="explorar-error"
             className="flex flex-col items-start gap-3 rounded-md bg-[var(--color-danger-bg)] px-4 py-3 text-sm font-medium text-[var(--color-danger)]"
           >
-            <p>{LOAD_ERROR_MESSAGE}</p>
+            <p>
+              {state.rateLimited ? RATE_LIMITED_MESSAGE : LOAD_ERROR_MESSAGE}
+            </p>
             <Button
               type="button"
               variant="outline"
@@ -1110,7 +1165,9 @@ function ExplorarContent() {
                   data-testid="carregar-mais-error"
                   className="rounded-md bg-[var(--color-danger-bg)] px-4 py-3 text-sm font-medium text-[var(--color-danger)]"
                 >
-                  {LOAD_ERROR_MESSAGE}
+                  {state.loadMore.rateLimited
+                    ? RATE_LIMITED_MESSAGE
+                    : LOAD_ERROR_MESSAGE}
                 </p>
               )}
 

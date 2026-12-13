@@ -74,6 +74,34 @@ describe("groupPins (R4: nenhuma partida escondida)", () => {
   it("devolve lista vazia sem itens", () => {
     expect(groupPins([])).toEqual([]);
   });
+
+  it("item sem coordenada (listagem anônima, spec 0031) não vira pin e não some dos demais", () => {
+    const semCoordenada: MatchListItem = {
+      ...makeItem("x", 0, 0),
+      latitude: undefined,
+      longitude: undefined,
+    };
+    const pins = groupPins([
+      makeItem("a", -23.55, -46.63),
+      semCoordenada,
+      makeItem("b", -23.55, -46.63),
+    ]);
+
+    expect(pins).toHaveLength(1);
+    expect(pins[0].items.map((item) => item.occurrenceId)).toEqual([
+      "occ-a",
+      "occ-b",
+    ]);
+  });
+
+  it("lista só com itens sem coordenada devolve nenhum pin", () => {
+    const semCoordenada: MatchListItem = {
+      ...makeItem("x", 0, 0),
+      latitude: undefined,
+      longitude: undefined,
+    };
+    expect(groupPins([semCoordenada])).toEqual([]);
+  });
 });
 
 describe("computeBounds", () => {

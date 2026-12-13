@@ -35,23 +35,45 @@ describe("proxy: /notificacoes (spec 0018)", () => {
 });
 
 /**
- * Spec 0016: o redirect de anônimo preserva a visão Mapa de `/explorar`.
+ * Spec 0031 (R7): `/explorar` é pública. Sem a rota no proxy, o anônimo
+ * entra direto (sem redirect para o login), inclusive em `?view=mapa`, onde
+ * a página mostra o convite a entrar. As demais rotas protegidas seguem
+ * redirecionando o anônimo (o `redirect` preserva só o pathname, como antes).
  */
-describe("proxy: redirect de anônimo em /explorar (spec 0016)", () => {
+describe("proxy: /explorar é pública (spec 0031)", () => {
   function redirectTarget(path: string): string | null {
     const response = proxy(new NextRequest(`http://localhost:3000${path}`));
     const location = response.headers.get("location");
     return location ? new URL(location).searchParams.get("redirect") : null;
   }
 
-  it("preserva ?view=mapa", () => {
-    expect(redirectTarget("/explorar?view=mapa")).toBe("/explorar?view=mapa");
+  it("/explorar não está em PROTECTED_ROUTE_PREFIXES", () => {
+    expect(PROTECTED_ROUTE_PREFIXES).not.toContain("/explorar");
   });
 
-  it("não preserva outras queries nem outros valores de view", () => {
-    expect(redirectTarget("/explorar?view=lista&x=1")).toBe("/explorar");
-    expect(redirectTarget("/explorar?view=outra")).toBe("/explorar");
+  it("config.matcher não cobre /explorar nem subrotas", () => {
+    expect(config.matcher).not.toContain("/explorar");
+    expect(config.matcher).not.toContain("/explorar/:path*");
+    expect(
+      config.matcher.some((pattern) => pattern.startsWith("/explorar")),
+    ).toBe(false);
+  });
+
+  it("anônimo passa direto em /explorar (sem redirect), com ou sem ?view=mapa", () => {
+    for (const path of [
+      "/explorar",
+      "/explorar?view=mapa",
+      "/explorar?view=lista&x=1",
+    ]) {
+      const response = proxy(new NextRequest(`http://localhost:3000${path}`));
+      expect(response.headers.get("location"), path).toBeNull();
+    }
+  });
+
+  it("as demais rotas protegidas seguem redirecionando o anônimo, sem preservar ?view", () => {
     expect(redirectTarget("/perfil?view=mapa")).toBe("/perfil");
+    expect(redirectTarget("/minhas-partidas")).toBe("/minhas-partidas");
+    expect(redirectTarget("/grupos")).toBe("/grupos");
   });
 });
 

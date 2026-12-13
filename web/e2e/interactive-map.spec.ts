@@ -237,10 +237,17 @@ test.describe("mapa interativo", () => {
     await expect(page.getByTestId(PIN_TESTID)).toHaveCount(0);
   });
 
-  test("visitante anônimo em ?view=mapa volta ao Mapa depois do login", async ({
+  test("visitante anônimo em ?view=mapa vê o convite (sem mapa), entra e volta ao Mapa (spec 0031)", async ({
     page,
   }) => {
     await page.goto("/explorar?view=mapa");
+    await expect(page.getByTestId("explorar-mapa-convite")).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(page.getByTestId("match-map")).toHaveCount(0);
+    await expect(page).toHaveURL(/\/explorar\?view=mapa$/);
+
+    await page.getByTestId("explorar-mapa-convite-link").click();
     await expect(page).toHaveURL(/\/login\?redirect=/, { timeout: 15_000 });
 
     await page.getByTestId("login-email-input").fill(organizerEmail);

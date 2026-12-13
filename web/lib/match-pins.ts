@@ -56,15 +56,20 @@ export function groupPins(items: readonly MatchListItem[]): MatchPin[] {
   const byKey = new Map<string, MatchPin>();
 
   for (const item of items) {
-    const key = `${item.latitude},${item.longitude}`;
+    const { latitude, longitude } = item;
+    // Item da listagem pública não traz coordenadas: não vira pin.
+    if (latitude === undefined || longitude === undefined) {
+      continue;
+    }
+    const key = `${latitude},${longitude}`;
     const existing = byKey.get(key);
     if (existing) {
       existing.items.push(item);
     } else {
       byKey.set(key, {
         key,
-        latitude: item.latitude,
-        longitude: item.longitude,
+        latitude,
+        longitude,
         items: [item],
       });
     }

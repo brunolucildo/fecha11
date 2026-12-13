@@ -82,6 +82,8 @@ Quanto mais alto o teste (unitário → integração → E2E), mais componentes 
 
 Entre módulos: o teste de integração de um módulo que consome o contrato público de outro (ex.: `Reservations` lendo a capacidade de `Matches`) deve testar contra a interface pública, nunca contra a implementação interna — garante que o contrato não quebra silenciosamente.
 
+**Listagem pública (implementado, spec 0031):** em `src/Tests/Fecha11.Api.Tests/Matches/` (`MatchListingAnonymousTests`, `SearchLocationAnonymousTests`, 18 testes). Rota com limite por IP se testa com **factory dedicada e limite baixo** (`UseSetting("RateLimiting:PublicMatchList:PermitLimit", "2")`, no padrão de `PreviewLimitFactory`), porque o `appsettings.Development.json` usa 1000 e todos os testes vêm do mesmo IP; IP distinto é simulado com `X-Forwarded-For`. O JSON anônimo é conferido **bruto** (conjunto exato de chaves), não por DTO. O `429` real só se prova no xUnit: no Playwright ele é um stub via `page.route`. No E2E, `E2E_WEB_PORT` (padrão 3000) e `E2E_API_PORT` (padrão 5047) permitem subir front e API próprios quando as portas padrão estão ocupadas por processos alheios (sem reaproveitar servidor alheio; ver `web/playwright.config.ts`).
+
 ## Como testar partes não determinísticas
 
 - **Tempo:** relógio controlável (acima).

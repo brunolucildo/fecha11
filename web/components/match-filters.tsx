@@ -102,9 +102,16 @@ type MatchFiltersProps = {
   value: MatchFiltersValue;
   onChange: (next: MatchFiltersValue) => void;
   onClear: () => void;
+  /** Esconde "Minha turma" (sem sessão não há turma, spec 0031). */
+  hideFromMyGroups?: boolean;
 };
 
-export function MatchFilters({ value, onChange, onClear }: MatchFiltersProps) {
+export function MatchFilters({
+  value,
+  onChange,
+  onClear,
+  hideFromMyGroups = false,
+}: MatchFiltersProps) {
   function toggleSportCategory(id: string) {
     const next = value.sportCategoryIds.includes(id)
       ? value.sportCategoryIds.filter((current) => current !== id)
@@ -256,19 +263,21 @@ export function MatchFilters({ value, onChange, onClear }: MatchFiltersProps) {
           >
             Com vaga disponível
           </Button>
-          <Button
-            type="button"
-            variant={value.fromMyGroups ? "default" : "outline"}
-            size="sm"
-            className="rounded-full"
-            aria-pressed={value.fromMyGroups}
-            onClick={() =>
-              onChange({ ...value, fromMyGroups: !value.fromMyGroups })
-            }
-            data-testid="match-filters-from-my-groups"
-          >
-            Minha turma
-          </Button>
+          {!hideFromMyGroups && (
+            <Button
+              type="button"
+              variant={value.fromMyGroups ? "default" : "outline"}
+              size="sm"
+              className="rounded-full"
+              aria-pressed={value.fromMyGroups}
+              onClick={() =>
+                onChange({ ...value, fromMyGroups: !value.fromMyGroups })
+              }
+              data-testid="match-filters-from-my-groups"
+            >
+              Minha turma
+            </Button>
+          )}
         </div>
       </fieldset>
 

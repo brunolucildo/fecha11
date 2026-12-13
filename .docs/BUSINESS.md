@@ -76,7 +76,7 @@ Decidido pelo responsável; sem medição ainda, porque o produto não existe:
 
 ## Regras de produto que o código deve respeitar
 
-1. Só usuários com e-mail verificado acessam as funcionalidades principais da plataforma.
+1. Só usuários com e-mail verificado acessam as funcionalidades principais da plataforma. **Exceção (spec 0031, ADR 0035, decisão de Bruno em 2026-12-13):** o visitante sem conta vê a **listagem de partidas** (`/explorar`, sem coordenadas, sem mapa), filtra e busca por localização (GPS ou endereço digitado), com limite de uso por IP. Reservar, lista de espera, chat, mensagens, grupos, avaliações, estatísticas, detalhe da partida e mapa seguem exigindo conta com e-mail verificado; ao clicar numa partida, o visitante vai ao login e volta ao detalhe depois de entrar. A exceção anterior (preview anônimo para bots, spec 0009) não muda.
 2. Uma partida/ocorrência nunca pode exceder sua capacidade máxima — apenas reservas **confirmadas** consomem vaga; reservas pendentes não consomem.
 3. Um usuário não pode reservar a mesma ocorrência mais de uma vez.
 4. Organizadores não podem aprovar reservas depois que a ocorrência estiver fechada ou cancelada.

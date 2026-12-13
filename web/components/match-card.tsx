@@ -35,9 +35,10 @@ export type MatchListItem = {
   /**
    * Coordenada **aproximada** (2 casas decimais, ≈ 1,1 km) do local, só para o
    * pin do mapa (spec 0016, ADR 0022). O card não a exibe; nunca é a coordenada real.
+   * Ausente na listagem anônima (spec 0031).
    */
-  latitude: number;
-  longitude: number;
+  latitude?: number;
+  longitude?: number;
   /** Nota média do organizador (spec 0021); `null` sem avaliações. */
   organizerRating?: OrganizerRating | null;
   /** O organizador divide um grupo comigo (spec 0025); só o booleano. */
