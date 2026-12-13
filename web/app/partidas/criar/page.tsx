@@ -1,5 +1,10 @@
 "use client";
 
+import {
+  computeEnd,
+  DEFAULT_DURATION_MINUTES,
+  DURATION_OPTIONS,
+} from "@/lib/match-duration";
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -30,7 +35,14 @@ import {
   type MatchFormValues,
 } from "@/lib/match-form";
 import {
+  openSlotsText,
+  parseWholeNumber,
+  PREFILLED_SLOTS_HELP,
+  validatePrefilledSlots,
+} from "@/lib/prefilled-slots";
+import {
   FieldError,
+  FormSection,
   MatchAddressFieldset,
   MatchBasicsFieldset,
   MatchPricingFieldset,
@@ -39,6 +51,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PageShell, PageTitle } from "@/components/ui/page";
+import { AlertCircle, CircleCheck, Info } from "lucide-react";
 import { CoverImagePicker } from "@/components/cover-image-picker";
 import type { CoverImageSource } from "@/lib/match-cover";
 
@@ -74,6 +88,11 @@ import type { CoverImageSource } from "@/lib/match-cover";
  */
 
 type FormFields = MatchFormValues & {
+  // Data, hora de início e duração são o que a pessoa digita; `startsAt`/`endsAt`
+  // (hora local) são derivados por `updateSchedule` e seguem para o back.
+  startDate: string;
+  startTime: string;
+  durationMinutes: string;
   startsAt: string;
   endsAt: string;
   recurrenceType: RecurrenceType;
@@ -82,10 +101,14 @@ type FormFields = MatchFormValues & {
   recurrenceCount: string;
   totalCapacity: string;
   minimumPlayers: string;
+  prefilledSlots: string;
 };
 
 const initialFields: FormFields = {
   ...initialMatchFormValues,
+  startDate: "",
+  startTime: "",
+  durationMinutes: String(DEFAULT_DURATION_MINUTES),
   startsAt: "",
   endsAt: "",
   recurrenceType: "Single",
@@ -94,6 +117,7 @@ const initialFields: FormFields = {
   recurrenceCount: "",
   totalCapacity: "",
   minimumPlayers: "",
+  prefilledSlots: "",
 };
 
 // Nomes (camelCase) dos campos editáveis de `CreateMatchRequest` (back) —
@@ -117,6 +141,7 @@ const FIELD_NAMES: (keyof FormFields)[] = [
   "recurrenceCount",
   "totalCapacity",
   "minimumPlayers",
+  "prefilledSlots",
   "addressStreet",
   "addressNeighborhood",
   "addressCity",
@@ -263,6 +288,29 @@ export default function CriarPartidaPage() {
     updateFields({ [key]: value } as Partial<FormFields>);
   }
 
+  function updateSchedule(
+    patch: Partial<
+      Pick<FormFields, "startDate" | "startTime" | "durationMinutes">
+    >,
+  ) {
+    setFields((previous) => {
+      const next = { ...previous, ...patch };
+      const { endsAt } = computeEnd(
+        next.startDate,
+        next.startTime,
+        next.durationMinutes,
+      );
+      return {
+        ...next,
+        startsAt:
+          next.startDate && next.startTime
+            ? `${next.startDate}T${next.startTime}`
+            : "",
+        endsAt,
+      };
+    });
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
@@ -274,10 +322,23 @@ export default function CriarPartidaPage() {
         kind: "validation-error",
         fieldErrors: {
           ...(!startsAtIso && {
-            startsAt: "Informe a data/hora de início.",
+            startsAt: "Informe a data e a hora de início.",
           }),
-          ...(!endsAtIso && { endsAt: "Informe a data/hora de término." }),
+          ...(!endsAtIso && { endsAt: "Informe a duração da partida." }),
         },
+        general: [],
+      });
+      return;
+    }
+
+    const prefilledError = validatePrefilledSlots(
+      fields.prefilledSlots,
+      parseWholeNumber(fields.totalCapacity),
+    );
+    if (prefilledError !== null) {
+      setState({
+        kind: "validation-error",
+        fieldErrors: { prefilledSlots: prefilledError },
         general: [],
       });
       return;
@@ -300,6 +361,9 @@ export default function CriarPartidaPage() {
       }),
       totalCapacity: Number(fields.totalCapacity),
       minimumPlayers: Number(fields.minimumPlayers),
+      ...(fields.prefilledSlots.trim() !== "" && {
+        prefilledSlots: Number(fields.prefilledSlots),
+      }),
     };
 
     try {
@@ -407,6 +471,11 @@ export default function CriarPartidaPage() {
     }
   }
 
+  const computedEnd = computeEnd(
+    fields.startDate,
+    fields.startTime,
+    fields.durationMinutes,
+  );
   const isLoading = state.kind === "loading";
   const isRecurring = fields.recurrenceType !== "Single";
   const recurrenceInput: RecurrenceInput = {
@@ -456,9 +525,9 @@ export default function CriarPartidaPage() {
 
   if (auth.status !== "authenticated") {
     return (
-      <main className="flex flex-1 flex-col items-center justify-center gap-6 bg-background px-6 py-16 text-foreground">
+      <PageShell className="items-center justify-center">
         <p className="text-sm text-muted-foreground">Carregando…</p>
-      </main>
+      </PageShell>
     );
   }
 
@@ -467,18 +536,17 @@ export default function CriarPartidaPage() {
     const isSeries = match.occurrenceCount > 1;
 
     return (
-      <main className="flex flex-1 flex-col items-center justify-center gap-6 bg-background px-6 py-16 text-foreground">
-        <h1 className="font-display text-2xl font-semibold uppercase tracking-tight">
-          Criar partida
-        </h1>
+      <PageShell>
+        <PageTitle title="Criar partida" />
 
         <div
           role="status"
           aria-live="polite"
           data-testid="criar-partida-success"
-          className="flex w-full max-w-sm flex-col items-center gap-4 rounded-lg border border-border bg-card p-6 text-center text-card-foreground"
+          className="flex w-full flex-col gap-4 rounded-xl border border-border bg-card p-5 text-card-foreground shadow-card md:p-6"
         >
-          <p className="text-sm font-medium text-[var(--color-success)]">
+          <p className="inline-flex w-fit items-center gap-2 rounded-full bg-success-bg px-4 py-2 text-sm font-semibold text-success">
+            <CircleCheck aria-hidden="true" className="size-4" />
             {isSeries
               ? `Série criada com ${match.occurrenceCount} datas`
               : "Partida criada com sucesso!"}
@@ -486,7 +554,7 @@ export default function CriarPartidaPage() {
 
           <p
             data-testid="criar-partida-success-name"
-            className="text-lg font-semibold"
+            className="headline text-3xl"
           >
             {match.name}
           </p>
@@ -499,10 +567,13 @@ export default function CriarPartidaPage() {
           {isSeries && (
             <ul
               data-testid="criar-partida-success-occurrences"
-              className="flex w-full flex-col gap-1 text-sm"
+              className="flex w-full flex-col gap-2 text-sm"
             >
               {match.occurrences.map((occurrence) => (
-                <li key={occurrence.occurrenceId}>
+                <li
+                  key={occurrence.occurrenceId}
+                  className="rounded-xl border border-border px-4 py-3"
+                >
                   <Link
                     href={`/matches/${match.id}?occurrenceId=${occurrence.occurrenceId}`}
                     data-testid={`criar-partida-success-occurrence-${occurrence.occurrenceId}`}
@@ -524,13 +595,11 @@ export default function CriarPartidaPage() {
                 <li
                   key={outcome.groupId}
                   data-testid={`criar-partida-group-result-${outcome.groupId}`}
-                  className="flex flex-col gap-1"
+                  className="flex flex-col gap-1 rounded-xl bg-muted px-4 py-3"
                 >
                   <span className="font-semibold">{outcome.groupName}</span>
                   {outcome.error ? (
-                    <span className="text-[var(--color-danger)]">
-                      {outcome.error}
-                    </span>
+                    <span className="text-danger">{outcome.error}</span>
                   ) : (
                     <>
                       <span>
@@ -587,71 +656,106 @@ export default function CriarPartidaPage() {
             Criar outra partida
           </Button>
         </div>
-      </main>
+      </PageShell>
     );
   }
 
   return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-6 bg-background px-6 py-16 text-foreground">
-      <h1 className="font-display text-2xl font-semibold uppercase tracking-tight">
-        Criar partida
-      </h1>
+    <PageShell>
+      <PageTitle
+        title="Criar partida"
+        description="Conte o essencial e chame a galera. Dá para ajustar tudo depois."
+      />
 
       <form
         onSubmit={handleSubmit}
         data-testid="criar-partida-form"
-        className="flex w-full max-w-2xl flex-col gap-6 rounded-lg border border-border bg-card p-6 text-card-foreground"
+        className="flex w-full flex-col gap-5"
       >
         <MatchBasicsFieldset {...matchSectionProps} />
 
         <MatchPricingFieldset {...matchSectionProps} />
 
-        <fieldset className="flex flex-col gap-4">
-          <legend className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-            Data, horário e capacidade
-          </legend>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="startsAt">Início</Label>
+        <FormSection legend="Data, horário e capacidade">
+          <div className="grid gap-5 sm:grid-cols-3">
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="startDate">Data</Label>
               <Input
-                id="startsAt"
-                name="startsAt"
-                type="datetime-local"
+                id="startDate"
+                name="startDate"
+                type="date"
                 required
                 aria-invalid={Boolean(fieldErrors.startsAt)}
-                value={fields.startsAt}
+                value={fields.startDate}
                 onChange={(event) =>
-                  updateField("startsAt", event.target.value)
+                  updateSchedule({ startDate: event.target.value })
                 }
-                data-testid="criar-partida-starts-at-input"
-              />
-              <FieldError
-                testId="criar-partida-starts-at-error"
-                message={fieldErrors.startsAt}
+                data-testid="criar-partida-start-date-input"
               />
             </div>
 
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="endsAt">Término</Label>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="startTime">Hora de início</Label>
               <Input
-                id="endsAt"
-                name="endsAt"
-                type="datetime-local"
+                id="startTime"
+                name="startTime"
+                type="time"
                 required
+                aria-invalid={Boolean(fieldErrors.startsAt)}
+                value={fields.startTime}
+                onChange={(event) =>
+                  updateSchedule({ startTime: event.target.value })
+                }
+                data-testid="criar-partida-start-time-input"
+              />
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="durationMinutes">Duração (h:mm)</Label>
+              <select
+                id="durationMinutes"
+                name="durationMinutes"
                 aria-invalid={Boolean(fieldErrors.endsAt)}
-                value={fields.endsAt}
-                onChange={(event) => updateField("endsAt", event.target.value)}
-                data-testid="criar-partida-ends-at-input"
-              />
-              <FieldError
-                testId="criar-partida-ends-at-error"
-                message={fieldErrors.endsAt}
-              />
+                value={fields.durationMinutes}
+                onChange={(event) =>
+                  updateSchedule({ durationMinutes: event.target.value })
+                }
+                data-testid="criar-partida-duration-select"
+                className={selectClassName}
+              >
+                {DURATION_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
 
-          <div className="flex flex-col gap-1.5">
+          <FieldError
+            testId="criar-partida-starts-at-error"
+            message={fieldErrors.startsAt}
+          />
+          <FieldError
+            testId="criar-partida-ends-at-error"
+            message={fieldErrors.endsAt}
+          />
+
+          {computedEnd.endTime && (
+            <p
+              role="status"
+              data-testid="criar-partida-end-time"
+              className="-mt-2 text-sm text-muted-foreground"
+            >
+              Termina às{" "}
+              <span className="score text-base text-foreground">
+                {computedEnd.endTime}
+              </span>
+              {computedEnd.nextDay ? " do dia seguinte" : ""}.
+            </p>
+          )}
+
+          <div className="flex flex-col gap-2">
             <Label htmlFor="recurrenceType">Repetição</Label>
             <select
               id="recurrenceType"
@@ -680,8 +784,8 @@ export default function CriarPartidaPage() {
           </div>
 
           {isRecurring && (
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="flex flex-col gap-1.5">
+            <div className="grid gap-5 sm:grid-cols-2">
+              <div className="flex flex-col gap-2">
                 <Label htmlFor="recurrenceLimitKind">Terminar por</Label>
                 <select
                   id="recurrenceLimitKind"
@@ -702,7 +806,7 @@ export default function CriarPartidaPage() {
               </div>
 
               {fields.recurrenceLimitKind === "endDate" ? (
-                <div className="flex flex-col gap-1.5">
+                <div className="flex flex-col gap-2">
                   <Label htmlFor="recurrenceEndDate">Data final</Label>
                   <Input
                     id="recurrenceEndDate"
@@ -722,7 +826,7 @@ export default function CriarPartidaPage() {
                   />
                 </div>
               ) : (
-                <div className="flex flex-col gap-1.5">
+                <div className="flex flex-col gap-2">
                   <Label htmlFor="recurrenceCount">Quantidade de datas</Label>
                   <Input
                     id="recurrenceCount"
@@ -751,23 +855,31 @@ export default function CriarPartidaPage() {
             {recurrencePreview !== null && (
               <p
                 data-testid="criar-partida-recurrence-preview"
-                className="text-sm text-muted-foreground"
+                className="flex items-start gap-2 rounded-xl bg-muted px-4 py-3 text-sm text-foreground"
               >
+                <Info
+                  aria-hidden="true"
+                  className="mt-0.5 size-4 shrink-0 text-primary"
+                />
                 {recurrencePreview}
               </p>
             )}
             {recurrenceTooLong && (
               <p
                 data-testid="criar-partida-recurrence-too-long"
-                className="text-sm text-destructive"
+                className="flex items-start gap-2 text-sm font-medium text-danger"
               >
+                <AlertCircle
+                  aria-hidden="true"
+                  className="mt-0.5 size-4 shrink-0"
+                />
                 A série passa de 52 datas; escolha uma data final mais próxima.
               </p>
             )}
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="flex flex-col gap-1.5">
+          <div className="grid gap-5 sm:grid-cols-2">
+            <div className="flex flex-col gap-2">
               <Label htmlFor="totalCapacity">Capacidade total</Label>
               <Input
                 id="totalCapacity"
@@ -789,7 +901,7 @@ export default function CriarPartidaPage() {
               />
             </div>
 
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-2">
               <Label htmlFor="minimumPlayers">Mínimo de jogadores</Label>
               <Input
                 id="minimumPlayers"
@@ -810,7 +922,47 @@ export default function CriarPartidaPage() {
               />
             </div>
           </div>
-        </fieldset>
+
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="prefilledSlots">
+              Já confirmados (incluindo você)
+            </Label>
+            <Input
+              id="prefilledSlots"
+              name="prefilledSlots"
+              type="text"
+              inputMode="numeric"
+              aria-invalid={Boolean(fieldErrors.prefilledSlots)}
+              aria-describedby="prefilledSlots-help prefilledSlots-open"
+              value={fields.prefilledSlots}
+              onChange={(event) =>
+                updateField("prefilledSlots", event.target.value)
+              }
+              data-testid="criar-partida-prefilled-slots-input"
+            />
+            <p
+              id="prefilledSlots-help"
+              className="text-sm text-muted-foreground"
+            >
+              {PREFILLED_SLOTS_HELP}
+            </p>
+            <p
+              id="prefilledSlots-open"
+              role="status"
+              className="text-sm font-medium"
+              data-testid="criar-partida-open-slots"
+            >
+              {openSlotsText(
+                fields.prefilledSlots,
+                parseWholeNumber(fields.totalCapacity),
+              )}
+            </p>
+            <FieldError
+              testId="criar-partida-prefilled-slots-error"
+              message={fieldErrors.prefilledSlots}
+            />
+          </div>
+        </FormSection>
 
         <MatchAddressFieldset {...matchSectionProps} />
 
@@ -825,7 +977,7 @@ export default function CriarPartidaPage() {
           <p
             role="alert"
             data-testid="criar-partida-error"
-            className="rounded-md bg-[var(--color-danger-bg)] px-4 py-3 text-sm font-medium text-[var(--color-danger)]"
+            className="rounded-md bg-danger-bg px-4 py-3 text-sm font-medium text-danger"
           >
             {topLevelMessage}
           </p>
@@ -835,7 +987,7 @@ export default function CriarPartidaPage() {
           <div
             role="alert"
             data-testid="criar-partida-limit"
-            className="flex flex-col gap-2 rounded-md bg-[var(--color-danger-bg)] px-4 py-3 text-sm font-medium text-[var(--color-danger)]"
+            className="flex flex-col gap-2 rounded-md bg-danger-bg px-4 py-3 text-sm font-medium text-danger"
           >
             <p>{state.message}</p>
             <Link
@@ -852,7 +1004,7 @@ export default function CriarPartidaPage() {
           <ul
             role="alert"
             data-testid="criar-partida-error"
-            className="list-disc space-y-1 rounded-md bg-[var(--color-danger-bg)] px-4 py-3 pl-8 text-sm font-medium text-[var(--color-danger)]"
+            className="list-disc space-y-1 rounded-md bg-danger-bg px-4 py-3 pl-8 text-sm font-medium text-danger"
           >
             {generalMessages.map((message) => (
               <li key={message}>{message}</li>
@@ -860,14 +1012,18 @@ export default function CriarPartidaPage() {
           </ul>
         )}
 
-        <Button
-          type="submit"
-          disabled={isLoading}
-          data-testid="criar-partida-submit"
-        >
-          {isLoading ? "Criando…" : "Criar partida"}
-        </Button>
+        <div className="sticky bottom-(--app-bottom-nav-h) z-10 -mx-5 bg-background px-5 py-3 shadow-bar md:static md:mx-0 md:bg-transparent md:p-0 md:shadow-none">
+          <Button
+            type="submit"
+            size="lg"
+            disabled={isLoading}
+            data-testid="criar-partida-submit"
+            className="w-full"
+          >
+            {isLoading ? "Criando…" : "Criar partida"}
+          </Button>
+        </div>
       </form>
-    </main>
+    </PageShell>
   );
 }

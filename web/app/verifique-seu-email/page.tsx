@@ -4,8 +4,13 @@ import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { getApiUrl } from "@/lib/api";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Mail } from "lucide-react";
+import {
+  AuthPage,
+  FormField,
+  FormNotice,
+  StateBadge,
+} from "@/components/auth-kit";
 
 /**
  * Página "verifique seu e-mail" (Fatia 4,
@@ -55,68 +60,64 @@ function VerifiqueSeuEmailContent() {
   }
 
   return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-6 bg-background px-6 py-16 text-foreground">
-      <h1 className="font-display text-2xl font-semibold uppercase tracking-tight">
-        Verifique seu e-mail
-      </h1>
-
+    <AuthPage
+      title="Verifique seu e-mail"
+      description="Falta só confirmar o e-mail para entrar em campo."
+    >
       <div
         data-testid="verifique-seu-email-card"
-        className="flex w-full max-w-sm flex-col items-center gap-4 rounded-lg border border-border bg-card p-6 text-center text-card-foreground"
+        className="flex flex-col gap-6"
       >
+        <StateBadge icon={Mail} tone="brand" />
+
         {hasEmailFromQuery ? (
-          <p className="text-sm text-muted-foreground">
+          <p className="leading-relaxed text-muted-foreground">
             Enviamos um link de confirmação para{" "}
-            <strong className="font-medium text-foreground">
+            <strong className="font-semibold text-foreground">
               {emailFromQuery}
             </strong>
             . Abra seu e-mail e clique no link para ativar sua conta.
           </p>
         ) : (
           <>
-            <p className="text-sm text-muted-foreground">
+            <p className="leading-relaxed text-muted-foreground">
               Informe o e-mail da sua conta para receber um novo link de
               confirmação.
             </p>
 
-            <div className="flex w-full flex-col gap-1.5 text-left">
-              <Label htmlFor="resend-email">E-mail</Label>
-              <Input
-                id="resend-email"
-                name="email"
-                type="email"
-                autoComplete="email"
-                required
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                data-testid="resend-email-input"
-              />
-            </div>
+            <FormField
+              id="resend-email"
+              label="E-mail"
+              name="email"
+              type="email"
+              autoComplete="email"
+              required
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              data-testid="resend-email-input"
+            />
           </>
         )}
 
         <Button
           type="button"
           variant="outline"
+          size="lg"
           onClick={handleResend}
           disabled={resendState === "loading" || email.trim() === ""}
           data-testid="resend-button"
+          className="w-full"
         >
           {resendState === "loading" ? "Reenviando…" : "Reenviar e-mail"}
         </Button>
 
         {resendState === "sent" && (
-          <p
-            role="status"
-            aria-live="polite"
-            data-testid="resend-feedback"
-            className="text-sm font-medium text-[var(--color-success)]"
-          >
+          <FormNotice data-testid="resend-feedback">
             Se o e-mail existir em nossa base, um novo link foi enviado.
-          </p>
+          </FormNotice>
         )}
       </div>
-    </main>
+    </AuthPage>
   );
 }
 

@@ -1,7 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { AlertCircle, Bell } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import {
   formatNotificationDate,
   isInternalLink,
@@ -53,8 +55,9 @@ export function NotificationFeed({
         <p
           role="alert"
           data-testid="notification-action-error"
-          className="text-sm text-destructive"
+          className="flex items-center gap-2 rounded-xl bg-danger-bg px-4 py-3 text-sm font-medium text-danger"
         >
+          <AlertCircle aria-hidden="true" className="size-4 shrink-0" />
           {feed.actionError}
         </p>
       )}
@@ -69,7 +72,7 @@ export function NotificationFeed({
           {[0, 1, 2].map((index) => (
             <li
               key={index}
-              className="h-14 animate-pulse rounded-lg bg-muted"
+              className="h-[72px] animate-pulse rounded-xl bg-muted"
             />
           ))}
         </ul>
@@ -79,9 +82,10 @@ export function NotificationFeed({
         <div
           role="alert"
           data-testid="notification-error"
-          className="flex flex-col items-start gap-2"
+          className="flex flex-col items-start gap-3 rounded-xl bg-danger-bg px-5 py-4"
         >
-          <p className="text-sm text-destructive">
+          <p className="flex items-center gap-2 text-sm font-medium text-danger">
+            <AlertCircle aria-hidden="true" className="size-4 shrink-0" />
             Não deu para carregar as notificações.
           </p>
           <Button
@@ -97,33 +101,38 @@ export function NotificationFeed({
       )}
 
       {feed.status === "ready" && feed.items.length === 0 && (
-        <p
-          data-testid="notification-empty"
-          className="py-6 text-center text-sm text-muted-foreground"
-        >
-          Nenhuma notificação ainda.
-        </p>
+        <EmptyState title="Tudo quieto por aqui">
+          <p data-testid="notification-empty">Nenhuma notificação ainda.</p>
+          <p>Quando alguém responder seu pedido de vaga, você vê aqui.</p>
+        </EmptyState>
       )}
 
       {feed.status !== "error" && feed.items.length > 0 && (
-        <ul className="flex flex-col gap-2">
+        <ul className="flex flex-col overflow-hidden rounded-xl border border-border bg-card">
           {feed.items.map((item) => (
-            <li key={item.id}>
+            <li
+              key={item.id}
+              className="border-b border-border last:border-b-0"
+            >
               <button
                 type="button"
                 onClick={() => void handleItemClick(item)}
                 data-testid={`notification-item-${item.id}`}
                 data-read={item.isRead}
-                className={`flex w-full items-start gap-3 rounded-lg border border-border p-3 text-left text-sm outline-none transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 ${
-                  item.isRead ? "bg-card" : "bg-muted"
+                className={`flex min-h-[72px] w-full items-start gap-3 p-4 text-left text-[15px] outline-none transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset ${
+                  item.isRead ? "bg-card" : "bg-primary/5"
                 }`}
               >
                 <span
                   aria-hidden="true"
-                  className={`mt-1.5 size-2 shrink-0 rounded-full ${
-                    item.isRead ? "bg-transparent" : "bg-primary"
+                  className={`inline-flex size-10 shrink-0 items-center justify-center rounded-full ${
+                    item.isRead
+                      ? "bg-muted text-muted-foreground"
+                      : "bg-primary/15 text-primary"
                   }`}
-                />
+                >
+                  <Bell className="size-[18px]" />
+                </span>
                 <span className="flex min-w-0 flex-1 flex-col gap-1">
                   {!item.isRead && <span className="sr-only">não lida</span>}
                   <span
@@ -142,6 +151,12 @@ export function NotificationFeed({
                     {formatNotificationDate(item.createdAt)}
                   </time>
                 </span>
+                {!item.isRead && (
+                  <span
+                    aria-hidden="true"
+                    className="mt-2 size-2.5 shrink-0 rounded-full bg-primary"
+                  />
+                )}
               </button>
             </li>
           ))}

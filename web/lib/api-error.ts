@@ -25,8 +25,10 @@ export async function readErrorCode(
 export type ProblemBody = {
   code: string | null;
   title: string | null;
+  detail: string | null;
   errors: Record<string, string[]>;
   blockingOccurrences: { occurrenceId: string; startsAt: string }[];
+  maxPrefilledSlots: number | null;
 };
 
 /**
@@ -39,15 +41,19 @@ export async function readProblem(response: Response): Promise<ProblemBody> {
   const problem: ProblemBody = {
     code: null,
     title: null,
+    detail: null,
     errors: {},
     blockingOccurrences: [],
+    maxPrefilledSlots: null,
   };
   try {
     const body = (await response.json()) as {
       type?: unknown;
       title?: unknown;
+      detail?: unknown;
       errors?: unknown;
       blockingOccurrences?: unknown;
+      maxPrefilledSlots?: unknown;
     };
     if (
       typeof body.type === "string" &&
@@ -58,12 +64,18 @@ export async function readProblem(response: Response): Promise<ProblemBody> {
     if (typeof body.title === "string") {
       problem.title = body.title;
     }
+    if (typeof body.detail === "string" && body.detail.trim() !== "") {
+      problem.detail = body.detail;
+    }
     if (body.errors !== null && typeof body.errors === "object") {
       problem.errors = body.errors as Record<string, string[]>;
     }
     if (Array.isArray(body.blockingOccurrences)) {
       problem.blockingOccurrences =
         body.blockingOccurrences as ProblemBody["blockingOccurrences"];
+    }
+    if (typeof body.maxPrefilledSlots === "number") {
+      problem.maxPrefilledSlots = body.maxPrefilledSlots;
     }
   } catch {
     // Corpo vazio ou não JSON: devolve o problema vazio.

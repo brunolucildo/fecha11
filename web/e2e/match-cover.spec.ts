@@ -89,11 +89,12 @@ async function createMatch(page: Page, name: string): Promise<string> {
     .getByTestId("criar-partida-approval-mode-select")
     .selectOption("Manual");
   await page
-    .getByTestId("criar-partida-starts-at-input")
-    .fill(localDateTimeInDays(30, 19));
+    .getByTestId("criar-partida-start-date-input")
+    .fill(localDateTimeInDays(30, 19).slice(0, 10));
   await page
-    .getByTestId("criar-partida-ends-at-input")
-    .fill(localDateTimeInDays(30, 20));
+    .getByTestId("criar-partida-start-time-input")
+    .fill(localDateTimeInDays(30, 19).slice(11, 16));
+  await page.getByTestId("criar-partida-duration-select").selectOption("60");
   await page.getByTestId("criar-partida-total-capacity-input").fill("10");
   await page.getByTestId("criar-partida-minimum-players-input").fill("5");
   await page
@@ -103,9 +104,10 @@ async function createMatch(page: Page, name: string): Promise<string> {
     .getByTestId("criar-partida-address-neighborhood-input")
     .fill("Centro");
   await page.getByTestId("criar-partida-address-city-input").fill("São Paulo");
+  await page.getByTestId("criar-partida-address-state-select").click();
   await page
-    .getByTestId("criar-partida-address-state-select")
-    .selectOption("SP");
+    .getByTestId("criar-partida-address-state-select-option-SP")
+    .click();
   await page
     .getByTestId("criar-partida-address-zip-code-input")
     .fill("01310-100");

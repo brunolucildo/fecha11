@@ -3,7 +3,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Check, Clock, Plus, Share2 } from "lucide-react";
+import {
+  ArrowLeft,
+  CalendarX2,
+  Check,
+  CircleX,
+  Clock,
+  Share2,
+  User,
+} from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { StartConversationButton } from "@/components/start-conversation-button";
 import { apiFetch } from "@/lib/session";
@@ -28,6 +36,8 @@ import { MatchChat } from "@/components/match-chat";
 import { OrganizerMatchActions } from "@/components/organizer-match-actions";
 import { OrganizerReservationsPanel } from "@/components/organizer-reservations-panel";
 import { Button } from "@/components/ui/button";
+import { SectionTitle } from "@/components/ui/page";
+import { SlotDot } from "@/components/ui/slot-dot";
 import {
   PAYMENT_LABELS,
   PAYMENT_NOTICE,
@@ -35,6 +45,8 @@ import {
 } from "@/lib/payments";
 import { NotificationBell } from "@/components/notification-bell";
 import { MatchDetailsCover } from "@/components/match-details-cover";
+import { MatchDetailsSkeleton } from "@/components/match-details-skeleton";
+import { cn } from "@/lib/utils";
 
 /**
  * Corpo da tela de detalhes da partida (spec 0009,
@@ -136,6 +148,73 @@ type ReservationFeedback = {
 };
 
 const MAX_VISIBLE_EMPTY_SLOTS = 10;
+const MAX_VISIBLE_FILLED_SLOTS = 10;
+
+// Botão redondo sobre a capa (voltar/compartilhar): superfície do tema, alvo de 44 px.
+const COVER_BUTTON =
+  "flex size-11 items-center justify-center rounded-full bg-background text-foreground shadow-lift outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
+
+const STRIP_TONES = {
+  success: {
+    box: "border-success/25 bg-success-bg text-success",
+    icon: "bg-success text-success-bg",
+  },
+  warning: {
+    box: "border-warning/25 bg-warning-bg text-warning",
+    icon: "bg-warning text-warning-bg",
+  },
+  danger: {
+    box: "border-danger/25 bg-danger-bg text-danger",
+    icon: "bg-danger text-danger-bg",
+  },
+} as const;
+
+/** Faixa de status no topo da folha (confirmada, pendente, espera, cancelada). */
+function StatusStrip({
+  tone,
+  icon,
+  title,
+  body,
+  className,
+  ...props
+}: Omit<React.ComponentProps<"div">, "title"> & {
+  tone: keyof typeof STRIP_TONES;
+  icon: React.ReactNode;
+  title: string;
+  body?: string | null;
+}) {
+  const styles = STRIP_TONES[tone];
+  return (
+    <div
+      role="status"
+      className={cn(
+        "flex items-center gap-3 rounded-xl border px-3.5 py-3 outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+        styles.box,
+        className,
+      )}
+      {...props}
+    >
+      <span
+        aria-hidden="true"
+        className={cn(
+          "flex size-9 shrink-0 items-center justify-center rounded-full",
+          styles.icon,
+        )}
+      >
+        {icon}
+      </span>
+      <div className="flex min-w-0 flex-col">
+        <b className="text-[15px] font-semibold">{title}</b>
+        {body ? (
+          <>
+            {" "}
+            <span className="text-[13px]">{body}</span>
+          </>
+        ) : null}
+      </div>
+    </div>
+  );
+}
 
 const GENERIC_RESERVATION_ERROR =
   "Não deu pra enviar seu pedido agora. Tente de novo.";
@@ -398,11 +477,12 @@ function CenteredMessage({
   children?: React.ReactNode;
 }) {
   return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-4 bg-background px-6 py-16 text-center text-foreground">
-      <div data-testid={testId} className="flex flex-col items-center gap-4">
-        <h1 className="font-display text-2xl font-semibold uppercase tracking-tight">
-          {title}
-        </h1>
+    <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-5 py-16 text-foreground">
+      <div
+        data-testid={testId}
+        className="flex flex-col items-start gap-5 rounded-2xl border-2 border-dashed border-border px-5 py-8"
+      >
+        <h1 className="headline text-[34px]">{title}</h1>
         {children}
       </div>
     </main>
@@ -838,16 +918,7 @@ export function MatchDetailsView({
   }
 
   if (auth.status !== "authenticated" || state.kind === "loading") {
-    return (
-      <main className="flex flex-1 flex-col items-center justify-center bg-background px-6 py-16 text-foreground">
-        <p
-          data-testid="match-details-loading"
-          className="text-sm text-muted-foreground"
-        >
-          Carregando…
-        </p>
-      </main>
-    );
+    return <MatchDetailsSkeleton testId="match-details-loading" />;
   }
 
   if (state.kind === "not-found") {
@@ -856,12 +927,9 @@ export function MatchDetailsView({
         testId="match-details-not-found"
         title="Partida não encontrada"
       >
-        <Link
-          href="/explorar"
-          className="text-sm font-semibold text-primary underline-offset-4 hover:underline"
-        >
-          Explorar partidas
-        </Link>
+        <Button asChild>
+          <Link href="/explorar">Explorar partidas</Link>
+        </Button>
       </CenteredMessage>
     );
   }
@@ -872,23 +940,20 @@ export function MatchDetailsView({
         testId="match-details-cancelled"
         title="Esta partida foi cancelada"
       >
-        <Link
-          href="/explorar"
-          className="text-sm font-semibold text-primary underline-offset-4 hover:underline"
-        >
-          Explorar partidas
-        </Link>
+        <Button asChild>
+          <Link href="/explorar">Explorar partidas</Link>
+        </Button>
       </CenteredMessage>
     );
   }
 
   if (state.kind === "error") {
     return (
-      <main className="flex flex-1 flex-col items-center justify-center gap-4 bg-background px-6 py-16 text-foreground">
+      <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-5 py-16 text-foreground">
         <div
           role="alert"
           data-testid="match-details-error"
-          className="flex flex-col items-start gap-3 rounded-md bg-[var(--color-danger-bg)] px-4 py-3 text-sm font-medium text-[var(--color-danger)]"
+          className="flex flex-col items-start gap-4 rounded-xl border border-danger/25 bg-danger-bg p-5 text-[15px] font-medium text-danger"
         >
           <p>Não foi possível carregar a partida agora. Tente novamente.</p>
           <Button
@@ -916,6 +981,10 @@ export function MatchDetailsView({
     MAX_VISIBLE_EMPTY_SLOTS,
   );
   const hiddenSlotCount = match.availableSlots - emptySlotCount;
+  // Ocupadas = confirmadas + vagas já preenchidas externas (spec 0033).
+  const occupiedCount = Math.max(0, match.totalCapacity - match.availableSlots);
+  const filledShown = Math.min(occupiedCount, MAX_VISIBLE_FILLED_SLOTS);
+  const filledHidden = occupiedCount - filledShown;
   const startsAt = new Date(match.startsAt);
   const endsAt = new Date(match.endsAt);
   const price = formatPrice(match);
@@ -963,48 +1032,252 @@ export function MatchDetailsView({
     reserving ||
     joiningWaitlist ||
     leavingWaitlist;
+  // Confirmada e ainda cancelável: a barra vira "Cancelar vaga" + "Chamar a
+  // galera" (tela aprovada); o botão de reserva segue no DOM só para leitores
+  // de tela, com o rótulo "Vaga confirmada".
+  const confirmedBar = reservationStatus === "Confirmed" && canCancel;
+  const ctaSize = showReserveButton && canJoinWaitlist ? "default" : "lg";
+  const otherDateAlive =
+    isOccurrenceCancelled &&
+    match.occurrences.some(
+      (o) => o.occurrenceId !== match.occurrenceId && o.status !== "Cancelled",
+    );
+
+  // Rótulo de estado (reservado, encerrado, lotado): legível, sem os 50% de opacidade.
+  const informativeReserve = reserveDisabled && !reserving;
+
+  const reserveButton = (
+    <Button
+      type="button"
+      variant={informativeReserve ? "secondary" : "default"}
+      size={confirmedBar ? "default" : ctaSize}
+      disabled={reserveDisabled}
+      aria-busy={reserving}
+      onClick={() => void handleReserve(match, loadedAt)}
+      data-testid="match-details-reserve"
+      className={cn(
+        confirmedBar ? "sr-only" : "w-full",
+        informativeReserve && "disabled:opacity-100",
+      )}
+    >
+      {reserveLabel}
+    </Button>
+  );
+
+  const cancelConfirm = (
+    <div
+      role="group"
+      aria-label="Confirmar cancelamento da vaga"
+      className="flex w-full flex-col gap-3 text-sm"
+    >
+      <span className="font-medium">
+        Tem certeza? Você perde sua vaga nessa partida.
+      </span>
+      <div className="flex gap-3">
+        <Button
+          type="button"
+          variant="outline"
+          className="flex-1"
+          onClick={() => setConfirmingCancel(false)}
+          data-testid="match-details-cancel-reservation-dismiss"
+        >
+          Voltar
+        </Button>
+        <Button
+          type="button"
+          variant="destructive"
+          className="flex-1"
+          disabled={cancelling}
+          aria-busy={cancelling}
+          onClick={() => void handleCancel(match, loadedAt)}
+          data-testid="match-details-cancel-reservation-confirm"
+        >
+          {cancelling ? "Cancelando…" : "Sim, cancelar vaga"}
+        </Button>
+      </div>
+    </div>
+  );
 
   return (
-    <main className="flex flex-1 flex-col bg-background pb-28 text-foreground">
-      <div className="relative mx-auto h-64 w-full max-w-2xl overflow-hidden">
-        <MatchDetailsCover
-          matchId={match.matchId}
-          coverImageUrl={match.coverImageUrl}
-          coverImageSource={match.coverImageSource}
-        />
-        <Link
-          href="/explorar"
-          aria-label="Voltar para explorar partidas"
-          data-testid="match-details-back"
-          className="absolute left-4 top-4 flex size-11 items-center justify-center rounded-full bg-[var(--color-brand-band)] text-white outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-        >
-          <ArrowLeft aria-hidden="true" className="size-5" />
-        </Link>
-        <div className="absolute right-4 top-4 flex gap-2">
-          <NotificationBell variant="cover" />
-          <button
-            type="button"
-            aria-label="Compartilhar partida"
-            data-testid="match-details-share"
-            onClick={() => void handleShare(match.name)}
-            className="flex size-11 items-center justify-center rounded-full bg-[var(--color-brand-band)] text-white outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+    <main className="flex flex-1 flex-col bg-background pb-32 text-foreground md:pb-28">
+      <div className="mx-auto w-full max-w-2xl">
+        <div className="relative h-[210px] overflow-hidden md:mt-6 md:h-72 md:rounded-t-3xl">
+          <MatchDetailsCover
+            matchId={match.matchId}
+            coverImageUrl={match.coverImageUrl}
+            coverImageSource={match.coverImageSource}
+          />
+          <Link
+            href="/explorar"
+            aria-label="Voltar para explorar partidas"
+            data-testid="match-details-back"
+            className={`${COVER_BUTTON} absolute left-4 top-4`}
           >
-            <Share2 aria-hidden="true" className="size-5" />
-          </button>
+            <ArrowLeft aria-hidden="true" className="size-5" />
+          </Link>
+          <div className="absolute right-4 top-4 flex gap-2 [&>button]:bg-background [&>button]:text-foreground">
+            <NotificationBell variant="cover" />
+            <button
+              type="button"
+              aria-label="Compartilhar partida"
+              data-testid="match-details-share"
+              onClick={() => void handleShare(match.name)}
+              className={COVER_BUTTON}
+            >
+              <Share2 aria-hidden="true" className="size-5" />
+            </button>
+          </div>
         </div>
       </div>
 
-      <div className="relative mx-auto -mt-6 flex w-full max-w-2xl flex-1 flex-col gap-5 rounded-t-3xl bg-background px-6 pt-6">
-        <p
-          role="status"
-          data-testid="match-details-share-feedback"
-          className="min-h-0 text-sm font-semibold text-primary empty:hidden"
-        >
-          {shareFeedback}
-        </p>
+      <div className="relative mx-auto -mt-6 flex w-full max-w-2xl flex-1 flex-col gap-5 rounded-t-[26px] bg-background px-5 pt-5">
+        <div className="flex flex-col gap-3 empty:hidden">
+          {outcomeNotice !== null && (
+            <StatusStrip
+              tone="danger"
+              icon={<CircleX aria-hidden="true" className="size-[18px]" />}
+              title={outcomeNotice}
+              data-testid="match-details-outcome-notice"
+            />
+          )}
 
-        <div className="flex flex-col gap-1">
-          <p className="flex flex-wrap items-center gap-x-2 font-display text-base font-semibold uppercase tracking-wide text-primary">
+          {isOccurrenceCancelled && (
+            <StatusStrip
+              tone="danger"
+              icon={<CalendarX2 aria-hidden="true" className="size-[18px]" />}
+              title="Esta data foi cancelada."
+              body={
+                otherDateAlive
+                  ? "As outras datas da partida seguem de pé."
+                  : null
+              }
+              data-testid="match-details-occurrence-cancelled"
+            />
+          )}
+
+          {showWaitlistBanner && (
+            <StatusStrip
+              ref={statusBannerRef}
+              tabIndex={-1}
+              tone="warning"
+              icon={<Clock aria-hidden="true" className="size-[18px]" />}
+              title="Você está na lista de espera"
+              data-testid="match-details-waitlist-banner"
+            />
+          )}
+
+          {hasActiveReservation && (
+            <StatusStrip
+              ref={statusBannerRef}
+              tabIndex={-1}
+              tone={reservationStatus === "Confirmed" ? "success" : "warning"}
+              icon={
+                reservationStatus === "Confirmed" ? (
+                  <Check
+                    aria-hidden="true"
+                    className="size-[18px]"
+                    strokeWidth={3}
+                  />
+                ) : (
+                  <Clock aria-hidden="true" className="size-[18px]" />
+                )
+              }
+              title={
+                reservationStatus === "Confirmed"
+                  ? "Você tá dentro!"
+                  : "Pedido enviado."
+              }
+              body={
+                reservationStatus === "Confirmed"
+                  ? "Te vemos na quadra."
+                  : "O organizador vai confirmar sua vaga."
+              }
+              data-testid={
+                reservationStatus === "Confirmed"
+                  ? "match-details-confirmed-banner"
+                  : "match-details-pending-banner"
+              }
+            />
+          )}
+
+          {showWaitlistBanner && !isSoldOut && (
+            <p
+              role="status"
+              data-testid="match-details-waitlist-open-notice"
+              className="text-sm text-muted-foreground"
+            >
+              Abriu vaga: saia da lista e peça, ou aguarde o convite.
+            </p>
+          )}
+
+          {canLeaveWaitlist &&
+            (confirmingLeave ? (
+              <div
+                role="group"
+                aria-label="Confirmar saída da lista de espera"
+                className="flex flex-col gap-3 text-sm"
+              >
+                <span className="font-medium">
+                  Tem certeza? Você perde seu lugar na fila.
+                </span>
+                <div className="flex gap-3">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setConfirmingLeave(false)}
+                    data-testid="match-details-leave-waitlist-dismiss"
+                  >
+                    Voltar
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    size="sm"
+                    disabled={leavingWaitlist}
+                    aria-busy={leavingWaitlist}
+                    onClick={() => void handleLeaveWaitlist(match, loadedAt)}
+                    data-testid="match-details-leave-waitlist-confirm"
+                  >
+                    {leavingWaitlist ? "Saindo…" : "Sim, sair da lista"}
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={leavingWaitlist}
+                onClick={() => setConfirmingLeave(true)}
+                data-testid="match-details-leave-waitlist"
+                className="self-start"
+              >
+                Sair da lista de espera
+              </Button>
+            ))}
+
+          {canCancel &&
+            !confirmedBar &&
+            (confirmingCancel ? (
+              cancelConfirm
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={cancelling}
+                onClick={() => setConfirmingCancel(true)}
+                data-testid="match-details-cancel-reservation"
+                className="self-start"
+              >
+                Cancelar vaga
+              </Button>
+            ))}
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <p className="flex flex-wrap items-center gap-x-2 font-display text-[15px] font-bold uppercase tracking-[0.1em] text-primary">
             <span data-testid="match-details-category">
               {sportCategoryLabel}
             </span>
@@ -1021,7 +1294,7 @@ export function MatchDetailsView({
           </p>
           <h1
             data-testid="match-details-name"
-            className="font-display text-4xl font-bold uppercase leading-none tracking-tight"
+            className="headline text-[38px] md:text-6xl"
           >
             {match.name}
           </h1>
@@ -1035,48 +1308,27 @@ export function MatchDetailsView({
             </strong>{" "}
             · {formatApprovalMode(match.approvalMode)}
           </p>
-          {!match.isOrganizer && (
-            <StartConversationButton
-              target={{ kind: "MatchOrganizer", matchId }}
-              label="Enviar mensagem ao organizador"
-              testId="match-details-message-organizer"
-            />
-          )}
           {match.organizerRating && (
             <p
               data-testid="match-details-rating"
               className="text-sm text-muted-foreground"
             >
-              <span aria-hidden="true">★</span> Organizador:{" "}
-              {formatRatingSummary(match.organizerRating)}
+              <span aria-hidden="true" className="text-primary">
+                ★
+              </span>{" "}
+              Organizador: {formatRatingSummary(match.organizerRating)}
             </p>
           )}
+          {!match.isOrganizer && (
+            <StartConversationButton
+              target={{ kind: "MatchOrganizer", matchId }}
+              label="Enviar mensagem ao organizador"
+              testId="match-details-message-organizer"
+              variant="link"
+              className="self-start px-0"
+            />
+          )}
         </div>
-
-        {outcomeNotice !== null && (
-          <p
-            role="status"
-            data-testid="match-details-outcome-notice"
-            className="rounded-2xl bg-[var(--color-warning-bg)] px-4 py-3 text-sm font-semibold text-[var(--color-warning)]"
-          >
-            {outcomeNotice}
-          </p>
-        )}
-
-        {isOccurrenceCancelled && (
-          <p
-            role="status"
-            data-testid="match-details-occurrence-cancelled"
-            className="rounded-2xl bg-[var(--color-danger-bg)] px-4 py-3 text-sm font-semibold text-[var(--color-danger)]"
-          >
-            Esta data foi cancelada.
-            {match.occurrences.some(
-              (o) =>
-                o.occurrenceId !== match.occurrenceId &&
-                o.status !== "Cancelled",
-            ) && " As outras datas da partida seguem de pé."}
-          </p>
-        )}
 
         {match.isOrganizer && !isOccurrenceCancelled && (
           <OrganizerMatchActions
@@ -1091,188 +1343,38 @@ export function MatchDetailsView({
           />
         )}
 
-        {showWaitlistBanner && (
-          <div className="flex flex-col gap-3">
-            <div
-              ref={statusBannerRef}
-              tabIndex={-1}
-              role="status"
-              data-testid="match-details-waitlist-banner"
-              className="flex items-start gap-3 rounded-2xl bg-[var(--color-warning-bg)] px-4 py-3 text-sm font-semibold text-[var(--color-warning)] outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-            >
-              <Clock aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
-              <p>Você está na lista de espera</p>
-            </div>
-            {!isSoldOut && (
-              <p
-                role="status"
-                data-testid="match-details-waitlist-open-notice"
-                className="text-sm text-muted-foreground"
-              >
-                Abriu vaga: saia da lista e peça, ou aguarde o convite.
-              </p>
-            )}
-            {canLeaveWaitlist &&
-              (confirmingLeave ? (
-                <div
-                  role="group"
-                  aria-label="Confirmar saída da lista de espera"
-                  className="flex flex-wrap items-center gap-2 text-sm"
-                >
-                  <span>Tem certeza? Você perde seu lugar na fila.</span>
-                  <Button
-                    type="button"
-                    disabled={leavingWaitlist}
-                    aria-busy={leavingWaitlist}
-                    onClick={() => void handleLeaveWaitlist(match, loadedAt)}
-                    data-testid="match-details-leave-waitlist-confirm"
-                  >
-                    {leavingWaitlist ? "Saindo…" : "Sim, sair da lista"}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setConfirmingLeave(false)}
-                    data-testid="match-details-leave-waitlist-dismiss"
-                  >
-                    Voltar
-                  </Button>
-                </div>
-              ) : (
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={leavingWaitlist}
-                  onClick={() => setConfirmingLeave(true)}
-                  data-testid="match-details-leave-waitlist"
-                  className="self-start"
-                >
-                  Sair da lista de espera
-                </Button>
-              ))}
-          </div>
-        )}
-
-        {hasActiveReservation && (
-          <div className="flex flex-col gap-3">
-            <div
-              ref={statusBannerRef}
-              tabIndex={-1}
-              role="status"
-              data-testid={
-                reservationStatus === "Confirmed"
-                  ? "match-details-confirmed-banner"
-                  : "match-details-pending-banner"
-              }
-              className={`flex items-start gap-3 rounded-2xl px-4 py-3 text-sm font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50 ${
-                reservationStatus === "Confirmed"
-                  ? "bg-[var(--color-success-bg)] text-[var(--color-success)]"
-                  : "bg-[var(--color-warning-bg)] text-[var(--color-warning)]"
-              }`}
-            >
-              {reservationStatus === "Confirmed" ? (
-                <Check aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
-              ) : (
-                <Clock aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
-              )}
-              <p>
-                {reservationStatus === "Confirmed"
-                  ? "Você tá dentro! Te vemos na quadra."
-                  : "Pedido enviado. O organizador vai confirmar sua vaga."}
-              </p>
-            </div>
-            {reservationStatus === "Confirmed" && match.myPaymentStatus && (
-              <div
-                className="flex flex-col gap-1 rounded-2xl border border-border px-4 py-3 text-sm"
-                data-testid="match-details-payment"
-              >
-                <p>
-                  <span className="text-muted-foreground">Pagamento: </span>
-                  <strong
-                    className="font-semibold"
-                    data-testid="match-details-payment-status"
-                  >
-                    {PAYMENT_LABELS[match.myPaymentStatus]}
-                  </strong>
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {PAYMENT_NOTICE}
-                </p>
-              </div>
-            )}
-            {canCancel &&
-              (confirmingCancel ? (
-                <div
-                  role="group"
-                  aria-label="Confirmar cancelamento da vaga"
-                  className="flex flex-wrap items-center gap-2 text-sm"
-                >
-                  <span>Tem certeza? Você perde sua vaga nessa partida.</span>
-                  <Button
-                    type="button"
-                    disabled={cancelling}
-                    aria-busy={cancelling}
-                    onClick={() => void handleCancel(match, loadedAt)}
-                    data-testid="match-details-cancel-reservation-confirm"
-                  >
-                    {cancelling ? "Cancelando…" : "Sim, cancelar vaga"}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setConfirmingCancel(false)}
-                    data-testid="match-details-cancel-reservation-dismiss"
-                  >
-                    Voltar
-                  </Button>
-                </div>
-              ) : (
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={cancelling}
-                  onClick={() => setConfirmingCancel(true)}
-                  data-testid="match-details-cancel-reservation"
-                  className="self-start"
-                >
-                  Cancelar vaga
-                </Button>
-              ))}
-          </div>
-        )}
-
-        <dl className="grid grid-cols-3 divide-x divide-border rounded-2xl border border-border bg-card py-3 text-center">
+        <dl className="grid grid-cols-3 divide-x divide-border rounded-xl border border-border bg-card py-3 text-center">
           <div
-            className="flex flex-col gap-1 px-2"
+            className="flex flex-col items-center gap-1 px-2"
             data-testid="match-details-datetime"
           >
             <dt className="text-xs text-muted-foreground">
               {capitalize(weekdayDateFormatter.format(startsAt))}
             </dt>
-            <dd className="font-display text-2xl font-bold">
+            <dd className="score text-2xl font-extrabold">
               {timeFormatter.format(startsAt)}
               <span
                 data-testid="match-details-endtime"
-                className="text-base font-semibold text-muted-foreground"
+                className="text-base font-bold text-muted-foreground"
               >
                 –{timeFormatter.format(endsAt)}
               </span>
             </dd>
           </div>
-          <div className="flex flex-col gap-1 px-2">
+          <div className="flex flex-col items-center gap-1 px-2">
             <dt className="text-xs text-muted-foreground">Por pessoa</dt>
             <dd
               data-testid="match-details-price"
-              className="font-display text-2xl font-bold"
+              className="score text-2xl font-extrabold"
             >
               {price}
             </dd>
           </div>
-          <div className="flex flex-col gap-1 px-2">
+          <div className="flex flex-col items-center gap-1 px-2">
             <dt className="text-xs text-muted-foreground">Distância</dt>
             <dd
               data-testid="match-details-distance"
-              className="font-display text-2xl font-bold"
+              className="score text-2xl font-extrabold"
             >
               {match.distanceKm != null
                 ? `${distanceFormatter.format(match.distanceKm)} km`
@@ -1287,12 +1389,12 @@ export function MatchDetailsView({
             data-testid="match-occurrence-picker"
             className="flex flex-col gap-3"
           >
-            <h2
+            <SectionTitle
               id="match-details-occurrences-title"
-              className="font-display text-xl font-bold uppercase"
+              className="text-[22px]"
             >
               Datas da partida
-            </h2>
+            </SectionTitle>
             <ul className="flex flex-col gap-2">
               {match.occurrences.map((option) => {
                 const optionStart = new Date(option.startsAt);
@@ -1303,7 +1405,7 @@ export function MatchDetailsView({
                       href={buildPagePath(match.matchId, option.occurrenceId)}
                       aria-current={isCurrent ? "date" : undefined}
                       data-testid={`match-occurrence-link-${option.occurrenceId}`}
-                      className={`flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50 ${
+                      className={`flex min-h-12 items-center justify-between gap-3 rounded-xl border px-4 py-2.5 text-sm outline-none transition-colors duration-150 focus-visible:ring-3 focus-visible:ring-ring/50 ${
                         isCurrent
                           ? "border-primary bg-card font-semibold"
                           : "border-border hover:bg-muted"
@@ -1313,7 +1415,15 @@ export function MatchDetailsView({
                         {capitalize(weekdayDateFormatter.format(optionStart))} ·{" "}
                         {timeFormatter.format(optionStart)}
                       </span>
-                      <span className="text-xs font-semibold text-muted-foreground">
+                      <span
+                        className={`text-xs font-semibold ${
+                          option.status === "Cancelled"
+                            ? "text-danger"
+                            : option.availableSlots === 0
+                              ? "text-muted-foreground"
+                              : "text-primary"
+                        }`}
+                      >
                         {formatOccurrenceStatus(option)}
                       </span>
                     </Link>
@@ -1328,52 +1438,78 @@ export function MatchDetailsView({
           aria-labelledby="match-details-lineup-title"
           className="flex flex-col gap-3"
         >
-          <div className="flex items-baseline justify-between">
-            <h2
+          <div className="flex items-baseline justify-between gap-3">
+            <SectionTitle
               id="match-details-lineup-title"
-              className="font-display text-2xl font-bold uppercase"
+              className="text-[22px]"
             >
               Escalação
-            </h2>
+            </SectionTitle>
             <span
               data-testid="match-details-slots"
-              className="text-sm font-semibold text-primary"
+              className="text-[13px] font-semibold text-primary"
             >
               {match.availableSlots} vagas
             </span>
           </div>
-          <p
-            data-testid="match-details-confirmed-count"
-            className="text-sm text-muted-foreground"
-          >
-            {match.confirmedCount} de {match.totalCapacity} confirmados
-          </p>
-          <p
-            data-testid="match-details-min-players"
-            className="text-xs text-muted-foreground"
-          >
-            mín. {match.minimumPlayers} jogadores
-          </p>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {Array.from({ length: filledShown }, (_, index) => (
+              <span
+                key={index}
+                data-testid="match-details-filled-slot"
+                aria-hidden="true"
+                className={`inline-flex size-8 items-center justify-center rounded-full ${
+                  index === 0 && reservationStatus === "Confirmed"
+                    ? "bg-primary text-primary-foreground"
+                    : "bg-muted text-foreground"
+                }`}
+              >
+                <User className="size-4" />
+              </span>
+            ))}
+            {filledHidden > 0 && (
+              <span
+                data-testid="match-details-more-confirmed"
+                className="score inline-flex h-8 min-w-8 items-center justify-center rounded-full bg-muted px-2 text-xs text-foreground"
+              >
+                +{filledHidden}
+              </span>
+            )}
             {Array.from({ length: emptySlotCount }, (_, index) => (
               <span
                 key={index}
                 data-testid="match-details-empty-slot"
-                aria-hidden="true"
-                className="flex size-8 items-center justify-center rounded-full border-2 border-dashed border-primary text-primary"
+                className="inline-flex"
               >
-                <Plus className="size-4" />
+                <SlotDot kind="empty" className="size-8" />
               </span>
             ))}
             {hiddenSlotCount > 0 && (
               <span
                 data-testid="match-details-more-slots"
-                className="flex h-8 items-center justify-center rounded-full bg-muted px-3 text-xs font-semibold text-muted-foreground"
+                className="score inline-flex h-8 min-w-8 items-center justify-center rounded-full border-2 border-dashed border-primary/70 px-2 text-xs text-primary"
               >
                 +{hiddenSlotCount}
               </span>
             )}
           </div>
+          <p className="flex flex-wrap items-center gap-x-2 text-[13px] text-muted-foreground">
+            <span data-testid="match-details-confirmed-count">
+              {occupiedCount} de {match.totalCapacity} confirmados
+            </span>
+            {match.availableSlots > 0 && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span data-testid="match-details-missing-count">
+                  faltam {match.availableSlots}
+                </span>
+              </>
+            )}
+            <span aria-hidden="true">·</span>
+            <span data-testid="match-details-min-players">
+              mín. {match.minimumPlayers} jogadores
+            </span>
+          </p>
         </section>
 
         {match.address != null ? (
@@ -1391,6 +1527,62 @@ export function MatchDetailsView({
             city={match.city}
             state={match.state}
           />
+        )}
+
+        {reservationStatus === "Confirmed" && match.myPaymentStatus && (
+          <div
+            className="flex flex-col gap-1 rounded-xl border border-border bg-card px-4 py-3 text-sm"
+            data-testid="match-details-payment"
+          >
+            <p>
+              <span className="text-muted-foreground">Pagamento: </span>
+              <strong
+                className="font-semibold"
+                data-testid="match-details-payment-status"
+              >
+                {PAYMENT_LABELS[match.myPaymentStatus]}
+              </strong>
+            </p>
+            <p className="text-xs text-muted-foreground">{PAYMENT_NOTICE}</p>
+          </div>
+        )}
+
+        {match.isOrganizer && (
+          <OrganizerReservationsPanel
+            key={`panel-${match.occurrenceId}`}
+            matchId={match.matchId}
+            occurrenceId={match.occurrenceId}
+            closed={isClosed}
+            availableSlots={match.availableSlots}
+            reloadToken={panelReloadToken}
+            onChanged={() => load(undefined, true)}
+          />
+        )}
+
+        {match.description && (
+          <section className="flex flex-col gap-2">
+            <SectionTitle className="text-[22px]">Sobre a partida</SectionTitle>
+            <p
+              data-testid="match-details-description"
+              className="whitespace-pre-line text-[15px] leading-relaxed text-muted-foreground"
+            >
+              {match.description}
+            </p>
+          </section>
+        )}
+
+        {match.additionalInstructions && (
+          <section className="flex flex-col gap-2">
+            <SectionTitle className="text-[22px]">
+              Instruções adicionais
+            </SectionTitle>
+            <p
+              data-testid="match-details-instructions"
+              className="whitespace-pre-line text-[15px] leading-relaxed text-muted-foreground"
+            >
+              {match.additionalInstructions}
+            </p>
+          </section>
         )}
 
         {isReviewable({
@@ -1415,64 +1607,31 @@ export function MatchDetailsView({
             onUnauthorized={redirectToLogin}
           />
         )}
-
-        {match.isOrganizer && (
-          <OrganizerReservationsPanel
-            key={`panel-${match.occurrenceId}`}
-            matchId={match.matchId}
-            occurrenceId={match.occurrenceId}
-            closed={isClosed}
-            availableSlots={match.availableSlots}
-            reloadToken={panelReloadToken}
-            onChanged={() => load(undefined, true)}
-          />
-        )}
-
-        {match.description && (
-          <section className="flex flex-col gap-1">
-            <h2 className="font-display text-xl font-bold uppercase">
-              Sobre a partida
-            </h2>
-            <p
-              data-testid="match-details-description"
-              className="whitespace-pre-line text-sm leading-relaxed text-muted-foreground"
-            >
-              {match.description}
-            </p>
-          </section>
-        )}
-
-        {match.additionalInstructions && (
-          <section className="flex flex-col gap-1">
-            <h2 className="font-display text-xl font-bold uppercase">
-              Instruções adicionais
-            </h2>
-            <p
-              data-testid="match-details-instructions"
-              className="whitespace-pre-line text-sm leading-relaxed text-muted-foreground"
-            >
-              {match.additionalInstructions}
-            </p>
-          </section>
-        )}
       </div>
 
-      <div className="fixed inset-x-0 bottom-(--app-bottom-nav-h) z-30 border-t border-border bg-background md:bottom-0">
+      <div className="fixed inset-x-0 bottom-(--app-bottom-nav-h) z-30 border-t border-border bg-background shadow-bar md:bottom-0">
+        <p
+          role="status"
+          data-testid="match-details-share-feedback"
+          className="mx-auto w-full max-w-2xl px-5 pt-3 text-sm font-semibold text-primary empty:hidden"
+        >
+          {shareFeedback}
+        </p>
         <div
           ref={feedbackRef}
           tabIndex={-1}
           role="status"
           aria-live="polite"
           data-testid="match-details-reserve-feedback"
-          className="mx-auto w-full max-w-2xl px-6 outline-none empty:hidden"
+          className="mx-auto w-full max-w-2xl px-5 outline-none empty:hidden"
         >
           {feedback !== null && (
             <p
               role={feedback.tone === "error" ? "alert" : undefined}
-              className={`mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md px-4 py-3 text-sm font-medium ${
+              className={`mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl px-4 py-3 text-sm font-medium ${
                 feedback.tone === "error"
-                  ? "bg-[var(--color-danger-bg)] text-[var(--color-danger)]"
-                  : "bg-[var(--color-success-bg)] text-[var(--color-success)]"
+                  ? "bg-danger-bg text-danger"
+                  : "bg-success-bg text-success"
               }`}
             >
               <span>{feedback.message}</span>
@@ -1480,7 +1639,7 @@ export function MatchDetailsView({
                 <Link
                   href={feedback.link.href}
                   data-testid="match-details-reserve-feedback-link"
-                  className="font-semibold underline underline-offset-4"
+                  className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
                 >
                   {feedback.link.label}
                 </Link>
@@ -1488,42 +1647,71 @@ export function MatchDetailsView({
             </p>
           )}
         </div>
-        <div className="mx-auto flex w-full max-w-2xl items-center gap-4 px-6 py-4">
-          <div className="flex flex-col">
-            <span className="font-display text-2xl font-bold leading-none">
-              {price}
-            </span>
-            {!match.isFree && (
-              <span className="text-xs text-muted-foreground">por pessoa</span>
-            )}
-          </div>
-          <div className="flex flex-1 flex-col gap-2">
-            {showReserveButton && (
-              <Button
-                type="button"
-                disabled={reserveDisabled}
-                aria-busy={reserving}
-                onClick={() => void handleReserve(match, loadedAt)}
-                data-testid="match-details-reserve"
-                className="h-12 w-full rounded-full text-base font-semibold"
-              >
-                {reserveLabel}
-              </Button>
-            )}
-            {canJoinWaitlist && (
-              <Button
-                type="button"
-                variant={isManual ? "default" : "outline"}
-                disabled={joiningWaitlist || reserving || leavingWaitlist}
-                aria-busy={joiningWaitlist}
-                onClick={() => void handleJoinWaitlist(match, loadedAt)}
-                data-testid="match-details-join-waitlist"
-                className="h-12 w-full rounded-full text-base font-semibold"
-              >
-                {joiningWaitlist ? "Entrando…" : "Entrar na lista de espera"}
-              </Button>
-            )}
-          </div>
+        <div className="mx-auto flex w-full max-w-2xl items-center gap-3 px-5 pt-3 pb-3">
+          {confirmedBar ? (
+            <>
+              {reserveButton}
+              {confirmingCancel ? (
+                cancelConfirm
+              ) : (
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="lg"
+                    className="min-w-0 flex-1 px-3"
+                    disabled={cancelling}
+                    onClick={() => setConfirmingCancel(true)}
+                    data-testid="match-details-cancel-reservation"
+                  >
+                    Cancelar vaga
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="brand"
+                    size="lg"
+                    className="min-w-0 flex-1 px-3"
+                    onClick={() => void handleShare(match.name)}
+                    data-testid="match-details-invite"
+                  >
+                    Chamar a galera
+                  </Button>
+                </>
+              )}
+            </>
+          ) : (
+            <>
+              <div className="flex shrink-0 flex-col">
+                <span className="score text-[26px] font-extrabold">
+                  {price}
+                </span>
+                {!match.isFree && (
+                  <span className="text-xs text-muted-foreground">
+                    por pessoa
+                  </span>
+                )}
+              </div>
+              <div className="flex min-w-0 flex-1 flex-col gap-2">
+                {showReserveButton && reserveButton}
+                {canJoinWaitlist && (
+                  <Button
+                    type="button"
+                    size={ctaSize}
+                    variant={isManual ? "default" : "outline"}
+                    disabled={joiningWaitlist || reserving || leavingWaitlist}
+                    aria-busy={joiningWaitlist}
+                    onClick={() => void handleJoinWaitlist(match, loadedAt)}
+                    data-testid="match-details-join-waitlist"
+                    className="w-full"
+                  >
+                    {joiningWaitlist
+                      ? "Entrando…"
+                      : "Entrar na lista de espera"}
+                  </Button>
+                )}
+              </div>
+            </>
+          )}
         </div>
       </div>
     </main>

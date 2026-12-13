@@ -127,7 +127,16 @@ function renderForm(match: EditableMatchDetails = fixture(), isSingle = false) {
   return { onUnauthorized };
 }
 
+/** O botão só habilita com alteração: acrescenta uma instrução e revisa. */
+function touch() {
+  const textarea = screen.getByTestId(
+    "editar-partida-additional-instructions-textarea",
+  ) as HTMLTextAreaElement;
+  fireEvent.change(textarea, { target: { value: `${textarea.value}!` } });
+}
+
 function clickReview() {
+  touch();
   fireEvent.click(screen.getByTestId("editar-partida-submit"));
 }
 
@@ -194,17 +203,19 @@ describe("campos pré-preenchidos (campos do Match)", () => {
     expect(
       screen.getByTestId("editar-partida-approval-mode-select"),
     ).toHaveValue("Manual");
-    expect(screen.getByTestId("editar-partida-price-input")).toHaveValue(25.5);
+    expect(screen.getByTestId("editar-partida-price-input")).toHaveValue(
+      "R$ 25,50",
+    );
     expect(screen.getByTestId("editar-partida-max-age-input")).toHaveValue(40);
     expect(
       screen.getByTestId("editar-partida-address-street-input"),
     ).toHaveValue("Rua das Flores, 100");
     expect(
       screen.getByTestId("editar-partida-address-zip-code-input"),
-    ).toHaveValue("01310100");
+    ).toHaveValue("01310-100");
     expect(
       screen.getByTestId("editar-partida-address-state-select"),
-    ).toHaveValue("SP");
+    ).toHaveAttribute("data-value", "SP");
     expect(
       screen.getByTestId("editar-partida-additional-instructions-textarea"),
     ).toHaveValue("Chegar cedo");
@@ -265,6 +276,13 @@ describe("validação local e corpo", () => {
     expect(apiFetchMock).not.toHaveBeenCalled();
   });
 
+  it("o botão de revisar só habilita depois de alterar algum campo", () => {
+    renderForm();
+    expect(screen.getByTestId("editar-partida-submit")).toBeDisabled();
+    touch();
+    expect(screen.getByTestId("editar-partida-submit")).toBeEnabled();
+  });
+
   it("sem opcionais preenchidos o corpo traz só os campos do Match, e vai ao dry-run", async () => {
     apiFetchMock.mockResolvedValueOnce(jsonResponse(200, DRY_RUN_OK));
     renderForm();
@@ -283,7 +301,7 @@ describe("validação local e corpo", () => {
       maxAge: 40,
       pricePerParticipant: 25.5,
       approvalMode: "Manual",
-      additionalInstructions: "Chegar cedo",
+      additionalInstructions: "Chegar cedo!",
       addressZipCode: "01310100",
     });
   });
@@ -649,7 +667,7 @@ describe("erros da série", () => {
         onUnauthorized={vi.fn()}
       />,
     );
-    fireEvent.click(screen.getAllByTestId("editar-partida-submit")[0]);
+    clickReview();
     expect(await screen.findByTestId("editar-partida-error")).toHaveTextContent(
       "Essa série não tem mais datas futuras para editar.",
     );

@@ -243,19 +243,45 @@ describe("ExplorarPage — visão Mapa", () => {
     ).toBeInTheDocument();
   });
 
-  it("anônimo em ?view=mapa volta ao login preservando a visão", () => {
-    // O redirect lê a URL real (a hidratação pode trazer `useSearchParams` vazio).
+  it("anônimo em ?view=mapa vê o convite a entrar, sem redirect e sem montar o mapa", async () => {
+    // A visão vem da URL real (a hidratação pode trazer `useSearchParams` vazio).
     window.history.replaceState({}, "", "/explorar?view=mapa");
     currentAuth = { status: "anonymous", user: null, logout: () => {} };
+    currentSearch = "view=mapa";
     render(<ExplorarPage />);
-    expect(replaceMock).toHaveBeenCalledWith(
-      `/login?redirect=${encodeURIComponent("/explorar?view=mapa")}`,
+
+    expect(
+      await screen.findByTestId("explorar-mapa-convite"),
+    ).toBeInTheDocument();
+    expect(replaceMock).not.toHaveBeenCalledWith(
+      expect.stringContaining("/login"),
     );
+    expect(screen.queryByTestId("match-map")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("explorar-map-panel")).not.toBeInTheDocument();
+    // Sem sessão o mapa não carrega pins: nenhuma chamada de paginação do mapa.
+    expect(listCalls().some((u) => u.includes("page="))).toBe(false);
   });
 
-  it("anônimo na Lista mantém o redirect original", () => {
+  it("anônimo na Lista não é redirecionado: a lista carrega sem sessão", async () => {
     currentAuth = { status: "anonymous", user: null, logout: () => {} };
     render(<ExplorarPage />);
-    expect(replaceMock).toHaveBeenCalledWith("/login?redirect=/explorar");
+
+    expect(await screen.findByTestId("explorar-list")).toBeInTheDocument();
+    expect(replaceMock).not.toHaveBeenCalled();
+    expect(
+      screen.queryByTestId("explorar-mapa-convite"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("o convite do mapa leva ao login preservando a visão Mapa", async () => {
+    currentAuth = { status: "anonymous", user: null, logout: () => {} };
+    currentSearch = "view=mapa";
+    render(<ExplorarPage />);
+
+    const link = await screen.findByTestId("explorar-mapa-convite-link");
+    expect(link).toHaveAttribute(
+      "href",
+      "/login?redirect=%2Fexplorar%3Fview%3Dmapa",
+    );
   });
 });

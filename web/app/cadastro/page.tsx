@@ -1,7 +1,6 @@
 "use client";
 
 import { Suspense, useEffect, useState, type FormEvent } from "react";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { getApiUrl } from "@/lib/api";
 import {
@@ -9,8 +8,13 @@ import {
   rememberPostAuthRedirect,
 } from "@/lib/post-auth-redirect";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import {
+  AuthLinkButton,
+  AuthPage,
+  FormAlert,
+  FormField,
+  MessageList,
+} from "@/components/auth-kit";
 
 /**
  * Página de cadastro (Fatia 4, `.plans/0002-user-registration-email-verification-plan.md`,
@@ -129,122 +133,98 @@ function CadastroForm() {
   const isLoading = state.kind === "loading";
 
   return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-6 bg-background px-6 py-16 text-foreground">
-      <h1 className="font-display text-2xl font-semibold uppercase tracking-tight">
-        Criar conta
-      </h1>
-
+    <AuthPage
+      title="Criar conta"
+      description="Leva um minuto. Depois é só achar um racha com vaga perto de você."
+    >
       <form
         onSubmit={handleSubmit}
         data-testid="cadastro-form"
-        className="flex w-full max-w-sm flex-col gap-4 rounded-lg border border-border bg-card p-6 text-card-foreground"
+        className="flex flex-col gap-5"
       >
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="fullName">Nome completo</Label>
-          <Input
-            id="fullName"
-            name="fullName"
-            type="text"
-            autoComplete="name"
-            required
-            value={fields.fullName}
-            onChange={(event) => updateField("fullName", event.target.value)}
-          />
-        </div>
+        <FormField
+          id="fullName"
+          label="Nome completo"
+          name="fullName"
+          type="text"
+          autoComplete="name"
+          required
+          value={fields.fullName}
+          onChange={(event) => updateField("fullName", event.target.value)}
+        />
 
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="email">E-mail</Label>
-          <Input
-            id="email"
-            name="email"
-            type="email"
-            autoComplete="email"
-            required
-            value={fields.email}
-            onChange={(event) => updateField("email", event.target.value)}
-          />
-        </div>
+        <FormField
+          id="email"
+          label="E-mail"
+          name="email"
+          type="email"
+          autoComplete="email"
+          required
+          value={fields.email}
+          onChange={(event) => updateField("email", event.target.value)}
+        />
 
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="password">Senha</Label>
-          <Input
-            id="password"
-            name="password"
-            type="password"
-            autoComplete="new-password"
-            required
-            value={fields.password}
-            onChange={(event) => updateField("password", event.target.value)}
-          />
-        </div>
+        <FormField
+          id="password"
+          label="Senha"
+          name="password"
+          type="password"
+          autoComplete="new-password"
+          required
+          value={fields.password}
+          onChange={(event) => updateField("password", event.target.value)}
+        />
 
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="passwordConfirmation">Confirmar senha</Label>
-          <Input
-            id="passwordConfirmation"
-            name="passwordConfirmation"
-            type="password"
-            autoComplete="new-password"
-            required
-            value={fields.passwordConfirmation}
-            onChange={(event) =>
-              updateField("passwordConfirmation", event.target.value)
-            }
-          />
-        </div>
+        <FormField
+          id="passwordConfirmation"
+          label="Confirmar senha"
+          name="passwordConfirmation"
+          type="password"
+          autoComplete="new-password"
+          required
+          value={fields.passwordConfirmation}
+          onChange={(event) =>
+            updateField("passwordConfirmation", event.target.value)
+          }
+        />
 
         {state.kind === "validation-error" && (
-          <ul
-            role="alert"
-            data-testid="cadastro-error"
-            className="list-disc space-y-1 rounded-md bg-[var(--color-danger-bg)] px-4 py-3 pl-8 text-sm font-medium text-[var(--color-danger)]"
-          >
-            {state.messages.map((message) => (
-              <li key={message}>{message}</li>
-            ))}
-          </ul>
+          <FormAlert data-testid="cadastro-error">
+            <MessageList messages={state.messages} />
+          </FormAlert>
         )}
 
         {state.kind === "conflict-error" && (
-          <p
-            role="alert"
-            data-testid="cadastro-error"
-            className="rounded-md bg-[var(--color-danger-bg)] px-4 py-3 text-sm font-medium text-[var(--color-danger)]"
-          >
-            {state.message}
-          </p>
+          <FormAlert data-testid="cadastro-error">{state.message}</FormAlert>
         )}
 
         {state.kind === "network-error" && (
-          <p
-            role="alert"
-            data-testid="cadastro-error"
-            className="rounded-md bg-[var(--color-danger-bg)] px-4 py-3 text-sm font-medium text-[var(--color-danger)]"
-          >
+          <FormAlert data-testid="cadastro-error">
             Não foi possível falar com o servidor agora. Verifique sua conexão
             ou tente novamente em instantes.
-          </p>
+          </FormAlert>
         )}
 
         <Button
           type="submit"
+          size="lg"
           disabled={isLoading}
           data-testid="cadastro-submit"
+          className="w-full"
         >
           {isLoading ? "Cadastrando…" : "Criar conta"}
         </Button>
       </form>
 
       {loginHref && (
-        <Link
-          href={loginHref}
-          data-testid="cadastro-login-link"
-          className="text-sm font-medium text-foreground underline underline-offset-4"
-        >
-          Já tenho conta
-        </Link>
+        <div className="flex flex-col items-center gap-1">
+          <p className="text-sm text-muted-foreground">Já joga com a gente?</p>
+          <AuthLinkButton href={loginHref} data-testid="cadastro-login-link">
+            Já tenho conta
+          </AuthLinkButton>
+        </div>
       )}
-    </main>
+    </AuthPage>
   );
 }
 

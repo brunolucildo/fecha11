@@ -84,7 +84,7 @@ describe("MatchCard como link para a tela de detalhes (spec 0009)", () => {
       "R$ 15,00",
     );
     expect(within(link).getByTestId("match-card-vagas")).toHaveTextContent(
-      "8 vagas",
+      "Faltam 8",
     );
   });
 
@@ -150,5 +150,16 @@ describe("MatchCard: selo de destaque (spec 0029)", () => {
 
     rerender(<MatchCard item={makeItem()} />);
     expect(screen.queryByTestId("match-card-featured")).not.toBeInTheDocument();
+  });
+});
+
+describe("MatchCard: vagas já preenchidas (spec 0033)", () => {
+  it("15 vagas com 8 preenchidas mostra 'Faltam 7' (availableSlots já desconta as externas)", () => {
+    render(
+      <MatchCard item={makeItem({ totalCapacity: 15, availableSlots: 7 })} />,
+    );
+    expect(screen.getByTestId("match-card-vagas")).toHaveTextContent(
+      "Faltam 7",
+    );
   });
 });

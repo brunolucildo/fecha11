@@ -3,8 +3,12 @@
 import { useState, type FormEvent } from "react";
 import { getApiUrl } from "@/lib/api";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import {
+  AuthLinkButton,
+  AuthPage,
+  FormField,
+  FormNotice,
+} from "@/components/auth-kit";
 
 /**
  * Página "esqueci minha senha" (Fatia 1,
@@ -51,55 +55,53 @@ export default function EsqueciMinhaSenhaPage() {
   const isLoading = state === "loading";
 
   return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-6 bg-background px-6 py-16 text-foreground">
-      <h1 className="font-display text-2xl font-semibold uppercase tracking-tight">
-        Esqueci minha senha
-      </h1>
-
+    <AuthPage
+      title="Esqueci minha senha"
+      description="Passa o e-mail da sua conta que a gente manda o caminho de volta."
+    >
       <form
         onSubmit={handleSubmit}
         data-testid="esqueci-senha-form"
-        className="flex w-full max-w-sm flex-col gap-4 rounded-lg border border-border bg-card p-6 text-card-foreground"
+        className="flex flex-col gap-5"
       >
-        <p className="text-sm text-muted-foreground">
+        <p className="leading-relaxed text-muted-foreground">
           Informe o e-mail da sua conta. Se ele existir em nossa base, você vai
           receber um link para redefinir sua senha.
         </p>
 
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="email">E-mail</Label>
-          <Input
-            id="email"
-            name="email"
-            type="email"
-            autoComplete="email"
-            required
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            data-testid="esqueci-senha-email-input"
-          />
-        </div>
+        <FormField
+          id="email"
+          label="E-mail"
+          name="email"
+          type="email"
+          autoComplete="email"
+          required
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+          data-testid="esqueci-senha-email-input"
+        />
 
         <Button
           type="submit"
+          size="lg"
           disabled={isLoading || email.trim() === ""}
           data-testid="esqueci-senha-submit"
+          className="w-full"
         >
           {isLoading ? "Enviando…" : "Enviar link de redefinição"}
         </Button>
 
         {state === "sent" && (
-          <p
-            role="status"
-            aria-live="polite"
-            data-testid="esqueci-senha-feedback"
-            className="text-sm font-medium text-[var(--color-success)]"
-          >
+          <FormNotice data-testid="esqueci-senha-feedback">
             Se o e-mail existir em nossa base, enviamos um link para redefinir
             sua senha.
-          </p>
+          </FormNotice>
         )}
       </form>
-    </main>
+
+      <div className="flex justify-center">
+        <AuthLinkButton href="/login">Voltar para o login</AuthLinkButton>
+      </div>
+    </AuthPage>
   );
 }

@@ -1,10 +1,13 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { getApiUrl } from "@/lib/api";
 import { readPostAuthRedirect } from "@/lib/post-auth-redirect";
+import { CheckCheck, LinkIcon, Loader2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { AuthPage, StateBadge } from "@/components/auth-kit";
 
 /**
  * Página de confirmação de e-mail (Fatia 4,
@@ -32,6 +35,43 @@ const RATE_LIMITED_MESSAGE =
 const NETWORK_ERROR_MESSAGE =
   "Não foi possível falar com o servidor agora. Verifique sua conexão ou tente novamente em instantes.";
 
+async function requestConfirmation(
+  userId: string,
+  token: string,
+): Promise<ConfirmState> {
+  try {
+    const response = await fetch(`${getApiUrl()}/api/v1/auth/confirm-email`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId, token }),
+    });
+
+    if (response.ok) {
+      return { kind: "success", redirectTo: readPostAuthRedirect() };
+    }
+
+    if (response.status === 429) {
+      return {
+        kind: "error",
+        message: RATE_LIMITED_MESSAGE,
+        showResendLink: false,
+      };
+    }
+
+    return {
+      kind: "error",
+      message: INVALID_LINK_MESSAGE,
+      showResendLink: true,
+    };
+  } catch {
+    return {
+      kind: "error",
+      message: NETWORK_ERROR_MESSAGE,
+      showResendLink: false,
+    };
+  }
+}
+
 function ConfirmarEmailContent() {
   const searchParams = useSearchParams();
   const userId = searchParams.get("userId") ?? "";
@@ -45,112 +85,88 @@ function ConfirmarEmailContent() {
       ? `/login?redirect=${encodeURIComponent(state.redirectTo)}`
       : "/login";
 
+  // O token é de uso único: em dev o React Strict Mode monta o efeito duas vezes,
+  // e duas requisições fariam a segunda falhar com "link inválido". Uma única
+  // requisição por (userId, token); o efeito só decide se ainda vale aplicar o resultado.
+  const requestRef = useRef<{
+    key: string;
+    promise: Promise<ConfirmState>;
+  } | null>(null);
+
   useEffect(() => {
-    const controller = new AbortController();
+    let active = true;
+    const key = `${userId}:${token}`;
 
-    async function confirm() {
-      try {
-        const response = await fetch(
-          `${getApiUrl()}/api/v1/auth/confirm-email`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ userId, token }),
-            signal: controller.signal,
-          },
-        );
-
-        if (response.ok) {
-          setState({ kind: "success", redirectTo: readPostAuthRedirect() });
-          return;
-        }
-
-        if (response.status === 429) {
-          setState({
-            kind: "error",
-            message: RATE_LIMITED_MESSAGE,
-            showResendLink: false,
-          });
-          return;
-        }
-
-        setState({
-          kind: "error",
-          message: INVALID_LINK_MESSAGE,
-          showResendLink: true,
-        });
-      } catch {
-        if (controller.signal.aborted) {
-          return;
-        }
-
-        setState({
-          kind: "error",
-          message: NETWORK_ERROR_MESSAGE,
-          showResendLink: false,
-        });
-      }
+    if (requestRef.current?.key !== key) {
+      requestRef.current = { key, promise: requestConfirmation(userId, token) };
     }
 
-    confirm();
+    void requestRef.current.promise.then((next) => {
+      if (active) {
+        setState(next);
+      }
+    });
 
-    return () => controller.abort();
+    return () => {
+      active = false;
+    };
   }, [userId, token]);
 
   return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-6 bg-background px-6 py-16 text-foreground">
-      <h1 className="font-display text-2xl font-semibold uppercase tracking-tight">
-        Confirmação de e-mail
-      </h1>
-
+    <AuthPage
+      title="Confirmação de e-mail"
+      description="Estamos conferindo o link que você recebeu."
+    >
       <div
         role="status"
         aria-live="polite"
         data-testid="confirmar-email-status"
-        className="flex w-full max-w-sm flex-col items-center gap-4 rounded-lg border border-border bg-card p-6 text-center text-card-foreground"
+        className="flex flex-col gap-6"
       >
         {state.kind === "loading" && (
-          <p className="text-sm text-muted-foreground">
-            Confirmando sua conta…
-          </p>
+          <>
+            <span
+              aria-hidden="true"
+              className="flex size-20 items-center justify-center rounded-full bg-muted text-muted-foreground"
+            >
+              <Loader2 className="size-9 motion-safe:animate-spin" />
+            </span>
+            <p className="text-muted-foreground">Confirmando sua conta…</p>
+          </>
         )}
 
         {state.kind === "success" && (
           <>
-            <p className="text-sm font-medium text-[var(--color-success)]">
+            <StateBadge icon={CheckCheck} tone="success" />
+            <p className="text-lg font-semibold text-success">
               Conta verificada! Você já pode entrar no Fecha11.
             </p>
 
             {/* Spec 0009 R4: o login apaga a chave; aqui só se lê. */}
-            <Link
-              href={loginHref}
-              data-testid="confirmar-email-login-link"
-              className="text-sm font-medium text-foreground underline underline-offset-4"
-            >
-              Entrar
-            </Link>
+            <Button asChild size="lg" className="w-full">
+              <Link href={loginHref} data-testid="confirmar-email-login-link">
+                Entrar
+              </Link>
+            </Button>
           </>
         )}
 
         {state.kind === "error" && (
           <>
-            <p className="text-sm font-medium text-[var(--color-danger)]">
-              {state.message}
-            </p>
+            <StateBadge icon={LinkIcon} tone="danger" />
+            <p className="text-lg font-semibold text-danger">{state.message}</p>
 
             {state.showResendLink && (
-              <Link
-                href="/verifique-seu-email"
-                data-testid="resend-link"
-                className="text-sm font-medium text-foreground underline underline-offset-4"
-              >
-                Solicitar novo link de verificação
-              </Link>
+              <Button asChild variant="outline" size="lg" className="w-full">
+                <Link href="/verifique-seu-email" data-testid="resend-link">
+                  Solicitar novo link de verificação
+                </Link>
+              </Button>
             )}
           </>
         )}
       </div>
-    </main>
+    </AuthPage>
   );
 }
 

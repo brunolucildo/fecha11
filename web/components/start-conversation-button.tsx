@@ -19,12 +19,14 @@ export function StartConversationButton({
   ariaLabel,
   testId = "start-conversation",
   variant = "outline",
+  className,
 }: {
   target: DmTarget;
   label?: string;
   ariaLabel?: string;
   testId?: string;
-  variant?: "outline" | "ghost" | "default";
+  variant?: "outline" | "ghost" | "default" | "link";
+  className?: string;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -52,6 +54,7 @@ export function StartConversationButton({
         type="button"
         variant={variant}
         size="sm"
+        className={className}
         disabled={busy}
         aria-label={ariaLabel}
         onClick={() => void start()}
@@ -62,7 +65,7 @@ export function StartConversationButton({
       {error && (
         <span
           role="status"
-          className="text-xs text-destructive"
+          className="text-xs font-medium text-danger"
           data-testid={`${testId}-error`}
         >
           {error}

@@ -216,6 +216,38 @@ describe("MatchDetailsView (/matches/[id])", () => {
   });
 
   describe("render completo (R1, R2, R3)", () => {
+    it("vagas já preenchidas (spec 0033): 15 vagas, 7 livres e confirmedCount 1 mostra '8 de 15 confirmados', 8 ocupadas e 7 vazias", async () => {
+      fetchMock.mockResolvedValueOnce(
+        jsonResponse(
+          detailsBody({
+            totalCapacity: 15,
+            availableSlots: 7,
+            confirmedCount: 1,
+          }),
+        ),
+      );
+
+      renderView();
+
+      expect(
+        await screen.findByTestId("match-details-confirmed-count"),
+      ).toHaveTextContent("8 de 15 confirmados");
+      expect(screen.getByTestId("match-details-slots")).toHaveTextContent(
+        "7 vagas",
+      );
+      // 8 ocupadas, todas visíveis (limite é 10), sem "+N".
+      expect(screen.getAllByTestId("match-details-filled-slot")).toHaveLength(
+        8,
+      );
+      expect(
+        screen.queryByTestId("match-details-more-confirmed"),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.getByTestId("match-details-missing-count"),
+      ).toHaveTextContent("faltam 7");
+      expect(screen.getAllByTestId("match-details-empty-slot")).toHaveLength(7);
+    });
+
     it("mostra nome, categoria · nível · idade, organizador, data, preço, distância, vagas, descrição, instruções, localização aproximada e o botão desabilitado", async () => {
       fetchMock.mockResolvedValueOnce(jsonResponse(detailsBody()));
 

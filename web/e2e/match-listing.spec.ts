@@ -235,7 +235,7 @@ test.describe("listagem de partidas — caminho feliz", () => {
     expect(names.slice(0, firstPageNames.length)).toEqual(firstPageNames);
   });
 
-  test("visitante sem sessão em /explorar é redirecionado para o login com o redirect correto", async ({
+  test("visitante sem sessão vê a lista em /explorar, sem redirect para o login (spec 0031)", async ({
     browser,
   }) => {
     // Contexto novo, sem cookies: nenhuma sessão herdada dos outros testes.
@@ -244,9 +244,13 @@ test.describe("listagem de partidas — caminho feliz", () => {
 
     await page.goto("/explorar");
 
-    await expect(page).toHaveURL(/\/login\?redirect=/, { timeout: 15_000 });
-    await expect(page).toHaveURL(`${FRONT_ORIGIN}/login?redirect=%2Fexplorar`);
-    await expect(page.getByTestId("explorar-list")).toHaveCount(0);
+    await expect(page.getByTestId("explorar-list")).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(page).toHaveURL(`${FRONT_ORIGIN}/explorar`);
+    await expect(
+      page.getByTestId("explorar-list").locator("article").first(),
+    ).toBeVisible();
 
     await context.close();
   });

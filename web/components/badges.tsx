@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { SectionTitle } from "@/components/ui/page";
 import {
   countUnlocked,
   fetchMyBadges,
@@ -56,13 +57,8 @@ export function Badges({ onUnauthorized }: { onUnauthorized?: () => void }) {
   }, []);
 
   return (
-    <section
-      data-testid="badges"
-      className="flex w-full flex-col gap-4 rounded-lg border border-border bg-card p-6 text-card-foreground"
-    >
-      <h2 className="font-display text-xl font-semibold uppercase tracking-tight">
-        Meus emblemas
-      </h2>
+    <section data-testid="badges" className="flex w-full flex-col gap-4">
+      <SectionTitle>Meus emblemas</SectionTitle>
 
       {state.kind === "loading" && (
         <p
@@ -101,21 +97,23 @@ export function Badges({ onUnauthorized }: { onUnauthorized?: () => void }) {
           >
             {countUnlocked(state.badges)} de {state.badges.length} conquistados
           </p>
-          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
             {state.badges.map((badge) => (
               <li
                 key={badge.id}
                 data-testid={`badge-${badge.id}`}
                 data-unlocked={badge.unlocked ? "true" : "false"}
-                className={`flex flex-col items-center gap-1 rounded-lg border border-border p-3 text-center ${
-                  badge.unlocked ? "" : "opacity-50 grayscale"
+                className={`flex flex-col items-center gap-1.5 rounded-xl border p-4 text-center ${
+                  badge.unlocked
+                    ? "border-primary/40 bg-card"
+                    : "border-dashed border-border opacity-70 grayscale"
                 }`}
               >
-                <span aria-hidden="true" className="text-3xl">
+                <span aria-hidden="true" className="text-4xl leading-none">
                   {badge.icon}
                 </span>
-                <span className="text-sm font-semibold">{badge.name}</span>
-                <span className="text-xs text-muted-foreground">
+                <span className="text-[15px] font-semibold">{badge.name}</span>
+                <span className="text-xs leading-snug text-muted-foreground">
                   {badge.unlocked && badge.unlockedAt
                     ? `Desbloqueado em ${formatUnlockedAt(badge.unlockedAt)}`
                     : badge.description}

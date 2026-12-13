@@ -6,8 +6,15 @@ import Link from "next/link";
 import { useAuth } from "@/lib/auth-context";
 import { apiFetch } from "@/lib/session";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { ShieldCheck } from "lucide-react";
+import {
+  AuthLinkButton,
+  AuthPage,
+  FormAlert,
+  FormField,
+  MessageList,
+  StateBadge,
+} from "@/components/auth-kit";
 
 /**
  * Página "trocar senha" (autenticada — Fatia 3,
@@ -152,143 +159,126 @@ export default function TrocarSenhaPage() {
 
   if (auth.status !== "authenticated") {
     return (
-      <main className="flex flex-1 flex-col items-center justify-center gap-6 bg-background px-6 py-16 text-foreground">
+      <AuthPage title="Trocar senha">
         <p className="text-sm text-muted-foreground">Carregando…</p>
-      </main>
+      </AuthPage>
     );
   }
 
   if (state.kind === "success") {
     return (
-      <main className="flex flex-1 flex-col items-center justify-center gap-6 bg-background px-6 py-16 text-foreground">
-        <h1 className="font-display text-2xl font-semibold uppercase tracking-tight">
-          Trocar senha
-        </h1>
-
+      <AuthPage
+        title="Trocar senha"
+        description="Pronto, a conta está com a senha nova."
+      >
         <div
           role="status"
           aria-live="polite"
           data-testid="trocar-senha-status"
-          className="flex w-full max-w-sm flex-col items-center gap-4 rounded-lg border border-border bg-card p-6 text-center text-card-foreground"
+          className="flex flex-col gap-6"
         >
-          <p className="text-sm font-medium text-[var(--color-success)]">
+          <StateBadge icon={ShieldCheck} tone="success" />
+          <p className="text-lg font-semibold text-success">
             Senha trocada com sucesso! Outras sessões foram desconectadas, mas
             você continua conectado neste dispositivo.
           </p>
 
-          <Link
-            href="/perfil"
-            data-testid="trocar-senha-perfil-link"
-            className="text-sm font-medium text-foreground underline underline-offset-4"
-          >
-            Voltar para o perfil
-          </Link>
+          <Button asChild size="lg" className="w-full">
+            <Link href="/perfil" data-testid="trocar-senha-perfil-link">
+              Voltar para o perfil
+            </Link>
+          </Button>
         </div>
-      </main>
+      </AuthPage>
     );
   }
 
   return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-6 bg-background px-6 py-16 text-foreground">
-      <h1 className="font-display text-2xl font-semibold uppercase tracking-tight">
-        Trocar senha
-      </h1>
-
+    <AuthPage
+      title="Trocar senha"
+      description="Confirme a senha atual e escolha a nova."
+    >
       <form
         onSubmit={handleSubmit}
         data-testid="trocar-senha-form"
-        className="flex w-full max-w-sm flex-col gap-4 rounded-lg border border-border bg-card p-6 text-card-foreground"
+        className="flex flex-col gap-5"
       >
-        <p className="text-sm text-muted-foreground">
+        <p className="leading-relaxed text-muted-foreground">
           Informe sua senha atual e a nova senha desejada.
         </p>
 
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="currentPassword">Senha atual</Label>
-          <Input
-            id="currentPassword"
-            name="currentPassword"
-            type="password"
-            autoComplete="current-password"
-            required
-            value={fields.currentPassword}
-            onChange={(event) =>
-              updateField("currentPassword", event.target.value)
-            }
-            data-testid="trocar-senha-current-password-input"
-          />
-        </div>
+        <FormField
+          id="currentPassword"
+          label="Senha atual"
+          name="currentPassword"
+          type="password"
+          autoComplete="current-password"
+          required
+          value={fields.currentPassword}
+          onChange={(event) =>
+            updateField("currentPassword", event.target.value)
+          }
+          data-testid="trocar-senha-current-password-input"
+        />
 
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="newPassword">Nova senha</Label>
-          <Input
-            id="newPassword"
-            name="newPassword"
-            type="password"
-            autoComplete="new-password"
-            required
-            value={fields.newPassword}
-            onChange={(event) => updateField("newPassword", event.target.value)}
-            data-testid="trocar-senha-new-password-input"
-          />
-        </div>
+        <FormField
+          id="newPassword"
+          label="Nova senha"
+          name="newPassword"
+          type="password"
+          autoComplete="new-password"
+          required
+          value={fields.newPassword}
+          onChange={(event) => updateField("newPassword", event.target.value)}
+          data-testid="trocar-senha-new-password-input"
+        />
 
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="newPasswordConfirmation">Confirmar nova senha</Label>
-          <Input
-            id="newPasswordConfirmation"
-            name="newPasswordConfirmation"
-            type="password"
-            autoComplete="new-password"
-            required
-            value={fields.newPasswordConfirmation}
-            onChange={(event) =>
-              updateField("newPasswordConfirmation", event.target.value)
-            }
-            data-testid="trocar-senha-confirmation-input"
-          />
-        </div>
+        <FormField
+          id="newPasswordConfirmation"
+          label="Confirmar nova senha"
+          name="newPasswordConfirmation"
+          type="password"
+          autoComplete="new-password"
+          required
+          value={fields.newPasswordConfirmation}
+          onChange={(event) =>
+            updateField("newPasswordConfirmation", event.target.value)
+          }
+          data-testid="trocar-senha-confirmation-input"
+        />
 
         {state.kind === "incorrect-current-password" && (
-          <p
-            role="alert"
-            data-testid="trocar-senha-error"
-            className="rounded-md bg-[var(--color-danger-bg)] px-4 py-3 text-sm font-medium text-[var(--color-danger)]"
-          >
+          <FormAlert data-testid="trocar-senha-error">
             {INCORRECT_CURRENT_PASSWORD_MESSAGE}
-          </p>
+          </FormAlert>
         )}
 
         {state.kind === "validation-error" && (
-          <ul
-            role="alert"
-            data-testid="trocar-senha-error"
-            className="list-disc space-y-1 rounded-md bg-[var(--color-danger-bg)] px-4 py-3 pl-8 text-sm font-medium text-[var(--color-danger)]"
-          >
-            {state.messages.map((message) => (
-              <li key={message}>{message}</li>
-            ))}
-          </ul>
+          <FormAlert data-testid="trocar-senha-error">
+            <MessageList messages={state.messages} />
+          </FormAlert>
         )}
 
         {state.kind === "network-error" && (
-          <p
-            role="alert"
-            data-testid="trocar-senha-error"
-            className="rounded-md bg-[var(--color-danger-bg)] px-4 py-3 text-sm font-medium text-[var(--color-danger)]"
-          >
+          <FormAlert data-testid="trocar-senha-error">
             {NETWORK_ERROR_MESSAGE}
-          </p>
+          </FormAlert>
         )}
 
         <Button
           type="submit"
+          size="lg"
           disabled={isLoading}
           data-testid="trocar-senha-submit"
+          className="w-full"
         >
           {isLoading ? "Trocando…" : "Trocar senha"}
         </Button>
       </form>
-    </main>
+
+      <div className="flex justify-center">
+        <AuthLinkButton href="/perfil">Voltar para o perfil</AuthLinkButton>
+      </div>
+    </AuthPage>
   );
 }

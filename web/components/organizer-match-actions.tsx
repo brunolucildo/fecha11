@@ -231,23 +231,22 @@ export function OrganizerMatchActions({
       (summary.kind !== "ready" || summary.count === 0));
 
   return (
-    <div
-      data-testid="organizer-actions"
-      className="flex flex-col gap-3 rounded-2xl border border-border bg-card px-4 py-3"
-    >
-      <div className="flex flex-wrap items-center gap-2">
-        <Link
-          href={`/matches/${encodeURIComponent(matchId)}/editar?occurrenceId=${encodeURIComponent(occurrenceId)}`}
-          data-testid="organizer-edit-link"
-          className="inline-flex h-8 items-center rounded-lg border border-border px-2.5 text-sm font-medium outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
-        >
-          Editar
-        </Link>
+    <div data-testid="organizer-actions" className="flex flex-col gap-3">
+      <div className="grid grid-cols-2 gap-3 sm:flex">
+        <Button asChild variant="outline" size="sm">
+          <Link
+            href={`/matches/${encodeURIComponent(matchId)}/editar?occurrenceId=${encodeURIComponent(occurrenceId)}`}
+            data-testid="organizer-edit-link"
+          >
+            Editar
+          </Link>
+        </Button>
         {canCancel && !open && (
           <Button
             ref={cancelButtonRef}
             type="button"
-            variant="outline"
+            variant="destructive"
+            size="sm"
             onClick={openFlow}
             data-testid="organizer-cancel-button"
           >
@@ -262,17 +261,17 @@ export function OrganizerMatchActions({
           tabIndex={-1}
           role="group"
           aria-labelledby="organizer-cancel-title"
-          className="flex flex-col gap-3 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="flex flex-col gap-4 rounded-xl border border-border bg-card p-4 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
         >
-          <p id="organizer-cancel-title" className="font-semibold">
+          <p id="organizer-cancel-title" className="text-[15px] font-semibold">
             {isSeries ? "O que você quer cancelar?" : "Cancelar esta partida?"}
           </p>
 
           {isSeries ? (
-            <fieldset className="flex flex-col gap-2">
+            <fieldset className="flex flex-col">
               <legend className="sr-only">Abrangência do cancelamento</legend>
               {canCancelOccurrence && (
-                <label className="flex items-center gap-2">
+                <label className="flex min-h-11 items-center gap-3">
                   <input
                     type="radio"
                     name="organizer-cancel-scope"
@@ -280,12 +279,12 @@ export function OrganizerMatchActions({
                     disabled={submitting}
                     onChange={() => chooseScope("occurrence")}
                     data-testid="organizer-cancel-scope-occurrence"
-                    className="size-4 accent-[var(--color-accent)]"
+                    className="size-5 accent-primary"
                   />
                   Só esta data
                 </label>
               )}
-              <label className="flex items-center gap-2">
+              <label className="flex min-h-11 items-center gap-3">
                 <input
                   type="radio"
                   name="organizer-cancel-scope"
@@ -293,7 +292,7 @@ export function OrganizerMatchActions({
                   disabled={submitting}
                   onChange={() => chooseScope("series")}
                   data-testid="organizer-cancel-scope-series"
-                  className="size-4 accent-[var(--color-accent)]"
+                  className="size-5 accent-primary"
                 />
                 Toda a série
               </label>
@@ -326,15 +325,16 @@ export function OrganizerMatchActions({
             <p
               role="alert"
               data-testid="organizer-cancel-error"
-              className="rounded-md bg-[var(--color-danger-bg)] px-3 py-2 font-medium text-[var(--color-danger)]"
+              className="rounded-lg bg-danger-bg px-3 py-2 font-medium text-danger"
             >
               {error}
             </p>
           )}
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-3">
             <Button
               type="button"
+              variant="destructive"
               disabled={confirmDisabled}
               aria-busy={submitting}
               onClick={() => void confirm()}

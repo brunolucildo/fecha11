@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { Chip } from "@/components/ui/chip";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -92,19 +93,28 @@ export const TIME_OF_DAY_OPTIONS: ReadonlyArray<{
   { id: "Noite", label: "Noite (18h–05h)" },
 ];
 
-const legendClassName =
-  "text-sm font-semibold uppercase tracking-wide text-muted-foreground";
+const legendClassName = "mb-2 text-sm font-semibold text-foreground";
 
-const selectClassName =
-  "h-8 rounded-lg border border-input bg-transparent px-2 py-1 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
+/** Mesmo estilo do `Input` (h-12, rounded-xl) para os selects nativos. */
+export const filterSelectClassName =
+  "h-12 w-full min-w-0 rounded-xl border border-border bg-surface px-4 text-base text-foreground outline-none transition-[border-color,box-shadow] duration-150 hover:border-muted-foreground/50 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40";
+
+const selectClassName = filterSelectClassName;
 
 type MatchFiltersProps = {
   value: MatchFiltersValue;
   onChange: (next: MatchFiltersValue) => void;
   onClear: () => void;
+  /** Esconde "Minha turma" (sem sessão não há turma, spec 0031). */
+  hideFromMyGroups?: boolean;
 };
 
-export function MatchFilters({ value, onChange, onClear }: MatchFiltersProps) {
+export function MatchFilters({
+  value,
+  onChange,
+  onClear,
+  hideFromMyGroups = false,
+}: MatchFiltersProps) {
   function toggleSportCategory(id: string) {
     const next = value.sportCategoryIds.includes(id)
       ? value.sportCategoryIds.filter((current) => current !== id)
@@ -123,12 +133,10 @@ export function MatchFilters({ value, onChange, onClear }: MatchFiltersProps) {
     <section
       aria-label="Filtros"
       data-testid="match-filters"
-      className="flex flex-col gap-5 rounded-lg border border-border bg-card p-4"
+      className="flex flex-col gap-6"
     >
       <div className="flex items-center justify-between gap-3">
-        <h2 className="font-display text-lg font-semibold uppercase tracking-tight">
-          Filtros
-        </h2>
+        <h2 className="headline text-2xl">Filtros</h2>
         <Button
           type="button"
           variant="outline"
@@ -146,18 +154,14 @@ export function MatchFilters({ value, onChange, onClear }: MatchFiltersProps) {
           {SPORT_CATEGORIES.map((category) => {
             const active = value.sportCategoryIds.includes(category.id);
             return (
-              <Button
+              <Chip
                 key={category.id}
-                type="button"
-                variant={active ? "default" : "outline"}
-                size="sm"
-                className="rounded-full"
-                aria-pressed={active}
+                selected={active}
                 onClick={() => toggleSportCategory(category.id)}
                 data-testid={`match-filters-category-${category.id}`}
               >
                 {category.label}
-              </Button>
+              </Chip>
             );
           })}
         </div>
@@ -169,24 +173,20 @@ export function MatchFilters({ value, onChange, onClear }: MatchFiltersProps) {
           {COMPETITION_LEVELS.map((level) => {
             const active = value.competitionLevelIds.includes(level.id);
             return (
-              <Button
+              <Chip
                 key={level.id}
-                type="button"
-                variant={active ? "default" : "outline"}
-                size="sm"
-                className="rounded-full"
-                aria-pressed={active}
+                selected={active}
                 onClick={() => toggleCompetitionLevel(level.id)}
                 data-testid={`match-filters-level-${level.id}`}
               >
                 {level.label}
-              </Button>
+              </Chip>
             );
           })}
         </div>
       </fieldset>
 
-      <fieldset className="flex flex-wrap gap-4">
+      <fieldset className="flex flex-wrap gap-x-4 gap-y-2">
         <legend className={`w-full ${legendClassName}`}>Faixa etária</legend>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="match-filters-min-age">Mínima</Label>
@@ -203,7 +203,7 @@ export function MatchFilters({ value, onChange, onClear }: MatchFiltersProps) {
               onChange({ ...value, minAge: event.target.value })
             }
             data-testid="match-filters-min-age"
-            className="w-24"
+            className="w-40"
           />
         </div>
         <div className="flex flex-col gap-1.5">
@@ -221,7 +221,7 @@ export function MatchFilters({ value, onChange, onClear }: MatchFiltersProps) {
               onChange({ ...value, maxAge: event.target.value })
             }
             data-testid="match-filters-max-age"
-            className="w-24"
+            className="w-40"
           />
         </div>
       </fieldset>
@@ -229,23 +229,15 @@ export function MatchFilters({ value, onChange, onClear }: MatchFiltersProps) {
       <fieldset className="flex flex-col gap-2">
         <legend className={legendClassName}>Preço e vagas</legend>
         <div className="flex flex-wrap gap-2">
-          <Button
-            type="button"
-            variant={value.isFree ? "default" : "outline"}
-            size="sm"
-            className="rounded-full"
-            aria-pressed={value.isFree}
+          <Chip
+            selected={value.isFree}
             onClick={() => onChange({ ...value, isFree: !value.isFree })}
             data-testid="match-filters-is-free"
           >
             Só gratuitas
-          </Button>
-          <Button
-            type="button"
-            variant={value.hasAvailableSlots ? "default" : "outline"}
-            size="sm"
-            className="rounded-full"
-            aria-pressed={value.hasAvailableSlots}
+          </Chip>
+          <Chip
+            selected={value.hasAvailableSlots}
             onClick={() =>
               onChange({
                 ...value,
@@ -255,20 +247,18 @@ export function MatchFilters({ value, onChange, onClear }: MatchFiltersProps) {
             data-testid="match-filters-has-available-slots"
           >
             Com vaga disponível
-          </Button>
-          <Button
-            type="button"
-            variant={value.fromMyGroups ? "default" : "outline"}
-            size="sm"
-            className="rounded-full"
-            aria-pressed={value.fromMyGroups}
-            onClick={() =>
-              onChange({ ...value, fromMyGroups: !value.fromMyGroups })
-            }
-            data-testid="match-filters-from-my-groups"
-          >
-            Minha turma
-          </Button>
+          </Chip>
+          {!hideFromMyGroups && (
+            <Chip
+              selected={value.fromMyGroups}
+              onClick={() =>
+                onChange({ ...value, fromMyGroups: !value.fromMyGroups })
+              }
+              data-testid="match-filters-from-my-groups"
+            >
+              Minha turma
+            </Chip>
+          )}
         </div>
       </fieldset>
 
@@ -285,7 +275,7 @@ export function MatchFilters({ value, onChange, onClear }: MatchFiltersProps) {
               onChange({ ...value, startsOnDate: event.target.value })
             }
             data-testid="match-filters-starts-on-date"
-            className="w-auto"
+            className="w-full"
           />
         </div>
 

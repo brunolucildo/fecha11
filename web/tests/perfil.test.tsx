@@ -22,6 +22,7 @@ const USER_ID = "11111111-2222-3333-4444-555555555555";
 const PHONE_ORIGINAL = "11999998888";
 const STREET_ORIGINAL = "Rua das Flores, 100";
 const ZIP_ORIGINAL = "01000000";
+const PHONE_MASKED = "(11) 99999-8888";
 const BIRTH_ORIGINAL = "1990-05-10";
 
 const PROFILE_PATH = "/api/v1/me/profile";
@@ -196,7 +197,7 @@ describe("PerfilPage (/perfil)", () => {
     expect(screen.getByTestId("perfil-email")).toHaveTextContent(EMAIL);
 
     expect(screen.getByTestId("perfil-dados-phone-input")).toHaveValue(
-      PHONE_ORIGINAL,
+      PHONE_MASKED,
     );
     expect(screen.getByTestId("perfil-dados-street-input")).toHaveValue(
       STREET_ORIGINAL,
@@ -270,7 +271,7 @@ describe("PerfilPage (/perfil)", () => {
 
     expect(await screen.findByTestId("perfil-dados-form")).toBeInTheDocument();
     expect(screen.getByTestId("perfil-dados-phone-input")).toHaveValue(
-      PHONE_ORIGINAL,
+      PHONE_MASKED,
     );
     expect(screen.queryByTestId("perfil-dados-error")).not.toBeInTheDocument();
   });
@@ -343,7 +344,9 @@ describe("PerfilPage (/perfil)", () => {
     expect(error).toHaveTextContent("Telefone deve ter 10 ou 11 dígitos.");
 
     expect(screen.getByTestId("perfil-dados-form")).toBeInTheDocument();
-    expect(screen.getByTestId("perfil-dados-phone-input")).toHaveValue("123");
+    expect(screen.getByTestId("perfil-dados-phone-input")).toHaveValue(
+      "(12) 3",
+    );
     expect(screen.queryByTestId("perfil-dados-status")).not.toBeInTheDocument();
   });
 
@@ -376,7 +379,7 @@ describe("PerfilPage (/perfil)", () => {
     fireEvent.click(screen.getByTestId("perfil-dados-cancel"));
 
     expect(screen.getByTestId("perfil-dados-phone-input")).toHaveValue(
-      PHONE_ORIGINAL,
+      PHONE_MASKED,
     );
     expect(fetchCalls().length).toBe(getsBefore);
     expect(callsTo(`GET ${PROFILE_PATH}`)).toHaveLength(1);

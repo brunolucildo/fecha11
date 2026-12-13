@@ -155,17 +155,19 @@ afterEach(() => {
 });
 
 describe("navegação anônima", () => {
-  it("mostra só Entrar e Criar conta, sem Explorar nem itens de logado", () => {
+  it("mostra Explorar, Entrar e Criar conta (spec 0031 R14), sem itens de logado", () => {
     renderNav("/", ANONYMOUS);
 
     for (const nav of [topNav(), bottomNav()]) {
+      expect(
+        within(nav).getByTestId(/nav-(top|bottom)-item-explorar$/),
+      ).toBeInTheDocument();
       expect(
         within(nav).getByTestId(/nav-(top|bottom)-item-entrar/),
       ).toBeInTheDocument();
       expect(
         within(nav).getByTestId(/nav-(top|bottom)-item-criar-conta/),
       ).toBeInTheDocument();
-      expect(within(nav).queryByTestId(/-item-explorar$/)).toBeNull();
       expect(within(nav).queryByTestId(/-item-minhas-partidas$/)).toBeNull();
       expect(within(nav).queryByTestId(/-item-criar-partida$/)).toBeNull();
       expect(within(nav).queryByTestId(/-item-mensagens$/)).toBeNull();
@@ -201,10 +203,45 @@ describe("navegação anônima", () => {
     expect(fetchSubscriptionMock).not.toHaveBeenCalled();
   });
 
-  it("barra inferior com 2 colunas quando só há 2 itens", () => {
+  it("barra inferior com 3 colunas (Explorar, Entrar, Criar conta) e na ordem certa", () => {
     renderNav("/", ANONYMOUS);
 
-    expect(bottomNav().className).toContain("grid-cols-2");
+    expect(bottomNav().className).toContain("grid-cols-3");
+    expect(bottomNav().className).not.toContain("grid-cols-5");
+    const order = Array.from(
+      bottomNav().querySelectorAll("a[data-testid^='nav-bottom-item-']"),
+    ).map((link) => link.getAttribute("data-testid"));
+    expect(order).toEqual([
+      "nav-bottom-item-explorar",
+      "nav-bottom-item-entrar",
+      "nav-bottom-item-criar-conta",
+    ]);
+  });
+
+  it("barra superior na ordem Explorar, Entrar, Criar conta", () => {
+    renderNav("/", ANONYMOUS);
+
+    const order = Array.from(
+      topNav().querySelectorAll("a[data-testid^='nav-top-item-']"),
+    ).map((link) => link.getAttribute("data-testid"));
+    expect(order).toEqual([
+      "nav-top-item-explorar",
+      "nav-top-item-entrar",
+      "nav-top-item-criar-conta",
+    ]);
+  });
+
+  it("anônimo em /explorar vê Explorar marcado como ativo", () => {
+    renderNav("/explorar", ANONYMOUS);
+
+    expect(screen.getByTestId("nav-top-item-explorar")).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(screen.getByTestId("nav-bottom-item-explorar")).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
   });
 });
 
@@ -252,7 +289,7 @@ describe("navegação logada", () => {
     const criar = screen.getByTestId("nav-bottom-item-criar-partida");
     expect(criar).toHaveAttribute("href", "/partidas/criar");
     expect(criar).toHaveAttribute("aria-label", "Criar partida");
-    expect(criar.className).toContain("-mt-5");
+    expect(criar.className).toContain("-mt-7");
     expect(screen.getByTestId("nav-bottom-item-mensagens")).toHaveAttribute(
       "href",
       "/mensagens",

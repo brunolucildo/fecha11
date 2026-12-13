@@ -14,7 +14,7 @@ import {
 /**
  * Lista única dos itens da navegação global (spec 0030). Barra inferior
  * (celular) e barra superior (desktop) leem daqui; para habilitar um item
- * novo (ex.: Explorar para o anônimo, spec 0031) basta mudar uma entrada.
+ * novo basta mudar uma entrada. Explorar vale para os dois estados (spec 0031).
  */
 
 export type NavSession = "authenticated" | "anonymous";
@@ -23,10 +23,12 @@ export type NavPlacement = "bottom" | "top";
 export type NavItem = {
   id: string;
   label: string;
+  /** Rótulo curto para a barra inferior (cabe em 1 linha); o acessível segue `label`. */
+  shortLabel?: string;
   href: string;
   icon: LucideIcon;
-  /** Estado de sessão em que o item aparece. */
-  session: NavSession;
+  /** Estado de sessão em que o item aparece (`any`: nos dois). */
+  session: NavSession | "any";
   /** Também aparece na barra inferior (celular). Todos aparecem na superior. */
   bottom: boolean;
   /** Botão central elevado da barra inferior ("Criar partida"). */
@@ -49,7 +51,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: "Explorar",
     href: "/explorar",
     icon: Compass,
-    session: "authenticated",
+    session: "any",
     bottom: true,
     matches: (p) =>
       isPathOrChild(p, "/explorar") || isPathOrChild(p, "/matches"),
@@ -57,6 +59,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   {
     id: "minhas-partidas",
     label: "Minhas partidas",
+    shortLabel: "Minhas",
     href: "/minhas-partidas",
     icon: CalendarDays,
     session: "authenticated",
@@ -139,7 +142,7 @@ export function getNavItems(
 ): NavItem[] {
   return NAV_ITEMS.filter(
     (item) =>
-      item.session === session &&
+      (item.session === "any" || item.session === session) &&
       (placement === "top" || item.bottom) &&
       (!item.requiresBilling || billingEnabled),
   );
@@ -177,4 +180,13 @@ export function isAuthFlowRoute(pathname: string): boolean {
 /** Detalhe da partida (`/matches/[id]`), não a edição (R15). */
 export function isMatchDetailsRoute(pathname: string): boolean {
   return /^\/matches\/[^/]+\/?$/.test(pathname);
+}
+
+/** Rotas em que a página continua a faixa do cabeçalho (home: hero; explorar: local + faixa de dias). */
+export function isBandContinuationRoute(pathname: string): boolean {
+  return (
+    pathname === "/" ||
+    pathname === "/explorar" ||
+    pathname.startsWith("/explorar/")
+  );
 }

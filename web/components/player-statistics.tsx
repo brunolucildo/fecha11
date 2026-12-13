@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { SectionTitle } from "@/components/ui/page";
 import {
   COMPETITION_LEVEL_LABELS,
   SPORT_CATEGORY_LABELS,
@@ -34,7 +35,7 @@ function Breakdown({
     return null;
   }
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex flex-col gap-2">
       <h3 className="text-sm font-semibold">{title}</h3>
       <ul data-testid={testId} className="flex flex-wrap gap-2">
         {items.map((item) => (
@@ -60,11 +61,13 @@ function Figure({
   label: string;
 }) {
   return (
-    <div className="flex flex-col rounded-lg border border-border p-3">
-      <span data-testid={testId} className="text-2xl font-bold">
+    <div className="flex flex-col gap-1 rounded-xl border border-border bg-card p-4">
+      <span data-testid={testId} className="score text-[40px] leading-none">
         {value}
       </span>
-      <span className="text-xs text-muted-foreground">{label}</span>
+      <span className="text-xs leading-snug text-muted-foreground">
+        {label}
+      </span>
     </div>
   );
 }
@@ -120,11 +123,9 @@ export function PlayerStatistics({
   return (
     <section
       data-testid="player-statistics"
-      className="flex w-full flex-col gap-4 rounded-lg border border-border bg-card p-6 text-card-foreground"
+      className="flex w-full flex-col gap-4"
     >
-      <h2 className="font-display text-xl font-semibold uppercase tracking-tight">
-        Minhas estatísticas
-      </h2>
+      <SectionTitle>Minhas estatísticas</SectionTitle>
 
       {state.kind === "loading" && (
         <p
@@ -161,7 +162,10 @@ export function PlayerStatistics({
           className="text-sm text-muted-foreground"
         >
           Você ainda não jogou nenhuma partida.{" "}
-          <Link href="/explorar" className="font-semibold underline">
+          <Link
+            href="/explorar"
+            className="font-semibold text-primary underline underline-offset-4"
+          >
             Encontre a sua primeira partida
           </Link>
           .

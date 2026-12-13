@@ -10,6 +10,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import { Button } from "@/components/ui/button";
+import { SectionTitle, Surface } from "@/components/ui/page";
 import {
   MAX_COMMENT_LENGTH,
   fetchMyReview,
@@ -142,7 +143,7 @@ export function ReviewForm({
       <p
         role="status"
         data-testid="review-load-error"
-        className="text-sm text-muted-foreground"
+        className="rounded-xl border border-border bg-card px-4 py-3 text-sm text-muted-foreground"
       >
         Não foi possível carregar a sua avaliação agora.
       </p>
@@ -160,11 +161,9 @@ export function ReviewForm({
   const readOnly = review !== null && (!review.canEdit || !editing);
   if (review !== null && readOnly) {
     return (
-      <section data-testid="review-section" className="flex flex-col gap-2">
-        <h2 className="font-display text-xl font-bold uppercase">
-          Sua avaliação
-        </h2>
-        <p data-testid="review-summary" className="text-sm">
+      <Surface data-testid="review-section" className="gap-3">
+        <SectionTitle className="text-[22px]">Sua avaliação</SectionTitle>
+        <p data-testid="review-summary" className="text-[15px]">
           Você deu <strong>{review.rating} de 5</strong>
           {review.comment ? ` — “${review.comment}”` : ""}
         </p>
@@ -172,22 +171,23 @@ export function ReviewForm({
           <p
             role="status"
             data-testid="review-feedback"
-            className="text-sm font-semibold text-[var(--color-accent)]"
+            className="text-sm font-semibold text-primary"
           >
             {feedback.message}
           </p>
         )}
         {review.canEdit ? (
-          <div>
+          <div className="flex flex-col items-start gap-2">
             <Button
               type="button"
               variant="outline"
+              size="sm"
               data-testid="review-edit"
               onClick={() => setEditing(true)}
             >
               Editar avaliação
             </Button>
-            <p className="mt-1 text-xs text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               Você pode alterar até{" "}
               {dateFormatter.format(new Date(review.canEditUntil))}.
             </p>
@@ -200,21 +200,19 @@ export function ReviewForm({
             O prazo para alterar esta avaliação já acabou.
           </p>
         )}
-      </section>
+      </Surface>
     );
   }
 
   return (
-    <section data-testid="review-section" className="flex flex-col gap-3">
-      <h2 className="font-display text-xl font-bold uppercase">
-        Avalie o organizador
-      </h2>
+    <Surface data-testid="review-section" className="gap-3">
+      <SectionTitle className="text-[22px]">Avalie o organizador</SectionTitle>
       <form onSubmit={handleSubmit} className="flex flex-col gap-3" noValidate>
         <div
           role="radiogroup"
           aria-labelledby={`${groupId}-label`}
           data-testid="review-stars"
-          className="flex items-center gap-1"
+          className="flex items-center"
         >
           <span id={`${groupId}-label`} className="sr-only">
             Nota de 1 a 5
@@ -232,10 +230,8 @@ export function ReviewForm({
               data-testid={`review-star-${value}`}
               onClick={() => setRating(value)}
               onKeyDown={handleKeyDown}
-              className={`text-3xl leading-none outline-none focus-visible:ring-3 focus-visible:ring-ring/50 ${
-                value <= rating
-                  ? "text-[var(--color-accent)]"
-                  : "text-muted-foreground"
+              className={`flex size-11 items-center justify-center rounded-full text-3xl leading-none outline-none focus-visible:ring-3 focus-visible:ring-ring/50 ${
+                value <= rating ? "text-primary" : "text-muted-foreground"
               }`}
             >
               {value <= rating ? "★" : "☆"}
@@ -243,7 +239,7 @@ export function ReviewForm({
           ))}
         </div>
 
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-col gap-2">
           <label
             htmlFor={`${groupId}-comment`}
             className="text-sm font-semibold"
@@ -257,7 +253,7 @@ export function ReviewForm({
             maxLength={MAX_COMMENT_LENGTH}
             rows={3}
             onChange={(event) => setComment(event.target.value)}
-            className="rounded-lg border border-border bg-card p-2 text-sm"
+            className="min-h-24 w-full rounded-xl border border-border bg-surface px-4 py-3 text-base text-foreground outline-none hover:border-muted-foreground/50 focus-visible:border-ring focus-visible:bg-background focus-visible:ring-3 focus-visible:ring-ring/40"
           />
           <p className="text-xs text-muted-foreground">
             <span data-testid="review-counter">
@@ -273,9 +269,7 @@ export function ReviewForm({
             role={feedback.tone === "error" ? "alert" : "status"}
             data-testid="review-feedback"
             className={`text-sm font-semibold ${
-              feedback.tone === "error"
-                ? "text-[var(--color-danger)]"
-                : "text-[var(--color-accent)]"
+              feedback.tone === "error" ? "text-danger" : "text-primary"
             }`}
           >
             {feedback.message}
@@ -285,7 +279,13 @@ export function ReviewForm({
         <div>
           <Button
             type="submit"
-            disabled={rating < 1 || busy}
+            disabled={
+              rating < 1 ||
+              busy ||
+              (review !== null &&
+                rating === review.rating &&
+                comment === (review.comment ?? ""))
+            }
             data-testid="review-submit"
           >
             {busy
@@ -296,6 +296,6 @@ export function ReviewForm({
           </Button>
         </div>
       </form>
-    </section>
+    </Surface>
   );
 }

@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Database, DatabaseZap, Loader2 } from "lucide-react";
 import { getApiUrl } from "@/lib/api";
+import { AuthPage, StateBadge } from "@/components/auth-kit";
 
 /**
  * Página de health-check (Fatia 3, `.plans/0001-project-foundation-plan.md`,
@@ -60,35 +62,46 @@ export default function HealthPage() {
   }, []);
 
   return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-6 bg-background px-6 py-16 text-foreground">
-      <h1 className="font-display text-2xl font-semibold uppercase tracking-tight">
-        Status do sistema
-      </h1>
-
+    <AuthPage
+      title="Status do sistema"
+      description="Conferência rápida: o app está falando com o banco?"
+    >
       <div
         role="status"
         aria-live="polite"
         data-testid="health-status"
-        className="w-full max-w-sm rounded-lg border border-border bg-card p-6 text-center text-card-foreground"
+        className="flex flex-col gap-4"
       >
         {state.kind === "loading" && (
-          <p className="text-sm text-muted-foreground">
-            Verificando conexão com o banco de dados…
-          </p>
+          <>
+            <span
+              aria-hidden="true"
+              className="flex size-20 items-center justify-center rounded-full bg-muted text-muted-foreground"
+            >
+              <Loader2 className="size-9 motion-safe:animate-spin" />
+            </span>
+            <p className="text-muted-foreground">
+              Verificando conexão com o banco de dados…
+            </p>
+          </>
         )}
 
         {state.kind === "success" && (
-          <p className="text-sm font-medium text-[var(--color-success)]">
-            Tudo certo: o banco de dados está conectado.
-          </p>
+          <>
+            <StateBadge icon={Database} tone="success" />
+            <p className="text-lg font-semibold text-success">
+              Tudo certo: o banco de dados está conectado.
+            </p>
+          </>
         )}
 
         {state.kind === "error" && (
-          <p className="text-sm font-medium text-[var(--color-danger)]">
-            {state.message}
-          </p>
+          <>
+            <StateBadge icon={DatabaseZap} tone="danger" />
+            <p className="text-lg font-semibold text-danger">{state.message}</p>
+          </>
         )}
       </div>
-    </main>
+    </AuthPage>
   );
 }

@@ -1,18 +1,40 @@
 "use client";
 
+import { formatPhone, phoneDigits } from "@/lib/phone-mask";
+import { cepDigits, formatCep } from "@/lib/cep";
+import { CEP_STATUS_MESSAGES, useCepAutofill } from "@/lib/use-cep-autofill";
+import * as React from "react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth-context";
 import { logoutAndGoHome } from "@/lib/logout-redirect";
 import { apiFetch } from "@/lib/session";
+import { fetchSubscription } from "@/lib/subscription";
+import {
+  ChevronRight,
+  CalendarDays,
+  Crown,
+  KeyRound,
+  LogOut,
+  MessageCircle,
+  PlusCircle,
+  Search,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badges } from "@/components/badges";
-import { SubscriptionLink } from "@/components/subscription-link";
 import { PlayerStatistics } from "@/components/player-statistics";
 import { ReceivedReviews } from "@/components/received-reviews";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import {
+  FormAlert,
+  FormField,
+  FormNotice,
+  MessageList,
+} from "@/components/auth-kit";
+import { PageShell, SectionTitle } from "@/components/ui/page";
+import { initialsOf } from "@/components/ui/slot-dot";
 
 /**
  * Página "Perfil" (Fatia 3, `.plans/0005-user-profile-preferences-plan.md`,
@@ -138,11 +160,11 @@ const TIME_OF_DAY_LABELS: Record<string, string> = {
 function toProfileFormFields(data: ProfileData): ProfileFormFields {
   return {
     birthDate: data.birthDate ?? "",
-    phone: data.phone ?? "",
+    phone: formatPhone(data.phone ?? ""),
     addressStreet: data.addressStreet ?? "",
     addressCity: data.addressCity ?? "",
     addressState: data.addressState ?? "",
-    addressZipCode: data.addressZipCode ?? "",
+    addressZipCode: formatCep(data.addressZipCode ?? ""),
   };
 }
 
@@ -189,6 +211,114 @@ async function extractValidationMessages(
   return Object.values(problem?.errors ?? {}).flat();
 }
 
+/** Atalho da conta: linha de toque grande com ícone, texto e chevron. */
+function Shortcut({
+  href,
+  icon: Icon,
+  testId,
+  children,
+}: {
+  href: string;
+  icon: LucideIcon;
+  testId: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <Link
+      href={href}
+      data-testid={testId}
+      className="flex min-h-14 items-center gap-3 rounded-xl border border-border bg-card px-4 py-2 text-[15px] font-semibold outline-none transition-[background-color,border-color] duration-150 hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+    >
+      <span
+        aria-hidden="true"
+        className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-primary"
+      >
+        <Icon className="size-[18px]" />
+      </span>
+      <span className="min-w-0 flex-1">{children}</span>
+      <ChevronRight
+        aria-hidden="true"
+        className="size-5 shrink-0 text-muted-foreground"
+      />
+    </Link>
+  );
+}
+
+/** Atalho "Assinatura de organizador": só aparece com a cobrança ligada (spec 0029). */
+function SubscriptionShortcut() {
+  const [enabled, setEnabled] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      const result = await fetchSubscription();
+      if (active && result.kind === "ok") {
+        setEnabled(result.value.enabled);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (!enabled) {
+    return null;
+  }
+
+  return (
+    <Shortcut href="/assinatura" icon={Crown} testId="assinatura-link">
+      Assinatura de organizador
+    </Shortcut>
+  );
+}
+
+/** Grupo de opções marcáveis, em pílulas de 44 px (a caixa nativa segue visível). */
+function OptionGroup({
+  legend,
+  children,
+}: {
+  legend: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <fieldset className="flex flex-col gap-3">
+      <legend className="mb-3 text-sm font-semibold">{legend}</legend>
+      <div className="flex flex-wrap gap-2">{children}</div>
+    </fieldset>
+  );
+}
+
+function OptionPill({
+  id,
+  label,
+  checked,
+  onChange,
+  testId,
+}: {
+  id: string;
+  label: string;
+  checked: boolean;
+  onChange: () => void;
+  testId: string;
+}) {
+  return (
+    <label
+      htmlFor={id}
+      className="flex h-11 cursor-pointer items-center gap-2 rounded-full border border-border bg-card px-4 text-sm font-medium transition-[background-color,border-color] duration-150 has-[:checked]:border-primary has-[:checked]:bg-primary/10 has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50"
+    >
+      <input
+        id={id}
+        type="checkbox"
+        className="size-4 accent-primary"
+        checked={checked}
+        onChange={onChange}
+        data-testid={testId}
+      />
+      {label}
+    </label>
+  );
+}
+
 export default function PerfilPage() {
   const router = useRouter();
   const auth = useAuth();
@@ -210,6 +340,19 @@ export default function PerfilPage() {
   const [profileFields, setProfileFields] = useState<ProfileFormFields | null>(
     null,
   );
+
+  const cep = useCepAutofill({
+    values: profileFields ?? {},
+    fields: {
+      street: "addressStreet",
+      city: "addressCity",
+      state: "addressState",
+    },
+    onFill: (patch) =>
+      setProfileFields((previous) =>
+        previous ? { ...previous, ...patch } : previous,
+      ),
+  });
   const [profileSubmit, setProfileSubmit] = useState<FormSubmitState>({
     kind: "idle",
   });
@@ -321,12 +464,12 @@ export default function PerfilPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           birthDate: emptyToNull(profileFields.birthDate),
-          phone: emptyToNull(profileFields.phone),
+          phone: emptyToNull(phoneDigits(profileFields.phone)),
           addressStreet: emptyToNull(profileFields.addressStreet),
           addressCity: emptyToNull(profileFields.addressCity),
           addressState:
             emptyToNull(profileFields.addressState)?.toUpperCase() ?? null,
-          addressZipCode: emptyToNull(profileFields.addressZipCode),
+          addressZipCode: emptyToNull(cepDigits(profileFields.addressZipCode)),
         }),
       });
 
@@ -431,272 +574,263 @@ export default function PerfilPage() {
 
   if (auth.status !== "authenticated") {
     return (
-      <main className="flex flex-1 flex-col items-center justify-center gap-6 bg-background px-6 py-16 text-foreground">
+      <PageShell width="wide" className="max-w-4xl">
         <p className="text-sm text-muted-foreground">Carregando…</p>
-      </main>
+      </PageShell>
     );
   }
 
   const profileIsLoading = profileSubmit.kind === "loading";
   const preferencesIsLoading = preferencesSubmit.kind === "loading";
+  const profileDirty =
+    profileFetch.kind === "loaded" &&
+    profileFields !== null &&
+    JSON.stringify(profileFields) !==
+      JSON.stringify(toProfileFormFields(profileFetch.data));
+  const preferencesDirty =
+    preferencesFetch.kind === "loaded" &&
+    preferencesFields !== null &&
+    JSON.stringify(preferencesFields) !==
+      JSON.stringify(toPreferencesFormFields(preferencesFetch.data));
+
+  const loadedProfile =
+    profileFetch.kind === "loaded" ? profileFetch.data : null;
+  const headerName =
+    loadedProfile?.fullName ?? auth.user?.email?.split("@")[0] ?? "";
 
   return (
-    <main className="flex flex-1 flex-col items-center gap-10 bg-background px-6 py-16 text-foreground">
-      <h1 className="font-display text-2xl font-semibold uppercase tracking-tight">
-        Perfil
-      </h1>
-
-      <div className="flex w-full max-w-2xl flex-col gap-8">
-        <div
-          data-testid="perfil-card"
-          className="flex w-full flex-col gap-4 rounded-lg border border-border bg-card p-6 text-card-foreground"
+    <PageShell width="wide" className="max-w-4xl gap-8">
+      <header
+        data-testid="perfil-card"
+        className="flex items-center gap-4 md:gap-5"
+      >
+        <span
+          aria-hidden="true"
+          className="score flex size-20 shrink-0 items-center justify-center rounded-full bg-primary text-[32px] text-primary-foreground md:size-24 md:text-[38px]"
         >
-          <div className="flex flex-col gap-1">
-            <p className="text-sm text-muted-foreground">E-mail</p>
-            <p data-testid="perfil-email" className="font-medium">
-              {auth.user?.email}
+          {initialsOf(headerName)}
+        </span>
+
+        <div className="flex min-w-0 flex-col gap-1">
+          <h1 className="headline truncate text-[32px] md:text-5xl">
+            {loadedProfile?.fullName ?? "Perfil"}
+          </h1>
+          {loadedProfile && (
+            <p className="text-[15px] text-muted-foreground">
+              Nome de exibição:{" "}
+              <span
+                data-testid="perfil-display-name"
+                className="font-semibold text-foreground"
+              >
+                {loadedProfile.displayName}
+              </span>
             </p>
-          </div>
-
-          <div className="flex flex-col gap-1">
-            <p className="text-sm text-muted-foreground">ID</p>
-            <p data-testid="perfil-id" className="break-all font-mono text-xs">
-              {auth.user?.id}
-            </p>
-          </div>
-
-          <Link
-            href="/perfil/senha"
-            data-testid="trocar-senha-link"
-            className="text-sm font-medium text-foreground underline underline-offset-4"
+          )}
+          <p
+            data-testid="perfil-email"
+            className="truncate text-[15px] text-muted-foreground"
           >
-            Trocar senha
-          </Link>
-
-          <SubscriptionLink />
-
-          <Link
-            href="/partidas/criar"
-            data-testid="criar-partida-link"
-            className="text-sm font-medium text-foreground underline underline-offset-4"
-          >
-            Criar partida
-          </Link>
-
-          <Link
-            href="/minhas-partidas"
-            data-testid="minhas-partidas-link"
-            className="text-sm font-medium text-foreground underline underline-offset-4"
-          >
-            Minhas partidas
-          </Link>
-
-          <Link
-            href="/grupos"
-            data-testid="grupos-link"
-            className="text-sm font-medium text-foreground underline underline-offset-4"
-          >
-            Meus grupos
-          </Link>
-
-          <Link
-            href="/mensagens"
-            data-testid="mensagens-link"
-            className="text-sm font-medium text-foreground underline underline-offset-4"
-          >
-            Mensagens
-          </Link>
-
-          <Link
-            href="/explorar"
-            data-testid="explorar-link"
-            className="text-sm font-medium text-foreground underline underline-offset-4"
-          >
-            Explorar partidas
-          </Link>
-
-          <Button
-            type="button"
-            variant="outline"
-            onClick={handleLogout}
-            disabled={loggingOut}
-            data-testid="logout-button"
-          >
-            Sair
-          </Button>
+            {auth.user?.email}
+          </p>
         </div>
+      </header>
 
-        <section className="flex w-full flex-col gap-4 rounded-lg border border-border bg-card p-6 text-card-foreground">
-          <h2 className="font-display text-lg font-semibold uppercase tracking-tight">
-            Dados pessoais
-          </h2>
-
-          {profileFetch.kind === "loading" && (
-            <p className="text-sm text-muted-foreground">Carregando…</p>
-          )}
-
-          {profileFetch.kind === "error" && (
-            <p
-              role="alert"
-              data-testid="perfil-dados-error"
-              className="rounded-md bg-[var(--color-danger-bg)] px-4 py-3 text-sm font-medium text-[var(--color-danger)]"
+      <nav aria-label="Atalhos da conta">
+        <ul className="grid gap-3 sm:grid-cols-2">
+          <li>
+            <Shortcut
+              href="/minhas-partidas"
+              icon={CalendarDays}
+              testId="minhas-partidas-link"
             >
-              {LOAD_ERROR_MESSAGE}
-            </p>
-          )}
+              Minhas partidas
+            </Shortcut>
+          </li>
+          <li>
+            <Shortcut
+              href="/partidas/criar"
+              icon={PlusCircle}
+              testId="criar-partida-link"
+            >
+              Criar partida
+            </Shortcut>
+          </li>
+          <li>
+            <Shortcut href="/grupos" icon={Users} testId="grupos-link">
+              Meus grupos
+            </Shortcut>
+          </li>
+          <li>
+            <Shortcut
+              href="/mensagens"
+              icon={MessageCircle}
+              testId="mensagens-link"
+            >
+              Mensagens
+            </Shortcut>
+          </li>
+          <li>
+            <Shortcut href="/explorar" icon={Search} testId="explorar-link">
+              Explorar partidas
+            </Shortcut>
+          </li>
+          <li className="empty:hidden">
+            <SubscriptionShortcut />
+          </li>
+          <li>
+            <Shortcut
+              href="/perfil/senha"
+              icon={KeyRound}
+              testId="trocar-senha-link"
+            >
+              Trocar senha
+            </Shortcut>
+          </li>
+        </ul>
+      </nav>
 
-          {profileFetch.kind === "loaded" && profileFields && (
-            <>
-              <div className="flex items-center gap-4">
-                <div className="flex size-12 shrink-0 items-center justify-center rounded-full bg-muted text-lg font-semibold text-muted-foreground">
-                  {(profileFetch.data.displayName || profileFetch.data.fullName)
-                    .trim()
-                    .charAt(0)
-                    .toUpperCase() || "?"}
-                </div>
+      <div className="grid gap-10 md:grid-cols-2 md:items-start md:gap-8">
+        <div className="flex min-w-0 flex-col gap-10">
+          <section className="flex flex-col gap-5">
+            <SectionTitle>Dados pessoais</SectionTitle>
 
-                <div className="flex flex-col gap-1">
-                  <p className="font-medium">{profileFetch.data.fullName}</p>
-                  <p className="text-sm text-muted-foreground">
-                    Nome de exibição:{" "}
-                    <span data-testid="perfil-display-name">
-                      {profileFetch.data.displayName}
-                    </span>
-                  </p>
-                </div>
-              </div>
+            {profileFetch.kind === "loading" && (
+              <p className="text-sm text-muted-foreground">Carregando…</p>
+            )}
 
+            {profileFetch.kind === "error" && (
+              <FormAlert data-testid="perfil-dados-error">
+                {LOAD_ERROR_MESSAGE}
+              </FormAlert>
+            )}
+
+            {profileFetch.kind === "loaded" && profileFields && (
               <form
                 onSubmit={handleProfileSubmit}
                 data-testid="perfil-dados-form"
-                className="flex flex-col gap-4"
+                className="flex flex-col gap-5"
               >
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="birthDate">Data de nascimento</Label>
-                  <Input
-                    id="birthDate"
-                    name="birthDate"
-                    type="date"
-                    value={profileFields.birthDate}
-                    onChange={(event) =>
-                      updateProfileField("birthDate", event.target.value)
-                    }
-                    data-testid="perfil-dados-birthdate-input"
-                  />
-                </div>
+                <FormField
+                  id="birthDate"
+                  label="Data de nascimento"
+                  name="birthDate"
+                  type="date"
+                  value={profileFields.birthDate}
+                  onChange={(event) =>
+                    updateProfileField("birthDate", event.target.value)
+                  }
+                  data-testid="perfil-dados-birthdate-input"
+                />
 
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="phone">Telefone</Label>
-                  <Input
-                    id="phone"
-                    name="phone"
-                    type="tel"
-                    value={profileFields.phone}
-                    onChange={(event) =>
-                      updateProfileField("phone", event.target.value)
-                    }
-                    data-testid="perfil-dados-phone-input"
-                  />
-                </div>
+                <FormField
+                  id="phone"
+                  label="Telefone"
+                  name="phone"
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel-national"
+                  placeholder="(11) 99999-8888"
+                  maxLength={15}
+                  value={profileFields.phone}
+                  onChange={(event) =>
+                    updateProfileField("phone", formatPhone(event.target.value))
+                  }
+                  data-testid="perfil-dados-phone-input"
+                />
 
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="addressStreet">Endereço</Label>
-                  <Input
-                    id="addressStreet"
-                    name="addressStreet"
-                    type="text"
-                    value={profileFields.addressStreet}
-                    onChange={(event) =>
-                      updateProfileField("addressStreet", event.target.value)
-                    }
-                    data-testid="perfil-dados-street-input"
-                  />
-                </div>
+                <FormField
+                  id="addressStreet"
+                  label="Endereço"
+                  name="addressStreet"
+                  type="text"
+                  value={profileFields.addressStreet}
+                  onChange={(event) =>
+                    updateProfileField("addressStreet", event.target.value)
+                  }
+                  data-testid="perfil-dados-street-input"
+                />
 
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="addressCity">Cidade</Label>
-                  <Input
-                    id="addressCity"
-                    name="addressCity"
-                    type="text"
-                    value={profileFields.addressCity}
-                    onChange={(event) =>
-                      updateProfileField("addressCity", event.target.value)
-                    }
-                    data-testid="perfil-dados-city-input"
-                  />
-                </div>
+                <FormField
+                  id="addressCity"
+                  label="Cidade"
+                  name="addressCity"
+                  type="text"
+                  value={profileFields.addressCity}
+                  onChange={(event) =>
+                    updateProfileField("addressCity", event.target.value)
+                  }
+                  data-testid="perfil-dados-city-input"
+                />
 
                 <div className="flex gap-4">
-                  <div className="flex w-20 flex-col gap-1.5">
-                    <Label htmlFor="addressState">Estado</Label>
-                    <Input
-                      id="addressState"
-                      name="addressState"
-                      type="text"
-                      maxLength={2}
-                      style={{ textTransform: "uppercase" }}
-                      value={profileFields.addressState}
-                      onChange={(event) =>
-                        updateProfileField("addressState", event.target.value)
-                      }
-                      data-testid="perfil-dados-state-input"
-                    />
-                  </div>
+                  <FormField
+                    id="addressState"
+                    label="Estado"
+                    name="addressState"
+                    type="text"
+                    maxLength={2}
+                    style={{ textTransform: "uppercase" }}
+                    value={profileFields.addressState}
+                    onChange={(event) =>
+                      updateProfileField("addressState", event.target.value)
+                    }
+                    data-testid="perfil-dados-state-input"
+                    className="w-24"
+                  />
 
-                  <div className="flex flex-1 flex-col gap-1.5">
-                    <Label htmlFor="addressZipCode">CEP</Label>
-                    <Input
-                      id="addressZipCode"
-                      name="addressZipCode"
-                      type="text"
-                      value={profileFields.addressZipCode}
-                      onChange={(event) =>
-                        updateProfileField("addressZipCode", event.target.value)
-                      }
-                      data-testid="perfil-dados-zipcode-input"
-                    />
-                  </div>
+                  <FormField
+                    id="addressZipCode"
+                    label="CEP"
+                    name="addressZipCode"
+                    type="text"
+                    value={profileFields.addressZipCode}
+                    inputMode="numeric"
+                    autoComplete="postal-code"
+                    placeholder="00000-000"
+                    maxLength={9}
+                    onChange={(event) =>
+                      updateProfileField(
+                        "addressZipCode",
+                        cep.onZipChange(event.target.value),
+                      )
+                    }
+                    data-testid="perfil-dados-zipcode-input"
+                    className="flex-1"
+                  />
                 </div>
 
+                <p
+                  role="status"
+                  data-testid="perfil-dados-cep-status"
+                  className="-mt-2 min-h-5 text-sm text-muted-foreground empty:hidden"
+                >
+                  {CEP_STATUS_MESSAGES[cep.status]}
+                </p>
+
                 {profileSubmit.kind === "success" && (
-                  <p
-                    role="status"
-                    aria-live="polite"
-                    data-testid="perfil-dados-status"
-                    className="text-sm font-medium text-[var(--color-success)]"
-                  >
+                  <FormNotice data-testid="perfil-dados-status">
                     Dados pessoais salvos com sucesso!
-                  </p>
+                  </FormNotice>
                 )}
 
                 {profileSubmit.kind === "validation-error" && (
-                  <ul
-                    role="alert"
-                    data-testid="perfil-dados-error"
-                    className="list-disc space-y-1 rounded-md bg-[var(--color-danger-bg)] px-4 py-3 pl-8 text-sm font-medium text-[var(--color-danger)]"
-                  >
-                    {profileSubmit.messages.map((message) => (
-                      <li key={message}>{message}</li>
-                    ))}
-                  </ul>
+                  <FormAlert data-testid="perfil-dados-error">
+                    <MessageList messages={profileSubmit.messages} />
+                  </FormAlert>
                 )}
 
                 {profileSubmit.kind === "network-error" && (
-                  <p
-                    role="alert"
-                    data-testid="perfil-dados-error"
-                    className="rounded-md bg-[var(--color-danger-bg)] px-4 py-3 text-sm font-medium text-[var(--color-danger)]"
-                  >
+                  <FormAlert data-testid="perfil-dados-error">
                     {NETWORK_ERROR_MESSAGE}
-                  </p>
+                  </FormAlert>
                 )}
 
-                <div className="flex gap-2">
+                <div className="flex gap-3">
                   <Button
                     type="submit"
-                    disabled={profileIsLoading}
+                    disabled={profileIsLoading || !profileDirty}
                     data-testid="perfil-dados-save"
+                    className="flex-1"
                   >
                     {profileIsLoading ? "Salvando…" : "Salvar"}
                   </Button>
@@ -711,148 +845,92 @@ export default function PerfilPage() {
                   </Button>
                 </div>
               </form>
-            </>
-          )}
-        </section>
+            )}
+          </section>
 
-        <section className="flex w-full flex-col gap-4 rounded-lg border border-border bg-card p-6 text-card-foreground">
-          <h2 className="font-display text-lg font-semibold uppercase tracking-tight">
-            Preferências esportivas
-          </h2>
+          <section className="flex flex-col gap-5">
+            <SectionTitle>Preferências esportivas</SectionTitle>
 
-          {preferencesFetch.kind === "loading" && (
-            <p className="text-sm text-muted-foreground">Carregando…</p>
-          )}
+            {preferencesFetch.kind === "loading" && (
+              <p className="text-sm text-muted-foreground">Carregando…</p>
+            )}
 
-          {preferencesFetch.kind === "error" && (
-            <p
-              role="alert"
-              data-testid="perfil-preferencias-error"
-              className="rounded-md bg-[var(--color-danger-bg)] px-4 py-3 text-sm font-medium text-[var(--color-danger)]"
-            >
-              {LOAD_ERROR_MESSAGE}
-            </p>
-          )}
+            {preferencesFetch.kind === "error" && (
+              <FormAlert data-testid="perfil-preferencias-error">
+                {LOAD_ERROR_MESSAGE}
+              </FormAlert>
+            )}
 
-          {preferencesFetch.kind === "loaded" && preferencesFields && (
-            <form
-              onSubmit={handlePreferencesSubmit}
-              data-testid="perfil-preferencias-form"
-              className="flex flex-col gap-5"
-            >
-              <fieldset className="flex flex-col gap-2">
-                <legend className="text-sm text-muted-foreground">
-                  Categorias esportivas preferidas
-                </legend>
-                <div className="flex flex-wrap gap-4">
+            {preferencesFetch.kind === "loaded" && preferencesFields && (
+              <form
+                onSubmit={handlePreferencesSubmit}
+                data-testid="perfil-preferencias-form"
+                className="flex flex-col gap-6"
+              >
+                <OptionGroup legend="Categorias esportivas preferidas">
                   {SPORT_CATEGORIES.map((value) => (
-                    <label
+                    <OptionPill
                       key={value}
-                      htmlFor={`sport-${value}`}
-                      className="flex items-center gap-2 text-sm font-medium"
-                    >
-                      <input
-                        id={`sport-${value}`}
-                        type="checkbox"
-                        className="size-4 rounded border-input"
-                        checked={preferencesFields.sportCategories.includes(
-                          value,
-                        )}
-                        onChange={() =>
-                          togglePreference("sportCategories", value)
-                        }
-                        data-testid={`preferencias-sport-${value.toLowerCase()}`}
-                      />
-                      {SPORT_CATEGORY_LABELS[value]}
-                    </label>
+                      id={`sport-${value}`}
+                      label={SPORT_CATEGORY_LABELS[value]}
+                      checked={preferencesFields.sportCategories.includes(
+                        value,
+                      )}
+                      onChange={() =>
+                        togglePreference("sportCategories", value)
+                      }
+                      testId={`preferencias-sport-${value.toLowerCase()}`}
+                    />
                   ))}
-                </div>
-              </fieldset>
+                </OptionGroup>
 
-              <fieldset className="flex flex-col gap-2">
-                <legend className="text-sm text-muted-foreground">
-                  Níveis de competição preferidos
-                </legend>
-                <div className="flex flex-wrap gap-4">
+                <OptionGroup legend="Níveis de competição preferidos">
                   {COMPETITION_LEVELS.map((value) => (
-                    <label
+                    <OptionPill
                       key={value}
-                      htmlFor={`level-${value}`}
-                      className="flex items-center gap-2 text-sm font-medium"
-                    >
-                      <input
-                        id={`level-${value}`}
-                        type="checkbox"
-                        className="size-4 rounded border-input"
-                        checked={preferencesFields.competitionLevels.includes(
-                          value,
-                        )}
-                        onChange={() =>
-                          togglePreference("competitionLevels", value)
-                        }
-                        data-testid={`preferencias-level-${value.toLowerCase()}`}
-                      />
-                      {COMPETITION_LEVEL_LABELS[value]}
-                    </label>
+                      id={`level-${value}`}
+                      label={COMPETITION_LEVEL_LABELS[value]}
+                      checked={preferencesFields.competitionLevels.includes(
+                        value,
+                      )}
+                      onChange={() =>
+                        togglePreference("competitionLevels", value)
+                      }
+                      testId={`preferencias-level-${value.toLowerCase()}`}
+                    />
                   ))}
-                </div>
-              </fieldset>
+                </OptionGroup>
 
-              <fieldset className="flex flex-col gap-2">
-                <legend className="text-sm text-muted-foreground">
-                  Dias da semana disponíveis
-                </legend>
-                <div className="flex flex-wrap gap-4">
+                <OptionGroup legend="Dias da semana disponíveis">
                   {WEEKDAYS.map((value) => (
-                    <label
+                    <OptionPill
                       key={value}
-                      htmlFor={`weekday-${value}`}
-                      className="flex items-center gap-2 text-sm font-medium"
-                    >
-                      <input
-                        id={`weekday-${value}`}
-                        type="checkbox"
-                        className="size-4 rounded border-input"
-                        checked={preferencesFields.weekdays.includes(value)}
-                        onChange={() => togglePreference("weekdays", value)}
-                        data-testid={`preferencias-weekday-${value.toLowerCase()}`}
-                      />
-                      {WEEKDAY_LABELS[value]}
-                    </label>
+                      id={`weekday-${value}`}
+                      label={WEEKDAY_LABELS[value]}
+                      checked={preferencesFields.weekdays.includes(value)}
+                      onChange={() => togglePreference("weekdays", value)}
+                      testId={`preferencias-weekday-${value.toLowerCase()}`}
+                    />
                   ))}
-                </div>
-              </fieldset>
+                </OptionGroup>
 
-              <fieldset className="flex flex-col gap-2">
-                <legend className="text-sm text-muted-foreground">
-                  Horários preferidos
-                </legend>
-                <div className="flex flex-wrap gap-4">
+                <OptionGroup legend="Horários preferidos">
                   {TIMES_OF_DAY.map((value) => (
-                    <label
+                    <OptionPill
                       key={value}
-                      htmlFor={`time-${value}`}
-                      className="flex items-center gap-2 text-sm font-medium"
-                    >
-                      <input
-                        id={`time-${value}`}
-                        type="checkbox"
-                        className="size-4 rounded border-input"
-                        checked={preferencesFields.timesOfDay.includes(value)}
-                        onChange={() => togglePreference("timesOfDay", value)}
-                        data-testid={`preferencias-time-${value.toLowerCase()}`}
-                      />
-                      {TIME_OF_DAY_LABELS[value]}
-                    </label>
+                      id={`time-${value}`}
+                      label={TIME_OF_DAY_LABELS[value]}
+                      checked={preferencesFields.timesOfDay.includes(value)}
+                      onChange={() => togglePreference("timesOfDay", value)}
+                      testId={`preferencias-time-${value.toLowerCase()}`}
+                    />
                   ))}
-                </div>
-              </fieldset>
+                </OptionGroup>
 
-              <div className="flex flex-wrap gap-4">
-                <div className="flex w-32 flex-col gap-1.5">
-                  <Label htmlFor="minAge">Idade mínima</Label>
-                  <Input
+                <div className="grid grid-cols-2 gap-4">
+                  <FormField
                     id="minAge"
+                    label="Idade mínima"
                     name="minAge"
                     type="number"
                     min={0}
@@ -863,12 +941,10 @@ export default function PerfilPage() {
                     }
                     data-testid="perfil-preferencias-min-age-input"
                   />
-                </div>
 
-                <div className="flex w-32 flex-col gap-1.5">
-                  <Label htmlFor="maxAge">Idade máxima</Label>
-                  <Input
+                  <FormField
                     id="maxAge"
+                    label="Idade máxima"
                     name="maxAge"
                     type="number"
                     min={0}
@@ -879,12 +955,10 @@ export default function PerfilPage() {
                     }
                     data-testid="perfil-preferencias-max-age-input"
                   />
-                </div>
 
-                <div className="flex w-40 flex-col gap-1.5">
-                  <Label htmlFor="maxDistance">Distância máxima (km)</Label>
-                  <Input
+                  <FormField
                     id="maxDistance"
+                    label="Distância máxima (km)"
                     name="maxDistance"
                     type="number"
                     min={1}
@@ -897,71 +971,87 @@ export default function PerfilPage() {
                       )
                     }
                     data-testid="perfil-preferencias-max-distance-input"
+                    className="col-span-2"
                   />
                 </div>
-              </div>
 
-              {preferencesSubmit.kind === "success" && (
-                <p
-                  role="status"
-                  aria-live="polite"
-                  data-testid="perfil-preferencias-status"
-                  className="text-sm font-medium text-[var(--color-success)]"
-                >
-                  Preferências salvas com sucesso!
-                </p>
-              )}
+                {preferencesSubmit.kind === "success" && (
+                  <FormNotice data-testid="perfil-preferencias-status">
+                    Preferências salvas com sucesso!
+                  </FormNotice>
+                )}
 
-              {preferencesSubmit.kind === "validation-error" && (
-                <ul
-                  role="alert"
-                  data-testid="perfil-preferencias-error"
-                  className="list-disc space-y-1 rounded-md bg-[var(--color-danger-bg)] px-4 py-3 pl-8 text-sm font-medium text-[var(--color-danger)]"
-                >
-                  {preferencesSubmit.messages.map((message) => (
-                    <li key={message}>{message}</li>
-                  ))}
-                </ul>
-              )}
+                {preferencesSubmit.kind === "validation-error" && (
+                  <FormAlert data-testid="perfil-preferencias-error">
+                    <MessageList messages={preferencesSubmit.messages} />
+                  </FormAlert>
+                )}
 
-              {preferencesSubmit.kind === "network-error" && (
-                <p
-                  role="alert"
-                  data-testid="perfil-preferencias-error"
-                  className="rounded-md bg-[var(--color-danger-bg)] px-4 py-3 text-sm font-medium text-[var(--color-danger)]"
-                >
-                  {NETWORK_ERROR_MESSAGE}
-                </p>
-              )}
+                {preferencesSubmit.kind === "network-error" && (
+                  <FormAlert data-testid="perfil-preferencias-error">
+                    {NETWORK_ERROR_MESSAGE}
+                  </FormAlert>
+                )}
 
-              <div className="flex gap-2">
-                <Button
-                  type="submit"
-                  disabled={preferencesIsLoading}
-                  data-testid="perfil-preferencias-save"
-                >
-                  {preferencesIsLoading ? "Salvando…" : "Salvar"}
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={preferencesIsLoading}
-                  onClick={handlePreferencesCancel}
-                  data-testid="perfil-preferencias-cancel"
-                >
-                  Cancelar
-                </Button>
-              </div>
-            </form>
-          )}
-        </section>
+                <div className="flex gap-3">
+                  <Button
+                    type="submit"
+                    disabled={preferencesIsLoading || !preferencesDirty}
+                    data-testid="perfil-preferencias-save"
+                    className="flex-1"
+                  >
+                    {preferencesIsLoading ? "Salvando…" : "Salvar"}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={preferencesIsLoading}
+                    onClick={handlePreferencesCancel}
+                    data-testid="perfil-preferencias-cancel"
+                  >
+                    Cancelar
+                  </Button>
+                </div>
+              </form>
+            )}
+          </section>
+        </div>
 
-        {auth.user && <PlayerStatistics userId={auth.user.id} />}
+        <div className="flex min-w-0 flex-col gap-10">
+          {auth.user && <PlayerStatistics userId={auth.user.id} />}
 
-        {auth.user && <Badges />}
+          {auth.user && <Badges />}
 
-        <ReceivedReviews />
+          <ReceivedReviews />
+        </div>
       </div>
-    </main>
+
+      <div className="flex flex-col gap-4 border-t border-border pt-6">
+        <Button
+          type="button"
+          variant="destructive"
+          size="lg"
+          onClick={handleLogout}
+          disabled={loggingOut}
+          data-testid="logout-button"
+          className="w-full md:w-auto md:self-start"
+        >
+          <LogOut aria-hidden="true" />
+          Sair
+        </Button>
+
+        <details className="text-xs text-muted-foreground">
+          <summary className="inline-flex min-h-11 cursor-pointer items-center">
+            Detalhes da conta
+          </summary>
+          <p className="break-all">
+            ID da conta:{" "}
+            <span data-testid="perfil-id" className="font-mono">
+              {auth.user?.id}
+            </span>
+          </p>
+        </details>
+      </div>
+    </PageShell>
   );
 }

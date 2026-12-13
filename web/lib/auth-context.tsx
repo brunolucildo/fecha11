@@ -2,6 +2,7 @@
 
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useState,
@@ -43,6 +44,12 @@ type AuthContextValue = {
   user: SessionUser | null;
   login: (email: string, password: string) => Promise<LoginResult>;
   logout: () => Promise<void>;
+  /**
+   * Marca a sessão como anônima só no estado local (sem chamar o back): usado
+   * quando uma chamada descobre que a sessão se perdeu (renovação falhou).
+   * Estável entre renders.
+   */
+  markAnonymous: () => void;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -141,8 +148,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }
 
+  const markAnonymous = useCallback(() => {
+    setUser(null);
+    setStatus("anonymous");
+  }, []);
+
   return (
-    <AuthContext.Provider value={{ status, user, login, logout }}>
+    <AuthContext.Provider
+      value={{ status, user, login, logout, markAnonymous }}
+    >
       {children}
     </AuthContext.Provider>
   );

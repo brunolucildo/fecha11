@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { closeFilters, openFilters } from "./explorar-filters";
 
 /**
  * E2E do mapa interativo (spec 0016, Fatia 3): front real → back real → banco
@@ -205,8 +206,10 @@ test.describe("mapa interativo", () => {
         response.url().includes("/api/v1/matches?") &&
         response.url().includes("sportCategoryId=Society"),
     );
+    await openFilters(page);
     await page.getByTestId("match-filters-category-Society").click();
     await filtered;
+    await closeFilters(page);
 
     await page.getByTestId("explorar-view-lista").click();
     await expect(page).toHaveURL(/\/explorar$/);
@@ -230,17 +233,26 @@ test.describe("mapa interativo", () => {
     await page.goto("/explorar?view=mapa");
     await expect(page.getByTestId(PIN_TESTID)).toBeVisible({ timeout: 15_000 });
 
+    await openFilters(page);
     await page.getByTestId("match-filters-starts-on-date").fill("2099-01-01");
+    await closeFilters(page);
     await expect(page.getByTestId("map-empty")).toBeVisible({
       timeout: 15_000,
     });
     await expect(page.getByTestId(PIN_TESTID)).toHaveCount(0);
   });
 
-  test("visitante anônimo em ?view=mapa volta ao Mapa depois do login", async ({
+  test("visitante anônimo em ?view=mapa vê o convite (sem mapa), entra e volta ao Mapa (spec 0031)", async ({
     page,
   }) => {
     await page.goto("/explorar?view=mapa");
+    await expect(page.getByTestId("explorar-mapa-convite")).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(page.getByTestId("match-map")).toHaveCount(0);
+    await expect(page).toHaveURL(/\/explorar\?view=mapa$/);
+
+    await page.getByTestId("explorar-mapa-convite-link").click();
     await expect(page).toHaveURL(/\/login\?redirect=/, { timeout: 15_000 });
 
     await page.getByTestId("login-email-input").fill(organizerEmail);

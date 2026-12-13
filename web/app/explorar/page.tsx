@@ -8,33 +8,40 @@ import {
   useState,
   type ChangeEvent,
   type FormEvent,
+  type KeyboardEvent,
 } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { MapPin, Search, SlidersHorizontal, X } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
-import { apiFetch } from "@/lib/session";
+import { apiFetch, getAccessToken } from "@/lib/session";
 import { getCurrentLocation, roundCoordinate } from "@/lib/geolocation";
 import { clearSearchLocation, setSearchLocation } from "@/lib/search-location";
 import { MatchCard, type MatchListItem } from "@/components/match-card";
 import {
   DEFAULT_MATCH_FILTERS,
+  filterSelectClassName,
   MatchFilters,
   type MatchFiltersValue,
 } from "@/components/match-filters";
 import { MatchMap, type MatchMapStatus } from "@/components/match-map";
 import { MAP_ITEM_CAP, MAP_PAGE_SIZE } from "@/lib/match-pins";
 import { Button } from "@/components/ui/button";
+import { Chip } from "@/components/ui/chip";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { SPORT_CATEGORY_LABELS } from "@/lib/match-reference-data";
+import { cn } from "@/lib/utils";
 
 /**
  * Tela "Explorar partidas" (spec 0007, `.plans/0007-match-listing-plan.md`,
  * R1–R5; estendida pela spec 0008,
  * `.plans/0008-location-discovery-filters-plan.md`, Fatia 2a, R1/R2/R4/R11
- * `distance`/R13). Protegida — mesmo padrão de `/perfil`/`/partidas/criar`
- * (ADR 0009, item 6): se, depois de resolvida a renovação silenciosa, o
- * estado virar `"anonymous"`, redireciona para `/login?redirect=/explorar` a
- * partir do cliente.
+ * `distance`/R13). Pública desde a spec 0031: o anônimo vê a lista (sem
+ * coordenadas nem "Minha turma"; no lugar do mapa, um convite a entrar). Se um
+ * logado perde a sessão (renovação falha após `401`), a chamada é refeita uma
+ * vez sem token, como anônimo.
  *
  * Consome `GET /api/v1/matches?page=N[&lat=&lng=&radiusKm=&sortBy=]` via
  * `apiFetch` (caminho relativo, encaminhado pelo rewrite já existente em
@@ -123,11 +130,14 @@ const INITIAL_MAP_STATE: MapPinsState = {
 
 const MAP_MAX_PAGES = MAP_ITEM_CAP / MAP_PAGE_SIZE;
 
-type LoadMoreState = { kind: "idle" } | { kind: "loading" } | { kind: "error" };
+type LoadMoreState =
+  | { kind: "idle" }
+  | { kind: "loading" }
+  | { kind: "error"; rateLimited?: boolean };
 
 type PageState =
   | { kind: "loading" }
-  | { kind: "error" }
+  | { kind: "error"; rateLimited: boolean }
   | {
       kind: "loaded";
       items: MatchListItem[];
@@ -152,10 +162,13 @@ type AddressSearchState =
   { kind: "idle" } | { kind: "loading" } | { kind: "error"; message: string };
 
 const DEFAULT_RADIUS_KM = 10;
+const QUICK_CATEGORY_IDS = ["Society", "Futsal", "Campo"] as const;
 const RADIUS_OPTIONS_KM = [5, 10, 20, 30, 50] as const;
 
 const LOAD_ERROR_MESSAGE =
   "Não foi possível carregar as partidas agora. Tente novamente.";
+
+const MAP_INVITE_LOGIN_HREF = `/login?redirect=${encodeURIComponent("/explorar?view=mapa")}`;
 
 // Vazio (0008, "Fluxos e estados"): a sugestão de "ampliar o raio" só faz
 // sentido quando há localização de referência conhecida; sem ela, só
@@ -178,6 +191,79 @@ const RATE_LIMITED_MESSAGE =
   "Muitas buscas em pouco tempo. Aguarde um instante e tente de novo.";
 const GENERIC_SEARCH_ERROR_MESSAGE =
   "Não foi possível buscar esse endereço agora. Tente novamente.";
+
+type DayOption = {
+  /** yyyy-MM-dd local, o mesmo formato do filtro `startsOnDate`. */
+  value: string;
+  weekday: string;
+  dayOfMonth: string;
+  longLabel: string;
+};
+
+const weekdayFormatter = new Intl.DateTimeFormat("pt-BR", {
+  weekday: "short",
+});
+const longDayFormatter = new Intl.DateTimeFormat("pt-BR", {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+});
+
+/** Hoje + próximos 6 dias (data local do aparelho). */
+function buildDayOptions(): DayOption[] {
+  const now = new Date();
+  return Array.from({ length: 7 }, (_, offset) => {
+    const date = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate() + offset,
+    );
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    const weekday = weekdayFormatter.format(date).replace(".", "");
+    return {
+      value: `${date.getFullYear()}-${month}-${day}`,
+      weekday: weekday.charAt(0).toUpperCase() + weekday.slice(1),
+      dayOfMonth: day,
+      longLabel: longDayFormatter.format(date),
+    };
+  });
+}
+
+/** Filtros da folha que estão ligados (a data é do seletor de dias, fica de fora). */
+function countActiveFilters(filters: MatchFiltersValue): number {
+  return (
+    filters.sportCategoryIds.length +
+    filters.competitionLevelIds.length +
+    (filters.minAge.trim() !== "" ? 1 : 0) +
+    (filters.maxAge.trim() !== "" ? 1 : 0) +
+    (filters.isFree ? 1 : 0) +
+    (filters.hasAvailableSlots ? 1 : 0) +
+    (filters.fromMyGroups ? 1 : 0) +
+    (filters.dayOfWeek !== "" ? 1 : 0) +
+    (filters.timeOfDay !== "" ? 1 : 0)
+  );
+}
+
+/**
+ * `apiFetch` com queda para anônimo: se a renovação da sessão falhou após um
+ * `401`, o token já foi descartado e a mesma chamada é refeita uma vez sem
+ * `Authorization` (a listagem e a busca de endereço aceitam anônimo).
+ * `onSessionLost` avisa o `AuthProvider` para a tela passar a se comportar
+ * como anônima (sem "Minha turma", mapa vira convite).
+ */
+async function apiFetchOrAnonymous(
+  path: string,
+  options: RequestInit = {},
+  onSessionLost?: () => void,
+): Promise<Response> {
+  const response = await apiFetch(path, options);
+  if (response.status === 401 && getAccessToken() === null) {
+    onSessionLost?.();
+    return apiFetch(path, options);
+  }
+  return response;
+}
 
 function buildMatchesQuery(opts: {
   page: number;
@@ -253,6 +339,7 @@ export default function ExplorarPage() {
 function ExplorarContent() {
   const router = useRouter();
   const auth = useAuth();
+  const { markAnonymous } = auth;
   const searchParams = useSearchParams();
 
   // Ausente ou inválido => Lista. Derivada da URL (não de estado inicial): na
@@ -286,6 +373,13 @@ function ExplorarContent() {
     DEFAULT_MATCH_FILTERS,
   );
   const [addressInput, setAddressInput] = useState("");
+  // Só visual: nome mostrado no seletor de local ("Perto de você" no GPS, o
+  // endereço digitado na busca manual) e abertura do formulário/folha.
+  const [locationName, setLocationName] = useState<string | null>(null);
+  const [addressOpen, setAddressOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filtersToggleRef = useRef<HTMLButtonElement>(null);
+  const sheetCloseRef = useRef<HTMLButtonElement>(null);
   const [addressSearch, setAddressSearch] = useState<AddressSearchState>({
     kind: "idle",
   });
@@ -348,7 +442,11 @@ function ExplorarContent() {
 
       const query = buildMatchesQuery(opts);
 
-      apiFetch(`/api/v1/matches?${query}`, { signal: controller.signal })
+      apiFetchOrAnonymous(
+        `/api/v1/matches?${query}`,
+        { signal: controller.signal },
+        markAnonymous,
+      )
         .then(async (response) => {
           if (requestId !== requestIdRef.current) {
             return;
@@ -358,11 +456,20 @@ function ExplorarContent() {
             if (opts.append) {
               setState((prev) =>
                 prev.kind === "loaded"
-                  ? { ...prev, loadMore: { kind: "error" } }
+                  ? {
+                      ...prev,
+                      loadMore: {
+                        kind: "error",
+                        rateLimited: response.status === 429,
+                      },
+                    }
                   : prev,
               );
             } else {
-              setState({ kind: "error" });
+              setState({
+                kind: "error",
+                rateLimited: response.status === 429,
+              });
             }
             return;
           }
@@ -407,11 +514,11 @@ function ExplorarContent() {
                 : prev,
             );
           } else {
-            setState({ kind: "error" });
+            setState({ kind: "error", rateLimited: false });
           }
         });
     },
-    [],
+    [markAnonymous],
   );
 
   const updateLocationState = useCallback((next: LocationState) => {
@@ -432,8 +539,12 @@ function ExplorarContent() {
     setFilters(next);
   }, []);
 
+  // Só "pronto/não pronto": a troca authenticated -> anonymous (sessão perdida,
+  // `markAnonymous`) não deve refazer a busca inicial nem a geolocalização.
+  const authReady = auth.status !== "loading";
+
   useEffect(() => {
-    if (auth.status !== "authenticated") {
+    if (!authReady) {
       return;
     }
 
@@ -462,6 +573,7 @@ function ExplorarContent() {
         const longitude = roundCoordinate(outcome.longitude);
 
         updateLocationState({ kind: "known", latitude, longitude });
+        setLocationName("Perto de você");
 
         const sortToUse = userHasChosenSortRef.current
           ? sortByRef.current
@@ -489,7 +601,14 @@ function ExplorarContent() {
 
       updateLocationState({ kind: outcome.kind });
     });
-  }, [auth.status, performSearch, updateLocationState, chooseSort]);
+  }, [authReady, performSearch, updateLocationState, chooseSort]);
+
+  // Ao abrir a folha de filtros, o foco vai para o botão de fechar.
+  useEffect(() => {
+    if (filtersOpen) {
+      sheetCloseRef.current?.focus();
+    }
+  }, [filtersOpen]);
 
   function handleRetryFirstPage() {
     performSearch({
@@ -517,23 +636,6 @@ function ExplorarContent() {
       clearSearchLocation();
     }
   }, [location]);
-
-  useEffect(() => {
-    if (auth.status === "anonymous") {
-      // Lê a URL real (e não `view`): se o estado anônimo já estiver resolvido
-      // na hidratação, `useSearchParams` ainda pode vir vazio nesse instante.
-      const currentView =
-        viewOverride ??
-        (new URLSearchParams(window.location.search).get("view") === "mapa"
-          ? "mapa"
-          : "lista");
-      router.replace(
-        currentView === "mapa"
-          ? `/login?redirect=${encodeURIComponent("/explorar?view=mapa")}`
-          : "/login?redirect=/explorar",
-      );
-    }
-  }, [auth.status, router, viewOverride]);
 
   const loadMapPins = useCallback(
     async (opts: {
@@ -807,11 +909,15 @@ function ExplorarContent() {
 
     setAddressSearch({ kind: "loading" });
 
-    apiFetch("/api/v1/matches/search-location", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ address: trimmed }),
-    })
+    apiFetchOrAnonymous(
+      "/api/v1/matches/search-location",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ address: trimmed }),
+      },
+      markAnonymous,
+    )
       .then(async (response) => {
         if (response.ok) {
           const data = (await response.json()) as {
@@ -823,6 +929,8 @@ function ExplorarContent() {
 
           setAddressSearch({ kind: "idle" });
           updateLocationState({ kind: "known", latitude, longitude });
+          setLocationName(trimmed);
+          setAddressOpen(false);
           setRadiusKm(DEFAULT_RADIUS_KM);
 
           const sortToUse = userHasChosenSortRef.current
@@ -871,7 +979,7 @@ function ExplorarContent() {
       });
   }
 
-  if (auth.status !== "authenticated") {
+  if (auth.status === "loading") {
     return (
       <main className="flex flex-1 flex-col items-center justify-center gap-6 bg-background px-6 py-16 text-foreground">
         <p className="text-sm text-muted-foreground">Carregando…</p>
@@ -879,143 +987,397 @@ function ExplorarContent() {
     );
   }
 
-  const locationHintMessage =
-    location.kind === "denied" || location.kind === "unavailable"
-      ? LOCATION_DENIED_OR_UNAVAILABLE_MESSAGE
-      : location.kind === "unresolved"
-        ? LOCATION_UNRESOLVED_HINT_MESSAGE
-        : null;
+  const isAnonymous = auth.status === "anonymous";
+  const locationDenied =
+    location.kind === "denied" || location.kind === "unavailable";
+
+  const locationHintMessage = locationDenied
+    ? LOCATION_DENIED_OR_UNAVAILABLE_MESSAGE
+    : location.kind === "unresolved"
+      ? LOCATION_UNRESOLVED_HINT_MESSAGE
+      : null;
+
+  // Sem localização por GPS, o formulário de endereço já abre (é o caminho
+  // principal); com ela, fica recolhido atrás do seletor de local.
+  const addressPanelOpen = addressOpen || locationDenied;
+  const locationLabel =
+    location.kind === "known"
+      ? (locationName ?? "Perto de você")
+      : "Escolher local";
+
+  const days = buildDayOptions();
+  const selectedDate = filters.startsOnDate;
+  const isToday = selectedDate !== "" && selectedDate === days[0].value;
+  const selectedDay = days.find((day) => day.value === selectedDate);
+  const activeFilterCount = countActiveFilters(filters);
+
+  const sectionTitle = isToday
+    ? location.kind === "known"
+      ? "Hoje perto de você"
+      : "Partidas de hoje"
+    : selectedDate !== ""
+      ? `Partidas ${selectedDay?.longLabel ?? "no dia escolhido"}`
+      : location.kind === "known"
+        ? "Partidas perto de você"
+        : "Próximas partidas";
+
+  function toggleDay(value: string) {
+    handleFiltersChange({
+      ...filters,
+      startsOnDate: filters.startsOnDate === value ? "" : value,
+    });
+  }
+
+  function toggleCategory(id: string) {
+    handleFiltersChange({
+      ...filters,
+      sportCategoryIds: filters.sportCategoryIds.includes(id)
+        ? filters.sportCategoryIds.filter((current) => current !== id)
+        : [...filters.sportCategoryIds, id],
+    });
+  }
+
+  function closeFilters() {
+    setFiltersOpen(false);
+    filtersToggleRef.current?.focus();
+  }
+
+  function handleSheetKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key === "Escape") {
+      event.stopPropagation();
+      closeFilters();
+    }
+  }
 
   return (
-    <main className="flex flex-1 flex-col items-center gap-6 bg-background px-6 py-16 text-foreground">
-      <h1 className="font-display text-2xl font-semibold uppercase tracking-tight">
-        Explorar partidas
-      </h1>
+    <main className="flex flex-1 flex-col bg-background text-foreground">
+      <div className="rounded-b-3xl bg-brand-band pb-5 text-[#eef5ee]">
+        <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 px-5 md:px-8">
+          <button
+            type="button"
+            aria-expanded={addressPanelOpen}
+            aria-controls="explorar-address-panel"
+            data-testid="explorar-location-toggle"
+            onClick={() => setAddressOpen((open) => !open)}
+            className="flex h-12 w-full items-center gap-3 rounded-2xl border border-white/15 bg-white/5 px-4 text-left text-[15px] font-semibold outline-none hover:bg-white/10 focus-visible:ring-3 focus-visible:ring-brand-lime/60 md:max-w-md"
+          >
+            <MapPin aria-hidden="true" className="size-4 text-brand-lime" />
+            <span className="min-w-0 flex-1 truncate">{locationLabel}</span>
+            <Search aria-hidden="true" className="size-[18px] opacity-70" />
+          </button>
 
-      <Link
-        href="/minhas-partidas"
-        data-testid="explorar-minhas-partidas-link"
-        className="text-sm font-medium text-foreground underline underline-offset-4"
-      >
-        Minhas partidas
-      </Link>
-
-      <div className="flex w-full max-w-2xl flex-col gap-6">
-        <section
-          aria-label="Localização e ordenação"
-          className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4"
-        >
           {locationHintMessage !== null && (
             <p
               data-testid="explorar-location-hint"
               className={
-                location.kind === "denied" || location.kind === "unavailable"
-                  ? "text-sm font-semibold text-foreground"
-                  : "text-sm text-muted-foreground"
+                locationDenied
+                  ? "text-sm font-semibold"
+                  : "text-sm text-[#eef5ee]/70"
               }
             >
               {locationHintMessage}
             </p>
           )}
 
-          <form
-            onSubmit={handleManualSearchSubmit}
-            className="flex flex-col gap-2 sm:flex-row sm:items-end"
+          <div
+            id="explorar-address-panel"
+            hidden={!addressPanelOpen}
+            className="flex flex-col gap-2 md:max-w-md"
           >
-            <div className="flex flex-1 flex-col gap-1">
-              <Label htmlFor="explorar-address">Buscar por endereço</Label>
-              <Input
-                id="explorar-address"
-                name="address"
-                placeholder="Rua, bairro ou cidade"
-                value={addressInput}
-                onChange={(event) => setAddressInput(event.target.value)}
-                data-testid="explorar-address-input"
-              />
-            </div>
-            <Button
-              type="submit"
-              disabled={addressSearch.kind === "loading"}
-              data-testid="explorar-address-submit"
+            <form
+              onSubmit={handleManualSearchSubmit}
+              className="flex flex-col gap-2"
             >
-              {addressSearch.kind === "loading" ? "Buscando…" : "Buscar"}
-            </Button>
-          </form>
-
-          {addressSearch.kind === "error" && (
-            <p
-              role="alert"
-              data-testid="explorar-address-error"
-              className="text-sm font-medium text-[var(--color-danger)]"
-            >
-              {addressSearch.message}
-            </p>
-          )}
-
-          <div className="flex flex-wrap items-center gap-4">
-            {location.kind === "known" && (
-              <div className="flex items-center gap-2">
-                <Label htmlFor="explorar-radius">Raio</Label>
-                <select
-                  id="explorar-radius"
-                  data-testid="explorar-radius-select"
-                  value={radiusKm}
-                  onChange={handleRadiusChange}
-                  className="h-8 rounded-lg border border-input bg-transparent px-2 py-1 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+              <Label htmlFor="explorar-address" className="text-[#eef5ee]">
+                Buscar por endereço
+              </Label>
+              <div className="flex gap-2">
+                <Input
+                  id="explorar-address"
+                  name="address"
+                  placeholder="Rua, bairro ou cidade"
+                  value={addressInput}
+                  onChange={(event) => setAddressInput(event.target.value)}
+                  data-testid="explorar-address-input"
+                />
+                <Button
+                  type="submit"
+                  variant="lime"
+                  disabled={addressSearch.kind === "loading"}
+                  data-testid="explorar-address-submit"
                 >
-                  {RADIUS_OPTIONS_KM.map((km) => (
-                    <option key={km} value={km}>
-                      {km} km
-                    </option>
-                  ))}
-                </select>
+                  {addressSearch.kind === "loading" ? "Buscando…" : "Buscar"}
+                </Button>
               </div>
-            )}
+            </form>
 
-            <div className="flex items-center gap-2">
-              <Label htmlFor="explorar-sort">Ordenar por</Label>
-              <select
-                id="explorar-sort"
-                data-testid="explorar-sort-select"
-                value={sortBy}
-                onChange={handleSortChange}
-                className="h-8 rounded-lg border border-input bg-transparent px-2 py-1 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+            {addressSearch.kind === "error" && (
+              <p
+                role="alert"
+                data-testid="explorar-address-error"
+                className="rounded-lg bg-danger-bg px-3 py-2 text-sm font-medium text-danger"
               >
-                <option value="Soon">Em breve</option>
-                <option value="Distance">Mais próximas</option>
-                <option value="Recent">Mais recentes</option>
-                <option value="Availability">Mais vagas disponíveis</option>
-              </select>
-            </div>
+                {addressSearch.message}
+              </p>
+            )}
           </div>
-        </section>
 
-        <MatchFilters
-          value={filters}
-          onChange={handleFiltersChange}
-          onClear={handleClearFilters}
-        />
+          <div
+            role="group"
+            aria-label="Dia da partida"
+            className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5 py-1 md:mx-0 md:px-0"
+          >
+            {days.map((day, index) => {
+              const selected = selectedDate === day.value;
+              return (
+                <button
+                  key={day.value}
+                  type="button"
+                  aria-pressed={selected}
+                  aria-label={
+                    index === 0 ? `Hoje, ${day.longLabel}` : day.longLabel
+                  }
+                  data-testid={`explorar-day-${day.value}`}
+                  onClick={() => toggleDay(day.value)}
+                  className={cn(
+                    "flex h-16 min-w-14 flex-1 shrink-0 flex-col items-center justify-center rounded-2xl border outline-none transition-[background-color,color,border-color] duration-150 focus-visible:ring-3 focus-visible:ring-brand-lime/60",
+                    selected
+                      ? "border-brand-lime bg-brand-lime text-[#0f1a13]"
+                      : "border-white/15 text-[#eef5ee] hover:bg-white/10",
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "text-[11px] font-semibold",
+                      !selected && "opacity-70",
+                    )}
+                  >
+                    {day.weekday}
+                  </span>
+                  <span className="score text-2xl leading-none">
+                    {day.dayOfMonth}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
 
-        <div
-          role="group"
-          aria-label="Visão das partidas"
-          className="flex gap-2"
-        >
-          {(["lista", "mapa"] as const).map((option) => (
-            <Button
-              key={option}
-              type="button"
-              variant={view === option ? "default" : "outline"}
-              aria-pressed={view === option}
-              data-testid={`explorar-view-${option}`}
-              onClick={() => handleViewChange(option)}
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-5 pt-4 pb-10 md:px-8">
+        <div className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5 py-1 md:mx-0 md:px-0">
+          <button
+            ref={filtersToggleRef}
+            type="button"
+            aria-label={
+              activeFilterCount > 0
+                ? `Filtros, ${activeFilterCount} ativos`
+                : "Filtros"
+            }
+            aria-expanded={filtersOpen}
+            aria-controls="explorar-filters-sheet"
+            data-testid="explorar-filters-toggle"
+            onClick={() => setFiltersOpen((open) => !open)}
+            className="relative inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            <SlidersHorizontal aria-hidden="true" className="size-[18px]" />
+            {activeFilterCount > 0 && (
+              <span
+                aria-hidden="true"
+                data-testid="explorar-filters-count"
+                className="score absolute -top-1 -right-1 inline-flex size-5 items-center justify-center rounded-full bg-foreground text-xs text-background"
+              >
+                {activeFilterCount}
+              </span>
+            )}
+          </button>
+          <Chip
+            selected={filters.hasAvailableSlots}
+            data-testid="explorar-chip-vaga"
+            onClick={() =>
+              handleFiltersChange({
+                ...filters,
+                hasAvailableSlots: !filters.hasAvailableSlots,
+              })
+            }
+          >
+            Com vaga
+          </Chip>
+          {QUICK_CATEGORY_IDS.map((id) => (
+            <Chip
+              key={id}
+              selected={filters.sportCategoryIds.includes(id)}
+              data-testid={`explorar-chip-category-${id}`}
+              onClick={() => toggleCategory(id)}
             >
-              {option === "lista" ? "Lista" : "Mapa"}
-            </Button>
+              {SPORT_CATEGORY_LABELS[id] ?? id}
+            </Chip>
           ))}
+          {location.kind === "known" && (
+            <Chip
+              data-testid="explorar-chip-radius"
+              aria-pressed={undefined}
+              aria-haspopup="dialog"
+              onClick={() => setFiltersOpen(true)}
+            >
+              Até {radiusKm} km
+            </Chip>
+          )}
         </div>
 
-        {mapOpened && (
+        {filtersOpen && (
+          <div
+            aria-hidden="true"
+            data-testid="explorar-filters-backdrop"
+            onClick={closeFilters}
+            className="fixed inset-0 z-[60] bg-black/50"
+          />
+        )}
+        <div
+          id="explorar-filters-sheet"
+          role="dialog"
+          aria-label="Filtros de busca"
+          hidden={!filtersOpen}
+          data-testid="explorar-filters-sheet"
+          onKeyDown={handleSheetKeyDown}
+          className="fixed inset-x-0 bottom-0 z-[70] flex max-h-[88dvh] flex-col overflow-hidden rounded-t-3xl border-t border-border bg-card shadow-lift md:inset-x-auto md:top-1/2 md:left-1/2 md:bottom-auto md:max-h-[85dvh] md:w-[36rem] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-3xl md:border"
+        >
+          <div className="flex items-center justify-between gap-3 px-5 pt-4 md:px-6">
+            <span
+              aria-hidden="true"
+              className="mx-auto h-1 w-10 rounded-full bg-border md:hidden"
+            />
+            <Button
+              ref={sheetCloseRef}
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label="Fechar filtros"
+              data-testid="explorar-filters-close"
+              onClick={closeFilters}
+              className="absolute top-2 right-3"
+            >
+              <X aria-hidden="true" className="size-5" />
+            </Button>
+          </div>
+          <div className="flex flex-col gap-6 overflow-y-auto overscroll-contain px-5 pt-4 pb-6 md:px-6">
+            <MatchFilters
+              value={filters}
+              onChange={handleFiltersChange}
+              onClear={handleClearFilters}
+              hideFromMyGroups={isAnonymous}
+            />
+
+            <section
+              aria-label="Raio e ordenação"
+              className="flex flex-col gap-4"
+            >
+              {location.kind === "known" && (
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="explorar-radius">Raio</Label>
+                  <select
+                    id="explorar-radius"
+                    data-testid="explorar-radius-select"
+                    value={radiusKm}
+                    onChange={handleRadiusChange}
+                    className={filterSelectClassName}
+                  >
+                    {RADIUS_OPTIONS_KM.map((km) => (
+                      <option key={km} value={km}>
+                        {km} km
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="explorar-sort">Ordenar por</Label>
+                <select
+                  id="explorar-sort"
+                  data-testid="explorar-sort-select"
+                  value={sortBy}
+                  onChange={handleSortChange}
+                  className={filterSelectClassName}
+                >
+                  <option value="Soon">Em breve</option>
+                  <option value="Distance">Mais próximas</option>
+                  <option value="Recent">Mais recentes</option>
+                  <option value="Availability">Mais vagas disponíveis</option>
+                </select>
+              </div>
+            </section>
+
+            <Button
+              type="button"
+              size="lg"
+              onClick={closeFilters}
+              data-testid="explorar-filters-apply"
+            >
+              Ver partidas
+            </Button>
+          </div>
+        </div>
+
+        <div className="flex items-end justify-between gap-3">
+          <div className="flex min-w-0 flex-col gap-1">
+            <h1 className="sr-only">Explorar partidas</h1>
+            <h2 className="headline text-[28px] leading-none md:text-4xl">
+              {sectionTitle}
+            </h2>
+            {!isAnonymous && (
+              <Link
+                href="/minhas-partidas"
+                data-testid="explorar-minhas-partidas-link"
+                className="w-fit rounded-sm text-sm font-medium text-muted-foreground underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+              >
+                Minhas partidas
+              </Link>
+            )}
+          </div>
+
+          <div
+            role="group"
+            aria-label="Visão das partidas"
+            className="inline-flex shrink-0 rounded-full border border-border bg-card p-0.5"
+          >
+            {(["lista", "mapa"] as const).map((option) => (
+              <button
+                key={option}
+                type="button"
+                aria-pressed={view === option}
+                data-testid={`explorar-view-${option}`}
+                onClick={() => handleViewChange(option)}
+                className={cn(
+                  "h-11 rounded-full px-5 text-sm font-semibold outline-none transition-[background-color,color] duration-150 focus-visible:ring-3 focus-visible:ring-ring/50",
+                  view === option
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {option === "lista" ? "Lista" : "Mapa"}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {isAnonymous && view === "mapa" && (
+          <div
+            data-testid="explorar-mapa-convite"
+            className="flex flex-col items-start gap-3 rounded-2xl border border-border bg-card p-5 text-sm shadow-card"
+          >
+            <p className="headline text-xl">Entre para ver o mapa</p>
+            <p className="max-w-prose leading-relaxed text-muted-foreground">
+              O mapa mostra onde estão as partidas perto de você. Entre ou crie
+              sua conta para abrir.
+            </p>
+            <Button asChild data-testid="explorar-mapa-convite-link">
+              <Link href={MAP_INVITE_LOGIN_HREF}>Entrar</Link>
+            </Button>
+          </div>
+        )}
+
+        {!isAnonymous && mapOpened && (
           <div hidden={view !== "mapa"} data-testid="explorar-map-panel">
             <MatchMap
               items={mapState.items}
@@ -1045,21 +1407,27 @@ function ExplorarContent() {
         )}
 
         {view === "lista" && state.kind === "loading" && (
-          <p
+          <div
+            aria-busy="true"
             data-testid="explorar-loading"
-            className="text-sm text-muted-foreground"
+            className="grid gap-4 md:grid-cols-2 xl:grid-cols-3"
           >
-            Carregando…
-          </p>
+            <span className="sr-only">Carregando…</span>
+            {[0, 1, 2].map((index) => (
+              <MatchCardSkeleton key={index} />
+            ))}
+          </div>
         )}
 
         {view === "lista" && state.kind === "error" && (
           <div
             role="alert"
             data-testid="explorar-error"
-            className="flex flex-col items-start gap-3 rounded-md bg-[var(--color-danger-bg)] px-4 py-3 text-sm font-medium text-[var(--color-danger)]"
+            className="flex flex-col items-start gap-3 rounded-2xl bg-danger-bg px-5 py-4 text-sm font-medium text-danger"
           >
-            <p>{LOAD_ERROR_MESSAGE}</p>
+            <p>
+              {state.rateLimited ? RATE_LIMITED_MESSAGE : LOAD_ERROR_MESSAGE}
+            </p>
             <Button
               type="button"
               variant="outline"
@@ -1074,33 +1442,42 @@ function ExplorarContent() {
         {view === "lista" &&
           state.kind === "loaded" &&
           state.items.length === 0 && (
-            <div
+            <EmptyState
               data-testid="explorar-empty"
-              className="flex flex-col items-start gap-3 text-sm text-muted-foreground"
+              title="Sem jogo por aqui"
+              action={
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleClearFilters}
+                  data-testid="explorar-empty-clear"
+                >
+                  Limpar filtros
+                </Button>
+              }
             >
               <p>
                 {location.kind === "known"
                   ? EMPTY_MESSAGE_WITH_LOCATION
                   : EMPTY_MESSAGE_WITHOUT_LOCATION}
               </p>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={handleClearFilters}
-                data-testid="explorar-empty-clear"
-              >
-                Limpar filtros
-              </Button>
-            </div>
+            </EmptyState>
           )}
 
         {view === "lista" &&
           state.kind === "loaded" &&
           state.items.length > 0 && (
             <>
-              <div data-testid="explorar-list" className="flex flex-col gap-4">
-                {state.items.map((item) => (
-                  <MatchCard key={item.occurrenceId} item={item} />
+              <div
+                data-testid="explorar-list"
+                className="grid gap-4 md:grid-cols-2 xl:grid-cols-3"
+              >
+                {state.items.map((item, index) => (
+                  <MatchCard
+                    key={item.occurrenceId}
+                    item={item}
+                    priority={index < 3}
+                  />
                 ))}
               </div>
 
@@ -1108,9 +1485,11 @@ function ExplorarContent() {
                 <p
                   role="alert"
                   data-testid="carregar-mais-error"
-                  className="rounded-md bg-[var(--color-danger-bg)] px-4 py-3 text-sm font-medium text-[var(--color-danger)]"
+                  className="rounded-xl bg-danger-bg px-4 py-3 text-sm font-medium text-danger"
                 >
-                  {LOAD_ERROR_MESSAGE}
+                  {state.loadMore.rateLimited
+                    ? RATE_LIMITED_MESSAGE
+                    : LOAD_ERROR_MESSAGE}
                 </p>
               )}
 
@@ -1120,6 +1499,7 @@ function ExplorarContent() {
                   variant="outline"
                   onClick={handleLoadMore}
                   data-testid="carregar-mais-retry"
+                  className="w-full md:w-auto md:self-center"
                 >
                   Tentar de novo
                 </Button>
@@ -1132,6 +1512,7 @@ function ExplorarContent() {
                   disabled={state.loadMore.kind === "loading"}
                   onClick={handleLoadMore}
                   data-testid="carregar-mais-button"
+                  className="w-full md:w-auto md:self-center"
                 >
                   {state.loadMore.kind === "loading"
                     ? "Carregando…"
@@ -1142,5 +1523,29 @@ function ExplorarContent() {
           )}
       </div>
     </main>
+  );
+}
+
+/** Esqueleto com a mesma geometria do `MatchCard`. */
+function MatchCardSkeleton() {
+  return (
+    <div
+      aria-hidden="true"
+      className="animate-pulse overflow-hidden rounded-xl border border-border bg-card shadow-card"
+    >
+      <div className="h-36 bg-muted" />
+      <div className="flex flex-col gap-3 p-4">
+        <div className="flex items-baseline justify-between">
+          <div className="h-6 w-32 rounded-md bg-muted" />
+          <div className="h-6 w-16 rounded-md bg-muted" />
+        </div>
+        <div className="h-7 w-3/4 rounded-md bg-muted" />
+        <div className="h-1.5 w-full rounded-full bg-muted" />
+        <div className="flex items-center justify-between">
+          <div className="h-4 w-28 rounded-md bg-muted" />
+          <div className="h-10 w-24 rounded-full bg-muted" />
+        </div>
+      </div>
+    </div>
   );
 }

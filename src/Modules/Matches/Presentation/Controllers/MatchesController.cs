@@ -11,6 +11,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Net.Http.Headers;
 
 namespace Fecha11.Modules.Matches.Presentation.Controllers;
 
@@ -46,8 +47,45 @@ public sealed class MatchesController(
     RemoveMatchImageUseCase removeMatchImageUseCase,
     LookupPlaceImageUseCase lookupPlaceImageUseCase,
     SelectPlaceImageUseCase selectPlaceImageUseCase,
-    GetPlaceImageUseCase getPlaceImageUseCase) : ControllerBase
+    GetPlaceImageUseCase getPlaceImageUseCase,
+    IAuthorizationService authorizationService) : ControllerBase
 {
+    /// <summary>
+    /// R4 (spec 0031) — porta de entrada das rotas públicas (<c>GET /matches</c>,
+    /// <c>POST /matches/search-location</c>), que são <c>[AllowAnonymous]</c> mas
+    /// continuam exigindo e-mail verificado de quem se identifica. Regras: sem
+    /// cabeçalho <c>Authorization</c> (ausência, não valor vazio) = anônimo
+    /// (devolve <c>null</c>, segue); cabeçalho presente (mesmo vazio) e token não autenticado = <c>401</c> (o
+    /// <c>OnChallenge</c> do JWT emite o Problem Details <c>unauthenticated</c> e
+    /// o <c>WWW-Authenticate</c>); autenticado sem e-mail verificado = <c>403</c>
+    /// Problem Details <c>email-not-verified</c> (mesmo type/title/detail do
+    /// handler do módulo Identity, que aqui não pode ser referenciado, ADR
+    /// 0003/0007 — por isso não se usa <c>Forbid()</c>).
+    /// </summary>
+    /// <returns>A resposta de falha, ou <c>null</c> quando a requisição pode seguir.</returns>
+    private async Task<IActionResult?> RejectIfIdentifiedButNotAllowedAsync()
+    {
+        if (!Request.Headers.ContainsKey(HeaderNames.Authorization))
+        {
+            return null;
+        }
+
+        if (User.Identity?.IsAuthenticated != true)
+        {
+            return Challenge();
+        }
+
+        var authorization = await authorizationService.AuthorizeAsync(User, Policies.EmailVerified);
+
+        return authorization.Succeeded
+            ? null
+            : Problem(
+                type: "https://fecha11.app/errors/email-not-verified",
+                title: "E-mail não verificado",
+                detail: "Confirme seu e-mail para acessar este recurso.",
+                statusCode: StatusCodes.Status403Forbidden);
+    }
+
     /// <summary>
     /// Prévia pública (R7, spec 0009 — fatia 1b) — orquestração em
     /// <see cref="GetMatchPreviewUseCase"/>. Única rota anônima do controller:
@@ -130,9 +168,8 @@ public sealed class MatchesController(
     /// (R1–R5 spec 0007; R5–R13 spec 0008, fatia 1a — filtros não geográficos)
     /// — orquestração em <see cref="ListMatchesUseCase"/>. Todo parâmetro
     /// inválido é normalizado (ignorado/ajustado para o default), nunca
-    /// <c>400</c> (rota de leitura, sem efeito colateral). Sem rate limit
-    /// dedicado (plano 0007, "Decisões e premissas"): leitura autenticada, não
-    /// sensível a custo externo.
+    /// <c>400</c> (rota de leitura, sem efeito colateral). Não sensível a custo
+    /// externo (plano 0007); o rate limit da spec 0031 só vale para anônimos.
     ///
     /// Binding como <c>string?</c> (não <c>int</c>/<c>bool</c>/<c>enum</c>)
     /// de propósito, para todo parâmetro desta action: com um tipo nativo, um
@@ -148,9 +185,25 @@ public sealed class MatchesController(
     /// 1b): <c>sortBy=distance</c> sem localização conhecida é repassado como
     /// <see cref="MatchSortOrder.Distance"/> e o caso de uso o trata como
     /// <see cref="MatchSortOrder.Soon"/> (sem localização, nunca erro).
+    ///
+    /// Spec 0031 (explorar sem conta): a rota é <c>[AllowAnonymous]</c> (R1). O
+    /// anônimo recebe <see cref="PublicListMatchesResponse"/> — o mesmo item sem
+    /// <c>latitude</c>/<c>longitude</c> (R2) e com <c>fromMyGroups</c> sempre
+    /// <c>false</c>, ignorando o parâmetro (R15); o autenticado segue com o
+    /// contrato de sempre (R3). Falhas de identificação seguem R4
+    /// (<see cref="RejectIfIdentifiedButNotAllowedAsync"/>). Rate limit
+    /// <see cref="RateLimiterPolicyNames.PublicMatchList"/> (R5: só anônimos
+    /// contam). Resposta com <c>Cache-Control: no-store</c> e
+    /// <c>Vary: Authorization</c> (R6).
     /// </summary>
     [HttpGet]
+    [AllowAnonymous]
+    [EnableRateLimiting(RateLimiterPolicyNames.PublicMatchList)]
     [ProducesResponseType(typeof(ListMatchesResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(PublicListMatchesResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> GetAll(
         [FromQuery] string? page = null,
         [FromQuery] string? pageSize = null,
@@ -170,6 +223,18 @@ public sealed class MatchesController(
         [FromQuery] string? fromMyGroups = null,
         CancellationToken cancellationToken = default)
     {
+        var rejection = await RejectIfIdentifiedButNotAllowedAsync();
+        if (rejection is not null)
+        {
+            return rejection;
+        }
+
+        var isAnonymous = User.Identity?.IsAuthenticated != true;
+
+        // R6 — a resposta depende de quem pergunta; nada de cache compartilhado.
+        Response.Headers.CacheControl = "no-store";
+        Response.Headers.Append(HeaderNames.Vary, "Authorization");
+
         var parsedPage = int.TryParse(page, out var pageValue) ? pageValue : 1;
         var parsedPageSize = int.TryParse(pageSize, out var pageSizeValue) ? pageSizeValue : 0;
 
@@ -199,6 +264,10 @@ public sealed class MatchesController(
         var parsedTimeOfDay = ParseEnumByNameOnly<MatchTimeOfDay>(timeOfDay);
         var parsedSortBy = ParseEnumByNameOnly<MatchSortOrder>(sortBy) ?? MatchSortOrder.Soon;
 
+        // R2/R15 — anônimo: sem usuário e sem filtro "dos meus grupos".
+        var callerUserId = isAnonymous ? default : Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var onlyMyGroups = !isAnonymous && string.Equals(fromMyGroups, "true", StringComparison.Ordinal);
+
         var result = await listMatchesUseCase.ExecuteAsync(
             new ListMatchesInput(
                 parsedPage,
@@ -216,9 +285,19 @@ public sealed class MatchesController(
                 parsedDayOfWeek,
                 parsedTimeOfDay,
                 parsedSortBy,
-                Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!),
-                string.Equals(fromMyGroups, "true", StringComparison.Ordinal)),
+                callerUserId,
+                onlyMyGroups),
             cancellationToken);
+
+        if (isAnonymous)
+        {
+            return Ok(new PublicListMatchesResponse(
+                result.Items.Select(ToPublicResponse).ToList(),
+                result.Page,
+                result.PageSize,
+                result.TotalCount,
+                result.HasNextPage));
+        }
 
         return Ok(new ListMatchesResponse(
             result.Items.Select(ToResponse).ToList(),
@@ -1093,15 +1172,30 @@ public sealed class MatchesController(
     /// inválido). Rate limit dedicado
     /// (<see cref="RateLimiterPolicyNames.LocationSearch"/>): protege a cota
     /// paga do Google Maps Geocoding.
+    ///
+    /// Spec 0031 (R1/R4): <c>[AllowAnonymous]</c> para o visitante localizar o
+    /// próprio endereço; a mesma regra de identificação da listagem se aplica
+    /// (<see cref="RejectIfIdentifiedButNotAllowedAsync"/>). A policy
+    /// <c>LocationSearch</c> já particiona por usuário e, sem usuário, por IP.
+    /// O endereço nunca é logado nem persistido.
     /// </summary>
     [HttpPost("search-location")]
+    [AllowAnonymous]
     [EnableRateLimiting(RateLimiterPolicyNames.LocationSearch)]
     [ProducesResponseType(typeof(SearchLocationResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> SearchLocation(SearchLocationRequest request, CancellationToken cancellationToken)
     {
+        var rejection = await RejectIfIdentifiedButNotAllowedAsync();
+        if (rejection is not null)
+        {
+            return rejection;
+        }
+
         var trimmedAddress = request.Address?.Trim();
 
         if (string.IsNullOrEmpty(trimmedAddress) || trimmedAddress.Length is < 3 or > 200)
@@ -1194,6 +1288,29 @@ public sealed class MatchesController(
             item.FromMyGroups,
             item.IsFeatured);
     }
+
+    /// <summary>
+    /// Projeção anônima (R2, spec 0031): os mesmos campos de
+    /// <see cref="ToResponse(MatchListItem)"/> sem <c>Latitude</c>/<c>Longitude</c>
+    /// e com <c>FromMyGroups</c> sempre <c>false</c>.
+    /// </summary>
+    private PublicMatchListItemResponse ToPublicResponse(MatchListItem item) => new(
+        item.MatchId,
+        item.OccurrenceId,
+        item.Name,
+        item.SportCategoryId,
+        item.CompetitionLevelId,
+        item.StartsAt,
+        item.EndsAt,
+        item.IsFree,
+        item.PricePerParticipant,
+        item.TotalCapacity,
+        item.AvailableSlots,
+        coverImageUrlBuilder.Build(item.CoverImageSource, item.CoverImageKey),
+        item.DistanceKm,
+        ToRatingResponse(item.OrganizerRating),
+        false,
+        item.IsFeatured);
 
     private static OrganizerRatingResponse? ToRatingResponse(OrganizerRating? rating) =>
         rating is null ? null : new OrganizerRatingResponse(rating.Average, rating.Count);
@@ -1675,6 +1792,41 @@ public sealed record MatchPreviewResponse(
     string SportCategoryId,
     DateTimeOffset StartsAt,
     string CoverImageUrl);
+
+/// <summary>
+/// Corpo de sucesso de <c>GET /api/v1/matches</c> para o visitante anônimo (R2, spec 0031):
+/// mesma paginação, itens sem coordenadas. Tipo próprio (sem herança) para que o contrato
+/// do usuário logado (<see cref="ListMatchesResponse"/>) não mude.
+/// </summary>
+public sealed record PublicListMatchesResponse(
+    IReadOnlyList<PublicMatchListItemResponse> Items,
+    int Page,
+    int PageSize,
+    int TotalCount,
+    bool HasNextPage);
+
+/// <summary>
+/// Item anônimo da listagem (R2, spec 0031): as chaves de <see cref="MatchListItemResponse"/>
+/// menos <c>Latitude</c>/<c>Longitude</c> (nem a aproximação de 2 casas sai para anônimos);
+/// <c>FromMyGroups</c> é sempre <c>false</c>.
+/// </summary>
+public sealed record PublicMatchListItemResponse(
+    Guid MatchId,
+    Guid OccurrenceId,
+    string Name,
+    string SportCategoryId,
+    string CompetitionLevelId,
+    DateTimeOffset StartsAt,
+    DateTimeOffset EndsAt,
+    bool IsFree,
+    decimal? PricePerParticipant,
+    int TotalCapacity,
+    int AvailableSlots,
+    string CoverImageUrl,
+    double? DistanceKm,
+    OrganizerRatingResponse? OrganizerRating,
+    bool FromMyGroups,
+    bool IsFeatured);
 
 /// <summary>Um item da listagem (R4) — card de partida.</summary>
 /// <param name="DistanceKm">Distância até a localização de referência, em km, com 1 casa decimal (R4, spec 0008; arredondada na spec 0016) — <c>null</c> sem localização conhecida (R13).</param>

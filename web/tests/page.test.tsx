@@ -33,7 +33,7 @@ describe("Home (/)", () => {
     render(<Home />);
 
     expect(
-      screen.getByRole("heading", { name: "Fecha11" }),
+      screen.getByRole("heading", { level: 1, name: /Fecha11/ }),
     ).toBeInTheDocument();
     expect(
       screen.getByText("Faltou jogador? A gente fecha o time."),
@@ -127,8 +127,8 @@ describe("Home (/)", () => {
     render(<Home />);
 
     // O logo aparece em duas variantes (claro/escuro), ambas com alt "Fecha11".
-    // O único heading é o título; o alternador de tema é da barra global.
-    expect(screen.getAllByRole("heading")).toHaveLength(1);
+    // O único h1 é o título (a seção "Como funciona" usa h2); o alternador de tema é da barra global.
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     expect(
       screen.queryByRole("button", { name: /alternar entre tema/i }),
     ).toBeNull();

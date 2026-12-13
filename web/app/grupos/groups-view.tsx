@@ -5,6 +5,15 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { EmptyState } from "@/components/ui/empty-state";
+import {
+  PageShell,
+  PageTitle,
+  SectionTitle,
+  Surface,
+} from "@/components/ui/page";
+import { SlotDot } from "@/components/ui/slot-dot";
+import { AlertCircle, ChevronRight } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import {
   acceptInvitation,
@@ -74,9 +83,9 @@ export function GroupsView() {
 
   if (!authenticated) {
     return (
-      <main className="flex flex-1 flex-col items-center justify-center bg-background px-6 py-16 text-foreground">
+      <PageShell className="items-center justify-center">
         <p className="text-sm text-muted-foreground">Carregando…</p>
-      </main>
+      </PageShell>
     );
   }
 
@@ -111,18 +120,20 @@ export function GroupsView() {
   }
 
   return (
-    <main className="flex flex-1 flex-col items-center gap-6 bg-background px-6 py-16 text-foreground">
-      <h1 className="font-display text-2xl font-semibold uppercase tracking-tight">
-        Meus grupos
-      </h1>
+    <PageShell width="wide">
+      <PageTitle
+        title="Meus grupos"
+        description="A sua turma num só lugar: convide todo mundo de uma vez para as partidas."
+      />
 
-      <div className="flex w-full max-w-2xl flex-col gap-6">
+      <div className="flex w-full flex-col gap-6">
         {message && (
           <p
             role="alert"
             data-testid="groups-message"
-            className="text-sm text-destructive"
+            className="flex items-center gap-2 rounded-xl bg-danger-bg px-4 py-3 text-sm font-medium text-danger"
           >
+            <AlertCircle aria-hidden="true" className="size-4 shrink-0" />
             {message}
           </p>
         )}
@@ -137,11 +148,11 @@ export function GroupsView() {
         )}
 
         {data.kind === "error" && (
-          <div className="flex flex-col items-start gap-2">
+          <div className="flex flex-col items-start gap-3 rounded-xl bg-danger-bg px-5 py-4">
             <p
               role="status"
               data-testid="groups-error"
-              className="text-sm text-muted-foreground"
+              className="text-sm font-medium text-danger"
             >
               Não foi possível carregar seus grupos agora.
             </p>
@@ -160,19 +171,14 @@ export function GroupsView() {
         )}
 
         {data.kind === "ready" && data.invitations.length > 0 && (
-          <section
-            data-testid="groups-invitations"
-            className="flex flex-col gap-3 rounded-lg border border-border bg-card p-6 text-card-foreground"
-          >
-            <h2 className="font-display text-xl font-semibold uppercase tracking-tight">
-              Meus convites
-            </h2>
-            <ul className="flex flex-col gap-3">
+          <Surface data-testid="groups-invitations">
+            <SectionTitle>Meus convites</SectionTitle>
+            <ul className="grid gap-3 md:grid-cols-2">
               {data.invitations.map((invitation) => (
                 <li
                   key={invitation.groupId}
                   data-testid={`invitation-${invitation.groupId}`}
-                  className="flex flex-col gap-2 rounded-lg border border-border p-3"
+                  className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4"
                 >
                   <p className="text-sm">
                     <strong>{invitation.creatorDisplayName}</strong> convidou
@@ -181,6 +187,7 @@ export function GroupsView() {
                   <div className="flex gap-2">
                     <Button
                       type="button"
+                      size="sm"
                       disabled={busy}
                       onClick={() => void respond(invitation.groupId, true)}
                       data-testid={`invitation-accept-${invitation.groupId}`}
@@ -190,6 +197,7 @@ export function GroupsView() {
                     <Button
                       type="button"
                       variant="outline"
+                      size="sm"
                       disabled={busy}
                       onClick={() => void respond(invitation.groupId, false)}
                       data-testid={`invitation-decline-${invitation.groupId}`}
@@ -200,36 +208,61 @@ export function GroupsView() {
                 </li>
               ))}
             </ul>
-          </section>
+          </Surface>
         )}
 
         {data.kind === "ready" && (
-          <section className="flex flex-col gap-3 rounded-lg border border-border bg-card p-6 text-card-foreground">
-            <h2 className="font-display text-xl font-semibold uppercase tracking-tight">
-              Minhas turmas
-            </h2>
+          <section className="flex flex-col gap-4">
+            <SectionTitle>Minhas turmas</SectionTitle>
             {data.groups.length === 0 ? (
-              <p
+              <EmptyState
                 data-testid="groups-empty"
-                className="text-sm text-muted-foreground"
+                title="Sem turma por enquanto"
               >
                 Você ainda não está em nenhum grupo. Crie o da sua turma abaixo.
-              </p>
+              </EmptyState>
             ) : (
-              <ul data-testid="groups-list" className="flex flex-col gap-2">
+              <ul
+                data-testid="groups-list"
+                className="grid gap-3 md:grid-cols-2"
+              >
                 {data.groups.map((group) => (
                   <li key={group.id}>
                     <Link
                       href={`/grupos/${group.id}`}
                       data-testid={`group-item-${group.id}`}
-                      className="flex items-center justify-between rounded-lg border border-border p-3 text-sm font-medium hover:bg-muted"
+                      className="flex min-h-24 items-center gap-3 rounded-xl border border-border bg-card p-4 shadow-card transition-[transform,box-shadow] duration-200 ease-out-quint outline-none hover:-translate-y-0.5 hover:shadow-lift focus-visible:ring-3 focus-visible:ring-ring/50"
                     >
-                      <span>{group.name}</span>
-                      <span className="text-xs text-muted-foreground">
-                        {group.memberCount}{" "}
-                        {group.memberCount === 1 ? "pessoa" : "pessoas"}
-                        {group.isCreator ? " · criador" : ""}
+                      <span className="flex min-w-0 flex-1 flex-col gap-2">
+                        <span className="font-display text-2xl leading-none font-bold">
+                          {group.name}
+                        </span>
+                        <span className="text-sm text-muted-foreground">
+                          {group.memberCount}{" "}
+                          {group.memberCount === 1 ? "pessoa" : "pessoas"}
+                          {group.isCreator ? " · criador" : ""}
+                        </span>
+                        <span aria-hidden="true" className="flex -space-x-2">
+                          {Array.from({
+                            length: Math.min(group.memberCount, 4),
+                          }).map((_, index) => (
+                            <SlotDot
+                              key={index}
+                              kind="filled"
+                              label=""
+                              className="size-8 border-2 border-card"
+                            />
+                          ))}
+                          <SlotDot
+                            kind="empty"
+                            className="size-8 border-card bg-card"
+                          />
+                        </span>
                       </span>
+                      <ChevronRight
+                        aria-hidden="true"
+                        className="size-5 shrink-0 text-muted-foreground"
+                      />
                     </Link>
                   </li>
                 ))}
@@ -240,12 +273,12 @@ export function GroupsView() {
 
         <form
           onSubmit={handleCreate}
-          className="flex flex-col gap-2 rounded-lg border border-border bg-card p-6 text-card-foreground"
+          className="flex flex-col gap-3 rounded-xl border border-border bg-card p-5 text-card-foreground md:p-6"
         >
-          <label htmlFor="group-name" className="text-sm font-semibold">
+          <label htmlFor="group-name" className="headline text-2xl">
             Criar um grupo
           </label>
-          <div className="flex gap-2">
+          <div className="flex flex-col gap-2 sm:flex-row">
             <Input
               id="group-name"
               data-testid="groups-create-name"
@@ -264,6 +297,6 @@ export function GroupsView() {
           </div>
         </form>
       </div>
-    </main>
+    </PageShell>
   );
 }

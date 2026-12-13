@@ -118,7 +118,7 @@ test.describe("perfil — dados pessoais e preferências", () => {
       NEW_BIRTH_DATE,
     );
     await expect(page.getByTestId("perfil-dados-phone-input")).toHaveValue(
-      NEW_PHONE,
+      "(11) 97777-6666",
     );
     await expect(page.getByTestId("perfil-dados-street-input")).toHaveValue(
       NEW_STREET,
@@ -130,7 +130,7 @@ test.describe("perfil — dados pessoais e preferências", () => {
       NEW_STATE,
     );
     await expect(page.getByTestId("perfil-dados-zipcode-input")).toHaveValue(
-      NEW_ZIP,
+      "01310-100",
     );
   });
 
@@ -189,7 +189,7 @@ test.describe("perfil — dados pessoais e preferências", () => {
     await waitForPerfilLoaded(page);
 
     await expect(page.getByTestId("perfil-dados-zipcode-input")).toHaveValue(
-      NEW_ZIP,
+      "01310-100",
     );
     await expect(
       page.getByTestId("perfil-dados-zipcode-input"),

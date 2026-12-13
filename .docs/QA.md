@@ -318,9 +318,25 @@ Cobertura (detalhe em `TESTING.md`): back-end em `src/Tests/Fecha11.Api.Tests/Me
 - **Falha intermitente única em `notifications.spec.ts:309`** ("aprovação: solicitante vê ... no sino e em /notificacoes"): em uma rodada a recarga de `/notificacoes` caiu em `/login` (sessão não restaurada); em 5 rodadas seguintes do mesmo arquivo passou (5/5 em todas). Causa não confirmada, e não foi comparada com a `main`; `session.ts` e `auth-context.tsx` não foram alterados. Reavaliar se reaparecer.
 - **Limite de login em dev:** `AuthEndpoints` = 100/min por IP; rodar `global-navigation` com `--repeat-each` estoura o limite e gera falhas de sessão que não são do produto.
 - **"Assinatura só com cobrança ligada" não é coberta no E2E:** a API de desenvolvimento do E2E desta spec roda com `Billing__Provider=None`; a regra é coberta só no Vitest.
-- **Anônimo sem Explorar** até a spec 0031 (`/explorar` é rota protegida em `web/proxy.ts`).
+- **Anônimo com Explorar** desde a spec 0031 (`/explorar` deixou de ser rota protegida; ver "Testes da spec 0031").
 - **Ordem das barras no detalhe da partida** (reserva logo acima da global) a confirmar visualmente por Bruno.
 - **Contraste e temas** conferidos por tokens e pelo E2E, não por teste visual.
+
+## Testes da spec 0031 (explorar sem conta)
+
+- **Back-end (xUnit, Postgres real):** `src/Tests/Fecha11.Api.Tests/Matches/MatchListingAnonymousTests.cs` e `SearchLocationAnonymousTests.cs` (22 testes): `200` sem token com o conjunto exato de 16 chaves no JSON bruto (sem `latitude`, `longitude`, `organizerId`, `address`, `description`); `fromMyGroups=true` ignorado; logado idêntico a hoje, com coordenadas; token expirado e malformado/não-Bearer = `401`; `403 email-not-verified` no caminho manual; `Cache-Control: no-store` e `Vary: Authorization`; `distanceKm` sem coordenadas com localização; `429` por IP (factory dedicada com `RateLimiting:PublicMatchList:PermitLimit` = 2, no padrão `PreviewLimitFactory`), IP distinto via `X-Forwarded-For` com cota própria, token inválido contando na cota anônima, logado sem `429` desta policy; `search-location` anônimo: `200` com coordenadas, `400` com endereço curto, `401` com token expirado e `429`.
+- **Front-end (Vitest):** `explorar.test.tsx` (anônimo vê a lista e chama a API sem token), `explorar-map.test.tsx`, `app-nav.test.tsx`, `nav-items-explorar.test.ts`, `proxy-protected-routes.test.ts`, `match-pins.test.ts`.
+- **E2E (Playwright):** `web/e2e/public-explore.spec.ts` (lista anônima, filtros, convite no lugar do mapa, clique leva ao login e volta ao detalhe, resposta de rede sem `latitude`/`longitude`; o `429` usa stub via `page.route`) e specs antigos ajustados: `match-listing`, `interactive-map`, `global-navigation`.
+- **Dívidas e limites reais (rodada de 2026-12-13):**
+  - **Ambiente do E2E:** a API nova só foi exercitada porque o `playwright.config.ts` passou a aceitar `E2E_API_PORT` (padrão 5047). O ambiente local tinha a API antiga na 5047 e o `next dev` na 3000; a rodada usou uma cópia do front na 3001 (`E2E_WEB_PORT`) e a API nova na 5048.
+  - **Falhas em `confirmar-email`** ("O link de verificação é inválido ou expirou"): `register`, `login.spec.ts:76` e `password-recovery.spec.ts:83` (também na `main` limpa) e, nesta rodada, `match-post-auth-redirect.spec.ts:171` e `profile-preferences.spec.ts:96`, mesmo com `--workers=1`. Mesma assinatura; **não foi verificado isoladamente na `main`** se os dois últimos já falhavam antes.
+  - **`global-navigation`:** uma rodada teve 5 falhas logo depois da de `public-explore` e passou 27/27 na seguinte. Causa não provada; suspeita: limite de login (100/min por IP) do ambiente de dev.
+  - **Depois da revisão do Advisor** (`markAnonymous`, `Vary` por `Append`, `429` em "carregar mais"): `public-explore` 8/8, `match-listing` 2/2, `interactive-map` 4/4 e `global-navigation` 26/27; o teste que falhou (`:570`, Sair em `/partidas/criar`, `nav-top-logout` não visível) passou 4/4 na repetição (intermitente, causa não provada).
+  - **Cabeçalho `Authorization:` vazio:** o controller usa `ContainsKey` (presente = não anônimo), mas o TestServer entrega o cabeçalho vazio como ausente; provar o `401` exigiria um teste com Kestrel real (pendência).
+  - **`429` real só no xUnit:** no E2E é um stub via `page.route`.
+  - **xUnit rodou em `Release`** num banco dedicado (`fecha11_test0031`): o `Debug` estava bloqueado pelo `Fecha11.Api.exe` do desenvolvedor em execução.
+  - **Não coberto por teste automatizado:** o `X-Forwarded-For` forjado direto no Render (depende da topologia, ver `SECURITY.md`) e o aspecto visual do convite do mapa.
+- **Verificação manual pendente (Bruno):** janela anônima em `/explorar`, em 390×844 e 1280×800: lista, filtros, GPS, endereço digitado, convite no lugar do mapa, clique numa partida leva ao login e volta ao detalhe, `Entrar`/`Criar conta`/`Explorar` na navegação.
 
 ## Template de evidência
 
@@ -358,7 +374,7 @@ Cobertura (detalhe em `TESTING.md`): back-end em `src/Tests/Fecha11.Api.Tests/Me
 
 Back-end (xUnit, Postgres real): `Matches/MatchMapCoordinatesTests.cs` — coordenada aproximada (2 casas, `AwayFromZero`, valor armazenado ausente do JSON), ordenação pela distância real, `distanceKm` com 1 casa, mesma coordenada para ocorrências da mesma partida, detalhes/preview sem coordenadas.
 
-Front-end: Vitest `web/tests/{match-pins,maps-config,match-map,explorar-map}.test.ts(x)` (agrupamento de pins, configuração, `MatchMap` com `FakeMapView`, toggle e `?view=mapa`, cap de 200, erro parcial, lista sem busca na visão Mapa, redirect de anônimo) e `proxy-protected-routes.test.ts` (o proxy preserva `?view=mapa`). E2E Playwright `web/e2e/interactive-map.spec.ts` (back e banco reais, **mapa falso** via `NEXT_PUBLIC_MAPS_FAKE=1`): pin agrupado → mini-card → detalhes; filtro aplicado no Mapa persiste na Lista; vazio; anônimo volta ao Mapa depois do login.
+Front-end: Vitest `web/tests/{match-pins,maps-config,match-map,explorar-map}.test.ts(x)` (agrupamento de pins, configuração, `MatchMap` com `FakeMapView`, toggle e `?view=mapa`, cap de 200, erro parcial, lista sem busca na visão Mapa, redirect de anônimo, **substituído na spec 0031**: o anônimo vê a lista e o convite no lugar do mapa) e `proxy-protected-routes.test.ts` (desde a spec 0031 `/explorar` não é mais protegida, então o proxy já não trata `?view=mapa`). E2E Playwright `web/e2e/interactive-map.spec.ts` (back e banco reais, **mapa falso** via `NEXT_PUBLIC_MAPS_FAKE=1`): pin agrupado → mini-card → detalhes; filtro aplicado no Mapa persiste na Lista; vazio; anônimo volta ao Mapa depois do login (desde a spec 0031, a partir do convite do mapa em `/explorar`, que o anônimo agora abre).
 
 **Não coberto por teste automatizado:** `components/maplibre-map-view.tsx` (MapLibre + supercluster; jsdom e o headless do CI não garantem WebGL). Verificação manual obrigatória antes de dar a spec por entregue:
 

@@ -3,7 +3,10 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { AlertCircle, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { PageShell, PageTitle, Surface } from "@/components/ui/page";
+import { StatusPill } from "@/components/ui/status-pill";
 import { useAuth } from "@/lib/auth-context";
 import {
   cancelSubscription,
@@ -110,23 +113,26 @@ export function SubscriptionView() {
 
   if (!authenticated) {
     return (
-      <main className="flex flex-1 flex-col items-center justify-center bg-background px-6 py-16 text-foreground">
+      <PageShell className="items-center justify-center">
         <p className="text-sm text-muted-foreground">Carregando…</p>
-      </main>
+      </PageShell>
     );
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-4 bg-background px-6 py-10 text-foreground">
-      <Link
-        href="/perfil"
-        className="text-sm font-medium underline underline-offset-4"
-      >
-        Meu perfil
-      </Link>
-      <h1 className="font-display text-3xl font-bold uppercase">
-        Assinatura de organizador
-      </h1>
+    <PageShell>
+      <PageTitle
+        title="Assinatura de organizador"
+        description="Organize sem limite e apareça primeiro para quem procura jogo."
+        actions={
+          <Link
+            href="/perfil"
+            className="inline-flex min-h-11 shrink-0 items-center text-sm font-semibold text-primary underline-offset-4 hover:underline"
+          >
+            Meu perfil
+          </Link>
+        }
+      />
 
       {state.kind === "loading" && (
         <p
@@ -138,8 +144,15 @@ export function SubscriptionView() {
       )}
 
       {state.kind === "error" && (
-        <div className="flex flex-col gap-2" role="status">
-          <p className="text-sm" data-testid="subscription-error">
+        <div
+          className="flex flex-col items-start gap-3 rounded-xl bg-danger-bg px-5 py-4 text-danger"
+          role="status"
+        >
+          <p
+            className="flex items-center gap-2 text-sm font-medium"
+            data-testid="subscription-error"
+          >
+            <AlertCircle aria-hidden="true" className="size-4 shrink-0" />
             Não deu para carregar sua assinatura agora.
           </p>
           <Button
@@ -155,7 +168,7 @@ export function SubscriptionView() {
 
       {state.kind === "ready" && !state.subscription.enabled && (
         <p
-          className="text-sm text-muted-foreground"
+          className="rounded-xl border-2 border-dashed border-border px-5 py-6 text-sm text-muted-foreground"
           data-testid="subscription-unavailable"
         >
           A assinatura de organizador não está disponível no momento.
@@ -163,39 +176,55 @@ export function SubscriptionView() {
       )}
 
       {state.kind === "ready" && state.subscription.enabled && (
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-5">
           <ul
-            className="flex list-disc flex-col gap-1 pl-5 text-sm"
+            className="flex flex-col gap-3 rounded-xl bg-brand-band p-5 text-[#eef5ee] md:p-6"
             data-testid="subscription-benefits"
           >
-            <li>
-              Partidas simultâneas ilimitadas (sem assinatura, até{" "}
-              {state.subscription.freeMatchLimit}).
-            </li>
-            <li>
-              Suas partidas aparecem em destaque na busca, com o selo
-              &quot;Destaque&quot;.
-            </li>
+            {[
+              <>
+                Partidas simultâneas ilimitadas (sem assinatura, até{" "}
+                {state.subscription.freeMatchLimit}).
+              </>,
+              <>
+                Suas partidas aparecem em destaque na busca, com o selo
+                &quot;Destaque&quot;.
+              </>,
+            ].map((benefit, index) => (
+              <li key={index} className="flex items-start gap-3 text-[15px]">
+                <span
+                  aria-hidden="true"
+                  className="mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-lime text-[#0f1a13]"
+                >
+                  <Check className="size-3.5" strokeWidth={3} />
+                </span>
+                <span>{benefit}</span>
+              </li>
+            ))}
           </ul>
 
           {state.subscription.entitled ? (
-            <div
-              className="flex flex-col gap-2 rounded-lg border border-border bg-card p-4 text-sm"
-              data-testid="subscription-active"
-            >
-              <p className="font-semibold">
+            <Surface data-testid="subscription-active">
+              <StatusPill
+                tone={
+                  state.subscription.status === "pastdue"
+                    ? "warning"
+                    : "success"
+                }
+                className="w-fit"
+              >
                 {state.subscription.status === "pastdue"
                   ? "Pagamento pendente"
                   : "Assinatura ativa"}
-              </p>
+              </StatusPill>
               {state.subscription.status === "pastdue" && (
-                <p data-testid="subscription-pastdue">
+                <p data-testid="subscription-pastdue" className="text-sm">
                   Não conseguimos cobrar sua assinatura. Vamos tentar de novo;
                   se não der certo, ela será encerrada.
                 </p>
               )}
               {state.subscription.currentPeriodEnd && (
-                <p data-testid="subscription-period">
+                <p data-testid="subscription-period" className="text-sm">
                   {state.subscription.cancelAtPeriodEnd
                     ? `Cancelamento agendado: você mantém os benefícios até ${formatPeriodEnd(state.subscription.currentPeriodEnd)}.`
                     : `Período atual até ${formatPeriodEnd(state.subscription.currentPeriodEnd)}.`}
@@ -203,12 +232,12 @@ export function SubscriptionView() {
               )}
               {!state.subscription.cancelAtPeriodEnd &&
                 (confirmingCancel ? (
-                  <div className="flex flex-col gap-2">
+                  <div className="flex flex-col gap-3 text-sm">
                     <p>
                       Cancelar a assinatura? Você mantém os benefícios até o fim
                       do período pago.
                     </p>
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                       <Button
                         size="sm"
                         variant="destructive"
@@ -232,46 +261,53 @@ export function SubscriptionView() {
                   <Button
                     size="sm"
                     variant="outline"
+                    className="w-fit"
                     onClick={() => setConfirmingCancel(true)}
                     data-testid="subscription-cancel"
                   >
                     Cancelar assinatura
                   </Button>
                 ))}
-            </div>
+            </Surface>
           ) : (
-            <div className="flex flex-col gap-2 rounded-lg border border-border bg-card p-4 text-sm">
+            <Surface>
               {state.subscription.planPriceLabel && (
-                <p className="font-semibold" data-testid="subscription-price">
+                <p
+                  className="score text-4xl text-primary"
+                  data-testid="subscription-price"
+                >
                   {state.subscription.planPriceLabel}
                 </p>
               )}
               {state.subscription.status === "ended" && (
-                <p data-testid="subscription-ended">
+                <p data-testid="subscription-ended" className="text-sm">
                   Sua assinatura anterior foi encerrada.
                 </p>
               )}
               <Button
+                size="lg"
                 disabled={busy}
                 onClick={subscribe}
                 data-testid="subscription-subscribe"
+                className="w-full"
               >
                 Assinar
               </Button>
-            </div>
+            </Surface>
           )}
 
           {message && (
             <p
               role="alert"
-              className="text-sm text-destructive"
+              className="flex items-center gap-2 rounded-xl bg-danger-bg px-4 py-3 text-sm font-medium text-danger"
               data-testid="subscription-message"
             >
+              <AlertCircle aria-hidden="true" className="size-4 shrink-0" />
               {message}
             </p>
           )}
         </div>
       )}
-    </main>
+    </PageShell>
   );
 }

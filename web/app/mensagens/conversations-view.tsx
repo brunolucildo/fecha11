@@ -3,7 +3,11 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { PageShell, PageTitle } from "@/components/ui/page";
+import { SlotDot, initialsOf } from "@/components/ui/slot-dot";
 import { useAuth } from "@/lib/auth-context";
 import { fetchConversations, type ConversationItem } from "@/lib/messages";
 
@@ -71,21 +75,25 @@ export function ConversationsView() {
 
   if (!authenticated) {
     return (
-      <main className="flex flex-1 flex-col items-center justify-center bg-background px-6 py-16 text-foreground">
+      <PageShell className="items-center justify-center">
         <p className="text-sm text-muted-foreground">Carregando…</p>
-      </main>
+      </PageShell>
     );
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-4 bg-background px-6 py-10 text-foreground">
-      <Link
-        href="/perfil"
-        className="text-sm font-medium underline underline-offset-4"
-      >
-        Meu perfil
-      </Link>
-      <h1 className="font-display text-3xl font-bold uppercase">Mensagens</h1>
+    <PageShell>
+      <PageTitle
+        title="Mensagens"
+        actions={
+          <Link
+            href="/perfil"
+            className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline-offset-4 hover:underline"
+          >
+            Meu perfil
+          </Link>
+        }
+      />
 
       {state.kind === "loading" && (
         <p
@@ -97,8 +105,15 @@ export function ConversationsView() {
       )}
 
       {state.kind === "error" && (
-        <div className="flex flex-col gap-2" role="status">
-          <p className="text-sm" data-testid="conversations-error">
+        <div
+          className="flex flex-col items-start gap-3 rounded-xl bg-danger-bg px-5 py-4 text-danger"
+          role="status"
+        >
+          <p
+            className="flex items-center gap-2 text-sm font-medium"
+            data-testid="conversations-error"
+          >
+            <AlertCircle aria-hidden="true" className="size-4 shrink-0" />
             Não deu para carregar as conversas agora.
           </p>
           <Button
@@ -113,49 +128,69 @@ export function ConversationsView() {
       )}
 
       {state.kind === "ready" && state.items.length === 0 && (
-        <p
-          className="text-sm text-muted-foreground"
+        <EmptyState
+          title="Ninguém puxou papo ainda"
           data-testid="conversations-empty"
         >
           Você ainda não tem conversas. Para falar com alguém, use o botão
           &quot;Enviar mensagem&quot; na tela da partida ou do grupo.
-        </p>
+        </EmptyState>
       )}
 
       {state.kind === "ready" && state.items.length > 0 && (
-        <ul className="flex flex-col gap-2" data-testid="conversations-list">
+        <ul
+          className="flex flex-col overflow-hidden rounded-xl border border-border bg-card"
+          data-testid="conversations-list"
+        >
           {state.items.map((item) => (
-            <li key={item.id}>
+            <li
+              key={item.id}
+              className="border-b border-border last:border-b-0"
+            >
               <Link
                 href={`/mensagens/${item.id}`}
                 data-testid={`conversation-${item.id}`}
-                className="flex flex-col gap-0.5 rounded-lg border border-border bg-card p-3 text-sm hover:bg-muted"
+                className="flex min-h-[72px] items-center gap-3 px-4 py-3 outline-none transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
               >
-                <span className="flex items-center justify-between gap-2">
-                  <span className="font-semibold">
-                    {item.counterpartName}
-                    {item.blockedByMe ? " · bloqueada" : ""}
+                <SlotDot
+                  kind="filled"
+                  label={initialsOf(item.counterpartName)}
+                  emphasis={item.unread}
+                  className="size-12"
+                />
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="flex items-baseline justify-between gap-2">
+                    <span
+                      className={`truncate text-[15px] ${item.unread ? "font-bold" : "font-semibold"}`}
+                    >
+                      {item.counterpartName}
+                      {item.blockedByMe ? " · bloqueada" : ""}
+                    </span>
+                    <span className="shrink-0 text-xs text-muted-foreground">
+                      {item.lastMessageAt ? formatWhen(item.lastMessageAt) : ""}
+                    </span>
                   </span>
-                  <span className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <span className="flex items-center justify-between gap-2">
+                    <span
+                      className={`truncate text-sm ${item.unread ? "text-foreground" : "text-muted-foreground"}`}
+                    >
+                      {item.preview ?? "Diga oi"}
+                    </span>
                     {item.unread && (
                       <span
-                        className="rounded-full bg-primary px-2 py-0.5 text-primary-foreground"
+                        className="shrink-0 rounded-full bg-primary px-2.5 py-1 text-xs leading-none font-semibold text-primary-foreground"
                         data-testid={`conversation-unread-${item.id}`}
                       >
                         Nova
                       </span>
                     )}
-                    {item.lastMessageAt ? formatWhen(item.lastMessageAt) : ""}
                   </span>
-                </span>
-                <span className="truncate text-muted-foreground">
-                  {item.preview ?? "Diga oi"}
                 </span>
               </Link>
             </li>
           ))}
         </ul>
       )}
-    </main>
+    </PageShell>
   );
 }

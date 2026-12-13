@@ -4,7 +4,12 @@ import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { apiFetch } from "@/lib/session";
 import { SPORT_CATEGORY_LABELS } from "@/lib/match-reference-data";
+import { AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { FillBar } from "@/components/ui/fill-bar";
+import { SectionTitle } from "@/components/ui/page";
+import { StatusPill, type PillTone } from "@/components/ui/status-pill";
 
 /**
  * Subseção de "Minhas partidas" (spec 0012, `.plans/0012-my-matches-plan.md`,
@@ -204,14 +209,14 @@ function Skeleton() {
       role="status"
       aria-busy="true"
       data-testid="my-matches-skeleton"
-      className="flex flex-col gap-2"
+      className="grid gap-3 md:grid-cols-2"
     >
       <span className="sr-only">Carregando…</span>
       {[0, 1].map((index) => (
         <div
           key={index}
           aria-hidden="true"
-          className="h-20 animate-pulse rounded-lg bg-muted"
+          className="h-[138px] animate-pulse rounded-xl bg-muted"
         />
       ))}
     </div>
@@ -221,24 +226,41 @@ function Skeleton() {
 function Badge({
   children,
   testId,
-  tone = "muted",
+  tone = "neutral",
 }: {
   children: string;
   testId?: string;
-  tone?: "muted" | "accent";
+  tone?: PillTone;
 }) {
   return (
-    <span
-      data-testid={testId}
-      className={
-        tone === "accent"
-          ? "rounded-full bg-primary px-2.5 py-0.5 text-xs font-semibold text-primary-foreground"
-          : "rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold text-muted-foreground"
-      }
-    >
+    <StatusPill data-testid={testId} tone={tone}>
       {children}
-    </span>
+    </StatusPill>
   );
+}
+
+const weekdayFormatter = new Intl.DateTimeFormat("pt-BR", {
+  weekday: "short",
+  timeZone: "America/Sao_Paulo",
+});
+const dayFormatter = new Intl.DateTimeFormat("pt-BR", {
+  day: "2-digit",
+  month: "2-digit",
+  timeZone: "America/Sao_Paulo",
+});
+const timeFormatter = new Intl.DateTimeFormat("pt-BR", {
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "America/Sao_Paulo",
+});
+
+// Ocupadas = confirmadas + vagas já preenchidas externas (spec 0033):
+// `confirmedCount` só conta reservas, então deriva-se da capacidade.
+function occupiedSlots(item: {
+  totalCapacity: number;
+  availableSlots: number;
+}) {
+  return Math.max(0, item.totalCapacity - item.availableSlots);
 }
 
 function CardShell({
@@ -252,6 +274,7 @@ function CardShell({
   confirmedCount,
   totalCapacity,
   badges,
+  notice,
 }: {
   href: string;
   testId: string;
@@ -263,38 +286,76 @@ function CardShell({
   confirmedCount: number;
   totalCapacity: number;
   badges: React.ReactNode;
+  notice?: React.ReactNode;
 }) {
   const sportLabel = SPORT_CATEGORY_LABELS[sportCategoryId] ?? sportCategoryId;
+  const date = new Date(startsAt);
   return (
     <li
       data-testid={testId}
-      className="overflow-hidden rounded-lg border border-border bg-card text-card-foreground transition-colors hover:bg-muted"
+      className="overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-card transition-[transform,box-shadow] duration-200 ease-out-quint focus-within:ring-3 focus-within:ring-ring/50 hover:-translate-y-0.5 hover:shadow-lift"
     >
-      <Link
-        href={href}
-        className="flex flex-col gap-1.5 p-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-      >
-        <span className="text-sm font-medium text-muted-foreground">
-          {sportLabel}
-        </span>
-        <span className="font-display text-lg font-semibold uppercase tracking-tight">
-          {name}
-        </span>
-        <span className="text-sm text-muted-foreground">
-          {dateTimeFormatter.format(new Date(startsAt))} · {city}/{state}
-        </span>
-        <span className="flex flex-wrap items-center gap-2 pt-1">
-          <span
-            data-testid="my-matches-confirmed"
-            className="text-sm font-semibold"
-          >
-            {confirmedCount}/{totalCapacity} confirmados
+      <Link href={href} className="flex gap-4 p-4 outline-none">
+        <div
+          aria-hidden="true"
+          className="pitch flex w-16 shrink-0 flex-col items-center justify-center gap-1 rounded-lg py-3 text-white"
+        >
+          <span className="text-xs font-semibold capitalize">
+            {weekdayFormatter.format(date).replace(".", "")}
           </span>
-          {badges}
-        </span>
+          <span className="score text-[22px]">{dayFormatter.format(date)}</span>
+        </div>
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
+          <div className="flex items-baseline justify-between gap-3">
+            <span className="score text-[22px] text-primary">
+              {timeFormatter.format(date)}
+            </span>
+            <span className="truncate text-sm text-muted-foreground">
+              {sportLabel}
+            </span>
+          </div>
+          <span className="font-display text-[24px] leading-[1.05] font-bold tracking-tight text-balance">
+            {name}
+          </span>
+          <span className="sr-only">
+            {dateTimeFormatter.format(date)} · {city}/{state}
+          </span>
+          <span aria-hidden="true" className="text-sm text-muted-foreground">
+            {city}/{state}
+          </span>
+          <FillBar
+            value={confirmedCount}
+            max={totalCapacity}
+            label={`${confirmedCount} de ${totalCapacity} confirmados`}
+            showCount={false}
+          />
+          <span className="flex flex-wrap items-center gap-2">
+            <span
+              data-testid="my-matches-confirmed"
+              className="text-sm font-semibold"
+            >
+              {confirmedCount}/{totalCapacity} confirmados
+            </span>
+            {badges}
+          </span>
+          {notice}
+        </div>
       </Link>
     </li>
   );
+}
+
+function statusBadge(status: string) {
+  switch (status) {
+    case "Confirmed":
+      return <Badge tone="success">Confirmada</Badge>;
+    case "Pending":
+      return <Badge tone="warning">Pendente</Badge>;
+    case "Waitlisted":
+      return <Badge tone="warning">Lista de espera</Badge>;
+    default:
+      return null;
+  }
 }
 
 export function ReservationCard({
@@ -313,7 +374,7 @@ export function ReservationCard({
       startsAt={item.startsAt}
       city={item.city}
       state={item.state}
-      confirmedCount={item.confirmedCount}
+      confirmedCount={occupiedSlots(item)}
       totalCapacity={item.totalCapacity}
       badges={
         <>
@@ -322,8 +383,9 @@ export function ReservationCard({
               Você organiza
             </Badge>
           )}
+          {!showReason && statusBadge(item.status)}
           {showReason && item.reason !== null && (
-            <Badge testId="my-matches-reason">
+            <Badge tone="danger" testId="my-matches-reason">
               {REASON_LABELS[item.reason]}
             </Badge>
           )}
@@ -356,19 +418,21 @@ export function OrganizedCard({
       startsAt={item.startsAt}
       city={item.city}
       state={item.state}
-      confirmedCount={item.confirmedCount}
+      confirmedCount={occupiedSlots(item)}
       totalCapacity={item.totalCapacity}
       badges={
         <>
           {hasPending && (
-            <Badge tone="accent" testId="my-matches-pending">
+            <Badge tone="warning" testId="my-matches-pending">
               {item.pendingCount === 1
                 ? "1 pedido pendente"
                 : `${item.pendingCount} pedidos pendentes`}
             </Badge>
           )}
           {isCancelled && (
-            <Badge testId="my-matches-cancelled">Partida cancelada</Badge>
+            <Badge tone="danger" testId="my-matches-cancelled">
+              Partida cancelada
+            </Badge>
           )}
         </>
       }
@@ -406,14 +470,9 @@ export function MySection<T>({
     <section
       aria-labelledby={headingId}
       data-testid={testId}
-      className="flex flex-col gap-3"
+      className="flex flex-col gap-4"
     >
-      <h2
-        id={headingId}
-        className="font-display text-xl font-bold uppercase tracking-tight"
-      >
-        {title}
-      </h2>
+      <SectionTitle id={headingId}>{title}</SectionTitle>
 
       {state.kind === "loading" && <Skeleton />}
 
@@ -421,12 +480,15 @@ export function MySection<T>({
         <p
           role="alert"
           data-testid={`${testId}-forbidden`}
-          className="rounded-md bg-[var(--color-danger-bg)] px-4 py-3 text-sm font-medium text-[var(--color-danger)]"
+          className="flex items-start gap-2 rounded-xl bg-danger-bg px-4 py-3 text-sm font-medium text-danger"
         >
-          Confirme seu e-mail para ver suas partidas.{" "}
-          <Link href="/verifique-seu-email" className="underline">
-            Confirmar e-mail
-          </Link>
+          <AlertCircle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          <span>
+            Confirme seu e-mail para ver suas partidas.{" "}
+            <Link href="/verifique-seu-email" className="underline">
+              Confirmar e-mail
+            </Link>
+          </span>
         </p>
       )}
 
@@ -434,9 +496,12 @@ export function MySection<T>({
         <div
           role="alert"
           data-testid={`${testId}-error`}
-          className="flex flex-col items-start gap-3 rounded-md bg-[var(--color-danger-bg)] px-4 py-3 text-sm font-medium text-[var(--color-danger)]"
+          className="flex flex-col items-start gap-3 rounded-xl bg-danger-bg px-4 py-4 text-sm font-medium text-danger"
         >
-          <p>Não deu pra carregar essa lista agora.</p>
+          <p className="flex items-center gap-2">
+            <AlertCircle aria-hidden="true" className="size-4 shrink-0" />
+            Não deu pra carregar essa lista agora.
+          </p>
           <Button
             type="button"
             variant="outline"
@@ -449,24 +514,22 @@ export function MySection<T>({
       )}
 
       {state.kind === "ready" && state.items.length === 0 && (
-        <div
+        <EmptyState
           data-testid={`${testId}-empty`}
-          className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground"
+          action={
+            emptyAction && (
+              <Button asChild size="sm" variant="brand">
+                <Link href={emptyAction.href}>{emptyAction.label}</Link>
+              </Button>
+            )
+          }
         >
           <p>{emptyMessage}</p>
-          {emptyAction && (
-            <Link
-              href={emptyAction.href}
-              className="font-medium text-foreground underline underline-offset-4"
-            >
-              {emptyAction.label}
-            </Link>
-          )}
-        </div>
+        </EmptyState>
       )}
 
       {state.kind === "ready" && state.items.length > 0 && (
-        <ul className="flex flex-col gap-3">
+        <ul className="grid gap-3 md:grid-cols-2">
           {state.items.map((item) => (
             <Fragment key={idOf(item)}>{renderItem(item)}</Fragment>
           ))}
@@ -476,10 +539,7 @@ export function MySection<T>({
       {state.kind === "ready" && state.hasNextPage && (
         <div className="flex flex-col items-start gap-2">
           {loadMoreFailed && (
-            <p
-              role="alert"
-              className="text-sm font-medium text-[var(--color-danger)]"
-            >
+            <p role="alert" className="text-sm font-medium text-danger">
               Não deu pra carregar mais agora. Tente de novo.
             </p>
           )}

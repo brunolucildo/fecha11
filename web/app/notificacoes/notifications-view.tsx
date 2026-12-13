@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { useNotificationFeed } from "@/lib/notifications";
 import { NotificationFeed } from "@/components/notification-feed";
+import { PageShell, PageTitle } from "@/components/ui/page";
 import { PushToggle } from "@/components/push-toggle";
 
 /**
@@ -34,30 +35,29 @@ export function NotificationsView() {
 
   if (!authenticated) {
     return (
-      <main className="flex flex-1 flex-col items-center justify-center bg-background px-6 py-16 text-foreground">
+      <PageShell className="items-center justify-center">
         <p className="text-sm text-muted-foreground">Carregando…</p>
-      </main>
+      </PageShell>
     );
   }
 
   return (
-    <main className="flex flex-1 flex-col items-center gap-6 bg-background px-6 py-16 text-foreground">
-      <h1 className="font-display text-2xl font-semibold uppercase tracking-tight">
-        Notificações
-      </h1>
-
-      <Link
-        href="/explorar"
-        className="text-sm font-medium text-foreground underline underline-offset-4"
-      >
-        Explorar partidas
-      </Link>
+    <PageShell>
+      <PageTitle
+        title="Notificações"
+        actions={
+          <Link
+            href="/explorar"
+            className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline-offset-4 hover:underline"
+          >
+            Explorar partidas
+          </Link>
+        }
+      />
 
       <PushToggle />
 
-      <div className="w-full max-w-2xl">
-        <NotificationFeed feed={feed} />
-      </div>
-    </main>
+      <NotificationFeed feed={feed} />
+    </PageShell>
   );
 }

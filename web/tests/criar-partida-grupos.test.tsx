@@ -1,3 +1,4 @@
+import { pickOption } from "./support/pick-option";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import CriarPartidaPage from "@/app/partidas/criar/page";
@@ -66,16 +67,17 @@ function fillRequiredFields() {
   set("criar-partida-name-input", "Pelada de quinta");
   set("criar-partida-sport-category-select", "Futsal");
   set("criar-partida-competition-level-select", "Recreativo");
-  set("criar-partida-price-input", "25.5");
+  set("criar-partida-price-input", "R$ 25,50");
   set("criar-partida-approval-mode-select", "Manual");
-  set("criar-partida-starts-at-input", "2027-03-10T19:00");
-  set("criar-partida-ends-at-input", "2027-03-10T20:00");
+  set("criar-partida-start-date-input", "2027-03-10");
+  set("criar-partida-start-time-input", "19:00");
+  set("criar-partida-duration-select", "60");
   set("criar-partida-total-capacity-input", "10");
   set("criar-partida-minimum-players-input", "5");
   set("criar-partida-address-street-input", "Rua das Flores, 100");
   set("criar-partida-address-neighborhood-input", "Centro");
   set("criar-partida-address-city-input", "São Paulo");
-  set("criar-partida-address-state-select", "SP");
+  pickOption("criar-partida-address-state-select", "SP");
   set("criar-partida-address-zip-code-input", "01310-100");
 }
 

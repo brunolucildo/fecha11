@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { SectionTitle } from "@/components/ui/page";
 import {
   disablePush,
   enablePush,
@@ -75,21 +77,19 @@ export function PushToggle() {
   return (
     <section
       aria-labelledby="push-toggle-title"
-      className="w-full max-w-2xl rounded-lg border border-border bg-card p-4"
+      className="flex w-full max-w-2xl flex-col gap-3"
     >
-      <h2 id="push-toggle-title" className="text-sm font-semibold">
-        Avisos no aparelho
-      </h2>
+      <SectionTitle id="push-toggle-title">Avisos no aparelho</SectionTitle>
 
       {state === "unsupported" && (
-        <p className="mt-1 text-sm text-muted-foreground">
+        <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
           Este navegador não suporta avisos no aparelho. No iPhone, adicione o
           Fecha11 à tela inicial para receber.
         </p>
       )}
 
       {state === "denied" && (
-        <p className="mt-1 text-sm text-muted-foreground">
+        <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
           Os avisos estão bloqueados neste navegador. Libere nas configurações
           do navegador para o Fecha11 e volte aqui.
         </p>
@@ -97,39 +97,40 @@ export function PushToggle() {
 
       {state === "disabled" && (
         <>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
             Receba um aviso quando alguém responder seu pedido de vaga ou uma
             partida sua mudar, mesmo com o Fecha11 fechado.
           </p>
-          <button
+          <Button
             type="button"
             onClick={() => void handleEnable()}
             disabled={busy}
-            className="mt-3 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-60"
+            className="self-start"
           >
             Ativar avisos neste aparelho
-          </button>
+          </Button>
         </>
       )}
 
       {state === "enabled" && (
         <>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
             Os avisos estão ativos neste aparelho.
           </p>
-          <button
+          <Button
             type="button"
+            variant="outline"
             onClick={() => void handleDisable()}
             disabled={busy}
-            className="mt-3 rounded-md border border-border px-4 py-2 text-sm font-semibold disabled:opacity-60"
+            className="self-start"
           >
             Desativar avisos neste aparelho
-          </button>
+          </Button>
         </>
       )}
 
       {error && (
-        <p role="alert" className="mt-2 text-sm text-destructive">
+        <p role="alert" className="text-sm font-medium text-danger">
           {error}
         </p>
       )}

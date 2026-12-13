@@ -52,10 +52,10 @@ export function NotificationBell({
           type="button"
           aria-label={label}
           data-testid="notification-bell"
-          className={`relative flex size-11 items-center justify-center rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50 ${
+          className={`relative flex size-11 items-center justify-center rounded-full outline-none transition-colors focus-visible:ring-3 focus-visible:ring-brand-lime/60 ${
             variant === "cover"
-              ? "bg-[var(--color-brand-band)] text-white"
-              : "border border-border bg-background text-foreground hover:bg-muted"
+              ? "bg-brand-band text-white shadow-lift"
+              : "border border-white/15 text-[#eef5ee] hover:bg-white/10"
           }`}
         >
           <Bell aria-hidden="true" className="size-5" />
@@ -63,7 +63,7 @@ export function NotificationBell({
             <span
               aria-hidden="true"
               data-testid="notification-bell-count"
-              className="absolute -right-1 -top-1 flex min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[0.7rem] font-semibold leading-5 text-primary-foreground"
+              className="score absolute -right-1 -top-1 flex min-w-5 items-center justify-center rounded-full bg-brand-lime px-1 text-xs leading-5 text-[#0f1a13]"
             >
               {formatUnreadBadge(count)}
             </span>
@@ -76,7 +76,7 @@ export function NotificationBell({
           sideOffset={8}
           aria-label="Notificações"
           data-testid="notification-popover"
-          className="z-50 max-h-[min(32rem,var(--radix-popover-content-available-height))] w-[min(24rem,calc(100vw-2rem))] overflow-y-auto rounded-lg border border-border bg-popover p-4 text-popover-foreground shadow-lg outline-none"
+          className="z-50 max-h-[min(32rem,var(--radix-popover-content-available-height))] w-[min(24rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl border border-border bg-popover p-4 text-popover-foreground shadow-lift outline-none"
         >
           <NotificationFeed feed={feed} onNavigate={() => setOpen(false)} />
           <div className="mt-3 flex justify-center border-t border-border pt-3">
