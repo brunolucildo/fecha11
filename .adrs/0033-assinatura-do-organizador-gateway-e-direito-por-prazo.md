@@ -1,6 +1,6 @@
 # 0033 — Assinatura do organizador: porta de gateway, estado espelhado, webhook seguro e direito por prazo
 
-- **Status:** proposto
+- **Status:** aceito (Bruno Silva, 2026-12-13)
 - **Data:** 2026-12-13
 
 ## Contexto

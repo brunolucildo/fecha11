@@ -3,7 +3,7 @@
 - **Status:** concluído (PR pendente; Advisor validou; P1 confirmada por Bruno; ajustes A2–A13 prevalecem sobre D1–D11)
 - **Spec:** `.specs/0029-organizer-subscription-plans.md`
 - **Branch:** `feat/0029-organizer-subscription-plans`
-- **ADR:** 0033 (proposto, na fatia 4)
+- **ADR:** 0033 (aceito por Bruno Silva em 2026-12-13)
 
 ## Contexto
 
@@ -68,7 +68,7 @@ R1–R7 da spec.
 | 1b | Job de reconciliação, notificação `SubscriptionPaymentFailed` (R6), tela `/assinatura` e link no perfil | R5, R6 | integração (job chamado direto, aviso sem e-mail) + Vitest da tela | concluída — back: Subscriptions+Notification* 207/207; front: Vitest subscription+proxy 15/15, eslint e tsc limpos (dedupe do aviso por assinatura+fim de período, em vez do id do evento) |
 | 2 | Limite de partidas (R1/R2): contagem por `Match`, trava consultiva, `409 match-limit-reached`, aviso e link na criação de partida | R1, R2 | integração (3 ok/4ª recusada, série conta 1, assinante sem limite, cancelada libera vaga, expiração volta o limite, concorrência, provedor desligado = sem limite) + Vitest | concluída — MatchLimitTests 5/5 (inclui concorrência com trava advisory); Vitest criar-partida 13/13; eslint e tsc limpos |
 | 3 | Destaque (R4/R7): `IOrganizerSubscriptionLookup` na listagem, ordenação com assinante primeiro, `isFeatured`, selo "Destaque" | R4, R7 | integração (ordem por cada `sortBy`, não assinante não destaca, assinatura expirada não destaca, formato do item) + Vitest do cartão | concluída — FeaturedListingTests 1/1 (todas as ordenações, contagem intacta, cobrança desligada igual); listagem existente 47/49 (2 falhas pré-existentes do banco local); Vitest match-card 9/9; eslint e tsc limpos |
-| 4 | E2E Playwright + docs (`API`, `DATA`, `SECURITY`, `INFRASTRUCTURE`, `ARCHITECTURE`, `TESTING`, `QA`) + ADR 0033 + gates finais | todos | E2E | concluída — E2E `organizer-subscription` 5/5; docs e ADR 0033 (proposto); gates finais abaixo |
+| 4 | E2E Playwright + docs (`API`, `DATA`, `SECURITY`, `INFRASTRUCTURE`, `ARCHITECTURE`, `TESTING`, `QA`) + ADR 0033 + gates finais | todos | E2E | concluída — E2E `organizer-subscription` 5/5; docs e ADR 0033 (aceito); gates finais abaixo |
 
 ## Riscos e rollback
 
