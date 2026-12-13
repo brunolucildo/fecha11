@@ -492,6 +492,8 @@ var groupInvitesPermitLimit = builder.Configuration.GetValue("RateLimiting:Group
 var reviewMutationsPermitLimit = builder.Configuration.GetValue("RateLimiting:ReviewMutations:PermitLimit", 10);
 var placeLookupsPermitLimit = builder.Configuration.GetValue("RateLimiting:PlaceLookups:PermitLimit", 10);
 var placeImagePermitLimit = builder.Configuration.GetValue("RateLimiting:PlaceImage:PermitLimit", 60);
+// Spec 0031 (R5): listagem pública de partidas, só anônimos contam (por IP).
+var publicMatchListPermitLimit = builder.Configuration.GetValue("RateLimiting:PublicMatchList:PermitLimit", 60);
 
 builder.Services.AddRateLimiter(options =>
 {
@@ -750,6 +752,21 @@ builder.Services.AddRateLimiter(options =>
                 Window = TimeSpan.FromMinutes(1),
                 QueueLimit = 0,
             }));
+
+    // Spec 0031 (R5): autenticado (identidade já validada pelo JWT) não tem
+    // limite; qualquer outro caso — inclusive token inválido — é anônimo e
+    // consome a cota do IP. Nunca decide pela presença do cabeçalho.
+    options.AddPolicy(Fecha11.Modules.Matches.Infrastructure.RateLimiterPolicyNames.PublicMatchList, httpContext =>
+        httpContext.User.Identity?.IsAuthenticated == true
+            ? RateLimitPartition.GetNoLimiter("authenticated")
+            : RateLimitPartition.GetFixedWindowLimiter(
+                httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = publicMatchListPermitLimit,
+                    Window = TimeSpan.FromMinutes(1),
+                    QueueLimit = 0,
+                }));
 
     // Sem isto, `Microsoft.AspNetCore.RateLimiting` responde 503 (default)
     // quando o limite é excedido — status errado (bug do ciclo 1 de

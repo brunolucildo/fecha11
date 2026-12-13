@@ -21,6 +21,10 @@ import { defineConfig, devices } from "@playwright/test";
 // está ocupada por outro processo, sem reaproveitar um servidor alheio.
 const webPort = process.env.E2E_WEB_PORT ?? "3000";
 const webOrigin = `http://localhost:${webPort}`;
+// Porta da API nos E2E (padrão 5047). Permite subir uma API própria (ex.: 5048) quando a 5047 já
+// está ocupada por outro processo (sem reaproveitar um servidor alheio).
+const apiPort = process.env.E2E_API_PORT ?? "5047";
+const apiOrigin = `http://localhost:${apiPort}`;
 
 export default defineConfig({
   testDir: "./e2e",
@@ -47,7 +51,7 @@ export default defineConfig({
       env: {
         SITE_URL: webOrigin,
         FRONTEND_URL: webOrigin,
-        NEXT_PUBLIC_API_URL: "http://localhost:5047",
+        NEXT_PUBLIC_API_URL: apiOrigin,
         // Mapa falso (sem WebGL nem rede de tiles) — só vale fora de produção.
         NEXT_PUBLIC_MAPS_FAKE: "1",
       },
@@ -56,9 +60,8 @@ export default defineConfig({
       // Precisa do Postgres local já no ar (`docker compose up -d` na raiz
       // do repositório) — este comando só sobe o processo do back-end, não
       // o banco.
-      command:
-        "dotnet run --project ../src/Api/Fecha11.Api.csproj --urls http://localhost:5047",
-      url: "http://localhost:5047/api/v1/health",
+      command: `dotnet run --project ../src/Api/Fecha11.Api.csproj --urls ${apiOrigin}`,
+      url: `${apiOrigin}/api/v1/health`,
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
       // O back usa FRONTEND_URL para CORS e links de e-mail.

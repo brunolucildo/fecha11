@@ -23,7 +23,6 @@ import type { NextRequest } from "next/server";
 export const PROTECTED_ROUTE_PREFIXES = [
   "/perfil",
   "/partidas/criar",
-  "/explorar",
   "/minhas-partidas",
   "/notificacoes",
   "/grupos",
@@ -51,30 +50,18 @@ export function proxy(request: NextRequest) {
   }
 
   const loginUrl = new URL("/login", request.url);
-  // Spec 0016: a visão Mapa de `/explorar` sobrevive ao login. Só `view=mapa`
-  // é preservado (lista fechada) — nunca a query inteira.
-  const keepMapView =
-    pathname === "/explorar" &&
-    request.nextUrl.searchParams.get("view") === "mapa";
-  loginUrl.searchParams.set(
-    "redirect",
-    keepMapView ? "/explorar?view=mapa" : pathname,
-  );
+  loginUrl.searchParams.set("redirect", pathname);
   return NextResponse.redirect(loginUrl);
 }
 
 export const config = {
   // Mantenha em sincronia manual com `PROTECTED_ROUTE_PREFIXES` acima — o
   // `matcher` do Next.js precisa ser um literal estático (não aceita a
-  // constante diretamente). `/perfil` (e subrotas), `/partidas/criar` (spec
-  // 0006, Fatia 3) e `/explorar` (spec 0007, Fatia 2 — listagem de
-  // partidas) são os recursos protegidos hoje.
+  // constante diretamente). `/explorar` é pública (spec 0031) e não consta.
   matcher: [
     "/perfil",
     "/perfil/:path*",
     "/partidas/criar",
-    "/explorar",
-    "/explorar/:path*",
     "/minhas-partidas",
     "/minhas-partidas/:path*",
     "/notificacoes",

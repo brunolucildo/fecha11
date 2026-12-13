@@ -204,15 +204,26 @@ test.describe("celular 390x844", () => {
   test.describe.configure({ mode: "serial" });
   test.use({ viewport: MOBILE });
 
-  test("anônimo na home: barra inferior com Entrar e Criar conta, sem Explorar; cabeçalho fino sem links", async ({
+  test("anônimo na home: barra inferior com Explorar, Entrar e Criar conta nessa ordem (spec 0031 R14); cabeçalho fino sem links", async ({
     page,
   }) => {
     await page.goto("/");
 
     await expect(page.getByTestId("nav-bottom")).toBeVisible();
+    await expect(page.getByTestId("nav-bottom-item-explorar")).toBeVisible();
     await expect(page.getByTestId("nav-bottom-item-entrar")).toBeVisible();
     await expect(page.getByTestId("nav-bottom-item-criar-conta")).toBeVisible();
-    await expect(page.getByTestId("nav-bottom-item-explorar")).toHaveCount(0);
+    const order = await page
+      .getByTestId("nav-bottom")
+      .locator("a[data-testid^='nav-bottom-item-']")
+      .evaluateAll((links) =>
+        links.map((link) => link.getAttribute("data-testid")),
+      );
+    expect(order).toEqual([
+      "nav-bottom-item-explorar",
+      "nav-bottom-item-entrar",
+      "nav-bottom-item-criar-conta",
+    ]);
     await expect(page.getByTestId("nav-top")).toBeHidden();
     await expect(page.getByTestId("nav-logo")).toHaveAttribute("href", "/");
     await expect(page.getByTestId("notification-bell")).toHaveCount(0);
@@ -422,7 +433,7 @@ test.describe("celular 390x844", () => {
     expect(geometry.gapToNav as number, msg).toBeGreaterThanOrEqual(-1);
   });
 
-  test("anônimo na home: CTAs Entrar e Criar conta com destino certo; sem Explorar nem Minhas partidas (R1)", async ({
+  test("anônimo na home: CTAs Entrar e Criar conta com destino certo; sem CTA de Explorar nem Minhas partidas (R1)", async ({
     page,
   }) => {
     await page.goto("/");
@@ -476,7 +487,7 @@ test.describe("celular 390x844", () => {
       timeout: 15_000,
     });
     await expect(page.getByTestId("home-cta-explorar")).toHaveCount(0);
-    await expect(page.getByTestId("nav-bottom-item-explorar")).toHaveCount(0);
+    await expect(page.getByTestId("nav-bottom-item-explorar")).toBeVisible();
   });
 });
 
@@ -484,7 +495,7 @@ test.describe("desktop 1280x800", () => {
   test.describe.configure({ mode: "serial" });
   test.use({ viewport: DESKTOP });
 
-  test("anônimo na home: barra superior com Entrar e Criar conta; barra inferior oculta", async ({
+  test("anônimo na home: barra superior com Explorar, Entrar e Criar conta; barra inferior oculta", async ({
     page,
   }) => {
     await page.goto("/");
@@ -492,7 +503,7 @@ test.describe("desktop 1280x800", () => {
     await expect(page.getByTestId("nav-top")).toBeVisible();
     await expect(page.getByTestId("nav-top-item-entrar")).toBeVisible();
     await expect(page.getByTestId("nav-top-item-criar-conta")).toBeVisible();
-    await expect(page.getByTestId("nav-top-item-explorar")).toHaveCount(0);
+    await expect(page.getByTestId("nav-top-item-explorar")).toBeVisible();
     await expect(page.getByTestId("nav-bottom")).toBeHidden();
   });
 
@@ -814,12 +825,10 @@ test.describe("teclado e foco (R11): celular 390x844", () => {
 
     // Do início da página (body) até o primeiro item, só com Tab.
     const toFirst = await tabUntilFocused(page, ids[0]);
-    test
-      .info()
-      .annotations.push({
-        type: "tab-presses-to-first-item",
-        description: String(toFirst),
-      });
+    test.info().annotations.push({
+      type: "tab-presses-to-first-item",
+      description: String(toFirst),
+    });
 
     for (let i = 0; i < ids.length; i++) {
       if (i > 0) {
@@ -918,12 +927,10 @@ test.describe("teclado e foco (R11): desktop 1280x800", () => {
 
     // Depois do último item, Tab chega ao botão Sair (passando pelo sino e pelo tema).
     const logoutPresses = await tabUntilFocused(page, "nav-top-logout", 12);
-    test
-      .info()
-      .annotations.push({
-        type: "tab-presses-to-logout",
-        description: String(logoutPresses),
-      });
+    test.info().annotations.push({
+      type: "tab-presses-to-logout",
+      description: String(logoutPresses),
+    });
     const logoutState = await focusIndicator(page, "nav-top-logout");
     expect(
       hasVisibleIndicator(logoutState),

@@ -287,7 +287,7 @@ export function AppBottomNav() {
       className={cn(
         BOTTOM_BAR_CLASS,
         "grid items-center px-3 pb-[env(safe-area-inset-bottom)]",
-        items.length === 2 ? "grid-cols-2" : "grid-cols-5",
+        items.length <= 3 ? "grid-cols-3" : "grid-cols-5",
       )}
     >
       {items.map((item) => (
