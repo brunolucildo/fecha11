@@ -24,7 +24,6 @@ import {
 import { MatchMap, type MatchMapStatus } from "@/components/match-map";
 import { MAP_ITEM_CAP, MAP_PAGE_SIZE } from "@/lib/match-pins";
 import { Button } from "@/components/ui/button";
-import { NotificationBell } from "@/components/notification-bell";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
@@ -893,16 +892,13 @@ function ExplorarContent() {
         Explorar partidas
       </h1>
 
-      <div className="flex items-center gap-4">
-        <Link
-          href="/minhas-partidas"
-          data-testid="explorar-minhas-partidas-link"
-          className="text-sm font-medium text-foreground underline underline-offset-4"
-        >
-          Minhas partidas
-        </Link>
-        <NotificationBell />
-      </div>
+      <Link
+        href="/minhas-partidas"
+        data-testid="explorar-minhas-partidas-link"
+        className="text-sm font-medium text-foreground underline underline-offset-4"
+      >
+        Minhas partidas
+      </Link>
 
       <div className="flex w-full max-w-2xl flex-col gap-6">
         <section

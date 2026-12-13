@@ -4,9 +4,9 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth-context";
+import { logoutAndGoHome } from "@/lib/logout-redirect";
 import { apiFetch } from "@/lib/session";
 import { Button } from "@/components/ui/button";
-import { NotificationBell } from "@/components/notification-bell";
 import { Badges } from "@/components/badges";
 import { SubscriptionLink } from "@/components/subscription-link";
 import { PlayerStatistics } from "@/components/player-statistics";
@@ -196,8 +196,9 @@ export default function PerfilPage() {
   // Marca um logout explícito (clique no botão) para que o efeito abaixo não
   // o confunda com o caso de a renovação silenciosa falhar (cookie presente
   // mas inválido/expirado) — só este último deve preservar
-  // `?redirect=/perfil`; um logout explícito deve ir só para `/login`.
+  // `?redirect=/perfil`; um logout explícito vai para a home (`/`).
   const isLoggingOutRef = useRef(false);
+  const [loggingOut, setLoggingOut] = useState(false);
 
   const [profileFetch, setProfileFetch] = useState<FetchState<ProfileData>>({
     kind: "loading",
@@ -281,8 +282,12 @@ export default function PerfilPage() {
 
   async function handleLogout() {
     isLoggingOutRef.current = true;
-    await auth.logout();
-    router.push("/login");
+    setLoggingOut(true);
+    try {
+      await logoutAndGoHome(auth.logout);
+    } finally {
+      setLoggingOut(false);
+    }
   }
 
   function updateProfileField<K extends keyof ProfileFormFields>(
@@ -437,12 +442,9 @@ export default function PerfilPage() {
 
   return (
     <main className="flex flex-1 flex-col items-center gap-10 bg-background px-6 py-16 text-foreground">
-      <div className="flex items-center gap-4">
-        <h1 className="font-display text-2xl font-semibold uppercase tracking-tight">
-          Perfil
-        </h1>
-        <NotificationBell />
-      </div>
+      <h1 className="font-display text-2xl font-semibold uppercase tracking-tight">
+        Perfil
+      </h1>
 
       <div className="flex w-full max-w-2xl flex-col gap-8">
         <div
@@ -517,6 +519,7 @@ export default function PerfilPage() {
             type="button"
             variant="outline"
             onClick={handleLogout}
+            disabled={loggingOut}
             data-testid="logout-button"
           >
             Sair
