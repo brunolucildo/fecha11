@@ -2,8 +2,8 @@
 
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo.
-> **Status:** parcialmente implementado — fundação do projeto (spec `0001-project-foundation`, testes ainda mínimos); pirâmide completa ainda é alvo
-> **Última revisão aprovada por:** Bruno Silva em 2026-12-04
+> **Status:** implementado — specs `0001`–`0029` mescladas na `main` (assinatura do organizador desligada em produção até existir adaptador real de pagamento); pirâmide com xUnit (integração com Postgres), Vitest e Playwright
+> **Última revisão aprovada por:** Bruno Silva em 2026-12-04 · sincronização de status em 2026-12-13 (specs 0001–0029), ainda sem revisão formal de Bruno
 
 ## Princípio
 

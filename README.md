@@ -6,21 +6,38 @@ Plataforma para descobrir, organizar e participar de partidas de futebol amador 
 
 ## Status
 
-Projeto em fase de documentação — nenhum código foi implementado ainda. Toda a arquitetura, regras de negócio e processo de desenvolvimento estão em [`.docs/`](.docs/AGENTS.md).
+As specs `0001`–`0029` estão implementadas e mescladas na `main` (fundação, cadastro/login, perfil, criação/listagem/detalhe de partidas, reservas e lista de espera, recorrência, imagens, mapa interativo, notificações in-app/e-mail/push, avaliações, estatísticas, conquistas, grupos de amigos, chat da partida, mensagens diretas, controle de pagamento e assinatura do organizador). Índice completo em [`.specs/README.md`](.specs/README.md).
+
+Atenção: a **assinatura do organizador fica desligada em produção** (`Billing:Provider=None`) até existir um adaptador real de pagamento (Stripe, spec futura). Ver [`.docs/INFRASTRUCTURE.md`](.docs/INFRASTRUCTURE.md).
 
 ## Para agentes de código
 
 Comece por [`.docs/AGENTS.md`](.docs/AGENTS.md) — é o índice que explica o que ler antes de trabalhar, as regras não negociáveis e o fluxo Spec Driven deste repositório.
 
-## Stack planejada
+## Stack
 
-- **Front-end:** Next.js, React, TypeScript, Tailwind CSS, shadcn/ui
-- **Back-end:** ASP.NET Core, C#, Entity Framework Core
-- **Banco:** PostgreSQL + PostGIS (via Supabase)
-- **Autenticação:** ASP.NET Core Identity
-- **Hospedagem:** Vercel (front) + Render (back) + Supabase (banco/storage) — tudo em free tier
+- **Front-end (`/web`):** Next.js, React, TypeScript, Tailwind CSS, shadcn/ui, MapLibre GL JS
+- **Back-end (`/src`):** ASP.NET Core, C#, Entity Framework Core — monólito modular
+- **Banco:** PostgreSQL + PostGIS (Supabase em produção; Docker local)
+- **Autenticação:** ASP.NET Core Identity + JWT
+- **Integrações:** Resend (e-mail), Google Maps (back-end), Supabase Storage (imagens), Web Push (VAPID)
+- **Hospedagem:** Vercel (front) + Render (back) + Supabase (banco/storage) — free tier
 
-Detalhes completos em [`.docs/ARCHITECTURE.md`](.docs/ARCHITECTURE.md).
+Detalhes em [`.docs/ARCHITECTURE.md`](.docs/ARCHITECTURE.md).
+
+## Como rodar localmente
+
+```bash
+docker compose up -d                       # Postgres + PostGIS (raiz)
+cd src && dotnet run --project Api         # API em http://localhost:5047
+cd web && npm install && npm run dev       # front em http://localhost:3000
+```
+
+Testes: `dotnet test Fecha11.slnx` (em `src/`), `npm run test` e `npm run test:e2e` (em `web/`). Pré-requisitos e gates em [`.docs/QA.md`](.docs/QA.md); variáveis e onde obter chaves em [`.docs/INFRASTRUCTURE.md`](.docs/INFRASTRUCTURE.md).
+
+## Documentação
+
+`.docs/` (documentos de referência) · `.specs/` (especificações) · `.plans/` (planos) · `.adrs/` (decisões arquiteturais).
 
 ## Licença
 

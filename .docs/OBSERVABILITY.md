@@ -2,8 +2,8 @@
 
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo.
-> **Status:** alvo (projeto novo: nada implementado)
-> **Última revisão aprovada por:** Bruno Silva em 2026-12-04
+> **Status:** parcialmente implementado — logs estruturados existem; APM/traces e demais itens A DEFINIR continuam alvo
+> **Última revisão aprovada por:** Bruno Silva em 2026-12-04 · sincronização de status em 2026-12-13 (specs 0001–0029), ainda sem revisão formal de Bruno
 
 ## Os três sinais e o caminho de cada um
 

@@ -1,6 +1,6 @@
 # Plano — Mensagem direta (DM) 1:1
 
-- **Status:** concluído (Advisor validou sem bloqueantes de produto; ajustes A1–A15 abaixo; PR pendente)
+- **Status:** concluído (Advisor validou sem bloqueantes de produto; ajustes A1–A15 abaixo; PR #38 mesclado)
 - **Spec:** `.specs/0027-direct-messages.md`
 - **Branch:** `feat/0027-direct-messages` (a partir de `main` @ `c7c5e85`; o commit de aceite da ADR 0030 foi levado junto)
 - **ADR previsto:** 0031 (módulo `Messages`, destinatário por contexto compartilhado, denúncia com evidência, aviso agregado)

@@ -4,7 +4,7 @@
 > Use `create-spec` para criar, `refine-spec` para auditar e `implement-me` para executar.
 > ⚠ Introduz, pela primeira vez, um **limite de partidas simultâneas** para quem não assina — ver seção 11.
 
-- **Status:** implementada (PR pendente; checkout real do gateway fica para a spec do adaptador Stripe)
+- **Status:** implementada (PR #40 mesclado em 2026-12-13; checkout real do gateway fica para a spec do adaptador Stripe)
 - **Slug:** organizer-subscription-plans
 - **Data:** 2026-12-05
 - **Atualizado em:** 2026-12-05

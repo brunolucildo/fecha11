@@ -1,7 +1,8 @@
 # E2E (Playwright) — Fecha11
 
-Primeiro teste E2E do projeto (Fatia 3, `.plans/0001-project-foundation-plan.md`):
-caminho feliz da página de health-check (`/health`), front → API real → banco real.
+Testes de ponta a ponta das jornadas das specs `0001`–`0029` (cadastro, login,
+partidas, reservas, notificações, chat, assinatura etc.), sempre com Playwright:
+front → API real → banco real.
 
 ## Pré-requisito obrigatório
 
@@ -43,12 +44,21 @@ e `FRONTEND_URL` do back (CORS e links de e-mail), além das origens usadas
 nos specs. A API continua na 5047. Antes de rodar, confira que a porta da API
 responde o Fecha11 (`/api/v1/health`).
 
-## Pensando na Fatia 4 (CI)
+## API do E2E e CI
 
-Em CI, o workflow vai subir um service container `postgis/postgis` antes do
-job chamar `npx playwright test` — nesse momento o Postgres já está pronto, e
-o array `webServer` só precisa subir front e back, exatamente como já está
-configurado aqui.
+`playwright.config.ts` sobe a API com `Billing__Provider=Fake`,
+`Billing__WebhookSecret=e2e-webhook-secret` e `Billing__FreeActiveMatchLimit=50`
+(os specs semeiam muitas partidas por organizador; o limite padrão é 3). O spec
+`organizer-subscription.spec.ts` testa o limite com 50 e cancela as partidas que
+criou em `afterAll`.
+
+Cuidados conhecidos:
+
+- Assinantes ativos deixados no banco aparecem como destaque e empurram cards na
+  listagem; apague os dados de teste.
+- A confirmação de e-mail pela UI pode falhar de forma intermitente com vários
+  workers ("link de verificação inválido ou expirou"); use `--workers=1` para
+  investigar.
 
 ## Mapa falso nos E2E (spec 0016)
 

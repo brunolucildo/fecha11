@@ -2,8 +2,8 @@
 
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo (gates-alvo); o CI real (`.github/workflows/ci.yml`) é a fonte de verdade de execução.
-> **Status:** parcialmente implementado — gates 1–6 executáveis e rodando em CI (`.github/workflows/ci.yml`, Fatia 4); gates 7 e 8 ainda não
-> **Última revisão aprovada por:** Bruno Silva em 2026-12-04
+> **Status:** parcialmente implementado — gates 1–6 rodam em CI (`.github/workflows/ci.yml`); gate 7 (arquitetura) ainda não; gate 8 (E2E Playwright) roda localmente
+> **Última revisão aprovada por:** Bruno Silva em 2026-12-04 · sincronização de status em 2026-12-13 (specs 0001–0029), ainda sem revisão formal de Bruno
 
 ## Estado atual do baseline
 

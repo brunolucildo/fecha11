@@ -2,8 +2,8 @@
 
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo.
-> **Status:** alvo (projeto novo: nada implementado)
-> **Última revisão aprovada por:** Bruno Silva em 2026-12-04
+> **Status:** parcialmente implementado — CI e `docker-compose.yml` existem; deploy em Vercel/Render/Supabase é manual; IaC e backup ainda A DEFINIR
+> **Última revisão aprovada por:** Bruno Silva em 2026-12-04 · sincronização de status em 2026-12-13 (specs 0001–0029), ainda sem revisão formal de Bruno
 
 ## Ambientes
 
@@ -36,9 +36,9 @@ Dois ambientes (decidido, dado o orçamento zero): **Local** e **Produção** �
 | `SUPABASE_STORAGE_BUCKET` (back-end; spec 0015) | Nome do bucket das capas, **público de leitura** (sem `/`). Fail-closed junto com `SUPABASE_URL`. Passo manual do Bruno: criar o bucket e configurar as três variáveis no Render |
 | `Media:DevPublicBaseUrl` (back-end; só `Development`) | Base das URLs de capa servidas pelo `FakeImageStorage` (padrão `http://localhost:5047/api/v1/dev/images`) |
 | `GOOGLE_MAPS_API_KEY` (back-end) | Chave da Google Maps Platform, usada pelo `GoogleMapsAddressGeocoder` (módulo Matches) para geocodificar o endereço da partida (spec 0006). Fail-closed: fora de `Development`, ausente/vazia impede o host de subir — mesmo padrão do `RESEND_API_KEY`/`JWT_SIGNING_KEY`. Em `Development`/testes, um `FakeAddressGeocoder` substitui a chamada real, sem precisar da chave |
-| `NEXT_PUBLIC_MAP_STYLE_URL` (front-end; alvo, spec 0016) | URL do estilo do mapa (MapLibre) com os tiles claros, **sem chave** (ADR 0021). Embutida no bundle por ser `NEXT_PUBLIC_*` — não é segredo. Ausente (e sem `NEXT_PUBLIC_MAPS_FAKE`) → o mapa mostra o estado de erro. Valor padrão e provedor a confirmar (ver `INTEGRATIONS.md`) |
-| `NEXT_PUBLIC_MAP_STYLE_URL_DARK` (front-end; opcional; alvo, spec 0016) | URL do estilo escuro do mapa. Ausente → usa o estilo claro nos dois temas (desvio registrado do `DESIGN_SYSTEM.md`) |
-| `NEXT_PUBLIC_MAPS_FAKE` (front-end; só `1`; alvo, spec 0016) | Troca o mapa real pelo `FakeMapView` em E2E/desenvolvimento. **Ignorada em produção** (`NODE_ENV === "production"`), para o bundle de produção descartar o código do fake |
+| `NEXT_PUBLIC_MAP_STYLE_URL` (front-end, spec 0016) | URL do estilo do mapa (MapLibre) com os tiles claros, **sem chave** (ADR 0021). Embutida no bundle por ser `NEXT_PUBLIC_*` — não é segredo. Ausente (e sem `NEXT_PUBLIC_MAPS_FAKE`) → o mapa mostra o estado de erro. Valor padrão e provedor a confirmar (ver `INTEGRATIONS.md`) |
+| `NEXT_PUBLIC_MAP_STYLE_URL_DARK` (front-end; opcional, spec 0016) | URL do estilo escuro do mapa. Ausente → usa o estilo claro nos dois temas (desvio registrado do `DESIGN_SYSTEM.md`) |
+| `NEXT_PUBLIC_MAPS_FAKE` (front-end; só `1`, spec 0016) | Troca o mapa real pelo `FakeMapView` em E2E/desenvolvimento. **Ignorada em produção** (`NODE_ENV === "production"`), para o bundle de produção descartar o código do fake |
 | `RESEND_API_KEY` | Chave de API do Resend — usada pelo `ResendVerificationEmailSender` (módulo Identity). Fail-closed: fora de `Development`, ausente/vazia impede o host de subir (spec 0002, Fatia 2) |
 | `FRONTEND_URL` (back-end; default `http://localhost:3000` em `Development`) | URL do front-end usada para montar o link de confirmação de e-mail enviado pelo `SendVerificationEmailJob` (ex.: `{FRONTEND_URL}/confirmar-email?...`) **e, desde a spec 0019, os links dos e-mails de notificação** (`{FRONTEND_URL}/matches/{id}...`). **Fora de `Development` é obrigatória, URI absoluta `https`, sem barra final, sem query e sem fragmento; ausente ou inválida impede o host de subir (fail-closed, depois dos demais blocos fail-closed).** Nunca é embutido `?redirect=` no link |
 | `Hangfire:StartServer` (back-end; bool, default `true`) | Liga/desliga o servidor de polling do Hangfire no processo da API — `false` só nos testes de integração (`WebApplicationFactory`), para não deixar o servidor fazendo polling no Postgres durante a suíte |
@@ -61,6 +61,11 @@ Dois ambientes (decidido, dado o orçamento zero): **Local** e **Produção** �
 | `RateLimiting:DmActions:PermitLimit` (back-end; int, default `10`) | Limite por usuário, por minuto, de iniciar conversa, bloquear/desbloquear e denunciar. |
 | `RateLimiting:SubscriptionActions:PermitLimit` (back-end; int, default `10`) | Limite por usuário, por minuto, de assinar e cancelar a assinatura do organizador (spec 0029). |
 | `RateLimiting:BillingWebhook:PermitLimit` (back-end; int, default `120`) | Limite por IP, por minuto, do webhook do gateway de cobrança (spec 0029). |
+| `RateLimiting:ImageUploads:PermitLimit` (back-end; int, default `10`) | Limite por usuário, por minuto, do upload/remoção de capa (spec 0015). |
+| `RateLimiting:PlaceLookups:PermitLimit` (back-end; int, default `10`) | Limite por usuário, por minuto, das consultas de local no Google Places (spec 0015; protege a cota paga). |
+| `RateLimiting:PlaceImage:PermitLimit` (back-end; int, default `60`) | Limite, por minuto, de `GET .../place-image` (spec 0015). |
+| `RateLimiting:LocationSearch:PermitLimit` (back-end; int) | Limite da busca manual de local (`POST /api/v1/matches/search-location`, spec 0008; protege a cota do Google Geocoding). |
+| `Push:DevVapidPublicKey` / `Push:DevVapidPrivateKey` (back-end; só `Development`, em `appsettings.Development.json`) | Par VAPID de desenvolvimento, **nunca usado fora de `Development`**. Em produção gere um par próprio (`VAPID_*`). |
 | `RateLimiting:GroupInvites:PermitLimit` (back-end; int, default `5`) | Limite por usuário, por minuto, da política `GroupInvites` (`POST /api/v1/groups/{id}/invitations`; `429` ao exceder). |
 | `JWT_SIGNING_KEY` (back-end) | Chave simétrica (HS256) de assinatura do access token JWT (spec 0003, ADR 0009). Fail-closed: fora de `Development`, ausente ou com menos de 256 bits (`Encoding.UTF8.GetByteCount`) impede o host de subir — mesmo padrão do `RESEND_API_KEY` |
 | `API_ORIGIN` (front-end; server-only, **nunca** `NEXT_PUBLIC_*`; default `http://localhost:5047` em dev) | Destino do rewrite do Next.js (`next.config.ts`) para `/api/v1/auth/:path*` — faz login/refresh/logout/`me` parecerem mesma origem do navegador (spec 0003, ADR 0009), eliminando o cookie cross-site. **Desde a spec 0009** também é lida em runtime de servidor pelo `generateMetadata` de `/matches/[id]` para chamar `GET {API_ORIGIN}/api/v1/matches/{id}/preview` (anônimo, cacheado por minutos); em produção precisa apontar para o back real |
@@ -102,6 +107,24 @@ Resolvido na spec de fundação:
 - **Variáveis da cobrança (spec 0029):** `Billing:Provider` (`None` padrão; `Fake` só em `Development`; `Stripe` ainda não implementado — a subida falha), `Billing:WebhookSecret` (obrigatória com provedor ligado), `Billing:PlanPriceLabel` (texto do preço na tela; sem valor no código), `Billing:GraceDays` (padrão 3), `Billing:FreeActiveMatchLimit` (padrão 3). **Produção fica com `None` até existir um adaptador real de pagamento** (spec seguinte). Job recorrente `reconcile-subscriptions` (`7 * * * *`, só com `Hangfire:StartServer` ligado e a cobrança ligada).
 
 - **Job recorrente `match-reminders` (spec 0018):** `SendMatchRemindersJob`, id `match-reminders`, cron `*/10 * * * *`, registrado em `Program.cs` **só quando `Hangfire:StartServer` está ligado** (os testes de integração usam `false` e nunca tocam o storage do Hangfire para isso). Idempotente no banco (índice único parcial + `ON CONFLICT DO NOTHING`), seguro com mais de um servidor. Sem dashboard do Hangfire. **Risco de hibernação (ADR 0005):** o Render free hiberna sem tráfego e, dormindo, o servidor Hangfire não roda, então o lembrete pode atrasar ou não sair. Opções: (a) aceitar agora (recomendado), (b) ping externo gratuito a cada 10 min ao provisionar produção, (c) instância paga sem hibernação. Decisão de Bruno, não bloqueante.
+
+## Onde obter chaves e conexões (provisionamento manual)
+
+Nenhum valor real mora no repositório. Cada item abaixo é configurado no painel do serviço de hospedagem (back-end no **Render**, front-end na **Vercel**) ou, localmente, por `dotnet user-secrets`/variável de ambiente. Valores de desenvolvimento (`docker-compose.yml`, `appsettings.Development.json`) não são segredos.
+
+| O que | Onde obter | Onde configurar |
+|---|---|---|
+| `ConnectionStrings__Fecha11Db` | Supabase → projeto → *Connect* / *Project Settings → Database* (use o pooler de transação ou a conexão direta; PostGIS: `create extension postgis`). Local: `docker compose up -d` | Render (back); migrations aplicadas à mão **antes** do deploy (`dotnet ef database update --project Api`) |
+| `JWT_SIGNING_KEY` | Você gera: ≥ 256 bits aleatórios (ex.: `openssl rand -base64 48`); guarde em gerenciador de senhas | Render |
+| `RESEND_API_KEY` | resend.com → *API Keys*; antes, *Domains* → adicionar e verificar `fecha11.app` (DNS SPF/DKIM) para enviar de `notificacoes@fecha11.app` | Render |
+| `GOOGLE_MAPS_API_KEY` | Google Cloud Console → *APIs & Services* → habilitar **Geocoding API** e **Places API (New)** → *Credentials → Create API key*; restrinja por API e defina teto de gasto/cota diária (P-4) | Render |
+| `SUPABASE_URL`, `SUPABASE_STORAGE_KEY`, `SUPABASE_STORAGE_BUCKET` | Supabase → *Project Settings → API* (URL e chave `service_role`, só no back, nunca no front); *Storage* → criar o bucket **público de leitura** | Render |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Você gera um par próprio de produção (ex.: `npx web-push generate-vapid-keys`); assunto `mailto:` ou `https:`; não reutilize o par de dev | Render |
+| `FRONTEND_URL` | URL pública do front (https, sem barra final) | Render |
+| `NEXT_PUBLIC_API_URL`, `API_ORIGIN`, `SITE_URL` | URLs públicas do back (Render) e do front (Vercel) | Vercel |
+| `NEXT_PUBLIC_MAP_STYLE_URL` (+ `_DARK`) | Estilo do provedor de tiles (OpenFreeMap, sem chave; confirmar termos e estilo escuro) | Vercel |
+| `Billing__Provider` | Deixe `None` em produção. Futuro adaptador Stripe: dashboard.stripe.com → *Developers → API keys* e *Webhooks* (endpoint `/api/v1/billing/webhook`, segredo de assinatura em `Billing__WebhookSecret`) | Render |
+| Segredos do CI | O workflow usa só o service container Postgres; não há segredo de produção no GitHub Actions | — |
 
 ## Custos conhecidos
 

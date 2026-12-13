@@ -2,8 +2,8 @@
 
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo (convenções); o `OpenAPI`/Swagger publicado pelo back-end, quando existir, é a fonte de verdade do contrato real.
-> **Status:** parcialmente implementado — autenticação, recuperação/troca de senha, perfil/preferências, criação/edição/cancelamento de partida, listagem paginada e descoberta por localização/filtros e detalhes da partida (specs `0003-login-session-protected-routes`, `0004-password-recovery-change`, `0005-user-profile-preferences`, `0006-match-creation`, `0007-match-listing`, `0008-location-discovery-filters`, `0009-match-details`) já existem de verdade; o restante das rotas abaixo continua sendo o alvo.
-> **Última revisão aprovada por:** Bruno Silva em 2026-12-04 (seção de autenticação atualizada em 2026-12-06 após a implementação das specs 0003 e 0004; seção de perfil/preferências adicionada em 2026-12-06 após a spec 0005; seção de partidas adicionada em 2026-12-06 após a implementação da spec 0006; seção de listagem/descoberta estendida em 2026-12-07 após a implementação da spec 0008; detalhes e preview de partida adicionados em 2026-12-07 após a spec 0009)
+> **Status:** implementado — specs `0001`–`0029` mescladas na `main` (assinatura do organizador desligada em produção até existir adaptador real de pagamento); este documento descreve os endpoints reais de todos os módulos
+> **Última revisão aprovada por:** Bruno Silva em 2026-12-04 (seção de autenticação atualizada em 2026-12-06 após a implementação das specs 0003 e 0004; seção de perfil/preferências adicionada em 2026-12-06 após a spec 0005; seção de partidas adicionada em 2026-12-06 após a implementação da spec 0006; seção de listagem/descoberta estendida em 2026-12-07 após a implementação da spec 0008; detalhes e preview de partida adicionados em 2026-12-07 após a spec 0009) · sincronização de status em 2026-12-13 (specs 0001–0029), ainda sem revisão formal de Bruno
 
 ## Espaço de URLs e versionamento
 

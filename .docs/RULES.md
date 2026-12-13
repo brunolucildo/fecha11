@@ -2,8 +2,8 @@
 
 > **Público:** agentes de código e pessoas que vão executar tarefas em Fecha11.
 > **Fonte de verdade:** este arquivo; em caso de conflito, siga a ordem de precedência da seção 1. Estas regras são obrigatórias.
-> **Status:** alvo: regras ainda não exercitadas
-> **Última revisão aprovada por:** Bruno Silva em 2026-12-04
+> **Status:** em uso — fluxo Spec Driven exercitado nas specs `0001`–`0029`
+> **Última revisão aprovada por:** Bruno Silva em 2026-12-04 · sincronização de status em 2026-12-13 (specs 0001–0029), ainda sem revisão formal de Bruno
 
 ## 1. Precedência de informação
 
