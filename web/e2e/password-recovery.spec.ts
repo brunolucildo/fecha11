@@ -183,8 +183,9 @@ test.describe("troca de senha autenticada — caminho feliz completo", () => {
     });
 
     // Desloga e prova que a sessão foi realmente encerrada.
+    // Spec 0030 (R7): Sair leva à home (/), não mais ao login.
     await page.getByTestId("logout-button").click();
-    await expect(page).toHaveURL(/\/login$/, { timeout: 15_000 });
+    await expect(page).toHaveURL("/", { timeout: 15_000 });
     const cookies = await context.cookies();
     expect(cookies.find((c) => c.name === "fecha11_refresh")).toBeUndefined();
 

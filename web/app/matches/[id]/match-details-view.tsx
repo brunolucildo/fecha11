@@ -1457,7 +1457,7 @@ export function MatchDetailsView({
         )}
       </div>
 
-      <div className="fixed inset-x-0 bottom-0 border-t border-border bg-background">
+      <div className="fixed inset-x-0 bottom-(--app-bottom-nav-h) z-30 border-t border-border bg-background md:bottom-0">
         <div
           ref={feedbackRef}
           tabIndex={-1}

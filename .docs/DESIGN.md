@@ -16,7 +16,7 @@ Das duas direções apresentadas no canvas de marca (A · "Noite de jogo", escur
 - **Cabeçalho em faixa** verde-grafite (`#15241C` no claro, `#182519` no escuro) com cantos inferiores arredondados, contendo logo, seletor de local e **faixa de dias** (dia selecionado em verde-limão) — vindo de B.
 - **Chips de filtro** logo abaixo do cabeçalho (botão de filtros no accent + chips de categoria/distância) — vindo de A.
 - **Card de partida:** foto de capa com selo de categoria/nível e selo "FALTAM N" em destaque; horário no accent; preço em Barlow Condensed; **barra de preenchimento do time** (ex.: 12/14); bairro + distância; botão "Entrar" — mistura de A e B.
-- **Navegação inferior** com **"Criar" central elevado** (quadrado arredondado escuro com "+" limão) — vindo de B.
+- **Navegação inferior** com **"Criar" central elevado** (quadrado arredondado escuro com "+" limão) — vindo de B. Implementada na spec 0030 (ver "Navegação principal" abaixo); os mocks `explorar-*.html` ficam como histórico visual e mostram **Mapa** no lugar de Mensagens.
 - **Detalhe da partida:** foto no topo, folha arredondada sobreposta, faixa de status ("Você tá dentro!"), resumo em 3 colunas (data/hora, preço, distância), **escalação com vagas vazias tracejadas "+"** (eco do "+" do logo), aviso de local aproximado até a confirmação.
 
 ### Referência visual (no repositório)
@@ -49,7 +49,10 @@ Ver `BRAND.md`: Barlow Condensed (display) + Work Sans (corpo). Escala de tipo e
 
 - Mobile-first: layout funciona a partir de ~360–400px de largura, sem scroll horizontal.
 - Grade de espaçamento: ⚠ A DEFINIR em escala completa (ex.: 4px/8px); já existe uma **proposta parcial** extraída das telas aprovadas (`--space-page-x: 20px`, margem lateral mobile) em `.docs/assets/tokens.css` — impacto: baixo, confirmar a escala completa em `DESIGN_SYSTEM.md` na primeira spec de UI — dono: Bruno.
-- Navegação principal (decidida, PRD §6): Explorar, Mapa, Criar Partida, Minhas Partidas, Perfil.
+- Navegação principal (implementada, spec 0030, ADR 0034): **substitui a decisão do PRD §6 (Explorar, Mapa, Criar Partida, Minhas Partidas, Perfil) trocando Mapa por Mensagens, por decisão de Bruno Silva em 2026-12-13.** O Mapa segue acessível pela alternância Lista/Mapa em `/explorar`. A navegação vive no layout raiz e muda conforme a sessão:
+  - **Celular (< 768 px):** cabeçalho fino (logo que leva a `/`, sino de notificações e alternador de tema) e **barra inferior** fixa. Logado: Explorar, Minhas partidas, **Criar partida** (central elevado, quadrado arredondado em lima), Mensagens, Perfil. Anônimo: Entrar e Criar conta. Grupos, Assinatura e Sair ficam como links em `/perfil`. Nas rotas de autenticação (`/login`, `/cadastro`, `/verifique-seu-email`, `/confirmar-email`, `/esqueci-minha-senha`, `/redefinir-senha`) a barra inferior não aparece. No detalhe da partida (`/matches/[id]`) não há cabeçalho fino: a barra global fica no rodapé e a barra de reserva logo acima, e o sino fica na capa.
+  - **Desktop (>= 768 px):** barra superior com os mesmos destinos mais Grupos, Assinatura (só se a cobrança estiver ligada) e Sair, além do logo, do sino e do tema.
+  - Item ativo com `aria-current="page"`; no celular `/grupos` e `/assinatura` marcam Perfil, `/mensagens*` marca Mensagens e `/matches/*` marca Explorar. O anônimo não tem Explorar (`/explorar` é rota protegida; spec 0031).
 - Cards de partida exibem, de forma destacada (decidido, PRD §3.6): imagem de capa, nome, categoria esportiva, nível de competição, data e horário, vagas disponíveis, preço, distância.
 
 ## Movimento
@@ -88,7 +91,8 @@ As telas das specs `0001`–`0029` estão implementadas em `/web/app`. Este docu
 | Direção visual (esportivo, jovem, mobile-first) | decidido | PRD §6 | Guia toda decisão visual | — |
 | Direção de telas: mistura A + B (cabeçalho em faixa, faixa de dias, chips, card com barra de vagas, "Criar" central) | decidido | Escolhida por Bruno em 2026-12-05 no canvas de marca | Base das telas do P0 (descoberta, detalhes, criação) | — |
 | WCAG AA | decidido | Rodada de UI/marca, 2026-12-04 | Checklist de acessibilidade | — |
-| Navegação principal e conteúdo do card de partida | decidido | PRD §3.6/§6 | Estrutura das telas de descoberta | — |
+| Navegação principal e conteúdo do card de partida | decidido (card: PRD §3.6; navegação: PRD §6, alterada pela spec 0030) | PRD §3.6/§6 | Estrutura das telas de descoberta | — |
+| Navegação global (barra inferior no celular, barra superior no desktop) com Mensagens no lugar de Mapa; Mapa só pela alternância Lista/Mapa de `/explorar` | decidido e implementado (ADR 0034 proposto) | Bruno Silva, 2026-12-13, spec `0030-global-navigation-home` | Substitui a navegação do PRD §6; o mock `explorar-*.html` fica como histórico visual | Bruno (aceitar a ADR 0034) |
 | Cores semânticas (sucesso/aviso/erro) | decidido | Aprovadas por Bruno em 2026-12-05 (valores em `BRAND.md`) | Selos de status de reserva, faixas de feedback | — |
 | Grade de espaçamento e escala tipográfica | A DEFINIR (proposta parcial já existe) | `tokens.css` traz uma proposta extraída das telas aprovadas; confirmação formal pendente | Resolvido em DESIGN_SYSTEM.md | Bruno |
 | Linguagem de movimento/transição | A DEFINIR | Não decidido, não bloqueante | Baixo | Bruno |

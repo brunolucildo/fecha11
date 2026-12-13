@@ -93,6 +93,8 @@
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
   --radius: 0.625rem;
+  /* Altura da barra inferior global (spec 0030); a barra de reserva do detalhe da partida se apoia nela */
+  --app-bottom-nav-h: calc(4rem + env(safe-area-inset-bottom));
   --sidebar: var(--color-surface);
   --sidebar-foreground: var(--color-text);
   --sidebar-primary: var(--color-accent);

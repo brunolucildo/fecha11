@@ -43,3 +43,4 @@ Crie um ADR quando a decisão muda estrutura de pastas, adiciona dependência re
 | 0031 | Mensagens diretas: módulo Messages, início só por contexto compartilhado, trava por conversa, denúncia com evidência e aviso agregado | aceito |
 | 0032 | Pagamento manual por reserva: coluna em `MatchReservation`, escrita sob a trava da ocorrência e sem processar dinheiro | aceito |
 | 0033 | Assinatura do organizador: porta de gateway, estado espelhado, webhook seguro e direito por prazo | aceito |
+| 0034 | Navegação global no layout raiz: lista única de itens, cabeçalho responsivo e barra inferior no celular | proposto |

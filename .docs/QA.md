@@ -132,7 +132,7 @@ Cobertura: `MyReservationsTests` (38) e `MyMatchesTests` (26) no back; Vitest `m
 - **Teto de 1.000 reservas** lidas por requisição em `/me/reservations` (ADR 0015): a fronteira do teto e o `LogWarning` **não** têm teste automatizado; usuário acima do teto vê a lista sem as reservas mais antigas.
 - **Fronteira `StartsAt == agora`** (conta como passada) sem teste dedicado.
 - **Scan sequencial por `UserId`** em `MatchReservations` (sem índice dedicado): aceito no MVP; ver `DATA.md`.
-- **Navegação inferior do `DESIGN.md` (Explorar, Mapa, Criar, Minhas Partidas, Perfil) segue como dívida:** a entrada na tela é por links em `/perfil` e no cabeçalho de `/explorar`.
+- **Navegação inferior do `DESIGN.md`: dívida resolvida pela spec 0030** (barra inferior e superior globais, com Mensagens no lugar de Mapa); os links em `/perfil` e no cabeçalho de `/explorar` permanecem.
 - **Copy da tela** escrita pelo Dev e não conferida contra o `BRAND.md` (ADR 0015).
 
 ## Testes da spec 0013 (recorrência na criação da partida)
@@ -214,7 +214,7 @@ Cobertura (detalhe em `TESTING.md`): back-end em `src/Tests/Fecha11.Api.Tests/No
 - **Lembrete depende do servidor Hangfire acordado:** hibernação do Render free (ADR 0005) pode atrasar ou impedir o lembrete (ver `INFRASTRUCTURE.md`).
 - **Renderer:** o payload sempre leva a ocorrência representante; só o link omite `occurrenceId` na série. O ramo "(1 data)" do texto é inalcançável para `MatchCancelled` (no `MatchUpdated` a contagem não aparece no texto); a contagem de série só é gravada com 2+ datas (cancelamento e edição de série); a contagem é por operação, não por usuário.
 - **Retenção A DEFINIR e sem expurgo:** a tabela `Notifications` cresce sem limite (`DATA.md`); sem preferências por tipo/canal.
-- **Sem cabeçalho global (P-8):** o sino aparece só nas páginas listadas e em `/notificacoes`; dívida de design.
+- **Cabeçalho global (P-8): resolvido pela spec 0030.** O sino mora no `AppHeader`, uma instância por tela; só o detalhe da partida mantém o sino local sobre a capa.
 - **Polling, não tempo real:** a contagem atualiza a cada 60 s e ao voltar o foco da aba; o E2E recarrega a página em vez de esperar o intervalo.
 - **Lembrete extra** possível a quem cancelou entre a leitura e o `INSERT` (sem lock) e lembrete não revogado se a partida for cancelada depois de gerado.
 - **Falha do `INSERT` da notificação reverte a operação de negócio** (P-5): coberto por teste de atomicidade, aceito como premissa.
@@ -304,6 +304,23 @@ Cobertura (detalhe em `TESTING.md`): back-end em `src/Tests/Fecha11.Api.Tests/Me
 - **Resultado da implementação:** números finais no plano `.plans/0029-organizer-subscription-plans-plan.md`.
 - **Passo manual:** com `Billing__Provider=Fake` e `Billing__WebhookSecret` definidos em Development, abrir `/assinatura`, assinar pelo checkout simulado e conferir limite/destaque. Em produção a cobrança fica `None`: `/assinatura` mostra indisponível e o link do perfil não aparece.
 - **Limites:** o adaptador real do Stripe e o checkout real (§10 da spec) ficam para a spec seguinte; sem ele a funcionalidade não é ligada em produção.
+
+## Testes da spec 0030 (navegação global e home)
+
+- **Arquivos:** Vitest `web/tests/app-nav.test.tsx` (itens por sessão anônimo/logado/`loading`, esqueleto sem itens de nenhum estado, item ativo e `aria-current`, `nav` com `aria-label`, `/login` sem barra inferior, variação do detalhe da partida, Assinatura só com a cobrança ligada, Sair da barra superior), `web/tests/page.test.tsx` (home anônima e logada), `web/tests/logout-redirect.test.ts` (`logoutAndGoHome`: `logout()` e depois navegação completa para `/`) e um teste de Sair em `perfil.test.tsx` (`explorar-location`, `minhas-partidas`, `minhas-partidas-entradas` e `match-details-notification-bell` foram revisados e não precisaram de mudança); Playwright `web/e2e/global-navigation.spec.ts` (390×844 e 1280×800: barra inferior x superior, `/login` sem barra, um sino por tela, detalhe da partida sem sobreposição, home por sessão, Sair terminando em `/`, temas e teclado).
+- **Comandos (em `/web`):** `npm run lint`, `npm run build`, `npm run test` e `npx playwright test e2e/global-navigation.spec.ts` (porta via `E2E_WEB_PORT` se a 3000 estiver ocupada).
+- **Resultado (2026-12-13):** Vitest 66 arquivos / 940 testes verdes; Playwright `global-navigation` 27/27 em uma rodada; `notifications` e `notificacoes-email` 7/7; build e lint ok. Números e desvios por fatia em `.plans/0030-global-navigation-home-plan.md`.
+- **Passo manual:** checklist manual em 390×844 e 1280×800 (barra inferior sem cobrir conteúdo, barra de reserva do detalhe acima da barra global, teclado, temas claro e escuro).
+
+**Dívidas e limites desta spec:**
+
+- **Falha de `confirmar-email` em 2026-12-13:** `register.spec.ts`, `login.spec.ts:76` e `password-recovery.spec.ts:83` falharam nesse dia, inclusive na `main` limpa (verificado com `git stash` rodando `register.spec.ts`). Por isso o trecho de logout de `login.spec.ts` e de `password-recovery.spec.ts` (agora esperando `/` em vez de `/login`) não pôde ser verificado ponta a ponta nesses specs; o logout para `/` é provado por `global-navigation.spec.ts`. Soma-se à flake `confirmar-email` já registrada acima.
+- **Falha intermitente única em `notifications.spec.ts:309`** ("aprovação: solicitante vê ... no sino e em /notificacoes"): em uma rodada a recarga de `/notificacoes` caiu em `/login` (sessão não restaurada); em 5 rodadas seguintes do mesmo arquivo passou (5/5 em todas). Causa não confirmada, e não foi comparada com a `main`; `session.ts` e `auth-context.tsx` não foram alterados. Reavaliar se reaparecer.
+- **Limite de login em dev:** `AuthEndpoints` = 100/min por IP; rodar `global-navigation` com `--repeat-each` estoura o limite e gera falhas de sessão que não são do produto.
+- **"Assinatura só com cobrança ligada" não é coberta no E2E:** a API de desenvolvimento do E2E desta spec roda com `Billing__Provider=None`; a regra é coberta só no Vitest.
+- **Anônimo sem Explorar** até a spec 0031 (`/explorar` é rota protegida em `web/proxy.ts`).
+- **Ordem das barras no detalhe da partida** (reserva logo acima da global) a confirmar visualmente por Bruno.
+- **Contraste e temas** conferidos por tokens e pelo E2E, não por teste visual.
 
 ## Template de evidência
 

@@ -39,7 +39,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { NotificationBell } from "@/components/notification-bell";
 import { CoverImagePicker } from "@/components/cover-image-picker";
 import type { CoverImageSource } from "@/lib/match-cover";
 
@@ -594,12 +593,9 @@ export default function CriarPartidaPage() {
 
   return (
     <main className="flex flex-1 flex-col items-center justify-center gap-6 bg-background px-6 py-16 text-foreground">
-      <div className="flex items-center gap-4">
-        <h1 className="font-display text-2xl font-semibold uppercase tracking-tight">
-          Criar partida
-        </h1>
-        <NotificationBell />
-      </div>
+      <h1 className="font-display text-2xl font-semibold uppercase tracking-tight">
+        Criar partida
+      </h1>
 
       <form
         onSubmit={handleSubmit}

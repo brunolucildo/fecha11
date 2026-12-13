@@ -91,8 +91,9 @@ test.describe("login — caminho feliz completo", () => {
       timeout: 15_000,
     });
 
+    // Spec 0030 (R7): Sair leva à home (/), não mais ao login.
     await page.getByTestId("logout-button").click();
-    await expect(page).toHaveURL(/\/login$/, { timeout: 15_000 });
+    await expect(page).toHaveURL("/", { timeout: 15_000 });
 
     // Sessão realmente encerrada no servidor/cookie, não só na UI.
     const cookies = await context.cookies();

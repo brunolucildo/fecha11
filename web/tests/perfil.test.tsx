@@ -1,6 +1,8 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import PerfilPage from "@/app/perfil/page";
+
+const ORIGINAL_LOCATION = window.location;
 
 /**
  * Tester, Fatia 3 da `.plans/0005-user-profile-preferences-plan.md` (R1–R4).
@@ -139,6 +141,47 @@ describe("PerfilPage (/perfil)", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: ORIGINAL_LOCATION,
+    });
+  });
+
+  it("Sair chama logout e leva a / por recarga completa, sem router.push para /login", async () => {
+    const assignMock = vi.fn();
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: {
+        ...ORIGINAL_LOCATION,
+        origin: "http://localhost:3000",
+        href: "http://localhost:3000/perfil",
+        assign: assignMock,
+      },
+    });
+    await renderLoaded();
+
+    fireEvent.click(screen.getByTestId("logout-button"));
+
+    await waitFor(() => expect(logoutMock).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(assignMock).toHaveBeenCalledTimes(1));
+    expect((assignMock.mock.calls[0][0] as URL).href).toBe(
+      "http://localhost:3000/",
+    );
+    expect(pushMock).not.toHaveBeenCalled();
+  });
+
+  it("logout-button fica desabilitado enquanto o logout roda; segundo clique não chama logout de novo", async () => {
+    logoutMock.mockImplementation(() => new Promise<void>(() => {}));
+    await renderLoaded();
+
+    fireEvent.click(screen.getByTestId("logout-button"));
+
+    await waitFor(() =>
+      expect(screen.getByTestId("logout-button")).toBeDisabled(),
+    );
+    fireEvent.click(screen.getByTestId("logout-button"));
+
+    expect(logoutMock).toHaveBeenCalledTimes(1);
   });
 
   it("ao montar, dispara GET de perfil e de preferências e exibe os dados carregados", async () => {

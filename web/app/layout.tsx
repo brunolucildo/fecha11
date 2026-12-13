@@ -1,5 +1,12 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { Barlow_Condensed, Work_Sans } from "next/font/google";
+import {
+  AppBottomNav,
+  AppBottomNavSkeleton,
+  AppHeader,
+  AppHeaderSkeleton,
+} from "@/components/app-nav";
 import { ThemeProvider } from "@/components/theme-provider";
 import { AuthProvider } from "@/lib/auth-context";
 import "./globals.css";
@@ -38,7 +45,18 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full flex flex-col font-sans antialiased">
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
-          <AuthProvider>{children}</AuthProvider>
+          <AuthProvider>
+            <Suspense fallback={<AppHeaderSkeleton />}>
+              <AppHeader />
+            </Suspense>
+            {/* Espaço para a barra inferior no celular (some nas telas sem barra) */}
+            <div className="flex flex-1 flex-col max-md:has-[~[data-app-bottom-nav]]:pb-(--app-bottom-nav-h)">
+              {children}
+            </div>
+            <Suspense fallback={<AppBottomNavSkeleton />}>
+              <AppBottomNav />
+            </Suspense>
+          </AuthProvider>
         </ThemeProvider>
       </body>
     </html>
