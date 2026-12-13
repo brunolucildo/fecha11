@@ -1191,7 +1191,8 @@ public sealed class MatchesController(
             item.Latitude,
             item.Longitude,
             ToRatingResponse(item.OrganizerRating),
-            item.FromMyGroups);
+            item.FromMyGroups,
+            item.IsFeatured);
     }
 
     private static OrganizerRatingResponse? ToRatingResponse(OrganizerRating? rating) =>
@@ -1680,6 +1681,7 @@ public sealed record MatchPreviewResponse(
 /// <param name="Latitude">Latitude **aproximada** (2 casas decimais, ≈ 1,1 km) do local da partida, só para o pin do mapa (spec 0016, ADR 0022). Nunca a coordenada armazenada.</param>
 /// <param name="Longitude">Longitude aproximada, mesma regra de <paramref name="Latitude"/>.</param>
 /// <param name="FromMyGroups"><c>true</c> quando o organizador divide um grupo com o usuário autenticado (spec 0025); só o booleano, nunca o id do organizador.</param>
+/// <param name="IsFeatured"><c>true</c> quando o organizador tem assinatura vigente (spec 0029): vem primeiro dentro da ordenação e leva o selo "Destaque"; sempre <c>false</c> com a cobrança desligada.</param>
 public sealed record MatchListItemResponse(
     Guid MatchId,
     Guid OccurrenceId,
@@ -1697,7 +1699,8 @@ public sealed record MatchListItemResponse(
     double Latitude,
     double Longitude,
     OrganizerRatingResponse? OrganizerRating,
-    bool FromMyGroups);
+    bool FromMyGroups,
+    bool IsFeatured);
 
 /// <summary>Limites do upload de capa (spec 0015, D3).</summary>
 /// <summary>

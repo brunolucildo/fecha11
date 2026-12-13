@@ -135,3 +135,20 @@ describe("MatchCard como link para a tela de detalhes (spec 0009)", () => {
     );
   });
 });
+
+describe("MatchCard: selo de destaque (spec 0029)", () => {
+  it("mostra 'Destaque' só quando o organizador tem assinatura vigente", () => {
+    const { rerender } = render(
+      <MatchCard item={makeItem({ isFeatured: true })} />,
+    );
+    expect(screen.getByTestId("match-card-featured")).toHaveTextContent(
+      "Destaque",
+    );
+
+    rerender(<MatchCard item={makeItem({ isFeatured: false })} />);
+    expect(screen.queryByTestId("match-card-featured")).not.toBeInTheDocument();
+
+    rerender(<MatchCard item={makeItem()} />);
+    expect(screen.queryByTestId("match-card-featured")).not.toBeInTheDocument();
+  });
+});

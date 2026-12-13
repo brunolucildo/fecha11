@@ -1,5 +1,6 @@
 using Fecha11.Shared.Contracts.Groups;
 using Fecha11.Shared.Contracts.Reviews;
+using Fecha11.Shared.Contracts.Subscriptions;
 using Fecha11.Modules.Matches.Domain;
 using Microsoft.EntityFrameworkCore;
 using NetTopologySuite.Geometries;
@@ -102,7 +103,8 @@ public sealed record MatchListItem(
     MatchCoverImageSource CoverImageSource = MatchCoverImageSource.None,
     string? CoverImageKey = null,
     OrganizerRating? OrganizerRating = null,
-    bool FromMyGroups = false);
+    bool FromMyGroups = false,
+    bool IsFeatured = false);
 
 /// <summary>
 /// Resultado paginado de <see cref="ListMatchesUseCase.ExecuteAsync"/> (R2).
@@ -134,7 +136,8 @@ public sealed class ListMatchesUseCase(
     DbContext dbContext,
     TimeProvider timeProvider,
     IOrganizerRatingLookup organizerRatingLookup,
-    IGroupPeersLookup groupPeersLookup)
+    IGroupPeersLookup groupPeersLookup,
+    IOrganizerSubscriptionLookup subscriptionLookup)
 {
     private const int DefaultPageSize = 20;
     private const int MaxPageSize = 50;
@@ -320,6 +323,12 @@ public sealed class ListMatchesUseCase(
 
         var totalCount = await query.CountAsync(cancellationToken);
 
+        // Spec 0029 (R4/R7/A10): organizadores com assinatura vigente vêm primeiro DENTRO da ordenação escolhida
+        // (a escolha do usuário continua valendo entre os destacados e entre os demais). Lista vazia (cobrança
+        // desligada ou ninguém assina) não altera nada: nem a consulta nem a contagem.
+        var featuredIds = (await subscriptionLookup.GetEntitledUserIdsAsync(cancellationToken)).ToList();
+        var featured = featuredIds.Count > 0;
+
         // R11 — Soon (default); Recent, Availability (fatia 1a) e Distance
         // (fatia 1b, só com localização conhecida) desempatam por
         // OccurrenceId. Distance sem localização conhecida cai em Soon (R11,
@@ -327,20 +336,16 @@ public sealed class ListMatchesUseCase(
         // referencePoint não é null; o `_` cobre Soon e Distance-sem-local.
         var orderedQuery = (input.SortBy, referencePoint) switch
         {
-            (MatchSortOrder.Recent, _) => query
-                .OrderByDescending(x => x.match.CreatedAt)
+            (MatchSortOrder.Recent, _) => (featured ? query.OrderByDescending(x => featuredIds.Contains(x.match.OrganizerId)).ThenByDescending(x => x.match.CreatedAt) : query.OrderByDescending(x => x.match.CreatedAt))
                 .ThenBy(x => x.occurrence.StartsAt)
                 .ThenBy(x => x.occurrence.Id),
-            (MatchSortOrder.Availability, _) => query
-                .OrderByDescending(x => x.occurrence.TotalCapacity - x.occurrence.ConfirmedCount)
+            (MatchSortOrder.Availability, _) => (featured ? query.OrderByDescending(x => featuredIds.Contains(x.match.OrganizerId)).ThenByDescending(x => x.occurrence.TotalCapacity - x.occurrence.ConfirmedCount) : query.OrderByDescending(x => x.occurrence.TotalCapacity - x.occurrence.ConfirmedCount))
                 .ThenBy(x => x.occurrence.StartsAt)
                 .ThenBy(x => x.occurrence.Id),
-            (MatchSortOrder.Distance, not null) => query
-                .OrderBy(x => x.location.Coordinates.Distance(referencePoint))
+            (MatchSortOrder.Distance, not null) => (featured ? query.OrderByDescending(x => featuredIds.Contains(x.match.OrganizerId)).ThenBy(x => x.location.Coordinates.Distance(referencePoint)) : query.OrderBy(x => x.location.Coordinates.Distance(referencePoint)))
                 .ThenBy(x => x.occurrence.StartsAt)
                 .ThenBy(x => x.occurrence.Id),
-            _ => query
-                .OrderBy(x => x.occurrence.StartsAt)
+            _ => (featured ? query.OrderByDescending(x => featuredIds.Contains(x.match.OrganizerId)).ThenBy(x => x.occurrence.StartsAt) : query.OrderBy(x => x.occurrence.StartsAt))
                 .ThenBy(x => x.occurrence.Id),
         };
 
@@ -404,7 +409,8 @@ public sealed class ListMatchesUseCase(
         var ratings = await organizerRatingLookup.GetAsync(
             rows.Select(r => r.OrganizerId).Distinct().ToList(),
             cancellationToken);
-        var items = rows.Select(r => ToItem(r, ratings, peers.Contains(r.OrganizerId))).ToList();
+        var featuredSet = featuredIds.ToHashSet();
+        var items = rows.Select(r => ToItem(r, ratings, peers.Contains(r.OrganizerId), featuredSet.Contains(r.OrganizerId))).ToList();
 
         var hasNextPage = (long)page * pageSize < totalCount;
 
@@ -436,7 +442,7 @@ public sealed class ListMatchesUseCase(
         string? CoverImageKey,
         Guid OrganizerId);
 
-    private static MatchListItem ToItem(RawListItem row, IReadOnlyDictionary<Guid, OrganizerRating> ratings, bool fromMyGroups) => new(
+    private static MatchListItem ToItem(RawListItem row, IReadOnlyDictionary<Guid, OrganizerRating> ratings, bool fromMyGroups, bool isFeatured) => new(
         row.MatchId,
         row.OccurrenceId,
         row.Name,
@@ -454,7 +460,8 @@ public sealed class ListMatchesUseCase(
         row.CoverImageSource,
         row.CoverImageKey,
         ratings.TryGetValue(row.OrganizerId, out var rating) ? rating : null,
-        fromMyGroups);
+        fromMyGroups,
+        isFeatured);
 
     /// <summary>
     /// <c>AwayFromZero</c>, como em <c>GetMatchDetailsUseCase</c>; normaliza o

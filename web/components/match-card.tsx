@@ -42,6 +42,8 @@ export type MatchListItem = {
   organizerRating?: OrganizerRating | null;
   /** O organizador divide um grupo comigo (spec 0025); só o booleano. */
   fromMyGroups?: boolean;
+  /** O organizador tem assinatura vigente (spec 0029); só com a cobrança ligada. */
+  isFeatured?: boolean;
 };
 
 const dateTimeFormatter = new Intl.DateTimeFormat("pt-BR", {
@@ -125,6 +127,15 @@ export function MatchCard({ item }: { item: MatchListItem }) {
           >
             {item.name}
           </h3>
+
+          {item.isFeatured && (
+            <p
+              data-testid="match-card-featured"
+              className="text-sm font-semibold uppercase tracking-wide text-primary"
+            >
+              Destaque
+            </p>
+          )}
 
           {item.fromMyGroups && (
             <p
