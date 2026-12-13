@@ -1,6 +1,6 @@
 # Plano — Assinatura do organizador (partidas ilimitadas e destaque)
 
-- **Status:** rascunho (aguarda validação do Advisor)
+- **Status:** em implementação (Advisor validou; P1 confirmada por Bruno; ajustes A2–A13 prevalecem sobre D1–D11)
 - **Spec:** `.specs/0029-organizer-subscription-plans.md`
 - **Branch:** `feat/0029-organizer-subscription-plans`
 - **ADR:** 0033 (proposto, na fatia 4)
@@ -16,10 +16,13 @@ Pela primeira vez há um limite de partidas ativas para quem não assina (R1) e 
 3. **Preço:** **configurável**, sem valor no código (`Billing:PlanPriceLabel`, ex. "R$ …/mês", exibido na tela; o valor real vive no gateway).
 4. **Destaque:** assinante vem **primeiro dentro da ordenação escolhida** (a ordenação do usuário vale entre os destacados e entre os demais), com selo "Destaque" no cartão.
 
-## Premissas não confirmadas (reversíveis; Bruno confirma)
+5. **P1 confirmada (2026-12-13):** a assinatura fica **desligada em produção** (`Provider = None`) até existir um meio real de pagar; limite, destaque e tela só valem com o provedor ligado. A evidência de "checkout sandbox real" do §10 da spec **não é cumprida nesta entrega** (adaptador Stripe = spec seguinte).
+6. **Padrões aceitos:** todas as ocorrências de uma série de assinante ficam destacadas; "assinar de novo" com direito vigente → `409 already-subscribed` (reativar cancelamento pendente = evolução).
 
-- **P1 Chave de lançamento:** a assinatura só existe quando há provedor configurado (`Billing:Provider` = `Fake` em desenvolvimento/testes; em produção o padrão é `None`). Com `None` o **limite não é aplicado**, o destaque não existe e a tela de assinatura fica oculta (`GET /me/subscription` → `enabled:false`; checkout → `503 billing-unavailable`). Motivo: publicar esta spec sem o adaptador real prenderia todo organizador em 3 partidas sem caminho de pagamento.
-- **P2 Fake nunca em produção:** o provedor `Fake` é recusado fora de Development/Testing (falha na inicialização).
+## Premissas (P1 confirmada; as demais reversíveis, Bruno confirma)
+
+- **P1 Chave de lançamento (confirmada):** a assinatura só existe quando há provedor configurado (`Billing:Provider` = `Fake` em desenvolvimento/testes; em produção o padrão é `None`). Com `None` o **limite não é aplicado**, o destaque não existe e a tela de assinatura fica oculta (`GET /me/subscription` → `enabled:false`; checkout → `503 billing-unavailable`). Motivo: publicar esta spec sem o adaptador real prenderia todo organizador em 3 partidas sem caminho de pagamento.
+- **P2 Fake nunca em produção:** o provedor `Fake` só roda em Development (não existe ambiente "Testing": os testes usam `UseEnvironment("Development")`); com `Provider` desconhecido ou `Stripe` (não implementado) ou sem o segredo do webhook com provedor ligado, a aplicação falha na inicialização (padrão do Resend).
 - **P3 Carência:** `PastDue` (cobrança recusada, gateway ainda tentando) mantém os benefícios; só o evento final do gateway os remove (R6).
 - **P4 Aviso de falha (R6):** notificação no feed e push, sem e-mail.
 
@@ -43,13 +46,26 @@ R1–R7 da spec.
 
 ## Ajustes do Advisor
 
-(preenchido após a validação)
+- **A1 (produto):** P1 confirmada por Bruno; a entrega é parcial por decisão dele (spec §11/§12 registram).
+- **A2 Webhook:** controller próprio `[AllowAnonymous]` (os demais têm `Authorize(EmailVerified)` na classe); lê o corpo bruto antes de desserializar, com limite de tamanho; HMAC-SHA256 sobre `timestamp.body` com tolerância de ~5 min contra replay, comparado com `CryptographicOperations.FixedTimeEquals`; rate limit por IP; **nunca** registra o corpo em log.
+- **A3 Respostas:** assinatura inválida → `400`; evento válido de tipo desconhecido → `200` sem efeito (com `400` o gateway reenvia e desativa o endpoint); `EventId` duplicado → `200`; a linha de `BillingWebhookEvents` entra na **mesma transação** da mudança de estado e a violação de unicidade vira `200`.
+- **A4 Estado vindo do gateway:** a cada evento válido, o handler chama `GetSubscriptionAsync` e aplica o estado do gateway (não confia no corpo do evento); `UserId` só de metadata/`client_reference_id` definidos pelo servidor no checkout; índice único também em `GatewaySubscriptionId`. Sem `LastEventAt`.
+- **A5 Fake pelo mesmo caminho:** o fake **não grava estado direto**; `POST /api/v1/dev/billing/complete-checkout`, mapeado só em `IsDevelopment()` (como `dev/last-email`), gera um evento assinado e o envia ao mesmo handler do webhook. O fake mantém estado em memória para `GetSubscriptionAsync`.
+- **A6 Guarda:** ver P2.
+- **A7 Regressão:** padrão `Provider = None` em `appsettings`/fábricas de teste; ligado por `UseSetting` só nos testes de assinatura e de limite (senão o limite quebra todo teste que cria mais de 3 partidas por organizador); revisar os seeds do E2E.
+- **A8 Entitlement com prazo:** sempre `now < CurrentPeriodEnd + carência` (`Billing:GraceDays`, padrão 3), inclusive `PastDue` e `Active` sem cancelamento (se webhook e job falharem, o direito expira). O job de reconciliação só roda com `StartServer`, então é testado chamando o job direto.
+- **A9 Trava do limite:** `pg_advisory_xact_lock(classid, objid)` com chave de namespace do módulo e hash estável do Guid; sequência `BeginTransactionAsync` → trava → contagem → `SaveChanges` → `Commit` (padrão de `CancelMatchUseCase`); "futura" = `StartsAt > now`, como na listagem.
+- **A10 Destaque:** conjunto de assinantes como `List<Guid>` (`= ANY(@ids)`); `TotalCount` independe da ordenação; lista vazia não acrescenta o `OrderByDescending` (SQL atual intacto); `IsFeatured` como último parâmetro opcional de `MatchListItem`/`MatchListItemResponse`.
+- **A11 Notificação:** `SubscriptionPaymentFailed` em `NotificationTypes` e `NoEmailTypes`, `DedupeKey` = id do evento; texto e link `/assinatura` no resolver/renderers.
+- **A12 Fatias:** 1 vira 1a (back: estado, webhook, API, contrato `IOrganizerSubscriptionLookup`) e 1b (job, notificação, tela); checkout com direito vigente → `409 already-subscribed`.
+- **A13 Padrões de produto:** série de assinante destaca todas as ocorrências; reativar antes do fim do período = `409` (aceitos por Bruno).
 
 ## Fatias de implementação
 
 | # | Fatia | Requisitos | Testes | Status |
 |---|---|---|---|---|
-| 1 | Módulo `Subscriptions`: tabelas e migration, porta `IBillingGateway` + fake, `GET/POST /me/subscription*`, webhook idempotente, entitlement, job de reconciliação, aviso de falha; tela `/assinatura` + link no perfil | R3, R5, R6 | integração (assinar, cancelar mantém até o fim do período e depois expira, webhook idempotente/fora de ordem/assinatura inválida, falha de cobrança, reconciliação, `enabled:false` sem provedor) + Vitest da tela | pendente |
+| 1a | Módulo `Subscriptions` (back): tabelas e migration, porta `IBillingGateway` + fake em memória, guarda de provedor, `GET/POST /me/subscription*`, webhook seguro e idempotente, endpoint dev de checkout, entitlement com carência, contrato `IOrganizerSubscriptionLookup` | R3, R5, R6 | integração (assinar pelo fluxo dev, `already-subscribed`, cancelar mantém até o fim do período e depois expira, webhook: assinatura inválida/replay/duplicado/desconhecido/estado do gateway, carência do entitlement, `enabled:false` sem provedor, guarda de inicialização) | pendente |
+| 1b | Job de reconciliação, notificação `SubscriptionPaymentFailed` (R6), tela `/assinatura` e link no perfil | R5, R6 | integração (job chamado direto, aviso sem e-mail) + Vitest da tela | pendente |
 | 2 | Limite de partidas (R1/R2): contagem por `Match`, trava consultiva, `409 match-limit-reached`, aviso e link na criação de partida | R1, R2 | integração (3 ok/4ª recusada, série conta 1, assinante sem limite, cancelada libera vaga, expiração volta o limite, concorrência, provedor desligado = sem limite) + Vitest | pendente |
 | 3 | Destaque (R4/R7): `IOrganizerSubscriptionLookup` na listagem, ordenação com assinante primeiro, `isFeatured`, selo "Destaque" | R4, R7 | integração (ordem por cada `sortBy`, não assinante não destaca, assinatura expirada não destaca, formato do item) + Vitest do cartão | pendente |
 | 4 | E2E Playwright + docs (`API`, `DATA`, `SECURITY`, `INFRASTRUCTURE`, `ARCHITECTURE`, `TESTING`, `QA`) + ADR 0033 + gates finais | todos | E2E | pendente |
