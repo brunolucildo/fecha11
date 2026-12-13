@@ -218,10 +218,12 @@ test("assina pela tela com o checkout simulado e passa a criar sem limite", asyn
   ).toContainText(`até ${FREE_LIMIT}`);
   await organizerPage.getByTestId("subscription-subscribe").click();
 
-  await organizerPage.waitForURL("**/assinatura/checkout-simulado");
+  await expect(organizerPage).toHaveURL(/\/assinatura\/checkout-simulado$/, {
+    timeout: 15_000,
+  });
   await organizerPage.getByTestId("checkout-simulado-concluir").click();
 
-  await organizerPage.waitForURL("**/assinatura");
+  await expect(organizerPage).toHaveURL(/\/assinatura$/, { timeout: 15_000 });
   await expect(organizerPage.getByTestId("subscription-active")).toBeVisible({
     timeout: 15_000,
   });
