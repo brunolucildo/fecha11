@@ -61,6 +61,7 @@ public sealed class NotificationRenderer(NotificationContentResolver resolver)
                 ? $"{actor} convidou você para {match}: pedido enviado, aguardando aprovação"
                 : $"{actor} convidou você para {match}: sua vaga está confirmada",
             NotificationTypes.DirectMessage => $"Nova mensagem de {actor}",
+            NotificationTypes.SubscriptionPaymentFailed => "Sua assinatura de organizador foi encerrada por falha no pagamento",
             NotificationTypes.MatchChatMessages => $"Novas mensagens em {match}",
             NotificationTypes.GroupInvited => $"{actor} convidou você para o grupo {item.GroupName ?? GroupFallback}",
             NotificationTypes.GroupInviteAccepted => $"{actor} entrou no grupo {item.GroupName ?? GroupFallback}",

@@ -85,6 +85,12 @@ const nextConfig: NextConfig = {
         destination: `${API_ORIGIN}/api/v1/users/:path*`,
       },
       {
+        // Checkout simulado (spec 0029): só responde em Development com o gateway Fake; no back, fora
+        // dele, o endpoint não existe (404).
+        source: "/api/v1/dev/billing/:path*",
+        destination: `${API_ORIGIN}/api/v1/dev/billing/:path*`,
+      },
+      {
         source: "/api/v1/matches/:path*",
         destination: `${API_ORIGIN}/api/v1/matches/:path*`,
       },

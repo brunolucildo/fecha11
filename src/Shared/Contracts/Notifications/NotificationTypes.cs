@@ -43,4 +43,10 @@ public static class NotificationTypes
     /// conversa. Só feed e push (sem e-mail); ator = autor; nunca carrega o texto da mensagem.
     /// </summary>
     public const string DirectMessage = "DirectMessage";
+
+    /// <summary>
+    /// A assinatura do organizador acabou por falha de pagamento (spec 0029): só feed e push (sem e-mail),
+    /// sem ator nem partida; <c>DedupeKey</c> evita aviso repetido do mesmo fim de período.
+    /// </summary>
+    public const string SubscriptionPaymentFailed = "SubscriptionPaymentFailed";
 }

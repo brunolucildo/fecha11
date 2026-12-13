@@ -850,6 +850,22 @@ if (app.Configuration.GetValue("Hangfire:StartServer", true))
         app.Logger.LogError(ex, "Falha ao registrar o job recorrente match-reminders na subida.");
     }
 
+    // Reconciliação das assinaturas de organizador (spec 0029): de hora em hora, só com a cobrança ligada.
+    if (app.Services.GetRequiredService<Fecha11.Modules.Subscriptions.Application.BillingOptions>().Enabled)
+    {
+        try
+        {
+            app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<Fecha11.Modules.Subscriptions.Application.ReconcileSubscriptionsJob>(
+                "reconcile-subscriptions",
+                job => job.ExecuteAsync(CancellationToken.None),
+                "7 * * * *");
+        }
+        catch (Exception ex)
+        {
+            app.Logger.LogError(ex, "Falha ao registrar o job recorrente reconcile-subscriptions na subida.");
+        }
+    }
+
     // E-mail das notificações (spec 0019): recorrente a cada minuto sobre o outbox.
     try
     {

@@ -301,6 +301,45 @@ public sealed class SubscriptionTests : IAsyncLifetime
         Assert.True((await JsonAsync(await CallAsync(client, HttpMethod.Get, Base, token))).GetProperty("entitled").GetBoolean());
     }
 
+    [Fact]
+    public async Task Reconciliation_job_ends_overdue_subscription_and_notifies_once()
+    {
+        using var factory = new BillingTestFactory();
+        var client = factory.CreateClient();
+        var gateway = factory.Services.GetRequiredService<FakeBillingGateway>();
+        var (userId, token) = await UserAsync(factory, client);
+        await CompleteCheckoutAsync(client, token);
+
+        string subscriptionId;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<Fecha11DbContext>();
+            subscriptionId = await db.Set<OrganizerSubscription>().Where(s => s.UserId == userId).Select(s => s.GatewaySubscriptionId).SingleAsync();
+            // Período vencido há 1 dia, sem nenhum webhook: só o job traz o estado real.
+            await db.Set<OrganizerSubscription>().Where(s => s.UserId == userId)
+                .ExecuteUpdateAsync(u => u.SetProperty(x => x.CurrentPeriodEnd, DateTimeOffset.UtcNow.AddDays(-1)));
+        }
+
+        gateway.SetState(subscriptionId, s => s with
+        {
+            Status = GatewaySubscriptionStatus.Ended,
+            EndedByPaymentFailure = true,
+            CurrentPeriodEnd = DateTimeOffset.UtcNow.AddDays(-1),
+        });
+
+        for (var run = 0; run < 2; run++)
+        {
+            using var scope = factory.Services.CreateScope();
+            await scope.ServiceProvider.GetRequiredService<ReconcileSubscriptionsJob>().ExecuteAsync(CancellationToken.None);
+        }
+
+        using var verify = factory.Services.CreateScope();
+        var verifyDb = verify.ServiceProvider.GetRequiredService<Fecha11DbContext>();
+        Assert.Equal(SubscriptionStatus.Ended, await verifyDb.Set<OrganizerSubscription>().Where(s => s.UserId == userId).Select(s => s.Status).SingleAsync());
+        Assert.Equal(1, await verifyDb.Set<Fecha11.Modules.Notifications.Domain.Notification>()
+            .CountAsync(n => n.UserId == userId && n.Type == Fecha11.Shared.Contracts.Notifications.NotificationTypes.SubscriptionPaymentFailed));
+    }
+
     [Theory]
     [InlineData("Stripe", "segredo")]
     [InlineData("Desconhecido", "segredo")]

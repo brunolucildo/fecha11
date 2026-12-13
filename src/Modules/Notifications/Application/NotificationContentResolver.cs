@@ -47,6 +47,7 @@ public sealed class NotificationContentResolver(
     private const string BadgesLink = "/perfil";
     private const string GroupsLink = "/grupos";
     private const string MessagesLink = "/mensagens";
+    private const string SubscriptionLink = "/assinatura";
 
     public async Task<IReadOnlyList<ResolvedNotification>> ResolveAsync(
         IReadOnlyList<Notification> notifications,
@@ -157,6 +158,11 @@ public sealed class NotificationContentResolver(
         if (type == NotificationTypes.DirectMessage)
         {
             return conversationId is { } conversation ? $"{MessagesLink}/{conversation}" : MessagesLink;
+        }
+
+        if (type == NotificationTypes.SubscriptionPaymentFailed)
+        {
+            return SubscriptionLink;
         }
 
         if (type == NotificationTypes.BadgeUnlocked)

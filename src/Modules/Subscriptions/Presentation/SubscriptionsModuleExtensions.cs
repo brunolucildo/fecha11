@@ -13,6 +13,7 @@ public static class SubscriptionsModuleExtensions
     public static IServiceCollection AddSubscriptionsModule(this IServiceCollection services)
     {
         services.AddScoped<SubscriptionUseCases>();
+        services.AddScoped<ReconcileSubscriptionsJob>();
         services.AddScoped<IOrganizerSubscriptionLookup, OrganizerSubscriptionLookup>();
         return services;
     }

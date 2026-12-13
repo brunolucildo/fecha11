@@ -28,6 +28,7 @@ export const PROTECTED_ROUTE_PREFIXES = [
   "/notificacoes",
   "/grupos",
   "/mensagens",
+  "/assinatura",
 ];
 
 const REFRESH_TOKEN_COOKIE_NAME = "fecha11_refresh";
@@ -82,5 +83,7 @@ export const config = {
     "/grupos/:path*",
     "/mensagens",
     "/mensagens/:path*",
+    "/assinatura",
+    "/assinatura/:path*",
   ],
 };

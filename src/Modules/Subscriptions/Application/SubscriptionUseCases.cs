@@ -1,5 +1,6 @@
 using Fecha11.Modules.Subscriptions.Domain;
 using Fecha11.Modules.Subscriptions.Infrastructure;
+using Fecha11.Shared.Contracts.Notifications;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -28,7 +29,8 @@ public sealed class SubscriptionUseCases(
     DbContext dbContext,
     IBillingGateway gateway,
     BillingOptions options,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    INotificationPublisher notificationPublisher)
 {
     public async Task<SubscriptionView> GetAsync(Guid userId, CancellationToken cancellationToken)
     {
@@ -177,8 +179,48 @@ public sealed class SubscriptionUseCases(
 
     private TimeSpan Grace => TimeSpan.FromDays(options.GraceDays);
 
+    /// <summary>
+    /// Reconciliação (job): consulta ao gateway as assinaturas cujo período já venceu e aplica o estado real, para
+    /// quem nunca recebeu webhook não ficar com benefício para sempre (spec 0029, A8). Devolve quantas mudaram.
+    /// </summary>
+    public async Task<int> ReconcileAsync(CancellationToken cancellationToken)
+    {
+        if (!options.Enabled)
+        {
+            return 0;
+        }
+
+        var now = timeProvider.GetUtcNow();
+        var due = await dbContext.Set<OrganizerSubscription>()
+            .Where(s => s.Status != SubscriptionStatus.Ended && s.CurrentPeriodEnd < now)
+            .OrderBy(s => s.CurrentPeriodEnd)
+            .Take(200)
+            .ToListAsync(cancellationToken);
+
+        var changed = 0;
+        foreach (var subscription in due)
+        {
+            var state = await gateway.GetSubscriptionAsync(subscription.GatewaySubscriptionId, cancellationToken);
+            if (state is null)
+            {
+                continue;
+            }
+
+            Apply(subscription, state);
+            changed++;
+        }
+
+        if (changed > 0)
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
+
+        return changed;
+    }
+
     private void Apply(OrganizerSubscription subscription, GatewaySubscriptionState state)
     {
+        var wasEnded = subscription.Status == SubscriptionStatus.Ended;
         subscription.GatewaySubscriptionId = state.GatewaySubscriptionId;
         subscription.GatewayCustomerId = state.GatewayCustomerId;
         subscription.Status = state.Status switch
@@ -190,5 +232,18 @@ public sealed class SubscriptionUseCases(
         subscription.CurrentPeriodEnd = state.CurrentPeriodEnd;
         subscription.CancelAtPeriodEnd = state.CancelAtPeriodEnd;
         subscription.UpdatedAt = timeProvider.GetUtcNow();
+
+        if (!wasEnded && subscription.Status == SubscriptionStatus.Ended && state.EndedByPaymentFailure)
+        {
+            // Mesma transação do estado; a chave deduplica webhook e job para o mesmo fim de período.
+            notificationPublisher.Publish(new NotificationRequest(
+                NotificationTypes.SubscriptionPaymentFailed,
+                subscription.UserId,
+                null,
+                null,
+                null,
+                null,
+                $"subscription-payment-failed:{subscription.GatewaySubscriptionId}:{state.CurrentPeriodEnd.ToUnixTimeSeconds()}"));
+        }
     }
 }
