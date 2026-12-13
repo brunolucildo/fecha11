@@ -25,7 +25,7 @@ public sealed class ReservationStatusLookup(DbContext dbContext) : IReservationS
             .Where(reservation => reservation.UserId == userId && reservation.OccurrenceId == occurrenceId)
             .OrderByDescending(reservation => reservation.UpdatedAt)
             .ThenByDescending(reservation => reservation.Id)
-            .Select(reservation => new { reservation.Id, reservation.Status })
+            .Select(reservation => new { reservation.Id, reservation.Status, reservation.PaymentStatus })
             .ToListAsync(cancellationToken);
 
         var active = reservations.FirstOrDefault(
@@ -35,7 +35,10 @@ public sealed class ReservationStatusLookup(DbContext dbContext) : IReservationS
             var activeStatus = active.Status == MatchReservationStatus.Confirmed
                 ? ActiveReservationStatus.Confirmed
                 : ActiveReservationStatus.Pending;
-            return new MyReservationInfo(active.Id, activeStatus, null);
+            MyPaymentStatus? payment = active.Status == MatchReservationStatus.Confirmed
+                ? (active.PaymentStatus == ReservationPaymentStatus.Paid ? MyPaymentStatus.Paid : MyPaymentStatus.Pending)
+                : null;
+            return new MyReservationInfo(active.Id, activeStatus, null, payment);
         }
 
         var waitlisted = reservations.FirstOrDefault(

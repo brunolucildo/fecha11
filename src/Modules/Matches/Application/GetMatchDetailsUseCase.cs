@@ -50,6 +50,7 @@ public sealed record MatchAddress(string Street, string ZipCode);
 /// <param name="MyReservationStatus">Status (<c>Pending</c>, <c>Confirmed</c> ou <c>Waitlisted</c>) da reserva vigente do usuário autenticado; <c>null</c> sem ela.</param>
 /// <param name="MyReservationId">Id da reserva vigente do usuário; <c>null</c> sem ela.</param>
 /// <param name="IsOrganizer">O usuário autenticado é o organizador da partida (nunca expõe o id).</param>
+/// <param name="MyPaymentStatus">Pagamento do próprio usuário (spec 0028): só com reserva <c>Confirmed</c>, partida paga e usuário que não é o organizador; <c>null</c> nos demais casos.</param>
 /// <param name="MyLastOutcome">Desfecho (<c>Rejected</c>/<c>Removed</c>) da reserva mais recente quando não há reserva ativa; <c>null</c> caso contrário.</param>
 /// <param name="Address">Rua e CEP; <c>null</c> quando o usuário não tem reserva <c>Confirmed</c> (nem é o organizador).</param>
 /// <param name="OrganizerDisplayName">Nome de exibição do organizador; texto "Organizador" quando o módulo Users não resolve um nome.</param>
@@ -91,7 +92,8 @@ public sealed record MatchDetails(
     MatchOccurrenceStatus OccurrenceStatus,
     MatchCoverImageSource CoverImageSource = MatchCoverImageSource.None,
     string? CoverImageKey = null,
-    OrganizerRating? OrganizerRating = null);
+    OrganizerRating? OrganizerRating = null,
+    MyPaymentStatus? MyPaymentStatus = null);
 
 public enum GetMatchDetailsOutcome { Found, NotFound, Cancelled }
 
@@ -268,7 +270,10 @@ public sealed class GetMatchDetailsUseCase(
                 occurrence.Status,
                 row.CoverImageSource,
                 row.CoverImageKey,
-                organizerRating));
+                organizerRating,
+                !row.IsFree && !isOrganizer && myReservationStatus == ActiveReservationStatus.Confirmed
+                    ? myReservation.PaymentStatus
+                    : null));
     }
 
     /// <summary>Linha intermediária da consulta; <c>OrganizerId</c>, <c>Status</c> e o endereço completo não saem do caso de uso sem a checagem de R10.</summary>

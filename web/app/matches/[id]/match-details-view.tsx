@@ -28,6 +28,11 @@ import { MatchChat } from "@/components/match-chat";
 import { OrganizerMatchActions } from "@/components/organizer-match-actions";
 import { OrganizerReservationsPanel } from "@/components/organizer-reservations-panel";
 import { Button } from "@/components/ui/button";
+import {
+  PAYMENT_LABELS,
+  PAYMENT_NOTICE,
+  type PaymentStatus,
+} from "@/lib/payments";
 import { NotificationBell } from "@/components/notification-bell";
 import { MatchDetailsCover } from "@/components/match-details-cover";
 
@@ -94,6 +99,8 @@ type MatchDetails = {
   myReservationId: string | null;
   isOrganizer: boolean;
   myLastOutcome: "Rejected" | "Removed" | null;
+  /** Spec 0028: só o dono de reserva confirmada em partida paga; senão ausente/`null`. */
+  myPaymentStatus?: PaymentStatus | null;
   address: MatchLocationAddress | null;
   organizerDisplayName: string;
   neighborhood: string;
@@ -1174,6 +1181,25 @@ export function MatchDetailsView({
                   : "Pedido enviado. O organizador vai confirmar sua vaga."}
               </p>
             </div>
+            {reservationStatus === "Confirmed" && match.myPaymentStatus && (
+              <div
+                className="flex flex-col gap-1 rounded-2xl border border-border px-4 py-3 text-sm"
+                data-testid="match-details-payment"
+              >
+                <p>
+                  <span className="text-muted-foreground">Pagamento: </span>
+                  <strong
+                    className="font-semibold"
+                    data-testid="match-details-payment-status"
+                  >
+                    {PAYMENT_LABELS[match.myPaymentStatus]}
+                  </strong>
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {PAYMENT_NOTICE}
+                </p>
+              </div>
+            )}
             {canCancel &&
               (confirmingCancel ? (
                 <div

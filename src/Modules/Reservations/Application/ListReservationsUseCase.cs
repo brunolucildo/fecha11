@@ -27,7 +27,8 @@ public sealed record ReservationListItem(
     string DisplayName,
     MatchReservationStatus Status,
     DateTimeOffset CreatedAt,
-    bool IsOrganizer);
+    bool IsOrganizer,
+    ReservationPaymentStatus? PaymentStatus);
 
 public sealed record ListReservationsResult(
     ListReservationsOutcome Outcome,
@@ -42,7 +43,8 @@ public sealed record ListReservationsResult(
 /// Leitura pura: <c>AsNoTracking</c>, sem lock e sem transação; permitida com a
 /// ocorrência fechada. Paginação offset/limit (ADR 0011): busca
 /// <c>pageSize + 1</c> linhas para decidir <c>hasNextPage</c> sem contar.
-/// Ordem estável: <c>CreatedAt</c> ascendente, desempate por <c>Id</c>.
+/// Spec 0028: em <c>Confirmed</c>, partida paga e reserva que não é do organizador, o item traz o
+/// <c>PaymentStatus</c>; nos demais casos ele é <c>null</c>. Ordem estável: <c>CreatedAt</c> ascendente, desempate por <c>Id</c>.
 /// </summary>
 public sealed class ListReservationsUseCase(
     DbContext dbContext,
@@ -82,7 +84,7 @@ public sealed class ListReservationsUseCase(
             .ThenBy(reservation => reservation.Id)
             .Skip((page - 1) * pageSize)
             .Take(pageSize + 1)
-            .Select(reservation => new { reservation.Id, reservation.UserId, reservation.Status, reservation.CreatedAt })
+            .Select(reservation => new { reservation.Id, reservation.UserId, reservation.Status, reservation.CreatedAt, reservation.PaymentStatus })
             .ToListAsync(cancellationToken);
 
         var hasNextPage = rows.Count > pageSize;
@@ -98,7 +100,10 @@ public sealed class ListReservationsUseCase(
                 names.GetValueOrDefault(row.UserId) ?? FallbackDisplayName,
                 row.Status,
                 row.CreatedAt,
-                row.UserId == info.OrganizerId))
+                row.UserId == info.OrganizerId,
+                row.Status == MatchReservationStatus.Confirmed && !info.IsFree && row.UserId != info.OrganizerId
+                    ? row.PaymentStatus
+                    : null))
             .ToList();
 
         return new ListReservationsResult(ListReservationsOutcome.Found, items, page, pageSize, hasNextPage);

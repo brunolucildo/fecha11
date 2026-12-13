@@ -664,6 +664,42 @@ describe("cancelar a própria vaga (spec 0011, Fatia 3)", () => {
     expect(keyCount(CANCEL_PATH_KEY)).toBe(0);
   });
 
+  it("participante confirmado vê o próprio pagamento e o aviso de fora do app (spec 0028)", async () => {
+    reply(
+      "GET details",
+      details({
+        myReservationStatus: "Confirmed",
+        myReservationId: RES_ME,
+        myPaymentStatus: "Paid",
+      }),
+    );
+
+    await renderView();
+
+    expect(
+      (await screen.findByTestId("match-details-payment-status")).textContent,
+    ).toBe("Pago");
+    expect(screen.getByTestId("match-details-payment").textContent).toContain(
+      "fora do app",
+    );
+  });
+
+  it("sem myPaymentStatus (gratuita, organizador, não confirmado): sem linha de pagamento", async () => {
+    reply(
+      "GET details",
+      details({
+        myReservationStatus: "Confirmed",
+        myReservationId: RES_ME,
+        myPaymentStatus: null,
+      }),
+    );
+
+    await renderView();
+    await screen.findByTestId("match-details-cancel-reservation");
+
+    expect(screen.queryByTestId("match-details-payment")).toBeNull();
+  });
+
   it('"Voltar" na confirmação de cancelamento não envia POST', async () => {
     reply(
       "GET details",

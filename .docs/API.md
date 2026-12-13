@@ -386,6 +386,15 @@ Base `/api/v1/conversations` (`EmailVerified`; todas as respostas com `Cache-Con
 - `POST /api/v1/conversations/{id}/report { reason? }` — `201` (criada) ou `200` (já denunciada nas últimas 24 h); corpo `{ received: true }`; motivo ≤ 500 (`400 invalid-report`); guarda as últimas ≤ 20 mensagens como evidência.
 - **Notificação `DirectMessage`** (feed e push, **sem e-mail**; link `/mensagens/{id}`): uma por conversa até a pessoa abri-la; sem texto nem autor no payload.
 
+### Pagamento manual por ocorrência (spec 0028, ADR 0032)
+
+O Fecha11 não processa dinheiro: o organizador só registra o que combinou fora do app. Nenhuma resposta traz `userId`.
+
+- `PATCH /api/v1/matches/{id}/occurrences/{occurrenceId}/reservations/{reservationId}/payment-status` — corpo `{ "status": "Paid" | "Pending" }` (`EmailVerified`; idempotente; `200 { reservationId, paymentStatus }`). Só o organizador. Ordem dos erros: `400` (status inválido), `404 reservation-not-found` (ocorrência/reserva inexistente ou de outra ocorrência), `403 not-organizer`, `409 occurrence-cancelled` (partida ou data cancelada; depois do jogo ainda pode marcar), `409 payment-not-applicable` (partida gratuita ou reserva do organizador), `409 reservation-not-confirmed`. Não altera `UpdatedAt` da reserva e não notifica ninguém.
+- `GET /api/v1/matches/{id}/occurrences/{occurrenceId}/reservations/payment-summary` — só o organizador: `{ applicable, pricePerParticipant, paidCount, pendingCount, amountPaid, amountPending }` (valores = quantidade × preço atual da partida; `applicable:false` e zeros em partida gratuita). Consultável mesmo com a partida cancelada. `403`/`404` como a lista.
+- `GET .../reservations?status=Confirmed` ganha `paymentStatus` por item (`Pending`/`Paid`; `null` para o organizador, partida gratuita e demais status).
+- `GET /api/v1/matches/{id}` ganha `myPaymentStatus` (`Pending`/`Paid`) **só** para o dono de reserva `Confirmed` em partida paga; `null` para os demais (organizador e partida gratuita inclusos).
+
 **Problem Details (RFC 7807)** (sugestão aprovada). Exemplo de forma:
 
 ```json

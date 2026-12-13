@@ -55,6 +55,7 @@ public sealed class MatchDetailsTests
         "organizerDisplayName", "neighborhood", "city", "state", "address", "distanceKm",
         "coverImageUrl", "coverImageSource", // spec 0015: origem da capa, só nos detalhes
         "organizerRating", // spec 0021: nota agregada do organizador (null sem avaliações)
+        "myPaymentStatus", // spec 0028: pagamento do próprio usuário (null fora de reserva confirmada em partida paga)
         // Spec 0013 (R4): lista de ocorrências e contagem, sempre presentes (1 item na partida única).
         "occurrenceCount", "occurrences",
     ];
