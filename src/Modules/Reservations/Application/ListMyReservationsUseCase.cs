@@ -253,7 +253,7 @@ public sealed class ListMyReservationsUseCase(
         item.Summary.MatchStatus,
         item.Summary.OccurrenceStatus,
         false,
-        item.Summary.TotalCapacity - item.Summary.ConfirmedCount,
+        item.Summary.TotalCapacity - item.Summary.ConfirmedCount - item.Summary.ExternalConfirmedCount,
         item.Summary.TotalCapacity,
         item.Summary.ConfirmedCount);
 }

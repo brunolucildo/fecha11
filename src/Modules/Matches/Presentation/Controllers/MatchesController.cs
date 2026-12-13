@@ -479,7 +479,8 @@ public sealed class MatchesController(
                     request.AddressZipCode,
                     request.RecurrenceType,
                     request.RecurrenceEndDate,
-                    request.RecurrenceCount),
+                    request.RecurrenceCount,
+                    request.PrefilledSlots),
                 cancellationToken);
         }
         catch (GeocodingUnavailableException)
@@ -896,7 +897,7 @@ public sealed class MatchesController(
     /// <summary>
     /// Editar uma única data (spec 0014, R1) — orquestração em
     /// <see cref="UpdateOccurrenceUseCase"/>. Só <c>startsAt</c>, <c>endsAt</c>,
-    /// <c>totalCapacity</c> e <c>minimumPlayers</c> (todos obrigatórios); nenhum
+    /// <c>totalCapacity</c> e <c>minimumPlayers</c> (obrigatórios) e <c>prefilledSlots</c> (opcional, spec 0033); nenhum
     /// outro campo nem outra data é tocado. Ordem: <c>404</c> → <c>403</c> →
     /// <c>400</c> → <c>409</c> (sob trava).
     /// </summary>
@@ -923,7 +924,8 @@ public sealed class MatchesController(
                 request.StartsAt,
                 request.EndsAt,
                 request.TotalCapacity,
-                request.MinimumPlayers),
+                request.MinimumPlayers,
+                request.PrefilledSlots),
             cancellationToken);
 
         switch (result.Outcome)
@@ -939,7 +941,8 @@ public sealed class MatchesController(
                         occurrence.TotalCapacity,
                         occurrence.MinimumPlayers,
                         occurrence.ConfirmedCount,
-                        occurrence.Status.ToString())));
+                        occurrence.Status.ToString(),
+                        occurrence.ExternalConfirmedCount + 1)));
 
             case UpdateOccurrenceOutcome.NotFound:
                 return MatchNotFoundProblem();
@@ -957,7 +960,10 @@ public sealed class MatchesController(
                 return OccurrenceAlreadyStartedProblem();
 
             case UpdateOccurrenceOutcome.CapacityBelowConfirmed:
-                return CapacityBelowConfirmedProblem();
+                return CapacityBelowConfirmedProblem(result.Limit);
+
+            case UpdateOccurrenceOutcome.PrefilledSlotsExceedCapacity:
+                return PrefilledSlotsExceedCapacityProblem(result.Limit!.Value);
 
             case UpdateOccurrenceOutcome.MatchFrozen:
                 return MatchFrozenProblem();
@@ -1354,12 +1360,13 @@ public sealed class MatchesController(
             coverImageUrlBuilder.Build(details.CoverImageSource, details.CoverImageKey),
             details.OccurrenceCount,
             details.Occurrences
-                .Select(o => new MatchDetailsOccurrenceResponse(o.OccurrenceId, o.StartsAt, o.Status.ToString(), o.AvailableSlots))
+                .Select(o => new MatchDetailsOccurrenceResponse(o.OccurrenceId, o.StartsAt, o.Status.ToString(), o.AvailableSlots, o.PrefilledSlots))
                 .ToList(),
             details.OccurrenceStatus.ToString(),
             details.CoverImageSource.ToString(),
             ToRatingResponse(details.OrganizerRating),
-            details.MyPaymentStatus?.ToString());
+            details.MyPaymentStatus?.ToString(),
+            details.PrefilledSlots);
     }
 
     /// <summary>
@@ -1419,11 +1426,27 @@ public sealed class MatchesController(
         statusCode: StatusCodes.Status409Conflict);
 
     /// <summary>409 "capacity-below-confirmed" (R13) — a capacidade nova ficaria abaixo das reservas confirmadas.</summary>
-    private ObjectResult CapacityBelowConfirmedProblem() => Problem(
+    private ObjectResult CapacityBelowConfirmedProblem(int? minimumCapacity = null) => Problem(
         type: "https://fecha11.app/errors/capacity-below-confirmed",
         title: "Capacidade abaixo dos confirmados",
-        detail: "A capacidade não pode ficar abaixo do número de jogadores já confirmados.",
+        detail: minimumCapacity is { } minimum
+            ? $"A capacidade não pode ficar abaixo do número de jogadores já confirmados. O mínimo agora é {minimum}."
+            : "A capacidade não pode ficar abaixo do número de jogadores já confirmados.",
         statusCode: StatusCodes.Status409Conflict);
+
+    /// <summary>409 "prefilled-slots-exceed-capacity" (spec 0033, R7) — com a extensão <c>maxPrefilledSlots</c>.</summary>
+    private ObjectResult PrefilledSlotsExceedCapacityProblem(int maxPrefilledSlots)
+    {
+        var problem = ProblemDetailsFactory.CreateProblemDetails(
+            HttpContext,
+            statusCode: StatusCodes.Status409Conflict,
+            title: "Vagas já preenchidas acima do permitido",
+            type: "https://fecha11.app/errors/prefilled-slots-exceed-capacity",
+            detail: $"Com as reservas confirmadas e a capacidade desta data, o máximo de vagas já preenchidas (incluindo você) é {maxPrefilledSlots}.");
+        problem.Extensions["maxPrefilledSlots"] = maxPrefilledSlots;
+
+        return new ObjectResult(problem) { StatusCode = StatusCodes.Status409Conflict };
+    }
 
     /// <summary>409 "match-frozen" (R13) — com confirmados além do organizador, só descrição, instruções adicionais e capacidade mudam.</summary>
     private ObjectResult MatchFrozenProblem() => Problem(
@@ -1556,6 +1579,9 @@ public sealed record CreateMatchRequest : MatchFieldsRequest
     public string? RecurrenceEndDate { get; init; }
 
     public int? RecurrenceCount { get; init; }
+
+    /// <summary>Spec 0033: vagas já preenchidas ao criar, incluindo o organizador (1..capacidade); ausente = só o organizador.</summary>
+    public int? PrefilledSlots { get; init; }
 }
 
 /// <summary>
@@ -1601,7 +1627,7 @@ public sealed record MatchOccurrenceResponse(Guid OccurrenceId, DateTimeOffset S
 /// </summary>
 public sealed record MatchCancelResponse(Guid Id, string Status, string OccurrenceStatus);
 
-/// <summary>Corpo de <c>PATCH /api/v1/matches/{id}/occurrences/{occurrenceId}</c> (spec 0014): os quatro campos próprios da ocorrência, todos obrigatórios.</summary>
+/// <summary>Corpo de <c>PATCH /api/v1/matches/{id}/occurrences/{occurrenceId}</c> (spec 0014): os quatro campos próprios da ocorrência, obrigatórios, mais <c>prefilledSlots</c> opcional (spec 0033).</summary>
 public sealed record UpdateOccurrenceRequest
 {
     public required DateTimeOffset StartsAt { get; init; }
@@ -1611,6 +1637,9 @@ public sealed record UpdateOccurrenceRequest
     public required int TotalCapacity { get; init; }
 
     public required int MinimumPlayers { get; init; }
+
+    /// <summary>Spec 0033 (R7): opcional; total já preenchido incluindo o organizador. Ausente mantém o valor atual.</summary>
+    public int? PrefilledSlots { get; init; }
 }
 
 /// <summary>Uma ocorrência na resposta da edição de uma data (spec 0014).</summary>
@@ -1621,7 +1650,8 @@ public sealed record OccurrenceResponse(
     int TotalCapacity,
     int MinimumPlayers,
     int ConfirmedCount,
-    string Status);
+    string Status,
+    int? PrefilledSlots = null);
 
 /// <summary>Corpo de sucesso de <c>PATCH /api/v1/matches/{id}/occurrences/{occurrenceId}</c> (200).</summary>
 public sealed record OccurrenceUpdateResponse(Guid MatchId, OccurrenceResponse Occurrence);
@@ -1772,13 +1802,14 @@ public sealed record MatchDetailsResponse(
     string OccurrenceStatus,
     string CoverImageSource,
     OrganizerRatingResponse? OrganizerRating,
-    string? MyPaymentStatus);
+    string? MyPaymentStatus,
+    int? PrefilledSlots = null);
 
 /// <summary>Nota média agregada do organizador (spec 0021): 1 casa decimal e quantidade de avaliações; nunca o id nem comentários.</summary>
 public sealed record OrganizerRatingResponse(decimal Average, int Count);
 
 /// <summary>Uma data da partida em <see cref="MatchDetailsResponse"/> (spec 0013); <c>Status</c> é <c>Active</c> ou <c>Cancelled</c>.</summary>
-public sealed record MatchDetailsOccurrenceResponse(Guid OccurrenceId, DateTimeOffset StartsAt, string Status, int AvailableSlots);
+public sealed record MatchDetailsOccurrenceResponse(Guid OccurrenceId, DateTimeOffset StartsAt, string Status, int AvailableSlots, int? PrefilledSlots = null);
 
 /// <summary>Endereço completo de <see cref="MatchDetailsResponse"/> — sem coordenadas.</summary>
 public sealed record MatchAddressResponse(string Street, string ZipCode);

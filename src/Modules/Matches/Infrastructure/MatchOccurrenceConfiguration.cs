@@ -14,7 +14,7 @@ namespace Fecha11.Modules.Matches.Infrastructure;
 /// </summary>
 public sealed class MatchOccurrenceConfiguration : IEntityTypeConfiguration<MatchOccurrence>
 {
-    public const string ConfirmedCountCheckName = "CK_MatchOccurrences_ConfirmedCount";
+    public const string CapacityCheckName = "CK_MatchOccurrences_Capacity";
 
     public void Configure(EntityTypeBuilder<MatchOccurrence> builder)
     {
@@ -22,8 +22,8 @@ public sealed class MatchOccurrenceConfiguration : IEntityTypeConfiguration<Matc
         // mesmo que o UPDATE condicional falhe, o banco nunca aceita
         // confirmados acima da capacidade.
         builder.ToTable("MatchOccurrences", table => table.HasCheckConstraint(
-            ConfirmedCountCheckName,
-            "\"ConfirmedCount\" >= 0 AND \"ConfirmedCount\" <= \"TotalCapacity\""));
+            CapacityCheckName,
+            "\"ExternalConfirmedCount\" >= 0 AND \"ConfirmedCount\" >= 0 AND \"ConfirmedCount\" + \"ExternalConfirmedCount\" <= \"TotalCapacity\""));
 
         builder.HasKey(occurrence => occurrence.Id);
 
@@ -35,6 +35,12 @@ public sealed class MatchOccurrenceConfiguration : IEntityTypeConfiguration<Matc
         builder.Property(occurrence => occurrence.ConfirmedCount)
             .HasDefaultValue(0)
             .Metadata.SetAfterSaveBehavior(PropertySaveBehavior.Ignore);
+
+        // ExternalConfirmedCount NÃO usa Ignore (ADR 0036): capacidade e externos
+        // vão no mesmo UPDATE do SaveChanges, para o CHECK da soma nunca ser
+        // violado por ordem de comandos. A trava de reserva não o toca.
+        builder.Property(occurrence => occurrence.ExternalConfirmedCount)
+            .HasDefaultValue(0);
 
         builder.HasOne<Match>()
             .WithMany()

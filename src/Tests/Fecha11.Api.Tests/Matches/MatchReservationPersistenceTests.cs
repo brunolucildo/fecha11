@@ -16,12 +16,12 @@ namespace Fecha11.Api.Tests.Matches;
 
 /// <summary>
 /// Fatia 1a da spec 0010 (`.plans/0010-reservation-request-auto-approval-capacity-plan.md`):
-/// persistência de <c>MatchReservation</c>, <c>ConfirmedCount</c> com <c>CHECK</c>,
+/// persistência de <c>MatchReservation</c>, <c>ConfirmedCount</c>/<c>ExternalConfirmedCount</c> com <c>CHECK</c> da soma,
 /// índice único parcial de reserva ativa e backfill (R12, R14) contra Postgres real.
 /// </summary>
 public sealed class MatchReservationPersistenceTests
 {
-    private const string ConfirmedCountCheck = MatchOccurrenceConfiguration.ConfirmedCountCheckName;
+    private const string CapacityCheck = MatchOccurrenceConfiguration.CapacityCheckName;
     private const string ActiveReservationIndex = MatchReservationConfiguration.ActiveReservationIndexName;
 
     // ---------------------------------------------------------------------
@@ -66,7 +66,7 @@ public sealed class MatchReservationPersistenceTests
     }
 
     // ---------------------------------------------------------------------
-    // (b) CHECK 0 <= ConfirmedCount <= TotalCapacity, via SQL direto (23514).
+    // (b) CHECK da capacidade (ConfirmedCount + ExternalConfirmedCount <= TotalCapacity), via SQL direto (23514).
     // ---------------------------------------------------------------------
     [Fact]
     public async Task Check_rejects_confirmed_count_below_zero_and_above_total_capacity()
@@ -86,18 +86,60 @@ public sealed class MatchReservationPersistenceTests
             var below = await ExpectPostgresErrorAsync(() => db.Database.ExecuteSqlAsync(
                 $"UPDATE \"MatchOccurrences\" SET \"ConfirmedCount\" = -1 WHERE \"Id\" = {occurrenceId}"));
             Assert.Equal("23514", below.SqlState);
-            Assert.Equal(ConfirmedCountCheck, below.ConstraintName);
+            Assert.Equal(CapacityCheck, below.ConstraintName);
 
             var above = await ExpectPostgresErrorAsync(() => db.Database.ExecuteSqlAsync(
                 $"UPDATE \"MatchOccurrences\" SET \"ConfirmedCount\" = 11 WHERE \"Id\" = {occurrenceId}"));
             Assert.Equal("23514", above.SqlState);
-            Assert.Equal(ConfirmedCountCheck, above.ConstraintName);
+            Assert.Equal(CapacityCheck, above.ConstraintName);
 
             // Bordas válidas (0 e TotalCapacity) continuam aceitas.
             Assert.Equal(1, await db.Database.ExecuteSqlAsync(
                 $"UPDATE \"MatchOccurrences\" SET \"ConfirmedCount\" = 0 WHERE \"Id\" = {occurrenceId}"));
             Assert.Equal(1, await db.Database.ExecuteSqlAsync(
                 $"UPDATE \"MatchOccurrences\" SET \"ConfirmedCount\" = 10 WHERE \"Id\" = {occurrenceId}"));
+        }
+        finally
+        {
+            await CleanupAsync(factory, email);
+        }
+    }
+
+    [Fact]
+    public async Task Check_rejects_sum_of_confirmed_and_external_above_total_capacity()
+    {
+        await using var factory = new MatchTestFactory();
+        using var client = factory.CreateClient();
+        var email = UniqueEmail("reservation-check-sum");
+
+        try
+        {
+            var (userId, _) = await CreateVerifiedUserAsync(factory, client, email);
+            var occurrenceId = await InsertOccurrenceAsync(factory, userId, totalCapacity: 10);
+
+            using var scope = factory.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<Fecha11DbContext>();
+
+            // A fixture nasce com ConfirmedCount = 0: externos 11 > capacidade 10.
+            var overExternal = await ExpectPostgresErrorAsync(() => db.Database.ExecuteSqlAsync(
+                $"UPDATE \"MatchOccurrences\" SET \"ExternalConfirmedCount\" = 11 WHERE \"Id\" = {occurrenceId}"));
+            Assert.Equal("23514", overExternal.SqlState);
+            Assert.Equal(CapacityCheck, overExternal.ConstraintName);
+
+            var negative = await ExpectPostgresErrorAsync(() => db.Database.ExecuteSqlAsync(
+                $"UPDATE \"MatchOccurrences\" SET \"ExternalConfirmedCount\" = -1 WHERE \"Id\" = {occurrenceId}"));
+            Assert.Equal("23514", negative.SqlState);
+            Assert.Equal(CapacityCheck, negative.ConstraintName);
+
+            // Borda válida: 0 + 10 = 10.
+            Assert.Equal(1, await db.Database.ExecuteSqlAsync(
+                $"UPDATE \"MatchOccurrences\" SET \"ExternalConfirmedCount\" = 10 WHERE \"Id\" = {occurrenceId}"));
+
+            // A soma é o que vale: confirmados 1 + externos 10 = 11 > 10.
+            var overSum = await ExpectPostgresErrorAsync(() => db.Database.ExecuteSqlAsync(
+                $"UPDATE \"MatchOccurrences\" SET \"ConfirmedCount\" = 1 WHERE \"Id\" = {occurrenceId}"));
+            Assert.Equal("23514", overSum.SqlState);
+            Assert.Equal(CapacityCheck, overSum.ConstraintName);
         }
         finally
         {

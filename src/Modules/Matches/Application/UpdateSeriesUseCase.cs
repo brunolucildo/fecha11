@@ -470,7 +470,7 @@ public sealed class UpdateSeriesUseCase(
 
         if (input.TotalCapacity is { } requestedCapacity && requestedCapacity != occurrence.TotalCapacity)
         {
-            if (requestedCapacity < occurrence.ConfirmedCount)
+            if (requestedCapacity < occurrence.ConfirmedCount + occurrence.ExternalConfirmedCount)
             {
                 skipped.Add(new SkippedFields(["totalCapacity"], SeriesSkipReasons.CapacityBelowConfirmed));
             }

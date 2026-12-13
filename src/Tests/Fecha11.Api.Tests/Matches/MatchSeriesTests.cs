@@ -252,7 +252,7 @@ public sealed class MatchSeriesTests
             foreach (var item in items)
             {
                 Assert.Equal(
-                    new[] { "availableSlots", "occurrenceId", "startsAt", "status" },
+                    new[] { "availableSlots", "occurrenceId", "prefilledSlots", "startsAt", "status" },
                     item.EnumerateObject().Select(p => p.Name).OrderBy(n => n, StringComparer.Ordinal).ToArray());
                 Assert.Equal("Active", item.GetProperty("status").GetString());
                 Assert.Equal(9, item.GetProperty("availableSlots").GetInt32());
@@ -299,7 +299,7 @@ public sealed class MatchSeriesTests
                 "confirmedCount", "coverImageSource", "coverImageUrl", "description", "distanceKm", "endsAt", "isFree", "isOrganizer",
                 "matchId", "maxAge", "minAge", "minimumPlayers", "myLastOutcome", "myPaymentStatus", "myReservationId",
                 "myReservationStatus", "name", "neighborhood", "occurrenceCount", "occurrenceId", "occurrenceStatus", "occurrences",
-                "organizerDisplayName", "organizerRating", "pricePerParticipant", "sportCategoryId", "startsAt", "state", "totalCapacity",
+                "organizerDisplayName", "organizerRating", "prefilledSlots", "pricePerParticipant", "sportCategoryId", "startsAt", "state", "totalCapacity",
             };
             Assert.Equal(expectedKeys.OrderBy(k => k, StringComparer.Ordinal).ToArray(), withoutParam.EnumerateObject().Select(p => p.Name).OrderBy(n => n, StringComparer.Ordinal).ToArray());
             Assert.Equal(single.Occurrences[0].Id, withoutParam.GetProperty("occurrenceId").GetGuid());

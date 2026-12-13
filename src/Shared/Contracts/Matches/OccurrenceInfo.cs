@@ -12,6 +12,7 @@ namespace Fecha11.Shared.Contracts.Matches;
 /// <param name="IsOpen">Partida e ocorrência ativas e <paramref name="StartsAt"/> no futuro.</param>
 /// <param name="TotalCapacity">Capacidade total da ocorrência.</param>
 /// <param name="ConfirmedCount">Vagas já consumidas; lido sob a trava quando obtido por <c>LockOccurrenceAsync</c>.</param>
+/// <param name="ExternalConfirmedCount">Vagas preenchidas por jogadores de fora do app (spec 0033); a ocorrência está lotada quando <c>ConfirmedCount + ExternalConfirmedCount &gt;= TotalCapacity</c>.</param>
 /// <param name="IsFree"><c>true</c> quando a partida é gratuita (sem controle de pagamento, spec 0028).</param>
 /// <param name="PricePerParticipant">Preço por participante; <c>null</c> em partida gratuita.</param>
 /// <param name="IsCancelled">Partida ou ocorrência cancelada, independentemente da data (diferente de <paramref name="IsOpen"/>, que também fecha ao começar).</param>
@@ -26,6 +27,7 @@ public sealed record OccurrenceInfo(
     bool IsOpen,
     int TotalCapacity,
     int ConfirmedCount,
+    int ExternalConfirmedCount,
     bool IsFree,
     decimal? PricePerParticipant,
     bool IsCancelled);

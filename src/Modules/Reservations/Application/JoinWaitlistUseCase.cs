@@ -99,7 +99,7 @@ public sealed class JoinWaitlistUseCase(
                 : JoinWaitlistOutcome.AgeNotAllowed);
         }
 
-        if (info.ConfirmedCount < info.TotalCapacity)
+        if (info.ConfirmedCount + info.ExternalConfirmedCount < info.TotalCapacity)
         {
             await transaction.RollbackAsync(cancellationToken);
             return Failure(JoinWaitlistOutcome.SeatsAvailable);
