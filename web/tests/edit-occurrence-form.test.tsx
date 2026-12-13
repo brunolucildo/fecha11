@@ -100,7 +100,18 @@ function renderForm(
   return { onUnauthorized };
 }
 
+/** O botão só habilita com alteração: muda o mínimo de jogadores e salva. */
+function touch() {
+  const input = screen.getByTestId(
+    "editar-partida-minimum-players-input",
+  ) as HTMLInputElement;
+  fireEvent.change(input, {
+    target: { value: input.value === "1" ? "2" : "1" },
+  });
+}
+
 function save() {
+  touch();
   fireEvent.click(screen.getByTestId("editar-partida-submit"));
 }
 
@@ -137,7 +148,7 @@ describe("pré-preenchimento em Brasília", () => {
     ).toHaveValue(5);
   });
 
-  it("abrir e salvar sem mexer não desloca a data (body igual ao original)", async () => {
+  it("abrir e salvar com uma alteração não desloca a data (início e término iguais ao original)", async () => {
     apiFetchMock.mockResolvedValueOnce(jsonResponse(200, {}));
     renderForm();
 
@@ -148,8 +159,162 @@ describe("pré-preenchimento em Brasília", () => {
       startsAt: "2026-12-20T22:00:00.000Z",
       endsAt: "2026-12-21T02:30:00.000Z",
       totalCapacity: 10,
-      minimumPlayers: 5,
+      minimumPlayers: 1,
     });
+  });
+
+  it("o botão Salvar só habilita depois de alterar algum campo", () => {
+    renderForm();
+    expect(screen.getByTestId("editar-partida-submit")).toBeDisabled();
+    touch();
+    expect(screen.getByTestId("editar-partida-submit")).toBeEnabled();
+  });
+});
+
+describe("vagas já preenchidas (spec 0033)", () => {
+  it("valor inicial vem de prefilledSlots do back, ou 1 quando null", () => {
+    renderForm(fixture({ prefilledSlots: 8 }));
+    expect(
+      screen.getByTestId("editar-partida-prefilled-slots-input"),
+    ).toHaveValue("8");
+  });
+
+  it("usa 1 quando prefilledSlots é null", () => {
+    renderForm(fixture({ prefilledSlots: null }));
+    expect(
+      screen.getByTestId("editar-partida-prefilled-slots-input"),
+    ).toHaveValue("1");
+  });
+
+  it("mostra as vagas abertas ao vivo, descontando os confirmados pela plataforma", () => {
+    renderForm(fixture({ prefilledSlots: 3, confirmedCount: 3 }));
+    const openSlots = screen.getByTestId("editar-partida-open-slots");
+    // 10 - 3 - (3 - 1) = 5
+    expect(openSlots).toHaveTextContent("5 vagas abertas");
+
+    fireEvent.change(
+      screen.getByTestId("editar-partida-prefilled-slots-input"),
+      { target: { value: "4" } },
+    );
+    expect(openSlots).toHaveTextContent("4 vagas abertas");
+  });
+
+  it("alterar só prefilledSlots habilita Salvar e envia o campo no PATCH", async () => {
+    apiFetchMock.mockResolvedValueOnce(jsonResponse(200, {}));
+    renderForm(fixture({ prefilledSlots: 8 }));
+    expect(screen.getByTestId("editar-partida-submit")).toBeDisabled();
+
+    fireEvent.change(
+      screen.getByTestId("editar-partida-prefilled-slots-input"),
+      { target: { value: "6" } },
+    );
+    expect(screen.getByTestId("editar-partida-submit")).toBeEnabled();
+    fireEvent.click(screen.getByTestId("editar-partida-submit"));
+
+    await waitFor(() => expect(apiFetchMock).toHaveBeenCalledTimes(1));
+    expect(lastBody().prefilledSlots).toBe(6);
+  });
+
+  it("não envia prefilledSlots quando ele não mudou", async () => {
+    apiFetchMock.mockResolvedValueOnce(jsonResponse(200, {}));
+    renderForm(fixture({ prefilledSlots: 8 }));
+
+    save();
+
+    await waitFor(() => expect(apiFetchMock).toHaveBeenCalledTimes(1));
+    expect(lastBody()).not.toHaveProperty("prefilledSlots");
+  });
+
+  it("valor acima da capacidade mostra erro no campo e não chama o back", () => {
+    renderForm(fixture({ prefilledSlots: 8 }));
+    fireEvent.change(
+      screen.getByTestId("editar-partida-prefilled-slots-input"),
+      { target: { value: "11" } },
+    );
+    fireEvent.click(screen.getByTestId("editar-partida-submit"));
+
+    expect(
+      screen.getByTestId("editar-partida-prefilled-slots-error"),
+    ).toHaveTextContent("capacidade total (10)");
+    expect(apiFetchMock).not.toHaveBeenCalled();
+  });
+
+  it("409 prefilled-slots-exceed-capacity mostra o máximo atual no campo", async () => {
+    apiFetchMock.mockResolvedValueOnce(
+      jsonResponse(409, {
+        type: "https://fecha11.app/errors/prefilled-slots-exceed-capacity",
+        title: "Vagas preenchidas excedem a capacidade",
+        status: 409,
+        maxPrefilledSlots: 5,
+      }),
+    );
+    renderForm(fixture({ prefilledSlots: 3 }));
+    fireEvent.change(
+      screen.getByTestId("editar-partida-prefilled-slots-input"),
+      { target: { value: "9" } },
+    );
+    fireEvent.click(screen.getByTestId("editar-partida-submit"));
+
+    expect(
+      await screen.findByTestId("editar-partida-prefilled-slots-error"),
+    ).toHaveTextContent(
+      "O máximo agora é 5, porque já há jogadores confirmados pela plataforma.",
+    );
+  });
+
+  it("409 capacity-below-confirmed mostra o detail do problema", async () => {
+    apiFetchMock.mockResolvedValueOnce(
+      jsonResponse(409, {
+        type: "https://fecha11.app/errors/capacity-below-confirmed",
+        title: "Capacidade abaixo dos confirmados",
+        status: 409,
+        detail: "A capacidade mínima agora é 6.",
+      }),
+    );
+    renderForm(fixture());
+    fireEvent.change(
+      screen.getByTestId("editar-partida-total-capacity-input"),
+      {
+        target: { value: "4" },
+      },
+    );
+    fireEvent.click(screen.getByTestId("editar-partida-submit"));
+
+    expect(
+      await screen.findByText("A capacidade mínima agora é 6."),
+    ).toBeVisible();
+  });
+
+  it("400 com erro de campo prefilledSlots vai para o campo", async () => {
+    apiFetchMock.mockResolvedValueOnce(
+      problem(400, null, { PrefilledSlots: ["Valor fora da faixa."] }),
+    );
+    renderForm(fixture({ prefilledSlots: 3 }));
+    fireEvent.change(
+      screen.getByTestId("editar-partida-prefilled-slots-input"),
+      { target: { value: "4" } },
+    );
+    fireEvent.click(screen.getByTestId("editar-partida-submit"));
+
+    expect(
+      await screen.findByTestId("editar-partida-prefilled-slots-error"),
+    ).toHaveTextContent("Valor fora da faixa.");
+  });
+
+  it("409 capacity-below-confirmed continua mostrando a mensagem de capacidade", async () => {
+    apiFetchMock.mockResolvedValueOnce(
+      problem(409, "capacity-below-confirmed"),
+    );
+    renderForm(fixture({ prefilledSlots: 3 }));
+    fireEvent.change(
+      screen.getByTestId("editar-partida-total-capacity-input"),
+      { target: { value: "4" } },
+    );
+    fireEvent.click(screen.getByTestId("editar-partida-submit"));
+
+    expect(await screen.findByTestId("editar-partida-error")).toHaveTextContent(
+      "A capacidade não pode ser menor",
+    );
   });
 });
 
@@ -366,7 +531,7 @@ describe("erros", () => {
         onUnauthorized={vi.fn()}
       />,
     );
-    fireEvent.click(screen.getAllByTestId("editar-partida-submit")[0]);
+    save();
     expect(await screen.findByTestId("editar-partida-error")).toHaveTextContent(
       "Não deu pra salvar agora. Tente de novo.",
     );
@@ -417,6 +582,7 @@ describe("bloqueios antes do envio", () => {
   it("data futura não mostra bloqueio", () => {
     renderForm();
     expect(screen.queryByTestId("editar-partida-blocked")).toBeNull();
+    touch();
     expect(screen.getByTestId("editar-partida-submit")).toBeEnabled();
   });
 });

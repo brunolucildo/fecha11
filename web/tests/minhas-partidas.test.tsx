@@ -554,10 +554,38 @@ describe("badges e cartões de participações", () => {
     ).toBeNull();
   });
 
+  it("conta as vagas já preenchidas (spec 0033): 15 vagas, 7 livres, confirmedCount 1 mostra 8/15", async () => {
+    reply(
+      `${RES_PATH}|Confirmed|1`,
+      listPage([
+        reservation("r1", {
+          confirmedCount: 1,
+          availableSlots: 7,
+          totalCapacity: 15,
+        }),
+      ]),
+    );
+    reply(`${RES_PATH}|Pending|1`, listPage([]));
+    reply(`${RES_PATH}|History|1`, listPage([]));
+    reply(`${RES_PATH}|Cancelled|1`, listPage([]));
+    render(<MyMatchesView />);
+
+    const card = await screen.findByTestId("my-reservation-r1");
+    expect(within(card).getByTestId("my-matches-confirmed")).toHaveTextContent(
+      "8/15 confirmados",
+    );
+  });
+
   it("mostra X/Y confirmados e link para o detalhe da partida", async () => {
     reply(
       `${RES_PATH}|Confirmed|1`,
-      listPage([reservation("r1", { confirmedCount: 4, totalCapacity: 10 })]),
+      listPage([
+        reservation("r1", {
+          confirmedCount: 4,
+          availableSlots: 6,
+          totalCapacity: 10,
+        }),
+      ]),
     );
     reply(`${RES_PATH}|Pending|1`, listPage([]));
     reply(`${RES_PATH}|History|1`, listPage([]));

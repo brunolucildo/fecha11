@@ -1,3 +1,4 @@
+import { pickOption } from "./support/pick-option";
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import CriarPartidaPage from "@/app/partidas/criar/page";
@@ -109,16 +110,19 @@ function fillRequiredFields() {
     { target: { value: "Recreativo" } },
   );
   fireEvent.change(screen.getByTestId("criar-partida-price-input"), {
-    target: { value: "25.5" },
+    target: { value: "R$ 25,50" },
   });
   fireEvent.change(screen.getByTestId("criar-partida-approval-mode-select"), {
     target: { value: "Manual" },
   });
-  fireEvent.change(screen.getByTestId("criar-partida-starts-at-input"), {
-    target: { value: "2027-03-10T19:00" },
+  fireEvent.change(screen.getByTestId("criar-partida-start-date-input"), {
+    target: { value: "2027-03-10" },
   });
-  fireEvent.change(screen.getByTestId("criar-partida-ends-at-input"), {
-    target: { value: "2027-03-10T20:00" },
+  fireEvent.change(screen.getByTestId("criar-partida-start-time-input"), {
+    target: { value: "19:00" },
+  });
+  fireEvent.change(screen.getByTestId("criar-partida-duration-select"), {
+    target: { value: "60" },
   });
   fireEvent.change(screen.getByTestId("criar-partida-total-capacity-input"), {
     target: { value: "10" },
@@ -136,9 +140,7 @@ function fillRequiredFields() {
   fireEvent.change(screen.getByTestId("criar-partida-address-city-input"), {
     target: { value: "São Paulo" },
   });
-  fireEvent.change(screen.getByTestId("criar-partida-address-state-select"), {
-    target: { value: "SP" },
-  });
+  pickOption("criar-partida-address-state-select", "SP");
   fireEvent.change(screen.getByTestId("criar-partida-address-zip-code-input"), {
     target: { value: "01310-100" },
   });

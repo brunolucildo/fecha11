@@ -259,7 +259,7 @@ describe("toSeriesFormValues (pré-preenchimento)", () => {
       addressNeighborhood: "Centro",
       addressCity: "São Paulo",
       addressState: "SP",
-      addressZipCode: "01310100",
+      addressZipCode: "01310-100",
       startTime: "",
       durationMinutes: "",
       totalCapacity: "",
@@ -325,8 +325,10 @@ describe("api-error: leitura do ProblemDetails", () => {
     expect(await readProblem(new Response(null, { status: 500 }))).toEqual({
       code: null,
       title: null,
+      detail: null,
       errors: {},
       blockingOccurrences: [],
+      maxPrefilledSlots: null,
     });
     expect(
       await readProblem(new Response("<html>", { status: 502 })),

@@ -289,7 +289,7 @@ describe("navegação logada", () => {
     const criar = screen.getByTestId("nav-bottom-item-criar-partida");
     expect(criar).toHaveAttribute("href", "/partidas/criar");
     expect(criar).toHaveAttribute("aria-label", "Criar partida");
-    expect(criar.className).toContain("-mt-5");
+    expect(criar.className).toContain("-mt-7");
     expect(screen.getByTestId("nav-bottom-item-mensagens")).toHaveAttribute(
       "href",
       "/mensagens",

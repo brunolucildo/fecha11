@@ -1,3 +1,4 @@
+import { pickOption } from "./support/pick-option";
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import CriarPartidaPage from "@/app/partidas/criar/page";
@@ -78,16 +79,19 @@ function fillRequiredFields() {
     { target: { value: "Recreativo" } },
   );
   fireEvent.change(screen.getByTestId("criar-partida-price-input"), {
-    target: { value: "25.5" },
+    target: { value: "R$ 25,50" },
   });
   fireEvent.change(screen.getByTestId("criar-partida-approval-mode-select"), {
     target: { value: "Manual" },
   });
-  fireEvent.change(screen.getByTestId("criar-partida-starts-at-input"), {
-    target: { value: "2027-03-10T19:00" },
+  fireEvent.change(screen.getByTestId("criar-partida-start-date-input"), {
+    target: { value: "2027-03-10" },
   });
-  fireEvent.change(screen.getByTestId("criar-partida-ends-at-input"), {
-    target: { value: "2027-03-10T20:00" },
+  fireEvent.change(screen.getByTestId("criar-partida-start-time-input"), {
+    target: { value: "19:00" },
+  });
+  fireEvent.change(screen.getByTestId("criar-partida-duration-select"), {
+    target: { value: "60" },
   });
   fireEvent.change(screen.getByTestId("criar-partida-total-capacity-input"), {
     target: { value: "10" },
@@ -105,9 +109,7 @@ function fillRequiredFields() {
   fireEvent.change(screen.getByTestId("criar-partida-address-city-input"), {
     target: { value: "São Paulo" },
   });
-  fireEvent.change(screen.getByTestId("criar-partida-address-state-select"), {
-    target: { value: "SP" },
-  });
+  pickOption("criar-partida-address-state-select", "SP");
   fireEvent.change(screen.getByTestId("criar-partida-address-zip-code-input"), {
     target: { value: "01310-100" },
   });
@@ -209,7 +211,7 @@ describe("CriarPartidaPage", () => {
 
     // Os campos obrigatórios têm `required` (validação nativa do HTML5).
     expect(screen.getByTestId("criar-partida-name-input")).toBeRequired();
-    expect(screen.getByTestId("criar-partida-starts-at-input")).toBeRequired();
+    expect(screen.getByTestId("criar-partida-start-date-input")).toBeRequired();
     expect(
       screen.getByTestId("criar-partida-address-zip-code-input"),
     ).toBeRequired();
@@ -262,6 +264,110 @@ describe("CriarPartidaPage", () => {
     expect(body.pricePerParticipant).toBeNull();
     expect(body.approvalMode).toBe("Manual");
     expect(body.addressZipCode).toBe("01310100");
+  });
+
+  it("não envia prefilledSlots quando o campo fica em branco", async () => {
+    apiFetchMock.mockResolvedValueOnce(jsonResponse(201, MATCH_RESPONSE));
+
+    render(<CriarPartidaPage />);
+    fillRequiredFields();
+    submit();
+
+    await waitFor(() => expect(apiFetchMock).toHaveBeenCalledTimes(1));
+    const [, options] = apiFetchMock.mock.calls[0] as [string, RequestInit];
+    expect(JSON.parse(options.body as string)).not.toHaveProperty(
+      "prefilledSlots",
+    );
+  });
+
+  it("envia prefilledSlots como número quando preenchido (spec 0033)", async () => {
+    apiFetchMock.mockResolvedValueOnce(jsonResponse(201, MATCH_RESPONSE));
+
+    render(<CriarPartidaPage />);
+    fillRequiredFields();
+    fireEvent.change(
+      screen.getByTestId("criar-partida-prefilled-slots-input"),
+      { target: { value: "8" } },
+    );
+    submit();
+
+    await waitFor(() => expect(apiFetchMock).toHaveBeenCalledTimes(1));
+    const [, options] = apiFetchMock.mock.calls[0] as [string, RequestInit];
+    expect(JSON.parse(options.body as string).prefilledSlots).toBe(8);
+  });
+
+  it("mostra 'N vagas abertas' ao vivo: capacidade menos o valor (ou menos 1 se vazio)", () => {
+    render(<CriarPartidaPage />);
+    const openSlots = screen.getByTestId("criar-partida-open-slots");
+    expect(openSlots).toHaveAttribute("role", "status");
+    expect(
+      screen.getByTestId("criar-partida-prefilled-slots-input"),
+    ).toHaveAttribute(
+      "aria-describedby",
+      expect.stringContaining("prefilledSlots-open"),
+    );
+
+    fireEvent.change(screen.getByTestId("criar-partida-total-capacity-input"), {
+      target: { value: "15" },
+    });
+    expect(openSlots).toHaveTextContent("14 vagas abertas");
+
+    fireEvent.change(
+      screen.getByTestId("criar-partida-prefilled-slots-input"),
+      { target: { value: "8" } },
+    );
+    expect(openSlots).toHaveTextContent("7 vagas abertas");
+
+    fireEvent.change(
+      screen.getByTestId("criar-partida-prefilled-slots-input"),
+      { target: { value: "14" } },
+    );
+    expect(openSlots).toHaveTextContent("1 vaga aberta");
+  });
+
+  it("bloqueia o envio e mostra erro no campo quando prefilledSlots está fora de 1..capacidade", () => {
+    render(<CriarPartidaPage />);
+    fillRequiredFields();
+
+    fireEvent.change(
+      screen.getByTestId("criar-partida-prefilled-slots-input"),
+      { target: { value: "11" } },
+    );
+    submit();
+    expect(
+      screen.getByTestId("criar-partida-prefilled-slots-error"),
+    ).toHaveTextContent("capacidade total (10)");
+
+    fireEvent.change(
+      screen.getByTestId("criar-partida-prefilled-slots-input"),
+      { target: { value: "0" } },
+    );
+    submit();
+    expect(
+      screen.getByTestId("criar-partida-prefilled-slots-error"),
+    ).toHaveTextContent("a partir de 1");
+    expect(apiFetchMock).not.toHaveBeenCalledWith(
+      "/api/v1/matches",
+      expect.anything(),
+    );
+  });
+
+  it("mapeia o erro 400 'prefilledSlots' do back para o campo", async () => {
+    apiFetchMock.mockResolvedValueOnce(
+      jsonResponse(400, {
+        title: "One or more validation errors occurred.",
+        status: 400,
+        errors: { PrefilledSlots: ["Valor fora da faixa."] },
+      }),
+    );
+
+    render(<CriarPartidaPage />);
+    fillRequiredFields();
+    submit();
+
+    expect(
+      await screen.findByTestId("criar-partida-prefilled-slots-error"),
+    ).toHaveTextContent("Valor fora da faixa.");
   });
 
   it("mostra o estado de sucesso com o nome da partida e a imagem de capa após 201", async () => {
