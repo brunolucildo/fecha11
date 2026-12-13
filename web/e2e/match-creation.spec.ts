@@ -122,11 +122,12 @@ test.describe("criação de partida — caminho feliz", () => {
       .getByTestId("criar-partida-additional-instructions-textarea")
       .fill("Chegar 10 minutos antes.");
     await page
-      .getByTestId("criar-partida-starts-at-input")
-      .fill(localDateTimeInDays(30, 19));
+      .getByTestId("criar-partida-start-date-input")
+      .fill(localDateTimeInDays(30, 19).slice(0, 10));
     await page
-      .getByTestId("criar-partida-ends-at-input")
-      .fill(localDateTimeInDays(30, 20));
+      .getByTestId("criar-partida-start-time-input")
+      .fill(localDateTimeInDays(30, 19).slice(11, 16));
+    await page.getByTestId("criar-partida-duration-select").selectOption("60");
     await page.getByTestId("criar-partida-total-capacity-input").fill("10");
     await page.getByTestId("criar-partida-minimum-players-input").fill("5");
     await page
@@ -138,9 +139,10 @@ test.describe("criação de partida — caminho feliz", () => {
     await page
       .getByTestId("criar-partida-address-city-input")
       .fill("São Paulo");
+    await page.getByTestId("criar-partida-address-state-select").click();
     await page
-      .getByTestId("criar-partida-address-state-select")
-      .selectOption("SP");
+      .getByTestId("criar-partida-address-state-select-option-SP")
+      .click();
     await page
       .getByTestId("criar-partida-address-zip-code-input")
       .fill("01310-100");
@@ -196,11 +198,12 @@ test.describe("criação de partida — erros observáveis sem back-end", () => 
       .getByTestId("criar-partida-approval-mode-select")
       .selectOption("Automatic");
     await page
-      .getByTestId("criar-partida-starts-at-input")
-      .fill(localDateTimeInDays(30, 19));
+      .getByTestId("criar-partida-start-date-input")
+      .fill(localDateTimeInDays(30, 19).slice(0, 10));
     await page
-      .getByTestId("criar-partida-ends-at-input")
-      .fill(localDateTimeInDays(30, 20));
+      .getByTestId("criar-partida-start-time-input")
+      .fill(localDateTimeInDays(30, 19).slice(11, 16));
+    await page.getByTestId("criar-partida-duration-select").selectOption("60");
     await page.getByTestId("criar-partida-total-capacity-input").fill("10");
     await page.getByTestId("criar-partida-minimum-players-input").fill("5");
     await page
@@ -212,9 +215,10 @@ test.describe("criação de partida — erros observáveis sem back-end", () => 
     await page
       .getByTestId("criar-partida-address-city-input")
       .fill("São Paulo");
+    await page.getByTestId("criar-partida-address-state-select").click();
     await page
-      .getByTestId("criar-partida-address-state-select")
-      .selectOption("SP");
+      .getByTestId("criar-partida-address-state-select-option-SP")
+      .click();
     await page
       .getByTestId("criar-partida-address-zip-code-input")
       .fill("01310100");

@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { closeFilters, openFilters } from "./explorar-filters";
 
 /**
  * E2E dos filtros de descoberta (Tester, Fatia 2b de
@@ -297,7 +298,9 @@ test.describe("filtros de descoberta â€” caminho feliz (busca manual por endereÃ
         response.url().includes("sportCategoryId=Futsal") &&
         !response.url().includes("sportCategoryId=Futsal,"),
     );
+    await openFilters(page);
     await page.getByTestId("match-filters-category-Futsal").click();
+    await closeFilters(page);
     await categoryResponse;
 
     await loadUntilRendered(page, names.futsalFirst);
@@ -316,7 +319,9 @@ test.describe("filtros de descoberta â€” caminho feliz (busca manual por endereÃ
         response.url().includes("sportCategoryId=Futsal") &&
         response.url().includes("hasAvailableSlots=true"),
     );
+    await openFilters(page);
     await page.getByTestId("match-filters-has-available-slots").click();
+    await closeFilters(page);
     await slotsResponse;
     await expect(
       page.getByTestId("match-filters-has-available-slots"),
@@ -326,7 +331,9 @@ test.describe("filtros de descoberta â€” caminho feliz (busca manual por endereÃ
     const recentResponse = page.waitForResponse((response) =>
       response.url().includes("sortBy=Recent"),
     );
+    await openFilters(page);
     await page.getByTestId("explorar-sort-select").selectOption("Recent");
+    await closeFilters(page);
     await recentResponse;
 
     await loadUntilRendered(page, names.futsalSecond);
@@ -362,7 +369,7 @@ test.describe("filtros de descoberta â€” estado vazio", () => {
     await page.getByTestId("explorar-address-input").fill(ADDRESS);
     await page.getByTestId("explorar-address-submit").click();
     await searchResponse;
-    await expect(page.getByTestId("explorar-radius-select")).toBeVisible({
+    await expect(page.getByTestId("explorar-radius-select")).toBeAttached({
       timeout: 15_000,
     });
 
@@ -372,8 +379,10 @@ test.describe("filtros de descoberta â€” estado vazio", () => {
         response.url().includes("startsOnDate=2099-12-31") &&
         response.url().includes("sportCategoryId=Campo"),
     );
+    await openFilters(page);
     await page.getByTestId("match-filters-starts-on-date").fill("2099-12-31");
     await page.getByTestId("match-filters-category-Campo").click();
+    await closeFilters(page);
     await emptyResponse;
 
     const empty = page.getByTestId("explorar-empty");

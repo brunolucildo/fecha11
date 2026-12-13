@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { closeFilters, openFilters } from "./explorar-filters";
 
 /**
  * E2E da listagem pública de `/explorar` (spec 0031, Tester da Fatia 2):
@@ -271,8 +272,10 @@ test.describe("listagem pública de /explorar (spec 0031)", () => {
         response.url().includes("/api/v1/matches?") &&
         response.url().includes("sportCategoryId=Campo"),
     );
+    await openFilters(page);
     await page.getByTestId("match-filters-category-Campo").click();
     await filtered;
+    await closeFilters(page);
 
     await expect(
       page.getByTestId("match-filters-category-Campo"),
@@ -304,7 +307,7 @@ test.describe("listagem pública de /explorar (spec 0031)", () => {
     const geocodeResponse = await geocoded;
     expect(geocodeResponse.status()).toBe(200);
 
-    await expect(page.getByTestId("explorar-radius-select")).toBeVisible({
+    await expect(page.getByTestId("explorar-radius-select")).toBeAttached({
       timeout: 15_000,
     });
     const card = await loadUntilRendered(page, names.futsal);

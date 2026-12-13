@@ -43,7 +43,7 @@ const STREET = "Rua das Flores, 100";
 const CONFIRMED_BANNER = "Você tá dentro! Te vemos na quadra.";
 const ORIGINAL_CAPACITY = "10";
 const ORIGINAL_MINIMUM = "5";
-const ORIGINAL_PRICE = "20";
+const ORIGINAL_PRICE = "20,00";
 
 test.use({ timezoneId: SP_TIMEZONE });
 test.describe.configure({ mode: "serial", timeout: 240_000 });
@@ -237,11 +237,12 @@ async function createSeriesViaUi(page: Page): Promise<Series> {
     .getByTestId("criar-partida-approval-mode-select")
     .selectOption("Automatic");
   await page
-    .getByTestId("criar-partida-starts-at-input")
-    .fill(`${day}T${SERIES_HOUR}:00`);
+    .getByTestId("criar-partida-start-date-input")
+    .fill(`${day}T${SERIES_HOUR}:00`.slice(0, 10));
   await page
-    .getByTestId("criar-partida-ends-at-input")
-    .fill(`${day}T${SERIES_HOUR + 1}:00`);
+    .getByTestId("criar-partida-start-time-input")
+    .fill(`${day}T${SERIES_HOUR}:00`.slice(11, 16));
+  await page.getByTestId("criar-partida-duration-select").selectOption("60");
   await page
     .getByTestId("criar-partida-total-capacity-input")
     .fill(ORIGINAL_CAPACITY);
@@ -253,9 +254,10 @@ async function createSeriesViaUi(page: Page): Promise<Series> {
     .getByTestId("criar-partida-address-neighborhood-input")
     .fill("Centro");
   await page.getByTestId("criar-partida-address-city-input").fill("São Paulo");
+  await page.getByTestId("criar-partida-address-state-select").click();
   await page
-    .getByTestId("criar-partida-address-state-select")
-    .selectOption("SP");
+    .getByTestId("criar-partida-address-state-select-option-SP")
+    .click();
   await page
     .getByTestId("criar-partida-address-zip-code-input")
     .fill("01310-100");
@@ -448,7 +450,7 @@ test.describe("edição por data e por série — jornada", () => {
     await page
       .getByTestId("editar-partida-name-input")
       .fill("Nome novo bloqueado");
-    await page.getByTestId("editar-partida-price-input").fill("25");
+    await page.getByTestId("editar-partida-price-input").fill("25,00");
     await page.getByTestId("editar-partida-submit").click();
 
     const frozen = page.getByTestId("editar-partida-frozen-error");
@@ -465,7 +467,7 @@ test.describe("edição por data e por série — jornada", () => {
     for (const occurrenceId of [series.occ1, series.occ2, series.occ3]) {
       const data = await snapshot(request, token, series.matchId, occurrenceId);
       expect(data.name).toBe(series.matchName);
-      expect(data.pricePerParticipant).toBe(Number(ORIGINAL_PRICE));
+      expect(data.pricePerParticipant).toBe(20);
     }
 
     // Recarrega (volta ao valor original) e muda só capacidade e mínimo para 1:

@@ -6,6 +6,7 @@ import {
   type Browser,
   type Page,
 } from "@playwright/test";
+import { closeFilters, openFilters } from "./explorar-filters";
 
 /**
  * E2E da série de partidas (Tester, spec 0013 Fatia 3,
@@ -210,16 +211,21 @@ test.describe("série de partidas — criação e listagem", () => {
     await page
       .getByTestId("criar-partida-competition-level-select")
       .selectOption("Recreativo");
-    await page.getByTestId("criar-partida-price-input").fill("20");
+    await page.getByTestId("criar-partida-price-input").fill("20,00");
     await page
       .getByTestId("criar-partida-approval-mode-select")
       .selectOption("Automatic");
     await page
-      .getByTestId("criar-partida-starts-at-input")
-      .fill(`${spDateInDays(SERIES_DAYS_AHEAD)}T${SERIES_HOUR}:00`);
+      .getByTestId("criar-partida-start-date-input")
+      .fill(
+        `${spDateInDays(SERIES_DAYS_AHEAD)}T${SERIES_HOUR}:00`.slice(0, 10),
+      );
     await page
-      .getByTestId("criar-partida-ends-at-input")
-      .fill(`${spDateInDays(SERIES_DAYS_AHEAD)}T${SERIES_HOUR + 1}:00`);
+      .getByTestId("criar-partida-start-time-input")
+      .fill(
+        `${spDateInDays(SERIES_DAYS_AHEAD)}T${SERIES_HOUR}:00`.slice(11, 16),
+      );
+    await page.getByTestId("criar-partida-duration-select").selectOption("60");
     await page.getByTestId("criar-partida-total-capacity-input").fill("10");
     await page.getByTestId("criar-partida-minimum-players-input").fill("5");
     await page
@@ -231,9 +237,10 @@ test.describe("série de partidas — criação e listagem", () => {
     await page
       .getByTestId("criar-partida-address-city-input")
       .fill("São Paulo");
+    await page.getByTestId("criar-partida-address-state-select").click();
     await page
-      .getByTestId("criar-partida-address-state-select")
-      .selectOption("SP");
+      .getByTestId("criar-partida-address-state-select-option-SP")
+      .click();
     await page
       .getByTestId("criar-partida-address-zip-code-input")
       .fill("01310-100");
@@ -273,9 +280,11 @@ test.describe("série de partidas — criação e listagem", () => {
     ];
     for (const { occurrenceId, days } of expected) {
       await page.goto("/explorar");
+      await openFilters(page);
       await page
         .getByTestId("match-filters-starts-on-date")
         .fill(spDateInDays(days));
+      await closeFilters(page);
       const card = page.getByTestId(`match-card-${occurrenceId}`);
       await expect(card).toBeVisible({ timeout: 15_000 });
       await expect(card.getByTestId("match-card-name")).toHaveText(matchName);
@@ -298,9 +307,11 @@ test.describe("série de partidas — uma data não mexe nas outras", () => {
   }) => {
     await loginViaUi(page, organizer.email);
     await page.goto("/explorar");
+    await openFilters(page);
     await page
       .getByTestId("match-filters-starts-on-date")
       .fill(spDateInDays(SERIES_DAYS_AHEAD + 7));
+    await closeFilters(page);
     await page.getByTestId(`match-card-${occ2}`).locator("a").first().click();
 
     await expect(page).toHaveURL(

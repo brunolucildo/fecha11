@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { closeFilters, openFilters } from "./explorar-filters";
 
 /**
  * E2E do mapa interativo (spec 0016, Fatia 3): front real → back real → banco
@@ -205,8 +206,10 @@ test.describe("mapa interativo", () => {
         response.url().includes("/api/v1/matches?") &&
         response.url().includes("sportCategoryId=Society"),
     );
+    await openFilters(page);
     await page.getByTestId("match-filters-category-Society").click();
     await filtered;
+    await closeFilters(page);
 
     await page.getByTestId("explorar-view-lista").click();
     await expect(page).toHaveURL(/\/explorar$/);
@@ -230,7 +233,9 @@ test.describe("mapa interativo", () => {
     await page.goto("/explorar?view=mapa");
     await expect(page.getByTestId(PIN_TESTID)).toBeVisible({ timeout: 15_000 });
 
+    await openFilters(page);
     await page.getByTestId("match-filters-starts-on-date").fill("2099-01-01");
+    await closeFilters(page);
     await expect(page.getByTestId("map-empty")).toBeVisible({
       timeout: 15_000,
     });

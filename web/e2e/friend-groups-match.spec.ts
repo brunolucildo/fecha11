@@ -6,6 +6,7 @@ import {
   type BrowserContext,
   type Page,
 } from "@playwright/test";
+import { closeFilters, openFilters } from "./explorar-filters";
 
 /**
  * E2E da integração de grupos com partidas (spec 0025): front real -> back real -> banco real, com três usuários.
@@ -204,11 +205,12 @@ test("organizador cria a partida pela UI convidando a turma e vê o resultado", 
     .getByTestId("criar-partida-approval-mode-select")
     .selectOption("Automatic");
   await page
-    .getByTestId("criar-partida-starts-at-input")
-    .fill(localDateTimeInDays(30, 19));
+    .getByTestId("criar-partida-start-date-input")
+    .fill(localDateTimeInDays(30, 19).slice(0, 10));
   await page
-    .getByTestId("criar-partida-ends-at-input")
-    .fill(localDateTimeInDays(30, 20));
+    .getByTestId("criar-partida-start-time-input")
+    .fill(localDateTimeInDays(30, 19).slice(11, 16));
+  await page.getByTestId("criar-partida-duration-select").selectOption("60");
   await page.getByTestId("criar-partida-total-capacity-input").fill("10");
   await page.getByTestId("criar-partida-minimum-players-input").fill("5");
   await page
@@ -218,9 +220,10 @@ test("organizador cria a partida pela UI convidando a turma e vê o resultado", 
     .getByTestId("criar-partida-address-neighborhood-input")
     .fill("Centro");
   await page.getByTestId("criar-partida-address-city-input").fill("São Paulo");
+  await page.getByTestId("criar-partida-address-state-select").click();
   await page
-    .getByTestId("criar-partida-address-state-select")
-    .selectOption("SP");
+    .getByTestId("criar-partida-address-state-select-option-SP")
+    .click();
   await page
     .getByTestId("criar-partida-address-zip-code-input")
     .fill("01310-100");
@@ -252,7 +255,9 @@ test("o membro encontra a partida da turma com o filtro 'Minha turma'; o desconh
   const memberPage = await memberContext.newPage();
   await loginViaUi(memberPage, member.email);
   await memberPage.goto("/explorar");
+  await openFilters(memberPage);
   await memberPage.getByTestId("match-filters-from-my-groups").click();
+  await closeFilters(memberPage);
   await expect(
     memberPage.getByTestId("match-card-name").filter({ hasText: matchName }),
   ).toBeVisible({ timeout: 15_000 });
@@ -264,7 +269,9 @@ test("o membro encontra a partida da turma com o filtro 'Minha turma'; o desconh
   const strangerPage = await strangerContext.newPage();
   await loginViaUi(strangerPage, stranger.email);
   await strangerPage.goto("/explorar");
+  await openFilters(strangerPage);
   await strangerPage.getByTestId("match-filters-from-my-groups").click();
+  await closeFilters(strangerPage);
   await expect(strangerPage.getByTestId("explorar-empty")).toBeVisible({
     timeout: 15_000,
   });
