@@ -32,10 +32,21 @@ public sealed class MatchOccurrence
     /// <summary>
     /// Número de reservas <c>Confirmed</c> da ocorrência (spec 0010, D1/D8).
     /// Só muda pelo contrato <c>IOccurrenceSeatGate</c> (fatia 1b) e, na
-    /// criação, por <c>CreateMatchUseCase</c> (organizador = 1). <c>CHECK</c>
-    /// no banco: <c>0 &lt;= ConfirmedCount &lt;= TotalCapacity</c>.
+    /// criação, por <c>CreateMatchUseCase</c> (organizador = 1). Continua igual
+    /// ao número de reservas <c>Confirmed</c> (ADR 0013); jogadores de fora do
+    /// app ficam em <see cref="ExternalConfirmedCount"/>. <c>CHECK</c> no banco:
+    /// <c>ConfirmedCount + ExternalConfirmedCount &lt;= TotalCapacity</c>.
     /// </summary>
     public int ConfirmedCount { get; set; }
+
+    /// <summary>
+    /// Vagas já preenchidas por jogadores de fora do app (spec 0033, ADR 0036):
+    /// um número agregado, sem reserva nem pessoa associada. Vagas abertas =
+    /// <c>TotalCapacity - ConfirmedCount - ExternalConfirmedCount</c>. Padrão 0;
+    /// a trava de reserva não o altera. <c>CHECK</c>: <c>&gt;= 0</c> e a soma com
+    /// <see cref="ConfirmedCount"/> não passa de <see cref="TotalCapacity"/>.
+    /// </summary>
+    public int ExternalConfirmedCount { get; set; }
 
     /// <summary>Status próprio, independente de <see cref="Match.Status"/> (ADR 0010).</summary>
     public MatchOccurrenceStatus Status { get; set; } = MatchOccurrenceStatus.Active;

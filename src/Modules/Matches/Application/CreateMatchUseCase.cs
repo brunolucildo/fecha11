@@ -46,7 +46,8 @@ public sealed record CreateMatchInput(
     string AddressZipCode,
     string? RecurrenceType = null,
     string? RecurrenceEndDate = null,
-    int? RecurrenceCount = null);
+    int? RecurrenceCount = null,
+    int? PrefilledSlots = null);
 
 /// <summary>
 /// Resultado de <see cref="CreateMatchUseCase.ExecuteAsync"/> — carrega só os
@@ -216,6 +217,8 @@ public sealed class CreateMatchUseCase(
                 // Spec 0010 (D4/R12): o organizador é a primeira reserva
                 // confirmada de cada ocorrência (a reserva é adicionada abaixo).
                 ConfirmedCount = 1,
+                // Spec 0033 (R5/R6): PrefilledSlots inclui o organizador; vale para todas as datas da série.
+                ExternalConfirmedCount = (input.PrefilledSlots ?? 1) - 1,
             })
             .ToList();
 
@@ -289,8 +292,9 @@ public sealed class CreateMatchUseCase(
     /// compartilhada com <c>UpdateMatchUseCase</c> (fatia 2), já que "PATCH
     /// revalida tudo que POST valida" (plano).
     /// </summary>
-    private static List<MatchValidationError> ValidatePure(CreateMatchInput input, TimeProvider timeProvider) =>
-        MatchFieldValidation.Validate(
+    private static List<MatchValidationError> ValidatePure(CreateMatchInput input, TimeProvider timeProvider)
+    {
+        var errors = MatchFieldValidation.Validate(
             input.Name,
             input.MinAge,
             input.MaxAge,
@@ -304,4 +308,7 @@ public sealed class CreateMatchUseCase(
             input.AddressState,
             input.AddressZipCode,
             timeProvider);
+        errors.AddRange(MatchFieldValidation.ValidatePrefilledSlots(input.PrefilledSlots, input.TotalCapacity));
+        return errors;
+    }
 }

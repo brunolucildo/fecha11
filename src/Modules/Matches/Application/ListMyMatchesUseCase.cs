@@ -110,6 +110,7 @@ public sealed class ListMyMatchesUseCase(
                 OccurrenceStatus = pair.occurrence.Status,
                 pair.occurrence.TotalCapacity,
                 pair.occurrence.ConfirmedCount,
+                pair.occurrence.ExternalConfirmedCount,
             })
             .ToListAsync(cancellationToken);
 
@@ -134,7 +135,7 @@ public sealed class ListMyMatchesUseCase(
                 row.OccurrenceStatus.ToString(),
                 row.TotalCapacity,
                 row.ConfirmedCount,
-                row.TotalCapacity - row.ConfirmedCount,
+                row.TotalCapacity - row.ConfirmedCount - row.ExternalConfirmedCount,
                 pendingCounts.GetValueOrDefault(row.OccurrenceId)))
             .ToList();
 

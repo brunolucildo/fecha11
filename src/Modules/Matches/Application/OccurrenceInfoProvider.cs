@@ -67,6 +67,7 @@ public sealed class OccurrenceInfoProvider(DbContext dbContext, TimeProvider tim
                     occurrence.StartsAt,
                     occurrence.TotalCapacity,
                     occurrence.ConfirmedCount,
+                    occurrence.ExternalConfirmedCount,
                 })
             .FirstOrDefaultAsync(cancellationToken);
 
@@ -90,6 +91,7 @@ public sealed class OccurrenceInfoProvider(DbContext dbContext, TimeProvider tim
             isOpen,
             row.TotalCapacity,
             row.ConfirmedCount,
+            row.ExternalConfirmedCount,
             row.IsFree,
             row.PricePerParticipant,
             row.MatchStatus != MatchStatus.Active || row.OccurrenceStatus != MatchOccurrenceStatus.Active);

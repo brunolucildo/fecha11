@@ -438,6 +438,11 @@ namespace Fecha11.Api.Infrastructure.Migrations
                     b.Property<DateTimeOffset>("EndsAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int>("ExternalConfirmedCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
                     b.Property<Guid>("MatchId")
                         .HasColumnType("uuid");
 
@@ -461,7 +466,7 @@ namespace Fecha11.Api.Infrastructure.Migrations
 
                     b.ToTable("MatchOccurrences", null, t =>
                         {
-                            t.HasCheckConstraint("CK_MatchOccurrences_ConfirmedCount", "\"ConfirmedCount\" >= 0 AND \"ConfirmedCount\" <= \"TotalCapacity\"");
+                            t.HasCheckConstraint("CK_MatchOccurrences_Capacity", "\"ExternalConfirmedCount\" >= 0 AND \"ConfirmedCount\" >= 0 AND \"ConfirmedCount\" + \"ExternalConfirmedCount\" <= \"TotalCapacity\"");
                         });
                 });
 

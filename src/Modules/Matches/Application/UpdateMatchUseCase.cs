@@ -306,9 +306,9 @@ public sealed class UpdateMatchUseCase(
             return UpdateMatchResult.OccurrenceAlreadyStarted();
         }
 
-        // R13 — capacidade nunca abaixo de ConfirmedCount (checada antes do
-        // congelamento). ConfirmedCount não muda aqui: só o gate o altera.
-        if (input.TotalCapacity < occurrence.ConfirmedCount)
+        // R13 — capacidade nunca abaixo de ConfirmedCount + ExternalConfirmedCount (spec 0033, R8;
+        // checada antes do congelamento). Nenhum dos dois muda aqui.
+        if (input.TotalCapacity < occurrence.ConfirmedCount + occurrence.ExternalConfirmedCount)
         {
             await transaction.RollbackAsync(cancellationToken);
             return UpdateMatchResult.CapacityBelowConfirmed();

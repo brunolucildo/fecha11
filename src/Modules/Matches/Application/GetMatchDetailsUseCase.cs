@@ -25,12 +25,13 @@ public sealed record GetMatchDetailsInput(
     string? OccurrenceId = null);
 
 /// <summary>Uma data da partida na lista de detalhes (spec 0013): sem dados de terceiros.</summary>
-/// <param name="AvailableSlots"><c>TotalCapacity - ConfirmedCount</c> da ocorrência.</param>
+/// <param name="AvailableSlots"><c>TotalCapacity - ConfirmedCount - ExternalConfirmedCount</c> da ocorrência.</param>
 public sealed record MatchDetailsOccurrence(
     Guid OccurrenceId,
     DateTimeOffset StartsAt,
     MatchOccurrenceStatus Status,
-    int AvailableSlots);
+    int AvailableSlots,
+    int? PrefilledSlots = null);
 
 /// <summary>
 /// Endereço completo liberado só ao dono de reserva <c>Confirmed</c> (o
@@ -45,7 +46,8 @@ public sealed record MatchAddress(string Street, string ZipCode);
 /// arredondada) e rua/CEP só entram em <paramref name="Address"/> para o dono
 /// de reserva <c>Confirmed</c> (spec 0010, R10).
 /// </summary>
-/// <param name="AvailableSlots">Vagas reais: <c>TotalCapacity - ConfirmedCount</c> (R9/R11).</param>
+/// <param name="AvailableSlots">Vagas reais: <c>TotalCapacity - ConfirmedCount - ExternalConfirmedCount</c> (R9/R11).</param>
+/// <param name="PrefilledSlots">Escalação pré-preenchida (externos + organizador); só para o organizador, <c>null</c> para os demais.</param>
 /// <param name="ConfirmedCount">Reservas confirmadas na ocorrência (a escalação mostra só a contagem).</param>
 /// <param name="MyReservationStatus">Status (<c>Pending</c>, <c>Confirmed</c> ou <c>Waitlisted</c>) da reserva vigente do usuário autenticado; <c>null</c> sem ela.</param>
 /// <param name="MyReservationId">Id da reserva vigente do usuário; <c>null</c> sem ela.</param>
@@ -93,7 +95,8 @@ public sealed record MatchDetails(
     MatchCoverImageSource CoverImageSource = MatchCoverImageSource.None,
     string? CoverImageKey = null,
     OrganizerRating? OrganizerRating = null,
-    MyPaymentStatus? MyPaymentStatus = null);
+    MyPaymentStatus? MyPaymentStatus = null,
+    int? PrefilledSlots = null);
 
 public enum GetMatchDetailsOutcome { Found, NotFound, Cancelled }
 
@@ -251,7 +254,7 @@ public sealed class GetMatchDetailsUseCase(
                 occurrence.EndsAt,
                 occurrence.TotalCapacity,
                 occurrence.MinimumPlayers,
-                occurrence.TotalCapacity - occurrence.ConfirmedCount,
+                occurrence.TotalCapacity - occurrence.ConfirmedCount - occurrence.ExternalConfirmedCount,
                 occurrence.ConfirmedCount,
                 myReservationStatus,
                 myReservation.ActiveReservationId,
@@ -265,7 +268,8 @@ public sealed class GetMatchDetailsUseCase(
                 distanceKm,
                 occurrences.Count,
                 occurrences
-                    .Select(o => new MatchDetailsOccurrence(o.Id, o.StartsAt, o.Status, o.TotalCapacity - o.ConfirmedCount))
+                    .Select(o => new MatchDetailsOccurrence(o.Id, o.StartsAt, o.Status, o.TotalCapacity - o.ConfirmedCount - o.ExternalConfirmedCount,
+                        isOrganizer ? o.ExternalConfirmedCount + 1 : null))
                     .ToList(),
                 occurrence.Status,
                 row.CoverImageSource,
@@ -273,7 +277,8 @@ public sealed class GetMatchDetailsUseCase(
                 organizerRating,
                 !row.IsFree && !isOrganizer && myReservationStatus == ActiveReservationStatus.Confirmed
                     ? myReservation.PaymentStatus
-                    : null));
+                    : null,
+                isOrganizer ? occurrence.ExternalConfirmedCount + 1 : null));
     }
 
     /// <summary>Linha intermediária da consulta; <c>OrganizerId</c>, <c>Status</c> e o endereço completo não saem do caso de uso sem a checagem de R10.</summary>
