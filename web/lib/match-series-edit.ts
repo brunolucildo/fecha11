@@ -1,3 +1,4 @@
+import { formatCep } from "@/lib/cep";
 import { buildMatchFormBody, type MatchFormValues } from "@/lib/match-form";
 
 /**
@@ -170,6 +171,8 @@ export type EditableMatchDetails = {
   totalCapacity: number;
   minimumPlayers: number;
   confirmedCount: number;
+  /** Total já preenchido (com o organizador); só o organizador recebe. */
+  prefilledSlots?: number | null;
   isOrganizer: boolean;
   neighborhood: string;
   city: string;
@@ -203,7 +206,7 @@ export function toSeriesFormValues(
     addressNeighborhood: match.neighborhood,
     addressCity: match.city,
     addressState: match.state,
-    addressZipCode: address.zipCode,
+    addressZipCode: formatCep(address.zipCode),
     startTime: "",
     durationMinutes: "",
     totalCapacity: "",

@@ -1,18 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 240" role="img" aria-label="Capa padrão de partida Fecha11">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 240" role="img" aria-label="Capa padrão de partida Fecha11" preserveAspectRatio="xMidYMid slice">
   <defs>
-    <linearGradient id="fecha11-cover-bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#15241c" />
-      <stop offset="100%" stop-color="#3f7a14" />
+    <pattern id="grass" width="60" height="240" patternUnits="userSpaceOnUse">
+      <rect width="30" height="240" fill="#3d7f26" />
+      <rect x="30" width="30" height="240" fill="#4a8f2f" />
+    </pattern>
+    <linearGradient id="shade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0f1a13" stop-opacity="0.35" />
+      <stop offset="0.45" stop-color="#0f1a13" stop-opacity="0" />
+      <stop offset="1" stop-color="#0f1a13" stop-opacity="0.25" />
     </linearGradient>
   </defs>
-  <rect width="640" height="240" fill="url(#fecha11-cover-bg)" />
-  <g stroke="#8ee04e" stroke-opacity="0.35" stroke-width="10" fill="none">
-    <line x1="-40" y1="260" x2="220" y2="-20" />
-    <line x1="80" y1="260" x2="340" y2="-20" />
-    <line x1="200" y1="260" x2="460" y2="-20" />
-    <line x1="320" y1="260" x2="580" y2="-20" />
-    <line x1="440" y1="260" x2="700" y2="-20" />
+  <rect width="640" height="240" fill="url(#grass)" />
+  <g fill="none" stroke="#eef5ee" stroke-opacity="0.55" stroke-width="3">
+    <line x1="320" y1="0" x2="320" y2="240" />
+    <circle cx="320" cy="120" r="46" />
   </g>
-  <circle cx="320" cy="120" r="46" fill="none" stroke="#eef5ee" stroke-opacity="0.9" stroke-width="4" />
-  <circle cx="320" cy="120" r="6" fill="#eef5ee" fill-opacity="0.9" />
+  <circle cx="320" cy="120" r="5" fill="#eef5ee" fill-opacity="0.7" />
+  <rect width="640" height="240" fill="url(#shade)" />
 </svg>

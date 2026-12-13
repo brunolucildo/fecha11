@@ -23,6 +23,8 @@ export type NavPlacement = "bottom" | "top";
 export type NavItem = {
   id: string;
   label: string;
+  /** Rótulo curto para a barra inferior (cabe em 1 linha); o acessível segue `label`. */
+  shortLabel?: string;
   href: string;
   icon: LucideIcon;
   /** Estado de sessão em que o item aparece (`any`: nos dois). */
@@ -57,6 +59,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   {
     id: "minhas-partidas",
     label: "Minhas partidas",
+    shortLabel: "Minhas",
     href: "/minhas-partidas",
     icon: CalendarDays,
     session: "authenticated",
@@ -177,4 +180,13 @@ export function isAuthFlowRoute(pathname: string): boolean {
 /** Detalhe da partida (`/matches/[id]`), não a edição (R15). */
 export function isMatchDetailsRoute(pathname: string): boolean {
   return /^\/matches\/[^/]+\/?$/.test(pathname);
+}
+
+/** Rotas em que a página continua a faixa do cabeçalho (home: hero; explorar: local + faixa de dias). */
+export function isBandContinuationRoute(pathname: string): boolean {
+  return (
+    pathname === "/" ||
+    pathname === "/explorar" ||
+    pathname.startsWith("/explorar/")
+  );
 }
