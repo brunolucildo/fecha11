@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { PageShell, PageTitle } from "@/components/ui/page";
 import { useAuth } from "@/lib/auth-context";
+import { cn } from "@/lib/utils";
 import {
   MySection,
   OrganizedCard,
@@ -94,23 +96,21 @@ export function MyMatchesView() {
 
   if (auth.status !== "authenticated") {
     return (
-      <main className="flex flex-1 flex-col items-center justify-center bg-background px-6 py-16 text-foreground">
+      <PageShell width="wide" className="items-center justify-center">
         <p className="text-sm text-muted-foreground">Carregando…</p>
-      </main>
+      </PageShell>
     );
   }
 
   return (
-    <main className="flex flex-1 flex-col items-center gap-6 bg-background px-6 py-16 text-foreground">
-      <h1 className="font-display text-2xl font-semibold uppercase tracking-tight">
-        Minhas partidas
-      </h1>
+    <PageShell width="wide">
+      <PageTitle title="Minhas partidas" />
 
-      <div className="flex w-full max-w-2xl flex-col gap-6">
+      <div className="flex w-full flex-col gap-8">
         <div
           role="tablist"
           aria-label="Minhas partidas"
-          className="flex gap-2 border-b border-border"
+          className="flex w-full gap-1 rounded-full bg-muted p-1 md:w-fit"
         >
           {TABS.map((item) => {
             const selected = item.id === tab;
@@ -129,11 +129,12 @@ export function MyMatchesView() {
                 data-testid={`minhas-partidas-tab-${item.id}`}
                 onClick={() => selectTab(item.id)}
                 onKeyDown={handleTabKeyDown}
-                className={
+                className={cn(
+                  "inline-flex h-11 flex-1 items-center justify-center rounded-full px-6 text-[15px] font-semibold transition-[background-color,color,box-shadow] duration-150 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:flex-none",
                   selected
-                    ? "border-b-2 border-foreground px-4 py-2 text-sm font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-                    : "border-b-2 border-transparent px-4 py-2 text-sm font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
-                }
+                    ? "bg-card text-foreground shadow-card"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
               >
                 {item.label}
               </button>
@@ -147,7 +148,7 @@ export function MyMatchesView() {
           aria-labelledby="minhas-partidas-tab-participacoes"
           hidden={tab !== "participacoes"}
           data-testid="minhas-partidas-panel-participacoes"
-          className="flex flex-col gap-8"
+          className="flex flex-col gap-10"
         >
           <MySection<MyReservationItem>
             title="Confirmadas"
@@ -201,7 +202,7 @@ export function MyMatchesView() {
             aria-labelledby="minhas-partidas-tab-organizadas"
             hidden={tab !== "organizadas"}
             data-testid="minhas-partidas-panel-organizadas"
-            className="flex flex-col gap-8"
+            className="flex flex-col gap-10"
           >
             <MySection<MyOrganizedItem>
               title="Ativas"
@@ -229,6 +230,6 @@ export function MyMatchesView() {
           </div>
         )}
       </div>
-    </main>
+    </PageShell>
   );
 }

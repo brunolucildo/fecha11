@@ -6,6 +6,9 @@ import { useParams, useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { StartConversationButton } from "@/components/start-conversation-button";
 import { Input } from "@/components/ui/input";
+import { PageShell, SectionTitle, Surface } from "@/components/ui/page";
+import { SlotDot, initialsOf } from "@/components/ui/slot-dot";
+import { ArrowLeft } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import {
   cancelInvitation,
@@ -75,9 +78,9 @@ export function GroupView() {
 
   if (!authenticated) {
     return (
-      <main className="flex flex-1 flex-col items-center justify-center bg-background px-6 py-16 text-foreground">
+      <PageShell className="items-center justify-center">
         <p className="text-sm text-muted-foreground">Carregando…</p>
-      </main>
+      </PageShell>
     );
   }
 
@@ -114,32 +117,33 @@ export function GroupView() {
   const header = (
     <Link
       href="/grupos"
-      className="text-sm font-medium text-foreground underline underline-offset-4"
+      className="inline-flex min-h-11 w-fit items-center gap-2 text-[15px] font-semibold text-primary underline-offset-4 hover:underline"
     >
+      <ArrowLeft aria-hidden="true" className="size-4" />
       Meus grupos
     </Link>
   );
 
   if (state.kind === "loading") {
     return (
-      <main className="flex flex-1 flex-col items-center justify-center bg-background px-6 py-16 text-foreground">
+      <PageShell className="items-center justify-center">
         <p
           data-testid="group-loading"
           className="text-sm text-muted-foreground"
         >
           Carregando…
         </p>
-      </main>
+      </PageShell>
     );
   }
 
   if (state.kind === "not-found" || state.kind === "error") {
     return (
-      <main className="flex flex-1 flex-col items-center gap-4 bg-background px-6 py-16 text-foreground">
+      <PageShell>
         <p
           role="status"
           data-testid="group-error"
-          className="text-sm text-muted-foreground"
+          className="rounded-xl border-2 border-dashed border-border px-5 py-6 text-sm text-muted-foreground"
         >
           {state.kind === "not-found"
             ? "Grupo não encontrado."
@@ -159,7 +163,7 @@ export function GroupView() {
           </Button>
         )}
         {header}
-      </main>
+      </PageShell>
     );
   }
 
@@ -167,41 +171,43 @@ export function GroupView() {
   const alone = group.members.length === 1 && group.invitations.length === 0;
 
   return (
-    <main className="flex flex-1 flex-col items-center gap-6 bg-background px-6 py-16 text-foreground">
-      <h1
-        data-testid="group-name"
-        className="font-display text-2xl font-semibold uppercase tracking-tight"
-      >
+    <PageShell>
+      {header}
+      <h1 data-testid="group-name" className="headline text-[38px] md:text-5xl">
         {group.name}
       </h1>
-      {header}
 
-      <div className="flex w-full max-w-2xl flex-col gap-6">
+      <div className="flex w-full flex-col gap-6">
         {message && (
           <p
             role="alert"
             data-testid="group-message"
-            className="text-sm text-destructive"
+            className="rounded-xl bg-danger-bg px-4 py-3 text-sm font-medium text-danger"
           >
             {message}
           </p>
         )}
 
-        <section className="flex flex-col gap-3 rounded-lg border border-border bg-card p-6 text-card-foreground">
-          <h2 className="font-display text-xl font-semibold uppercase tracking-tight">
-            Membros
-          </h2>
+        <Surface>
+          <SectionTitle>Membros</SectionTitle>
           <ul data-testid="group-members" className="flex flex-col gap-2">
             {group.members.map((member) => (
               <li
                 key={member.memberId}
                 data-testid={`group-member-${member.memberId}`}
-                className="flex items-center justify-between gap-2 rounded-lg border border-border p-3 text-sm"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface p-3 text-[15px]"
               >
-                <span>
-                  {member.displayName}
-                  {member.isMe ? " (você)" : ""}
-                  {member.role === "Creator" ? " · criador" : ""}
+                <span className="flex min-w-0 flex-1 items-center gap-3">
+                  <SlotDot
+                    kind="filled"
+                    label={initialsOf(member.displayName)}
+                    emphasis={member.isMe}
+                  />
+                  <span className="font-medium">
+                    {member.displayName}
+                    {member.isMe ? " (você)" : ""}
+                    {member.role === "Creator" ? " · criador" : ""}
+                  </span>
                 </span>
                 {!member.isMe && (
                   <StartConversationButton
@@ -238,14 +244,15 @@ export function GroupView() {
               Convide seus amigos pelo e-mail ou pelo nome completo.
             </p>
           )}
-        </section>
+        </Surface>
 
         {group.isCreator && (
-          <section className="flex flex-col gap-3 rounded-lg border border-border bg-card p-6 text-card-foreground">
-            <h2 className="font-display text-xl font-semibold uppercase tracking-tight">
-              Convidar
-            </h2>
-            <form onSubmit={handleInvite} className="flex gap-2">
+          <Surface>
+            <SectionTitle>Convidar</SectionTitle>
+            <form
+              onSubmit={handleInvite}
+              className="flex flex-col gap-2 sm:flex-row"
+            >
               <Input
                 aria-label="E-mail ou nome completo"
                 data-testid="group-invite-query"
@@ -272,7 +279,7 @@ export function GroupView() {
                   <li
                     key={invitation.memberId}
                     data-testid={`group-invitation-${invitation.memberId}`}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-border p-3 text-sm"
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface p-3 text-[15px]"
                   >
                     <span>{invitation.displayName} · convite pendente</span>
                     <Button
@@ -290,7 +297,7 @@ export function GroupView() {
                 ))}
               </ul>
             )}
-          </section>
+          </Surface>
         )}
 
         <section className="flex flex-col items-start gap-2">
@@ -338,6 +345,6 @@ export function GroupView() {
           )}
         </section>
       </div>
-    </main>
+    </PageShell>
   );
 }

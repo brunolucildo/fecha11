@@ -5,8 +5,14 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { getApiUrl } from "@/lib/api";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { LinkIcon, ShieldCheck } from "lucide-react";
+import {
+  AuthPage,
+  FormAlert,
+  FormField,
+  MessageList,
+  StateBadge,
+} from "@/components/auth-kit";
 
 /**
  * Página "redefinir senha" (Fatia 2,
@@ -152,138 +158,124 @@ function RedefinirSenhaContent() {
 
   if (state.kind === "success") {
     return (
-      <main className="flex flex-1 flex-col items-center justify-center gap-6 bg-background px-6 py-16 text-foreground">
-        <h1 className="font-display text-2xl font-semibold uppercase tracking-tight">
-          Redefinir senha
-        </h1>
-
+      <AuthPage
+        title="Redefinir senha"
+        description="Senha nova no vestiário, jogo normal."
+      >
         <div
           role="status"
           aria-live="polite"
           data-testid="redefinir-senha-status"
-          className="flex w-full max-w-sm flex-col items-center gap-4 rounded-lg border border-border bg-card p-6 text-center text-card-foreground"
+          className="flex flex-col gap-6"
         >
-          <p className="text-sm font-medium text-[var(--color-success)]">
+          <StateBadge icon={ShieldCheck} tone="success" />
+          <p className="text-lg font-semibold text-success">
             Senha redefinida com sucesso! Você já pode entrar com a nova senha.
           </p>
 
-          <Link
-            href="/login"
-            data-testid="redefinir-senha-login-link"
-            className="text-sm font-medium text-foreground underline underline-offset-4"
-          >
-            Ir para o login
-          </Link>
+          <Button asChild size="lg" className="w-full">
+            <Link href="/login" data-testid="redefinir-senha-login-link">
+              Ir para o login
+            </Link>
+          </Button>
         </div>
-      </main>
+      </AuthPage>
     );
   }
 
   if (state.kind === "invalid-link-error") {
     return (
-      <main className="flex flex-1 flex-col items-center justify-center gap-6 bg-background px-6 py-16 text-foreground">
-        <h1 className="font-display text-2xl font-semibold uppercase tracking-tight">
-          Redefinir senha
-        </h1>
-
+      <AuthPage
+        title="Redefinir senha"
+        description="Esse link não vale mais, mas dá para pedir outro."
+      >
         <div
           role="status"
           aria-live="polite"
           data-testid="redefinir-senha-status"
-          className="flex w-full max-w-sm flex-col items-center gap-4 rounded-lg border border-border bg-card p-6 text-center text-card-foreground"
+          className="flex flex-col gap-6"
         >
-          <p className="text-sm font-medium text-[var(--color-danger)]">
+          <StateBadge icon={LinkIcon} tone="danger" />
+          <p className="text-lg font-semibold text-danger">
             {INVALID_LINK_MESSAGE}
           </p>
 
-          <Link
-            href="/esqueci-minha-senha"
-            data-testid="redefinir-senha-resend-link"
-            className="text-sm font-medium text-foreground underline underline-offset-4"
-          >
-            Solicitar novo link de redefinição
-          </Link>
+          <Button asChild variant="outline" size="lg" className="w-full">
+            <Link
+              href="/esqueci-minha-senha"
+              data-testid="redefinir-senha-resend-link"
+            >
+              Solicitar novo link de redefinição
+            </Link>
+          </Button>
         </div>
-      </main>
+      </AuthPage>
     );
   }
 
   return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-6 bg-background px-6 py-16 text-foreground">
-      <h1 className="font-display text-2xl font-semibold uppercase tracking-tight">
-        Redefinir senha
-      </h1>
-
+    <AuthPage
+      title="Redefinir senha"
+      description="Escolha uma senha nova para voltar a entrar em campo."
+    >
       <form
         onSubmit={handleSubmit}
         data-testid="redefinir-senha-form"
-        className="flex w-full max-w-sm flex-col gap-4 rounded-lg border border-border bg-card p-6 text-card-foreground"
+        className="flex flex-col gap-5"
       >
-        <p className="text-sm text-muted-foreground">
+        <p className="leading-relaxed text-muted-foreground">
           Defina uma nova senha para a sua conta.
         </p>
 
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="newPassword">Nova senha</Label>
-          <Input
-            id="newPassword"
-            name="newPassword"
-            type="password"
-            autoComplete="new-password"
-            required
-            value={fields.newPassword}
-            onChange={(event) => updateField("newPassword", event.target.value)}
-            data-testid="redefinir-senha-new-password-input"
-          />
-        </div>
+        <FormField
+          id="newPassword"
+          label="Nova senha"
+          name="newPassword"
+          type="password"
+          autoComplete="new-password"
+          required
+          value={fields.newPassword}
+          onChange={(event) => updateField("newPassword", event.target.value)}
+          data-testid="redefinir-senha-new-password-input"
+        />
 
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="newPasswordConfirmation">Confirmar nova senha</Label>
-          <Input
-            id="newPasswordConfirmation"
-            name="newPasswordConfirmation"
-            type="password"
-            autoComplete="new-password"
-            required
-            value={fields.newPasswordConfirmation}
-            onChange={(event) =>
-              updateField("newPasswordConfirmation", event.target.value)
-            }
-            data-testid="redefinir-senha-confirmation-input"
-          />
-        </div>
+        <FormField
+          id="newPasswordConfirmation"
+          label="Confirmar nova senha"
+          name="newPasswordConfirmation"
+          type="password"
+          autoComplete="new-password"
+          required
+          value={fields.newPasswordConfirmation}
+          onChange={(event) =>
+            updateField("newPasswordConfirmation", event.target.value)
+          }
+          data-testid="redefinir-senha-confirmation-input"
+        />
 
         {state.kind === "validation-error" && (
-          <ul
-            role="alert"
-            data-testid="redefinir-senha-error"
-            className="list-disc space-y-1 rounded-md bg-[var(--color-danger-bg)] px-4 py-3 pl-8 text-sm font-medium text-[var(--color-danger)]"
-          >
-            {state.messages.map((message) => (
-              <li key={message}>{message}</li>
-            ))}
-          </ul>
+          <FormAlert data-testid="redefinir-senha-error">
+            <MessageList messages={state.messages} />
+          </FormAlert>
         )}
 
         {state.kind === "network-error" && (
-          <p
-            role="alert"
-            data-testid="redefinir-senha-error"
-            className="rounded-md bg-[var(--color-danger-bg)] px-4 py-3 text-sm font-medium text-[var(--color-danger)]"
-          >
+          <FormAlert data-testid="redefinir-senha-error">
             {NETWORK_ERROR_MESSAGE}
-          </p>
+          </FormAlert>
         )}
 
         <Button
           type="submit"
+          size="lg"
           disabled={isLoading}
           data-testid="redefinir-senha-submit"
+          className="w-full"
         >
           {isLoading ? "Redefinindo…" : "Redefinir senha"}
         </Button>
       </form>
-    </main>
+    </AuthPage>
   );
 }
 

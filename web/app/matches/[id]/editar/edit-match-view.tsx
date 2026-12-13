@@ -9,6 +9,7 @@ import type { EditableMatchDetails } from "@/lib/match-series-edit";
 import { EditOccurrenceForm } from "@/components/edit-occurrence-form";
 import { EditSeriesForm } from "@/components/edit-series-form";
 import { Button } from "@/components/ui/button";
+import { PageShell, PageTitle, Surface } from "@/components/ui/page";
 import { CoverImagePicker } from "@/components/cover-image-picker";
 import type { CoverImageSource } from "@/lib/match-cover";
 
@@ -64,19 +65,20 @@ function CenteredMessage({
   children?: React.ReactNode;
 }) {
   return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-4 bg-background px-6 py-16 text-center text-foreground">
-      <div data-testid={testId} className="flex flex-col items-center gap-4">
-        <h1 className="font-display text-2xl font-semibold uppercase tracking-tight">
-          {title}
-        </h1>
+    <PageShell>
+      <div
+        data-testid={testId}
+        className="flex flex-col items-start gap-4 rounded-xl border border-border bg-card p-6"
+      >
+        <h1 className="headline text-4xl">{title}</h1>
         {children}
       </div>
-    </main>
+    </PageShell>
   );
 }
 
 const linkClassName =
-  "text-sm font-semibold text-primary underline-offset-4 hover:underline";
+  "inline-flex min-h-11 items-center text-[15px] font-semibold text-primary underline-offset-4 hover:underline";
 
 export function EditMatchView({
   matchId,
@@ -186,14 +188,14 @@ export function EditMatchView({
 
   if (auth.status !== "authenticated" || state.kind === "loading") {
     return (
-      <main className="flex flex-1 flex-col items-center justify-center bg-background px-6 py-16 text-foreground">
+      <PageShell className="items-center justify-center">
         <p
           data-testid="editar-partida-loading"
           className="text-sm text-muted-foreground"
         >
           Carregando…
         </p>
-      </main>
+      </PageShell>
     );
   }
 
@@ -228,11 +230,11 @@ export function EditMatchView({
 
   if (state.kind === "error") {
     return (
-      <main className="flex flex-1 flex-col items-center justify-center gap-4 bg-background px-6 py-16 text-foreground">
+      <PageShell>
         <div
           role="alert"
           data-testid="editar-partida-load-error"
-          className="flex flex-col items-start gap-3 rounded-md bg-[var(--color-danger-bg)] px-4 py-3 text-sm font-medium text-[var(--color-danger)]"
+          className="flex flex-col items-start gap-3 rounded-xl bg-danger-bg px-5 py-4 text-sm font-medium text-danger"
         >
           <p>Não foi possível carregar a partida agora. Tente novamente.</p>
           <Button
@@ -244,7 +246,7 @@ export function EditMatchView({
             Tentar novamente
           </Button>
         </div>
-      </main>
+      </PageShell>
     );
   }
 
@@ -278,35 +280,35 @@ export function EditMatchView({
   const address = match.address;
 
   return (
-    <main className="flex flex-1 flex-col items-center gap-6 bg-background px-6 py-12 text-foreground">
-      <h1 className="font-display text-2xl font-semibold uppercase tracking-tight">
-        Editar partida
-      </h1>
+    <PageShell>
+      <PageTitle title="Editar partida" />
 
-      <div className="flex w-full max-w-2xl flex-col gap-6 rounded-lg border border-border bg-card p-6 text-card-foreground">
-        <p data-testid="editar-partida-name" className="text-lg font-semibold">
+      <div className="flex w-full flex-col gap-5">
+        <p data-testid="editar-partida-name" className="headline text-3xl">
           {match.name}
         </p>
 
         {match.coverImageUrl !== undefined && (
-          <CoverImagePicker
-            matchId={matchId}
-            cover={
-              coverOverride ?? {
-                coverImageUrl: match.coverImageUrl,
-                coverImageSource: (match.coverImageSource ??
-                  "None") as CoverImageSource,
+          <Surface>
+            <CoverImagePicker
+              matchId={matchId}
+              cover={
+                coverOverride ?? {
+                  coverImageUrl: match.coverImageUrl,
+                  coverImageSource: (match.coverImageSource ??
+                    "None") as CoverImageSource,
+                }
               }
-            }
-            onChange={setCoverOverride}
-            testIdPrefix="editar-partida-capa"
-          />
+              onChange={setCoverOverride}
+              testIdPrefix="editar-partida-capa"
+            />
+          </Surface>
         )}
 
         <div
           role="tablist"
           aria-label="O que você quer editar"
-          className="flex gap-2 border-b border-border"
+          className="flex w-full gap-1 rounded-full bg-muted p-1 md:w-fit"
         >
           {tabs.map((item, index) => {
             const selected = tab === item.id;
@@ -336,10 +338,10 @@ export function EditMatchView({
                   }
                 }}
                 data-testid={`editar-partida-tab-${item.id}`}
-                className={`-mb-px border-b-2 px-3 py-2 text-sm font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50 ${
+                className={`inline-flex h-11 flex-1 items-center justify-center rounded-full px-5 text-[15px] font-semibold transition-[background-color,color,box-shadow] duration-150 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:flex-none ${
                   selected
-                    ? "border-primary text-foreground"
-                    : "border-transparent text-muted-foreground hover:text-foreground"
+                    ? "bg-card text-foreground shadow-card"
+                    : "text-muted-foreground hover:text-foreground"
                 }`}
               >
                 {item.label}
@@ -374,7 +376,7 @@ export function EditMatchView({
             <p
               role="alert"
               data-testid="editar-partida-load-error"
-              className="text-sm font-medium text-[var(--color-danger)]"
+              className="text-sm font-medium text-danger"
             >
               Não foi possível carregar o endereço da partida. Recarregue a
               página.
@@ -382,6 +384,6 @@ export function EditMatchView({
           )}
         </div>
       </div>
-    </main>
+    </PageShell>
   );
 }

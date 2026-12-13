@@ -9,7 +9,11 @@ import {
 } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
+import { ArrowLeft, AlertCircle, SendHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { PageShell } from "@/components/ui/page";
+import { SlotDot, initialsOf } from "@/components/ui/slot-dot";
+import { textareaClassName } from "@/components/match-form-fields";
 import { useAuth } from "@/lib/auth-context";
 import {
   DM_MAX_LENGTH,
@@ -193,9 +197,9 @@ export function ConversationView() {
 
   if (!authenticated) {
     return (
-      <main className="flex flex-1 flex-col items-center justify-center bg-background px-6 py-16 text-foreground">
+      <PageShell className="items-center justify-center">
         <p className="text-sm text-muted-foreground">Carregando…</p>
-      </main>
+      </PageShell>
     );
   }
 
@@ -282,19 +286,29 @@ export function ConversationView() {
   };
 
   return (
-    <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-4 bg-background px-6 py-10 text-foreground">
-      <Link
-        href="/mensagens"
-        className="text-sm font-medium underline underline-offset-4"
-      >
-        Mensagens
-      </Link>
-      <h1
-        className="font-display text-3xl font-bold uppercase"
-        data-testid="conversation-title"
-      >
-        {status === "ready" ? counterpart : "Conversa"}
-      </h1>
+    <PageShell className="gap-4 pt-4 md:pt-8">
+      <div className="flex items-center gap-3">
+        <Link
+          href="/mensagens"
+          className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-border bg-card outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          <ArrowLeft aria-hidden="true" className="size-5" />
+          <span className="sr-only">Mensagens</span>
+        </Link>
+        {status === "ready" && (
+          <SlotDot
+            kind="filled"
+            label={initialsOf(counterpart)}
+            className="size-12"
+          />
+        )}
+        <h1
+          className="headline min-w-0 truncate text-3xl"
+          data-testid="conversation-title"
+        >
+          {status === "ready" ? counterpart : "Conversa"}
+        </h1>
+      </div>
 
       {status === "loading" && (
         <p
@@ -306,8 +320,15 @@ export function ConversationView() {
       )}
 
       {status === "error" && (
-        <div className="flex flex-col gap-2" role="status">
-          <p className="text-sm" data-testid="conversation-error">
+        <div
+          className="flex flex-col items-start gap-3 rounded-xl bg-danger-bg px-5 py-4 text-danger"
+          role="status"
+        >
+          <p
+            className="flex items-center gap-2 text-sm font-medium"
+            data-testid="conversation-error"
+          >
+            <AlertCircle aria-hidden="true" className="size-4 shrink-0" />
             Não deu para carregar a conversa agora.
           </p>
           <Button
@@ -327,7 +348,11 @@ export function ConversationView() {
       )}
 
       {status === "gone" && (
-        <p className="text-sm" role="status" data-testid="conversation-gone">
+        <p
+          className="rounded-xl border-2 border-dashed border-border px-5 py-6 text-sm text-muted-foreground"
+          role="status"
+          data-testid="conversation-gone"
+        >
           Esta conversa não existe ou você não tem acesso a ela.
         </p>
       )}
@@ -358,7 +383,7 @@ export function ConversationView() {
           {reporting && (
             <form
               onSubmit={report}
-              className="flex flex-col gap-2"
+              className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4"
               data-testid="conversation-report-form"
             >
               <label htmlFor="report-reason" className="text-sm font-medium">
@@ -371,9 +396,9 @@ export function ConversationView() {
                 maxLength={REPORT_REASON_MAX_LENGTH}
                 rows={2}
                 onChange={(event) => setReason(event.target.value)}
-                className="rounded-lg border border-border bg-background p-2 text-sm"
+                className={textareaClassName}
               />
-              <p className="text-xs text-muted-foreground">
+              <p className="text-sm text-muted-foreground">
                 As últimas mensagens da conversa são enviadas à moderação.
               </p>
               <Button
@@ -388,7 +413,7 @@ export function ConversationView() {
 
           {blockedByMe && (
             <p
-              className="text-sm text-muted-foreground"
+              className="rounded-xl bg-warning-bg px-4 py-3 text-sm font-medium text-warning"
               data-testid="conversation-blocked"
             >
               Você bloqueou esta pessoa. As mensagens antigas continuam aqui.
@@ -408,7 +433,7 @@ export function ConversationView() {
 
           {messages.length === 0 ? (
             <p
-              className="text-sm text-muted-foreground"
+              className="rounded-xl border-2 border-dashed border-border px-5 py-6 text-sm text-muted-foreground"
               data-testid="conversation-empty"
             >
               Nenhuma mensagem ainda. Diga oi!
@@ -422,27 +447,27 @@ export function ConversationView() {
                   el.scrollHeight - el.scrollTop - el.clientHeight < 48;
               }}
               aria-live="polite"
-              className="flex max-h-96 flex-col gap-2 overflow-y-auto"
+              className="flex max-h-[calc(100dvh-24rem)] min-h-48 flex-col gap-2 overflow-y-auto py-1"
               data-testid="conversation-messages"
             >
               {messages.map((message) => (
                 <li
                   key={message.id}
                   data-testid="conversation-message"
-                  className={`flex max-w-[85%] flex-col gap-0.5 rounded-xl px-3 py-2 text-sm ${
+                  className={`flex max-w-[85%] flex-col gap-1 px-4 py-2.5 text-[15px] ${
                     message.isMine
-                      ? "self-end bg-primary/10"
-                      : "self-start bg-muted"
+                      ? "self-end rounded-2xl rounded-br-md bg-brand-band text-[#eef5ee]"
+                      : "self-start rounded-2xl rounded-bl-md border border-border bg-card"
                   }`}
                 >
-                  <span className="text-xs font-semibold text-muted-foreground">
+                  <span
+                    className={`text-xs font-semibold ${message.isMine ? "text-[#eef5ee]/70" : "text-muted-foreground"}`}
+                  >
                     {message.isMine ? "Você" : counterpart} ·{" "}
                     {formatTime(message.createdAt)}
                   </span>
                   {message.text === null ? (
-                    <span className="italic text-muted-foreground">
-                      mensagem removida
-                    </span>
+                    <span className="italic opacity-70">mensagem removida</span>
                   ) : (
                     <span className="whitespace-pre-wrap break-words">
                       {message.text}
@@ -456,7 +481,7 @@ export function ConversationView() {
           {notice && (
             <p
               role="status"
-              className="text-sm text-muted-foreground"
+              className="rounded-xl bg-muted px-4 py-3 text-sm text-foreground"
               data-testid="conversation-notice"
             >
               {notice}
@@ -464,38 +489,45 @@ export function ConversationView() {
           )}
 
           {canWrite && (
-            <form onSubmit={send} className="flex flex-col gap-2">
+            <form
+              onSubmit={send}
+              className="sticky bottom-(--app-bottom-nav-h) z-10 -mx-5 flex flex-col gap-1 bg-background px-5 py-3 shadow-bar md:static md:mx-0 md:p-0 md:shadow-none"
+            >
               <label htmlFor="dm-input" className="sr-only">
                 Mensagem
               </label>
-              <textarea
-                id="dm-input"
-                data-testid="conversation-input"
-                value={text}
-                maxLength={DM_MAX_LENGTH}
-                rows={2}
-                disabled={sending}
-                onChange={(event) => setText(event.target.value)}
-                className="rounded-lg border border-border bg-background p-2 text-sm"
-                placeholder="Escreva uma mensagem"
-              />
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs text-muted-foreground">
-                  {text.length}/{DM_MAX_LENGTH}
-                </span>
+              <div className="flex items-end gap-2">
+                <textarea
+                  id="dm-input"
+                  data-testid="conversation-input"
+                  value={text}
+                  maxLength={DM_MAX_LENGTH}
+                  rows={1}
+                  disabled={sending}
+                  onChange={(event) => setText(event.target.value)}
+                  className={`${textareaClassName} max-h-32 min-h-12 flex-1 rounded-3xl py-3`}
+                  placeholder="Escreva uma mensagem"
+                />
                 <Button
                   type="submit"
-                  size="sm"
+                  size="icon-lg"
                   disabled={sending || text.trim().length === 0}
                   data-testid="conversation-send"
+                  variant="brand"
                 >
-                  {sending ? "Enviando…" : "Enviar"}
+                  <SendHorizontal aria-hidden="true" />
+                  <span className="sr-only">
+                    {sending ? "Enviando…" : "Enviar"}
+                  </span>
                 </Button>
               </div>
+              <span className="px-2 text-xs text-muted-foreground">
+                {text.length}/{DM_MAX_LENGTH}
+              </span>
             </form>
           )}
         </>
       )}
-    </main>
+    </PageShell>
   );
 }

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { PageShell, PageTitle } from "@/components/ui/page";
 import { completeSimulatedCheckout } from "@/lib/subscription";
 
 /**
@@ -28,29 +29,29 @@ export default function CheckoutSimuladoPage() {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-4 bg-background px-6 py-10 text-foreground">
-      <h1 className="font-display text-3xl font-bold uppercase">
-        Pagamento simulado
-      </h1>
-      <p className="text-sm text-muted-foreground">
-        Ambiente de desenvolvimento: nenhuma cobrança real é feita.
-      </p>
+    <PageShell>
+      <PageTitle
+        title="Pagamento simulado"
+        description="Ambiente de desenvolvimento: nenhuma cobrança real é feita."
+      />
       <Button
+        size="lg"
         disabled={busy}
         onClick={complete}
         data-testid="checkout-simulado-concluir"
+        className="w-full sm:w-fit"
       >
         Concluir pagamento simulado
       </Button>
       {failed && (
         <p
           role="alert"
-          className="text-sm text-destructive"
+          className="rounded-xl bg-danger-bg px-4 py-3 text-sm font-medium text-danger"
           data-testid="checkout-simulado-erro"
         >
           O pagamento simulado não está disponível.
         </p>
       )}
-    </main>
+    </PageShell>
   );
 }

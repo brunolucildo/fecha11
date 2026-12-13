@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { cacheLife } from "next/cache";
 import { SPORT_CATEGORY_LABELS } from "@/lib/match-reference-data";
+import { MatchDetailsSkeleton } from "@/components/match-details-skeleton";
 import { MatchDetailsView } from "./match-details-view";
 
 /**
@@ -194,13 +195,7 @@ export default function MatchDetailsPage({
   searchParams,
 }: PageProps<"/matches/[id]">) {
   return (
-    <Suspense
-      fallback={
-        <main className="flex flex-1 flex-col items-center justify-center bg-background px-6 py-16 text-foreground">
-          <p className="text-sm text-muted-foreground">Carregando…</p>
-        </main>
-      }
-    >
+    <Suspense fallback={<MatchDetailsSkeleton />}>
       <MatchDetailsLoader params={params} searchParams={searchParams} />
     </Suspense>
   );

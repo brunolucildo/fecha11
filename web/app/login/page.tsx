@@ -11,8 +11,12 @@ import {
   rememberPostAuthRedirect,
 } from "@/lib/post-auth-redirect";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import {
+  AuthLinkButton,
+  AuthPage,
+  FormAlert,
+  FormField,
+} from "@/components/auth-kit";
 
 /**
  * Página de login (Fatia 3, `.plans/0003-login-session-protected-routes-plan.md`,
@@ -96,60 +100,47 @@ function LoginForm() {
   const isLoading = state.kind === "loading";
 
   return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-6 bg-background px-6 py-16 text-foreground">
-      <h1 className="font-display text-2xl font-semibold uppercase tracking-tight">
-        Entrar
-      </h1>
-
+    <AuthPage
+      title="Entrar"
+      description="Entre para pedir vaga, organizar o racha e ver suas partidas."
+    >
       <form
         onSubmit={handleSubmit}
         data-testid="login-form"
-        className="flex w-full max-w-sm flex-col gap-4 rounded-lg border border-border bg-card p-6 text-card-foreground"
+        className="flex flex-col gap-5"
       >
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="email">E-mail</Label>
-          <Input
-            id="email"
-            name="email"
-            type="email"
-            autoComplete="email"
-            required
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            data-testid="login-email-input"
-          />
-        </div>
+        <FormField
+          id="email"
+          label="E-mail"
+          name="email"
+          type="email"
+          autoComplete="email"
+          required
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+          data-testid="login-email-input"
+        />
 
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="password">Senha</Label>
-          <Input
-            id="password"
-            name="password"
-            type="password"
-            autoComplete="current-password"
-            required
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            data-testid="login-password-input"
-          />
-        </div>
+        <FormField
+          id="password"
+          label="Senha"
+          name="password"
+          type="password"
+          autoComplete="current-password"
+          required
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          data-testid="login-password-input"
+        />
 
         {state.kind === "invalid-credentials" && (
-          <p
-            role="alert"
-            data-testid="login-error"
-            className="rounded-md bg-[var(--color-danger-bg)] px-4 py-3 text-sm font-medium text-[var(--color-danger)]"
-          >
+          <FormAlert data-testid="login-error">
             E-mail ou senha incorretos.
-          </p>
+          </FormAlert>
         )}
 
         {state.kind === "email-not-verified" && (
-          <p
-            role="alert"
-            data-testid="login-error"
-            className="rounded-md bg-[var(--color-danger-bg)] px-4 py-3 text-sm font-medium text-[var(--color-danger)]"
-          >
+          <FormAlert data-testid="login-error">
             Confirme seu e-mail para entrar.{" "}
             <Link
               href={`/verifique-seu-email?email=${encodeURIComponent(email)}`}
@@ -160,47 +151,47 @@ function LoginForm() {
                   rememberPostAuthRedirect(validRedirect);
                 }
               }}
-              className="underline underline-offset-4"
+              className="inline-block py-2 font-semibold underline underline-offset-4"
             >
               Reenviar e-mail de verificação
             </Link>
-          </p>
+          </FormAlert>
         )}
 
         {state.kind === "rate-limited" && (
-          <p
-            role="alert"
-            data-testid="login-error"
-            className="rounded-md bg-[var(--color-danger-bg)] px-4 py-3 text-sm font-medium text-[var(--color-danger)]"
-          >
+          <FormAlert data-testid="login-error">
             Muitas tentativas. Tente novamente em instantes.
-          </p>
+          </FormAlert>
         )}
 
         {state.kind === "network-error" && (
-          <p
-            role="alert"
-            data-testid="login-error"
-            className="rounded-md bg-[var(--color-danger-bg)] px-4 py-3 text-sm font-medium text-[var(--color-danger)]"
-          >
+          <FormAlert data-testid="login-error">
             Não foi possível falar com o servidor agora. Verifique sua conexão
             ou tente novamente em instantes.
-          </p>
+          </FormAlert>
         )}
 
-        <Button type="submit" disabled={isLoading} data-testid="login-submit">
+        <Button
+          type="submit"
+          size="lg"
+          disabled={isLoading}
+          data-testid="login-submit"
+          className="w-full"
+        >
           {isLoading ? "Entrando…" : "Entrar"}
         </Button>
       </form>
 
-      <Link
-        href={signupHref}
-        data-testid="login-signup-link"
-        className="text-sm font-medium text-foreground underline underline-offset-4"
-      >
-        Criar conta
-      </Link>
-    </main>
+      <div className="flex flex-col items-center gap-1">
+        <AuthLinkButton href="/esqueci-minha-senha">
+          Esqueci minha senha
+        </AuthLinkButton>
+        <p className="text-sm text-muted-foreground">Ainda não tem conta?</p>
+        <AuthLinkButton href={signupHref} data-testid="login-signup-link">
+          Criar conta
+        </AuthLinkButton>
+      </div>
+    </AuthPage>
   );
 }
 
