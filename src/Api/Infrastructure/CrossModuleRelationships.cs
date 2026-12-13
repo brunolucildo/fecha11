@@ -7,6 +7,7 @@ using Fecha11.Modules.Groups.Domain;
 using Fecha11.Modules.Messages.Domain;
 using Fecha11.Modules.Reservations.Domain;
 using Fecha11.Modules.Reviews.Domain;
+using Fecha11.Modules.Subscriptions.Domain;
 using Fecha11.Modules.Users.Domain;
 using Microsoft.EntityFrameworkCore;
 
@@ -164,5 +165,9 @@ internal static class CrossModuleRelationships
         modelBuilder.Entity<UserBlock>().HasOne<ApplicationUser>().WithMany().HasForeignKey(b => b.BlockedId).OnDelete(DeleteBehavior.Restrict);
         modelBuilder.Entity<UserReport>().HasOne<ApplicationUser>().WithMany().HasForeignKey(r => r.ReporterId).OnDelete(DeleteBehavior.Restrict);
         modelBuilder.Entity<UserReport>().HasOne<ApplicationUser>().WithMany().HasForeignKey(r => r.ReportedUserId).OnDelete(DeleteBehavior.Restrict);
+
+        // Assinatura do organizador (spec 0029, ADR 0033): Restrict (usuário anonimizado, nunca apagado). A futura
+        // anonimização/exclusão de conta deve cancelar a assinatura no gateway antes (ver DATA.md).
+        modelBuilder.Entity<OrganizerSubscription>().HasOne<ApplicationUser>().WithMany().HasForeignKey(s => s.UserId).OnDelete(DeleteBehavior.Restrict);
     }
 }

@@ -114,6 +114,9 @@ public static class RegistrationTestCleanup
         await db.Set<UserBadge>()
             .Where(badge => userIds.Contains(badge.UserId))
             .ExecuteDeleteAsync();
+        await db.Set<Fecha11.Modules.Subscriptions.Domain.OrganizerSubscription>()
+            .Where(subscription => userIds.Contains(subscription.UserId))
+            .ExecuteDeleteAsync();
         // Mensagens diretas: conversas (a cascata leva mensagens e estados), bloqueios e denúncias do usuário.
         await db.Set<UserReport>()
             .Where(report => userIds.Contains(report.ReporterId) || userIds.Contains(report.ReportedUserId))
