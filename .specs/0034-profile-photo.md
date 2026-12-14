@@ -2,7 +2,7 @@
 
 > Spec executável. **Dado pessoal (imagem de rosto)** e upload de arquivo de usuário: segue `SECURITY.md` (upload é entrada hostil, EXIF nunca chega ao storage) e as decisões de LGPD. Há **decisão de privacidade bloqueante** na seção 11.
 
-- **Status:** pronta para planejar
+- **Status:** concluída
 - **Slug:** profile-photo
 - **Data:** 2026-12-13
 - **Atualizado em:** 2026-12-13

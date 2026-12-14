@@ -46,4 +46,4 @@ Crie um ADR quando a decisão muda estrutura de pastas, adiciona dependência re
 | 0034 | Navegação global no layout raiz: lista única de itens, cabeçalho responsivo e barra inferior no celular                                                       | proposto |
 | 0035 | Explorar público sem conta: listagem anônima sem coordenadas, com limite por IP                                                                               | proposto |
 | 0036 | Vagas já preenchidas na ocorrência: coluna separada `ExternalConfirmedCount` e CHECK da soma                                                                  | proposto |
-| 0037 | Foto de perfil: exposição, chave de storage (`avatars/{guid}.jpg`, `PhotoKey`) e contratos                                                                     | proposto |
+| 0037 | Foto de perfil: exposição, chave de storage (`avatars/{guid}.jpg`, `PhotoKey`) e contratos                                                                    | aceito   |

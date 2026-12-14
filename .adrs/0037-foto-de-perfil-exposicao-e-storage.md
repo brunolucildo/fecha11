@@ -1,6 +1,6 @@
 # 0037 — Foto de perfil: exposição, chave de storage e contratos
 
-- **Status:** proposto
+- **Status:** aceito
 - **Data:** 2026-12-13
 
 ## Contexto
@@ -22,11 +22,11 @@ A spec 0034 permite ao usuário ter uma foto de perfil. Foto de rosto é dado pe
 
 ## Alternativas consideradas
 
-| Alternativa | Prós | Contras | Por que não |
-| --- | --- | --- | --- |
-| URL assinada com expiração | Foto não fica acessível por link permanente | Exige gerar URL a cada leitura, quebra cache e a escalação em lote; complexidade no free tier | A chave é aleatória e a foto é removível; custo não compensa |
-| Chave com `userId` (`avatars/{userId}.jpg`) | Sobrescrever é simples, sem objeto órfão | Revela o id do usuário na URL pública e permite correlacionar a foto ao perfil; cache invalida mal | Vazamento de identificador; objetivo é não expor id |
-| Guardar a URL completa na coluna | Leitura sem montagem | Acopla o dado ao host/bucket; migrar de provedor exige reescrever linhas | Chave desacopla do provedor |
+| Alternativa                                 | Prós                                        | Contras                                                                                            | Por que não                                                  |
+| ------------------------------------------- | ------------------------------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| URL assinada com expiração                  | Foto não fica acessível por link permanente | Exige gerar URL a cada leitura, quebra cache e a escalação em lote; complexidade no free tier      | A chave é aleatória e a foto é removível; custo não compensa |
+| Chave com `userId` (`avatars/{userId}.jpg`) | Sobrescrever é simples, sem objeto órfão    | Revela o id do usuário na URL pública e permite correlacionar a foto ao perfil; cache invalida mal | Vazamento de identificador; objetivo é não expor id          |
+| Guardar a URL completa na coluna            | Leitura sem montagem                        | Acopla o dado ao host/bucket; migrar de provedor exige reescrever linhas                           | Chave desacopla do provedor                                  |
 
 ## Consequências
 
