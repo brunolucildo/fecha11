@@ -13,28 +13,29 @@ Fecha11 é uma plataforma que conecta pessoas que querem jogar futebol amador co
 
 ## Leia antes de trabalhar
 
-| Se você vai... | Leia |
-|---|---|
-| Entender o produto, o público e as regras de negócio | `BUSINESS.md` |
-| Entender a arquitetura, a stack e a estrutura de módulos | `ARCHITECTURE.md` |
-| Escrever código (convenções, camadas, definição de pronto) | `DEVELOPMENT.md` |
-| Rodar gates, validar uma mudança | `QA.md` |
-| Escrever ou entender um teste | `TESTING.md` |
-| Mexer em logs/métricas, ou decidir o que não logar | `OBSERVABILITY.md` |
-| Mexer em deploy, ambientes, variáveis de ambiente | `INFRASTRUCTURE.md` |
-| Modelar dados, entender entidades e retenção | `DATA.md` |
-| Desenhar ou consumir um endpoint | `API.md` |
-| Lidar com autenticação, PII, LGPD | `SECURITY.md` |
-| Integrar Google Maps (back-end), mapa no navegador (MapLibre), Resend ou Supabase Storage | `INTEGRATIONS.md` |
-| Fazer UI, saber cores/tipografia/componentes | `DESIGN.md`, `DESIGN_SYSTEM.md` |
-| Implementar uma tela e ver o design aprovado | `assets/screens/README.md` (telas), `assets/tokens.css` (valores), `assets/logo/` (logo) |
-| Escrever copy, entender tom de voz e identidade | `BRAND.md` |
-| Saber o que é P0/P1/P2 | `ROADMAP.md` |
-| Saber como o processo de desenvolvimento funciona (Git, specs, planos, ADRs, execução por IA) | `RULES.md` |
+| Se você vai...                                                                                | Leia                                                                                     |
+| --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Entender o produto, o público e as regras de negócio                                          | `BUSINESS.md`                                                                            |
+| Entender a arquitetura, a stack e a estrutura de módulos                                      | `ARCHITECTURE.md`                                                                        |
+| Escrever código (convenções, camadas, definição de pronto)                                    | `DEVELOPMENT.md`                                                                         |
+| Rodar gates, validar uma mudança                                                              | `QA.md`                                                                                  |
+| Escrever ou entender um teste                                                                 | `TESTING.md`                                                                             |
+| Mexer em logs/métricas, ou decidir o que não logar                                            | `OBSERVABILITY.md`                                                                       |
+| Mexer em deploy, ambientes, variáveis de ambiente                                             | `INFRASTRUCTURE.md`                                                                      |
+| Modelar dados, entender entidades e retenção                                                  | `DATA.md`                                                                                |
+| Desenhar ou consumir um endpoint                                                              | `API.md`                                                                                 |
+| Lidar com autenticação, PII, LGPD                                                             | `SECURITY.md`                                                                            |
+| Integrar Google Maps (back-end), mapa no navegador (MapLibre), Resend ou Supabase Storage     | `INTEGRATIONS.md`                                                                        |
+| Fazer UI, saber cores/tipografia/componentes                                                  | `DESIGN.md`, `DESIGN_SYSTEM.md`                                                          |
+| Implementar uma tela e ver o design aprovado                                                  | `assets/screens/README.md` (telas), `assets/tokens.css` (valores), `assets/logo/` (logo) |
+| Escrever copy, entender tom de voz e identidade                                               | `BRAND.md`                                                                               |
+| Saber o que é P0/P1/P2                                                                        | `ROADMAP.md`                                                                             |
+| Saber como o processo de desenvolvimento funciona (Git, specs, planos, ADRs, execução por IA) | `RULES.md`                                                                               |
 
 ## Comandos reais
 
 **Front-end (`/web`, Next.js):**
+
 - Instalar: `npm install`
 - Rodar em dev: `npm run dev` (`http://localhost:3000`)
 - Build de produção: `npm run build`
@@ -43,6 +44,7 @@ Fecha11 é uma plataforma que conecta pessoas que querem jogar futebol amador co
 - Testes E2E (Playwright): `npm run test:e2e`
 
 **Back-end (`/src`, ASP.NET Core):**
+
 - Restaurar: `dotnet restore Fecha11.slnx`
 - Build: `dotnet build Fecha11.slnx`
 - Rodar: `dotnet run --project Api` (`http://localhost:5047`)
@@ -75,14 +77,14 @@ spec pronta ────► plano em .plans/ (obrigatório) ─► implement-me 
                   ► PR (nunca merge) + relatório; pendência bloqueante para tudo
 ```
 
-| Skill | O que faz |
-|---|---|
-| `create-spec` | prompt → `.specs/<slug>.md` |
-| `refine-spec` | audita e reescreve uma spec existente |
-| `feature-concept` | entrevista profunda → spec + plano |
-| `breakdown-specs` | épico → várias specs pequenas |
-| `implement-me` | spec → contexto → plano → fatias → gates → ADR → commit/push → relatório |
-| `commit-and-push` | commit Conventional Commits + push |
+| Skill             | O que faz                                                                |
+| ----------------- | ------------------------------------------------------------------------ |
+| `create-spec`     | prompt → `.specs/<slug>.md`                                              |
+| `refine-spec`     | audita e reescreve uma spec existente                                    |
+| `feature-concept` | entrevista profunda → spec + plano                                       |
+| `breakdown-specs` | épico → várias specs pequenas                                            |
+| `implement-me`    | spec → contexto → plano → fatias → gates → ADR → commit/push → relatório |
+| `commit-and-push` | commit Conventional Commits + push                                       |
 
 `refactor-slices` **não foi instalada** nesta fase — projeto do zero, sem código para auditar contra uma arquitetura-alvo. Para instalá-la depois: peça para rodar a Fase 4 da skill `architect-with-me` novamente, ou peça diretamente a instalação dela, informando a pasta raiz das fatias (`src/Modules`) e as regras de dependência já decididas em `ARCHITECTURE.md`.
 
@@ -110,10 +112,10 @@ spec pronta ────► plano em .plans/ (obrigatório) ─► implement-me 
 
 ## Decisões e premissas
 
-| Item | Estado | Origem | Impacto | Dono (se pendente) |
-|---|---|---|---|---|
-| Mapa de documentos e estrutura de pastas | decidido | G3, 2026-12-04 | Define onde tudo mora | — |
-| `refactor-slices` não instalada | decidido | G3, 2026-12-04 — projeto do zero, sem código para auditar | Sem gate automático de arquitetura até ser instalada | Bruno, quando houver código |
-| Referência de telas/tokens/logo em `assets/` citada na tabela "Leia antes de trabalhar" | decidido | Adicionada em 2026-12-05, após `BRAND.md`/`DESIGN.md`/`DESIGN_SYSTEM.md` ganharem telas e tokens reais | Agente implementando UI sabe onde conferir o design aprovado antes de inventar valor | — |
-| Status/estrutura do repositório atualizados para refletir a spec 0001 implementada | decidido | Sincronização pós-merge da PR #7, 2026-12-06 | Evita doc dizendo "nada implementado" com `/web`/`/src` já reais | — |
-| Mapa no navegador: MapLibre GL JS + supercluster, tiles OpenStreetMap sem chave (substitui o Google Maps JavaScript previsto; Google segue só no back-end) | decidido | Bruno Silva, 2026-12-11, ADR 0021 | Sem chave de navegador nem cobrança por carga; provedor de tiles a confirmar | Bruno (confirmar provedor) |
+| Item                                                                                                                                                       | Estado   | Origem                                                                                                 | Impacto                                                                                                                                                          | Dono (se pendente)          |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
+| Mapa de documentos e estrutura de pastas                                                                                                                   | decidido | G3, 2026-12-04                                                                                         | Define onde tudo mora                                                                                                                                            | —                           |
+| `refactor-slices` não instalada                                                                                                                            | decidido | G3, 2026-12-04 — projeto do zero, sem código para auditar                                              | Sem gate automático de arquitetura até ser instalada                                                                                                             | Bruno, quando houver código |
+| Referência de telas/tokens/logo em `assets/` citada na tabela "Leia antes de trabalhar"                                                                    | decidido | Adicionada em 2026-12-05, após `BRAND.md`/`DESIGN.md`/`DESIGN_SYSTEM.md` ganharem telas e tokens reais | Agente implementando UI sabe onde conferir o design aprovado antes de inventar valor                                                                             | —                           |
+| Status/estrutura do repositório atualizados para refletir a spec 0001 implementada                                                                         | decidido | Sincronização pós-merge da PR #7, 2026-12-06                                                           | Evita doc dizendo "nada implementado" com `/web`/`/src` já reais                                                                                                 | —                           |
+| Mapa no navegador: MapLibre GL JS + supercluster, tiles OpenStreetMap sem chave (substitui o Google Maps JavaScript previsto; Google segue só no back-end) | decidido | Bruno Silva, 2026-12-11, ADR 0021                                                                      | Sem chave de navegador nem cobrança por carga; provedor de tiles: OpenFreeMap, confirmado por Bruno em 2026-12-14; termos e limites de uso ainda não verificados | —                           |

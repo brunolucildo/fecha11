@@ -1,6 +1,6 @@
 # 0036 — Vagas já preenchidas na ocorrência: coluna separada e CHECK da soma
 
-- **Status:** proposto
+- **Status:** aceito (por Bruno Silva em 2026-12-14)
 - **Data:** 2026-12-13
 
 ## Contexto
