@@ -20,6 +20,8 @@ export type DmTarget =
 export type ConversationItem = {
   id: string;
   counterpartName: string;
+  /** Spec 0034: foto do outro lado; `null` sem foto (ou se ele me bloqueou). */
+  counterpartPhotoUrl?: string | null;
   lastMessageAt: string | null;
   preview: string | null;
   unread: boolean;
@@ -35,6 +37,7 @@ export type DirectMessage = {
 
 export type DmPage = {
   counterpartName: string;
+  counterpartPhotoUrl?: string | null;
   blockedByMe: boolean;
   canWrite: boolean;
   items: DirectMessage[];

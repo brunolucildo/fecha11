@@ -296,7 +296,7 @@ public sealed class MatchSeriesTests
             var expectedKeys = new[]
             {
                 "address", "additionalInstructions", "approvalMode", "availableSlots", "city", "competitionLevelId",
-                "confirmedCount", "coverImageSource", "coverImageUrl", "description", "distanceKm", "endsAt", "isFree", "isOrganizer",
+                "confirmedCount", "confirmedParticipants", "coverImageSource", "coverImageUrl", "description", "distanceKm", "endsAt", "isFree", "isOrganizer",
                 "matchId", "maxAge", "minAge", "minimumPlayers", "myLastOutcome", "myPaymentStatus", "myReservationId",
                 "myReservationStatus", "name", "neighborhood", "occurrenceCount", "occurrenceId", "occurrenceStatus", "occurrences",
                 "organizerDisplayName", "organizerRating", "prefilledSlots", "pricePerParticipant", "sportCategoryId", "startsAt", "state", "totalCapacity",

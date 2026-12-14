@@ -1,6 +1,10 @@
+using System.Collections.Concurrent;
 using System.Net;
+using Fecha11.Api.Infrastructure;
 using Fecha11.Modules.Media.Infrastructure;
 using Fecha11.Shared.Contracts.Media;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Fecha11.Api.Tests.Media;
 
@@ -38,6 +42,61 @@ public sealed class SupabaseImageStorageTests
         return (new SupabaseImageStorage(new HttpClient(handler), Options), handler);
     }
 
+    private sealed class CapturingLoggerProvider : ILoggerProvider
+    {
+        public ConcurrentQueue<string> Lines { get; } = new();
+
+        public ILogger CreateLogger(string categoryName) => new CapturingLogger(Lines);
+
+        public void Dispose()
+        {
+        }
+
+        private sealed class CapturingLogger(ConcurrentQueue<string> lines) : ILogger
+        {
+            public IDisposable? BeginScope<TState>(TState state)
+                where TState : notnull => null;
+
+            public bool IsEnabled(LogLevel logLevel) => true;
+
+            public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+                lines.Enqueue($"{formatter(state, exception)} {exception}");
+        }
+    }
+
+    private static async Task<IReadOnlyCollection<string>> RunPutAndDeleteAsync(bool silenceClientLogs)
+    {
+        var logs = new CapturingLoggerProvider();
+        var services = new ServiceCollection();
+        services.AddLogging(l => l.SetMinimumLevel(LogLevel.Trace).AddProvider(logs));
+        services.AddSingleton(Options);
+        var builder = silenceClientLogs
+            ? services.AddSupabaseImageStorageClient()
+            : services.AddHttpClient<IImageStorage, SupabaseImageStorage>();
+        builder.ConfigurePrimaryHttpMessageHandler(() => new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)));
+
+        await using var provider = services.BuildServiceProvider();
+        var storage = provider.GetRequiredService<IImageStorage>();
+        await storage.PutAsync("avatars/0123456789abcdef0123456789abcdef.jpg", new byte[] { 1 }, "image/jpeg", CancellationToken.None);
+        await storage.DeleteAsync("avatars/0123456789abcdef0123456789abcdef.jpg", CancellationToken.None);
+        return logs.Lines.ToArray();
+    }
+
+    [Fact]
+    public async Task Typed_client_from_di_logs_no_object_key_on_put_or_delete()
+    {
+        // Controle: sem o registro do projeto, o log padrão do IHttpClientFactory vaza a chave.
+        var control = await RunPutAndDeleteAsync(silenceClientLogs: false);
+        Assert.Contains(control, l => l.Contains("avatars/", StringComparison.Ordinal));
+
+        var lines = await RunPutAndDeleteAsync(silenceClientLogs: true);
+        Assert.All(lines, l =>
+        {
+            Assert.DoesNotContain("avatars/", l, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("0123456789abcdef", l, StringComparison.OrdinalIgnoreCase);
+        });
+    }
+
     [Fact]
     public void Public_base_url_points_at_the_public_bucket_without_trailing_slash()
     {
@@ -61,6 +120,16 @@ public sealed class SupabaseImageStorageTests
         Assert.Equal("max-age=31536000", call.CacheControl);
         Assert.Equal("false", call.Upsert);
         Assert.Equal(4, call.Length);
+    }
+
+    [Fact]
+    public async Task Put_with_a_custom_cache_max_age_sends_it_in_seconds()
+    {
+        var (storage, handler) = Create(_ => new HttpResponseMessage(HttpStatusCode.OK));
+
+        await storage.PutAsync("avatars/a.jpg", new byte[] { 1 }, "image/jpeg", CancellationToken.None, TimeSpan.FromSeconds(3600));
+
+        Assert.Equal("max-age=3600", Assert.Single(handler.Calls).CacheControl);
     }
 
     [Theory]

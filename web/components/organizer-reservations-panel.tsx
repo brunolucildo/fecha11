@@ -8,7 +8,7 @@ import { readErrorCode } from "@/lib/api-error";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { SectionTitle, Surface } from "@/components/ui/page";
-import { SlotDot, initialsOf } from "@/components/ui/slot-dot";
+import { UserAvatar } from "@/components/ui/user-avatar";
 import { StatusPill } from "@/components/ui/status-pill";
 import {
   PAYMENT_LABELS,
@@ -41,6 +41,8 @@ type ReservationItem = {
   status: ReservationTab;
   createdAt: string;
   isOrganizer: boolean;
+  /** Spec 0034: URL pública da foto do solicitante; `null` sem foto. */
+  photoUrl?: string | null;
   /** Spec 0028: só em confirmado de partida paga que não é o organizador; senão `null`. */
   paymentStatus?: PaymentStatus | null;
 };
@@ -541,9 +543,9 @@ export function OrganizerReservationsPanel({
                 >
                   <div className="flex items-center gap-3">
                     <span aria-hidden="true" className="contents">
-                      <SlotDot
-                        kind="filled"
-                        label={initialsOf(item.displayName)}
+                      <UserAvatar
+                        photoUrl={item.photoUrl}
+                        name={item.displayName}
                         className="size-10"
                       />
                     </span>

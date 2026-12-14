@@ -442,9 +442,9 @@ public sealed class MatchImageUploadTests
     /// <summary>Storage que, logo depois de gravar, deixa o teste mudar a capa "por outra requisição".</summary>
     private sealed class RacingStorage(FakeImageStorage inner, Func<Task> afterPut) : IImageStorage
     {
-        public async Task PutAsync(string key, ReadOnlyMemory<byte> content, string contentType, CancellationToken cancellationToken)
+        public async Task PutAsync(string key, ReadOnlyMemory<byte> content, string contentType, CancellationToken cancellationToken, TimeSpan? cacheMaxAge = null)
         {
-            await inner.PutAsync(key, content, contentType, cancellationToken);
+            await inner.PutAsync(key, content, contentType, cancellationToken, cacheMaxAge);
             await afterPut();
         }
 

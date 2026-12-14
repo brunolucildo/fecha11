@@ -1,9 +1,13 @@
 using System.Security.Claims;
 using Fecha11.Modules.Users.Application;
+using Fecha11.Modules.Users.Infrastructure;
 using Fecha11.Shared.Authorization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace Fecha11.Modules.Users.Presentation.Controllers;
 
@@ -19,8 +23,9 @@ namespace Fecha11.Modules.Users.Presentation.Controllers;
 /// o módulo Identity — ADR 0003/0007), chama o caso de uso e traduz o
 /// resultado em <c>IActionResult</c>/Problem Details.
 ///
-/// Sem <c>[EnableRateLimiting]</c> nesta spec (decisão do plano — não são
-/// endpoints sensíveis a força bruta).
+/// Perfil e preferências não têm rate limit (não são sensíveis a força bruta);
+/// só <c>PUT</c>/<c>DELETE</c> da foto usam <c>[EnableRateLimiting(ProfilePhotoUploads)]</c>
+/// (spec 0034).
 /// </summary>
 [ApiController]
 [Route("api/v1/me")]
@@ -29,7 +34,9 @@ public sealed class MeController(
     GetUserProfileUseCase getUserProfileUseCase,
     UpdateUserProfileUseCase updateUserProfileUseCase,
     GetUserPreferencesUseCase getUserPreferencesUseCase,
-    UpdateUserPreferencesUseCase updateUserPreferencesUseCase) : ControllerBase
+    UpdateUserPreferencesUseCase updateUserPreferencesUseCase,
+    UploadProfilePhotoUseCase uploadProfilePhotoUseCase,
+    RemoveProfilePhotoUseCase removeProfilePhotoUseCase) : ControllerBase
 {
     /// <summary>Ver o próprio perfil (R1) — orquestração em <see cref="GetUserProfileUseCase"/>.</summary>
     [HttpGet("profile")]
@@ -82,6 +89,129 @@ public sealed class MeController(
                 return ProfileNotFoundProblem();
         }
     }
+
+    /// <summary>
+    /// Enviar/trocar a própria foto (R1, R2, R4, R5; spec 0034) — <c>multipart/form-data</c>
+    /// com o campo <c>file</c> (JPEG/PNG/WebP, até 5 MB). Só o próprio usuário (sem id no
+    /// contrato). O corpo só é lido depois de confirmar o perfil; a policy da classe já barra
+    /// usuário não verificado antes de qualquer leitura. Antiforgery não se aplica (Bearer).
+    /// </summary>
+    [HttpPut("profile/photo")]
+    [EnableRateLimiting(RateLimiterPolicyNames.ProfilePhotoUploads)]
+    [DisableFormValueModelBinding]
+    [RequestSizeLimit(ProfilePhotoRequestLimits.MaxRequestBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = ProfilePhotoRequestLimits.MaxRequestBytes)]
+    [ProducesResponseType(typeof(ProfilePhotoResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status413PayloadTooLarge)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status503ServiceUnavailable)]
+    public async Task<IActionResult> UploadPhoto(CancellationToken cancellationToken)
+    {
+        var userId = GetUserId();
+        var payloadTooLarge = false;
+
+        var result = await uploadProfilePhotoUseCase.ExecuteAsync(
+            userId,
+            async ct =>
+            {
+                if (!Request.HasFormContentType)
+                {
+                    return null;
+                }
+
+                try
+                {
+                    var form = await Request.ReadFormAsync(ct);
+                    var file = form.Files.GetFile("file");
+                    if (file is null || file.Length == 0)
+                    {
+                        return null;
+                    }
+
+                    if (file.Length > ProfilePhotoRequestLimits.MaxFileBytes)
+                    {
+                        payloadTooLarge = true;
+                        return null;
+                    }
+
+                    await using var stream = file.OpenReadStream();
+                    using var buffer = new MemoryStream((int)file.Length);
+                    await stream.CopyToAsync(buffer, ct);
+                    return (ReadOnlyMemory<byte>?)buffer.ToArray();
+                }
+                catch (Exception ex) when (IsBodyTooLarge(ex))
+                {
+                    payloadTooLarge = true;
+                    return null;
+                }
+                catch (Exception ex) when (ex is InvalidDataException or BadHttpRequestException)
+                {
+                    // Multipart malformado: sem arquivo utilizável (400 invalid-image).
+                    return null;
+                }
+            },
+            cancellationToken);
+
+        return payloadTooLarge ? ImageTooLargeProblem() : PhotoResult(result);
+    }
+
+    /// <summary>Remove a própria foto (R5; spec 0034). Idempotente: sem foto também é <c>204</c>.</summary>
+    [HttpDelete("profile/photo")]
+    [EnableRateLimiting(RateLimiterPolicyNames.ProfilePhotoUploads)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
+    public async Task<IActionResult> RemovePhoto(CancellationToken cancellationToken)
+    {
+        var result = await removeProfilePhotoUseCase.ExecuteAsync(GetUserId(), cancellationToken);
+
+        return result.Outcome == ProfilePhotoOutcome.Updated ? NoContent() : PhotoResult(result);
+    }
+
+    private static bool IsBodyTooLarge(Exception ex) =>
+        ex is BadHttpRequestException { StatusCode: StatusCodes.Status413PayloadTooLarge }
+        || (ex is InvalidDataException or BadHttpRequestException
+            && (ex.Message.Contains("length limit", StringComparison.OrdinalIgnoreCase)
+                || ex.InnerException is not null && IsBodyTooLarge(ex.InnerException)));
+
+    private IActionResult PhotoResult(ProfilePhotoResult result) => result.Outcome switch
+    {
+        ProfilePhotoOutcome.Updated => Ok(new ProfilePhotoResponse(result.PhotoUrl)),
+        ProfilePhotoOutcome.ProfileNotFound => ProfileNotFoundProblem(),
+        ProfilePhotoOutcome.PhotoConflict => Problem(
+            type: "https://fecha11.app/errors/photo-conflict",
+            title: "Foto alterada por outra requisição",
+            detail: "A foto foi alterada por outra requisição. Tente novamente.",
+            statusCode: StatusCodes.Status409Conflict),
+        ProfilePhotoOutcome.UnsupportedImageType => Problem(
+            type: "https://fecha11.app/errors/unsupported-image-type",
+            title: "Formato de imagem não suportado",
+            detail: "Use uma imagem JPEG, PNG ou WebP (não animada).",
+            statusCode: StatusCodes.Status400BadRequest),
+        ProfilePhotoOutcome.ImageTooLarge => ImageTooLargeProblem(),
+        ProfilePhotoOutcome.StorageUnavailable => Problem(
+            type: "https://fecha11.app/errors/image-storage-unavailable",
+            title: "Armazenamento de imagens indisponível",
+            detail: "Não foi possível salvar a imagem agora. Tente novamente em instantes.",
+            statusCode: StatusCodes.Status503ServiceUnavailable),
+        _ => Problem(
+            type: "https://fecha11.app/errors/invalid-image",
+            title: "Imagem inválida",
+            detail: "O arquivo não é uma imagem válida (ou está corrompido). Envie uma foto JPEG, PNG ou WebP.",
+            statusCode: StatusCodes.Status400BadRequest),
+    };
+
+    private ObjectResult ImageTooLargeProblem() => Problem(
+        type: "https://fecha11.app/errors/image-too-large",
+        title: "Imagem muito grande",
+        detail: "A imagem pode ter no máximo 5 MB.",
+        statusCode: StatusCodes.Status413PayloadTooLarge);
 
     /// <summary>
     /// Ver as próprias preferências esportivas (R4) — orquestração em
@@ -181,7 +311,7 @@ public sealed record UpdateProfileRequest(
 /// <summary>
 /// Corpo de resposta de <c>GET</c>/<c>PUT /api/v1/me/profile</c>. Nunca
 /// expõe e-mail (o módulo Users não pode ler <c>ApplicationUser.Email</c>);
-/// <c>PhotoUrl</c> é sempre <c>null</c> nesta fatia; <c>DisplayName</c> é
+/// <c>PhotoUrl</c> é a URL pública da foto (spec 0034) ou <c>null</c>; <c>DisplayName</c> é
 /// computado (R6) — única superfície pensada para exposição pública futura
 /// (plano, "Riscos e rollback"). Este DTO nunca deve ser reaproveitado por um
 /// endpoint público fora de <see cref="MeController"/> sem revisão explícita.
@@ -250,4 +380,40 @@ public sealed record PreferencesResponse(
         result.MaxDistanceKm,
         result.AvailableWeekdays,
         result.PreferredTimesOfDay);
+}
+
+/// <summary>Corpo de sucesso de <c>PUT /api/v1/me/profile/photo</c> (200).</summary>
+/// <param name="PhotoUrl">URL pública da foto nova.</param>
+public sealed record ProfilePhotoResponse(string? PhotoUrl);
+
+/// <summary>Limites do upload da foto de perfil (spec 0034): mesmos da capa, via contrato de Media.</summary>
+internal static class ProfilePhotoRequestLimits
+{
+    /// <summary>Arquivo: 5 MB.</summary>
+    public const int MaxFileBytes = Fecha11.Shared.Contracts.Media.ImageLimits.MaxBytes;
+
+    /// <summary>Corpo inteiro (arquivo + envelope multipart): 5,5 MB.</summary>
+    public const int MaxRequestBytes = MaxFileBytes + 512 * 1024;
+}
+
+/// <summary>
+/// Impede o MVC de ler o formulário durante o model binding: a leitura é feita sob demanda
+/// no caso de uso (depois de confirmar o perfil), então 413 e 400 saem com os códigos do
+/// domínio em vez do 400 genérico de validação. Cópia interna da de Matches (módulos não se
+/// referenciam).
+/// </summary>
+[AttributeUsage(AttributeTargets.Method)]
+internal sealed class DisableFormValueModelBindingAttribute : Attribute, IResourceFilter
+{
+    public void OnResourceExecuting(ResourceExecutingContext context)
+    {
+        var factories = context.ValueProviderFactories;
+        factories.RemoveType<FormValueProviderFactory>();
+        factories.RemoveType<FormFileValueProviderFactory>();
+        factories.RemoveType<JQueryFormValueProviderFactory>();
+    }
+
+    public void OnResourceExecuted(ResourceExecutedContext context)
+    {
+    }
 }

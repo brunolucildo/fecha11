@@ -62,8 +62,8 @@ public sealed class UpdateUserProfileResult
 /// <summary>
 /// Request de <c>PUT /api/v1/me/profile</c>. Substituição completa dos campos
 /// editáveis (plano, "Contratos de dados") — não inclui <c>FullName</c>
-/// (não editável nesta spec) nem <c>PhotoUrl</c> (somente leitura, nunca
-/// aceito por nenhum request DTO).
+/// (não editável nesta spec) nem a foto (<c>PhotoKey</c>, só os endpoints de
+/// foto a alteram; nunca aceita por nenhum request DTO).
 /// </summary>
 public sealed record UpdateUserProfileInput(
     DateOnly? BirthDate,
@@ -81,7 +81,7 @@ public sealed record UpdateUserProfileInput(
 /// qualquer coisa — nenhum campo é salvo se algum for inválido. Normaliza
 /// CEP/telefone para só dígitos antes de gravar.
 /// </summary>
-public sealed class UpdateUserProfileUseCase(DbContext dbContext)
+public sealed class UpdateUserProfileUseCase(DbContext dbContext, UserPhotoUrlBuilder photoUrlBuilder)
 {
     /// <summary>26 estados + Distrito Federal (`.specs/0005-user-profile-preferences.md`).</summary>
     private static readonly HashSet<string> ValidStateCodes = new(StringComparer.OrdinalIgnoreCase)
@@ -128,11 +128,11 @@ public sealed class UpdateUserProfileUseCase(DbContext dbContext)
         profile.AddressCity = NormalizeFreeText(input.AddressCity);
         profile.AddressState = normalizedState;
         profile.AddressZipCode = normalizedZipCode;
-        // PhotoUrl nunca é tocado aqui — somente leitura nesta fatia.
+        // PhotoKey nunca é tocada aqui — só os endpoints de foto a alteram (spec 0034).
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        return UpdateUserProfileResult.Success(GetUserProfileUseCase.ToResult(profile));
+        return UpdateUserProfileResult.Success(GetUserProfileUseCase.ToResult(profile, photoUrlBuilder));
     }
 
     private static string? ValidateAndNormalizePhone(string? phone, List<ProfileFieldError> errors)

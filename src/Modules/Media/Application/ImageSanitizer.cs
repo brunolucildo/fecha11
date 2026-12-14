@@ -16,7 +16,7 @@ namespace Fecha11.Modules.Media.Application;
 /// </summary>
 public sealed class ImageSanitizer : IImageSanitizer
 {
-    public const int MaxBytes = 5 * 1024 * 1024;
+    public const int MaxBytes = ImageLimits.MaxBytes;
     public const int MaxInputSide = 8000;
     public const int MaxInputPixels = 16_000_000;
     public const int MaxOutputSide = 1600;
@@ -25,7 +25,17 @@ public sealed class ImageSanitizer : IImageSanitizer
 
     private static readonly SemaphoreSlim Gate = new(2, 2);
 
-    public async Task<ImageSanitizeResult> SanitizeAsync(ReadOnlyMemory<byte> content, CancellationToken cancellationToken)
+    public Task<ImageSanitizeResult> SanitizeAsync(ReadOnlyMemory<byte> content, CancellationToken cancellationToken) =>
+        RunAsync(content, 0, cancellationToken);
+
+    public Task<ImageSanitizeResult> SanitizeSquareAsync(ReadOnlyMemory<byte> content, int side, CancellationToken cancellationToken)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(side, 0);
+        return RunAsync(content, side, cancellationToken);
+    }
+
+    // squareSide == 0: modo capa (lado maior até 1600); > 0: quadrado central side×side.
+    private static async Task<ImageSanitizeResult> RunAsync(ReadOnlyMemory<byte> content, int squareSide, CancellationToken cancellationToken)
     {
         if (content.Length > MaxBytes)
         {
@@ -40,7 +50,7 @@ public sealed class ImageSanitizer : IImageSanitizer
         await Gate.WaitAsync(cancellationToken);
         try
         {
-            return Sanitize(content.Span);
+            return Sanitize(content.Span, squareSide);
         }
         finally
         {
@@ -48,7 +58,7 @@ public sealed class ImageSanitizer : IImageSanitizer
         }
     }
 
-    private static ImageSanitizeResult Sanitize(ReadOnlySpan<byte> content)
+    private static ImageSanitizeResult Sanitize(ReadOnlySpan<byte> content, int squareSide)
     {
         try
         {
@@ -74,7 +84,10 @@ public sealed class ImageSanitizer : IImageSanitizer
                 return ImageSanitizeResult.Rejected(ImageRejection.UnsupportedType);
             }
 
-            var scale = Math.Min(1f, MaxOutputSide / (float)Math.Max(info.Width, info.Height));
+            // Quadrado: decodifica reduzido só pelo MENOR lado (com folga de 2x); nunca pelo maior.
+            var scale = squareSide > 0
+                ? Math.Min(1f, 2f * squareSide / Math.Min(info.Width, info.Height))
+                : Math.Min(1f, MaxOutputSide / (float)Math.Max(info.Width, info.Height));
             var scaled = codec.GetScaledDimensions(scale);
             var decodeInfo = new SKImageInfo(
                 Math.Max(1, scaled.Width), Math.Max(1, scaled.Height), SKColorType.Rgba8888, SKAlphaType.Premul);
@@ -86,7 +99,9 @@ public sealed class ImageSanitizer : IImageSanitizer
                 return ImageSanitizeResult.Rejected(ImageRejection.InvalidImage);
             }
 
-            return Render(bitmap, codec.EncodedOrigin);
+            return squareSide > 0
+                ? RenderSquare(bitmap, codec.EncodedOrigin, squareSide)
+                : Render(bitmap, codec.EncodedOrigin);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -126,6 +141,36 @@ public sealed class ImageSanitizer : IImageSanitizer
 
         return ImageSanitizeResult.Ok(
             new SanitizedImage(encoded.ToArray(), OutputContentType, outWidth, outHeight));
+    }
+
+    private static ImageSanitizeResult RenderSquare(SKBitmap bitmap, SKEncodedOrigin origin, int side)
+    {
+        // O quadrado central da imagem armazenada é o quadrado central da imagem orientada
+        // (a rotação/espelho mantém o centro e o formato quadrado), então recorta antes.
+        var crop = Math.Min(bitmap.Width, bitmap.Height);
+        var source = SKRect.Create((bitmap.Width - crop) / 2f, (bitmap.Height - crop) / 2f, crop, crop);
+
+        using var surface = SKSurface.Create(
+            new SKImageInfo(side, side, SKColorType.Rgba8888, SKAlphaType.Opaque));
+        var canvas = surface.Canvas;
+        canvas.Clear(SKColors.White);
+        canvas.SetMatrix(OrientationMatrix(origin, side, side));
+
+        using var image = SKImage.FromBitmap(bitmap);
+        canvas.DrawImage(
+            image,
+            source,
+            SKRect.Create(side, side),
+            new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
+
+        using var snapshot = surface.Snapshot();
+        using var encoded = snapshot.Encode(SKEncodedImageFormat.Jpeg, JpegQuality);
+        if (encoded is null)
+        {
+            return ImageSanitizeResult.Rejected(ImageRejection.InvalidImage);
+        }
+
+        return ImageSanitizeResult.Ok(new SanitizedImage(encoded.ToArray(), OutputContentType, side, side));
     }
 
     /// <summary>Matriz que leva uma imagem w×h (já na escala de saída) para a orientação correta.</summary>
