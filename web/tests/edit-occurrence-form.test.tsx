@@ -134,11 +134,18 @@ describe("pré-preenchimento em Brasília", () => {
   it("mostra início e término no horário de Brasília (não no UTC)", () => {
     renderForm();
 
-    expect(screen.getByTestId("editar-partida-starts-at-input")).toHaveValue(
-      "2026-12-20T19:00",
+    expect(screen.getByTestId("editar-partida-start-date-input")).toHaveValue(
+      "2026-12-20",
     );
-    expect(screen.getByTestId("editar-partida-ends-at-input")).toHaveValue(
-      "2026-12-20T23:30",
+    expect(
+      screen.getByTestId("editar-partida-occurrence-start-time-input"),
+    ).toHaveValue("19:00");
+    // 19:00 a 23:30 de Brasília = 4:30 de duração.
+    expect(
+      screen.getByTestId("editar-partida-occurrence-duration-select"),
+    ).toHaveValue("270");
+    expect(screen.getByTestId("editar-partida-end-time")).toHaveTextContent(
+      "Termina às 23:30",
     );
     expect(
       screen.getByTestId("editar-partida-total-capacity-input"),
@@ -346,14 +353,19 @@ describe("envio", () => {
     apiFetchMock.mockResolvedValueOnce(jsonResponse(200, {}));
     renderForm();
 
-    fireEvent.change(screen.getByTestId("editar-partida-starts-at-input"), {
-      target: { value: "2026-12-27T20:00" },
+    fireEvent.change(screen.getByTestId("editar-partida-start-date-input"), {
+      target: { value: "2026-12-27" },
     });
+    fireEvent.change(
+      screen.getByTestId("editar-partida-occurrence-start-time-input"),
+      { target: { value: "20:00" } },
+    );
     save();
 
     await waitFor(() => expect(apiFetchMock).toHaveBeenCalledTimes(1));
     expect(lastBody().startsAt).toBe("2026-12-27T23:00:00.000Z");
-    expect(lastBody().endsAt).toBe("2026-12-21T02:30:00.000Z");
+    // O término acompanha o início: a duração salva (4:30) é mantida.
+    expect(lastBody().endsAt).toBe("2026-12-28T03:30:00.000Z");
   });
 
   it("sucesso mostra confirmação, trava o envio e troca o link para 'Voltar para a partida'", async () => {
@@ -397,10 +409,10 @@ describe("envio", () => {
     expect(apiFetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it("data vazia não envia nada e aponta o campo", () => {
+  it("data vazia não envia nada e aponta o campo", async () => {
     renderForm();
 
-    fireEvent.change(screen.getByTestId("editar-partida-starts-at-input"), {
+    fireEvent.change(screen.getByTestId("editar-partida-start-date-input"), {
       target: { value: "" },
     });
     // O clique passa pela validação nativa (`required`), que bloqueia antes
@@ -410,7 +422,15 @@ describe("envio", () => {
     expect(apiFetchMock).not.toHaveBeenCalled();
     expect(
       screen.getByTestId("editar-partida-starts-at-error"),
-    ).toHaveTextContent("Informe a data/hora de início.");
+    ).toHaveTextContent("Informe a data e a hora de início.");
+    expect(
+      screen.getByTestId("editar-partida-start-date-input"),
+    ).toHaveAttribute("aria-invalid", "true");
+    await waitFor(() =>
+      expect(
+        screen.getByTestId("editar-partida-error").parentElement,
+      ).toHaveFocus(),
+    );
     expect(screen.getByTestId("editar-partida-error")).toHaveTextContent(
       "Confira os campos destacados e tente de novo.",
     );
@@ -561,7 +581,15 @@ describe("bloqueios antes do envio", () => {
       "Essa data foi cancelada e não pode ser editada.",
     );
     expect(screen.getByTestId("editar-partida-submit")).toBeDisabled();
-    expect(screen.getByTestId("editar-partida-starts-at-input")).toBeDisabled();
+    expect(
+      screen.getByTestId("editar-partida-start-date-input"),
+    ).toBeDisabled();
+    expect(
+      screen.getByTestId("editar-partida-occurrence-start-time-input"),
+    ).toBeDisabled();
+    expect(
+      screen.getByTestId("editar-partida-occurrence-duration-select"),
+    ).toBeDisabled();
     expect(apiFetchMock).not.toHaveBeenCalled();
   });
 
@@ -632,5 +660,208 @@ describe("rótulos", () => {
     renderForm(fixture({ occurrenceCount: 1 }), { isSingle: true });
     expect(screen.getByText("Data e capacidade")).toBeInTheDocument();
     expect(screen.queryByText(/Só esta data muda/)).toBeNull();
+  });
+});
+
+describe("data, hora e duração (spec 0035)", () => {
+  const SHORT = {
+    startsAt: "2026-12-20T23:00:00.000Z", // 20:00 em Brasília
+    endsAt: "2026-12-21T00:30:00.000Z", // 21:30 em Brasília
+  };
+
+  function durationSelect() {
+    return screen.getByTestId(
+      "editar-partida-occurrence-duration-select",
+    ) as HTMLSelectElement;
+  }
+
+  it("20:00 a 21:30 abre com duração 1:30 e 'Termina às 21:30'", () => {
+    renderForm(fixture(SHORT));
+
+    expect(durationSelect()).toHaveValue("90");
+    expect(durationSelect().selectedOptions[0]).toHaveTextContent("1:30");
+    expect(screen.getByTestId("editar-partida-end-time")).toHaveTextContent(
+      "Termina às 21:30.",
+    );
+    expect(screen.getByTestId("editar-partida-end-time")).not.toHaveTextContent(
+      "dia seguinte",
+    );
+  });
+
+  it("duração 2:00 envia endsAt = início + 2 h", async () => {
+    apiFetchMock.mockResolvedValueOnce(jsonResponse(200, {}));
+    renderForm(fixture(SHORT));
+
+    fireEvent.change(durationSelect(), { target: { value: "120" } });
+    expect(screen.getByTestId("editar-partida-end-time")).toHaveTextContent(
+      "Termina às 22:00",
+    );
+    fireEvent.click(screen.getByTestId("editar-partida-submit"));
+
+    await waitFor(() => expect(apiFetchMock).toHaveBeenCalledTimes(1));
+    expect(lastBody().startsAt).toBe("2026-12-20T23:00:00.000Z");
+    expect(lastBody().endsAt).toBe("2026-12-21T01:00:00.000Z");
+  });
+
+  it("100 minutos abre como 1:40 sem habilitar Salvar e mantém o endsAt ao mudar outro campo", async () => {
+    apiFetchMock.mockResolvedValueOnce(jsonResponse(200, {}));
+    renderForm(
+      fixture({
+        startsAt: "2026-12-20T23:00:00.000Z",
+        endsAt: "2026-12-21T00:40:00.000Z",
+      }),
+    );
+
+    expect(durationSelect()).toHaveValue("100");
+    expect(durationSelect().selectedOptions[0]).toHaveTextContent("1:40");
+    expect(screen.getByTestId("editar-partida-submit")).toBeDisabled();
+
+    save();
+
+    await waitFor(() => expect(apiFetchMock).toHaveBeenCalledTimes(1));
+    expect(lastBody().startsAt).toBe("2026-12-20T23:00:00.000Z");
+    expect(lastBody().endsAt).toBe("2026-12-21T00:40:00.000Z");
+  });
+
+  it("término salvo inválido abre com seletor vazio e exige a duração, sem enviar", async () => {
+    renderForm(
+      fixture({
+        startsAt: "2026-12-20T23:00:00.000Z",
+        endsAt: "2026-12-20T23:00:00.000Z",
+      }),
+    );
+
+    expect(durationSelect()).toHaveValue("");
+    expect(screen.queryByTestId("editar-partida-end-time")).toBeNull();
+    fireEvent.change(
+      screen.getByTestId("editar-partida-total-capacity-input"),
+      {
+        target: { value: "12" },
+      },
+    );
+    save();
+
+    expect(
+      await screen.findByTestId("editar-partida-ends-at-error"),
+    ).toHaveTextContent("Informe a duração da partida.");
+    expect(apiFetchMock).not.toHaveBeenCalled();
+  });
+
+  it("só a capacidade alterada reenvia startsAt/endsAt originais", async () => {
+    apiFetchMock.mockResolvedValueOnce(jsonResponse(200, {}));
+    const original = {
+      startsAt: "2026-12-20T23:00:00.123Z",
+      endsAt: "2026-12-21T00:30:00.456Z",
+    };
+    renderForm(fixture(original));
+
+    fireEvent.change(
+      screen.getByTestId("editar-partida-total-capacity-input"),
+      {
+        target: { value: "12" },
+      },
+    );
+    save();
+
+    await waitFor(() => expect(apiFetchMock).toHaveBeenCalledTimes(1));
+    expect(lastBody().startsAt).toBe(original.startsAt);
+    expect(lastBody().endsAt).toBe(original.endsAt);
+  });
+
+  it("540 minutos aparece como 9:00", () => {
+    renderForm(
+      fixture({
+        startsAt: "2026-12-20T12:00:00.000Z",
+        endsAt: "2026-12-20T21:00:00.000Z",
+      }),
+    );
+    expect(durationSelect()).toHaveValue("540");
+    expect(durationSelect().selectedOptions[0]).toHaveTextContent("9:00");
+  });
+
+  it("mudar a hora e voltar ao valor salvo desabilita Salvar de novo", () => {
+    renderForm(fixture(SHORT));
+    const time = screen.getByTestId(
+      "editar-partida-occurrence-start-time-input",
+    );
+
+    fireEvent.change(time, { target: { value: "21:00" } });
+    expect(screen.getByTestId("editar-partida-submit")).toBeEnabled();
+    fireEvent.change(time, { target: { value: "20:00" } });
+    expect(screen.getByTestId("editar-partida-submit")).toBeDisabled();
+  });
+
+  it("mudar só a duração habilita Salvar", () => {
+    renderForm(fixture(SHORT));
+    fireEvent.change(durationSelect(), { target: { value: "120" } });
+    expect(screen.getByTestId("editar-partida-submit")).toBeEnabled();
+  });
+
+  it("400 com erro em endsAt aparece junto à duração", async () => {
+    apiFetchMock.mockResolvedValueOnce(
+      problem(400, "validation-failed", {
+        EndsAt: ["O término deve ser depois do início."],
+      }),
+    );
+    renderForm(fixture(SHORT));
+
+    save();
+
+    expect(
+      await screen.findByTestId("editar-partida-ends-at-error"),
+    ).toHaveTextContent("O término deve ser depois do início.");
+    expect(durationSelect()).toHaveAttribute("aria-invalid", "true");
+    expect(
+      screen.getByTestId("editar-partida-start-date-input"),
+    ).toHaveAttribute("aria-invalid", "false");
+  });
+
+  it("400 com erro em startsAt aparece junto à data e à hora", async () => {
+    apiFetchMock.mockResolvedValueOnce(
+      problem(400, "validation-failed", {
+        StartsAt: ["O início deve estar no futuro."],
+      }),
+    );
+    renderForm(fixture(SHORT));
+
+    save();
+
+    expect(
+      await screen.findByTestId("editar-partida-starts-at-error"),
+    ).toHaveTextContent("O início deve estar no futuro.");
+    expect(
+      screen.getByTestId("editar-partida-start-date-input"),
+    ).toHaveAttribute("aria-invalid", "true");
+    expect(
+      screen.getByTestId("editar-partida-occurrence-start-time-input"),
+    ).toHaveAttribute("aria-invalid", "true");
+  });
+
+  it("término depois da meia-noite mostra 'do dia seguinte'", () => {
+    renderForm(fixture());
+    // 19:00 + 4:30 = 23:30 (mesmo dia); sair às 22:00 cruza a meia-noite.
+    fireEvent.change(
+      screen.getByTestId("editar-partida-occurrence-start-time-input"),
+      { target: { value: "22:00" } },
+    );
+    expect(screen.getByTestId("editar-partida-end-time")).toHaveTextContent(
+      "Termina às 02:30 do dia seguinte.",
+    );
+  });
+
+  it("data iniciada desabilita data, hora e duração", () => {
+    renderForm(
+      fixture({
+        startsAt: "2026-12-06T22:00:00.000Z",
+        endsAt: "2026-12-07T02:30:00.000Z",
+      }),
+    );
+    expect(
+      screen.getByTestId("editar-partida-start-date-input"),
+    ).toBeDisabled();
+    expect(
+      screen.getByTestId("editar-partida-occurrence-start-time-input"),
+    ).toBeDisabled();
+    expect(durationSelect()).toBeDisabled();
   });
 });

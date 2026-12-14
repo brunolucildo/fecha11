@@ -235,9 +235,7 @@ describe("campos pré-preenchidos (campos do Match)", () => {
     expect(screen.getByTestId("editar-partida-start-time-input")).toHaveValue(
       "",
     );
-    expect(screen.getByTestId("editar-partida-duration-input")).toHaveValue(
-      null,
-    );
+    expect(screen.getByTestId("editar-partida-duration-input")).toHaveValue("");
     expect(
       screen.getByTestId("editar-partida-total-capacity-input"),
     ).toHaveValue(null);
@@ -276,9 +274,39 @@ describe("validação local e corpo", () => {
     expect(apiFetchMock).not.toHaveBeenCalled();
   });
 
+  it("a duração é um select com a opção de manter a atual e as durações em h:mm", () => {
+    renderForm();
+    const select = screen.getByTestId("editar-partida-duration-input");
+    expect(select.tagName).toBe("SELECT");
+    const options = Array.from((select as HTMLSelectElement).options).map(
+      (o) => [o.value, o.textContent],
+    );
+    expect(options[0]).toEqual(["", "Manter a duração atual"]);
+    expect(options).toContainEqual(["120", "2:00"]);
+  });
+
+  it("2:00 com horário envia durationMinutes 120 e startTime", async () => {
+    apiFetchMock.mockResolvedValueOnce(jsonResponse(200, DRY_RUN_OK));
+    renderForm();
+    fireEvent.change(screen.getByTestId("editar-partida-start-time-input"), {
+      target: { value: "20:00" },
+    });
+    fireEvent.change(screen.getByTestId("editar-partida-duration-input"), {
+      target: { value: "120" },
+    });
+    clickReview();
+
+    await waitFor(() => expect(apiFetchMock).toHaveBeenCalledTimes(1));
+    expect(bodyOf(0)).toMatchObject({
+      startTime: "20:00",
+      durationMinutes: 120,
+    });
+  });
+
   it("o botão de revisar só habilita depois de alterar algum campo", () => {
     renderForm();
     expect(screen.getByTestId("editar-partida-submit")).toBeDisabled();
+    expect(screen.getByTestId("editar-partida-duration-input")).toHaveValue("");
     touch();
     expect(screen.getByTestId("editar-partida-submit")).toBeEnabled();
   });

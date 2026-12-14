@@ -1,3 +1,5 @@
+import { isoToSaoPauloInput } from "@/lib/match-schedule";
+
 /**
  * Início + duração -> término. Nenhuma partida dura mais de um dia, então o
  * formulário pede data, hora de início e duração; o término é calculado aqui
@@ -23,6 +25,48 @@ export const DURATION_OPTIONS: DurationOption[] = Array.from(
     return { value: String(minutes), label: formatDuration(minutes) };
   },
 );
+
+const LOCAL_INPUT_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
+
+function localInputToMs(value: string): number {
+  if (!LOCAL_INPUT_PATTERN.test(value)) {
+    return Number.NaN;
+  }
+  // Como UTC: a diferença entre dois horários de parede não sofre com fuso.
+  return new Date(`${value}:00Z`).getTime();
+}
+
+/**
+ * Minutos entre dois `YYYY-MM-DDTHH:mm` (hora de parede). Cruza meia-noite
+ * normalmente. Formato inválido ou término não posterior ao início devolve 0
+ * (nunca NaN nem negativo), que quem chama trata como "sem duração".
+ */
+export function durationBetween(
+  startsAtLocal: string,
+  endsAtLocal: string,
+): number {
+  const diff =
+    (localInputToMs(endsAtLocal) - localInputToMs(startsAtLocal)) / 60_000;
+  return Number.isFinite(diff) && diff > 0 ? Math.round(diff) : 0;
+}
+
+/**
+ * DURATION_OPTIONS mais a duração atual quando ela não está na lista (ex.:
+ * 1:40 salvo antes), mantendo a ordem crescente e sem duplicar.
+ */
+export function durationOptionsWith(currentMinutes: number): DurationOption[] {
+  if (
+    !Number.isFinite(currentMinutes) ||
+    currentMinutes <= 0 ||
+    DURATION_OPTIONS.some((option) => option.value === String(currentMinutes))
+  ) {
+    return DURATION_OPTIONS;
+  }
+  return [
+    ...DURATION_OPTIONS,
+    { value: String(currentMinutes), label: formatDuration(currentMinutes) },
+  ].sort((a, b) => Number(a.value) - Number(b.value));
+}
 
 function pad(value: number): string {
   return String(value).padStart(2, "0");
@@ -61,5 +105,46 @@ export function computeEnd(
     endsAt: toLocalInput(end),
     endTime: `${pad(end.getHours())}:${pad(end.getMinutes())}`,
     nextDay: end.getDate() !== start.getDate(),
+  };
+}
+
+export type InstantEnd = {
+  /** ISO (UTC) do término: início + duração, em instantes. */
+  endsAtIso: string;
+  /** "HH:mm" em Brasília. */
+  endTime: string;
+  /** O término cai em outro dia de Brasília que o início. */
+  nextDay: boolean;
+};
+
+/**
+ * Término a partir do instante de início (ISO) e da duração em minutos. Não
+ * depende do fuso do navegador: a soma é em milissegundos e a exibição lê o
+ * resultado em Brasília. `null` sem início ISO válido ou sem duração > 0.
+ */
+export function computeEndFromInstant(
+  startsAtIso: string | null,
+  durationMinutes: string,
+): InstantEnd | null {
+  const minutes = Number(durationMinutes);
+  if (
+    startsAtIso === null ||
+    durationMinutes.trim() === "" ||
+    !Number.isFinite(minutes) ||
+    minutes <= 0
+  ) {
+    return null;
+  }
+  const startMs = Date.parse(startsAtIso);
+  if (Number.isNaN(startMs)) {
+    return null;
+  }
+  const endsAtIso = new Date(startMs + minutes * 60_000).toISOString();
+  const startLocal = isoToSaoPauloInput(startsAtIso);
+  const endLocal = isoToSaoPauloInput(endsAtIso);
+  return {
+    endsAtIso,
+    endTime: endLocal.slice(11, 16),
+    nextDay: endLocal.slice(0, 10) !== startLocal.slice(0, 10),
   };
 }
