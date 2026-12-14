@@ -6,8 +6,9 @@ namespace Fecha11.Modules.Users.Application;
 /// <summary>
 /// Dados de perfil do próprio usuário (R1, R6 — `.specs/0005-user-profile-preferences.md`).
 /// <c>DisplayName</c> é computado a partir de <c>FullName</c> via
-/// <see cref="DisplayNameFormatter"/>. <c>PhotoUrl</c> é sempre <c>null</c>
-/// nesta fatia (somente leitura, upload fica para o P1). Nunca inclui
+/// <see cref="DisplayNameFormatter"/>. <c>PhotoUrl</c> é montada a partir da
+/// chave <c>PhotoKey</c> por <see cref="UserPhotoUrlBuilder"/> (spec 0034) e é
+/// <c>null</c> sem foto. Nunca inclui
 /// e-mail — o módulo Users não pode ler <c>ApplicationUser.Email</c> (ADR
 /// 0007/0008); o front compõe com <c>GET /api/v1/auth/me</c>.
 /// </summary>
@@ -29,7 +30,7 @@ public sealed record ProfileResult(
 /// pelo <c>userId</c> extraído do claim do JWT pelo controller — este módulo
 /// nunca referencia <c>ApplicationUser</c>/<c>UserManager</c>.
 /// </summary>
-public sealed class GetUserProfileUseCase(DbContext dbContext)
+public sealed class GetUserProfileUseCase(DbContext dbContext, UserPhotoUrlBuilder photoUrlBuilder)
 {
     public async Task<ProfileResult?> ExecuteAsync(Guid userId, CancellationToken cancellationToken)
     {
@@ -37,14 +38,14 @@ public sealed class GetUserProfileUseCase(DbContext dbContext)
             .AsNoTracking()
             .FirstOrDefaultAsync(p => p.Id == userId, cancellationToken);
 
-        return profile is null ? null : ToResult(profile);
+        return profile is null ? null : ToResult(profile, photoUrlBuilder);
     }
 
-    internal static ProfileResult ToResult(UserProfile profile) => new(
+    internal static ProfileResult ToResult(UserProfile profile, UserPhotoUrlBuilder photoUrlBuilder) => new(
         profile.Id,
         profile.FullName,
         DisplayNameFormatter.Format(profile.FullName),
-        profile.PhotoUrl,
+        photoUrlBuilder.Build(profile.PhotoKey),
         profile.BirthDate,
         profile.Phone,
         profile.AddressStreet,

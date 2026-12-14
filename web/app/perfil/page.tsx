@@ -35,6 +35,8 @@ import {
 } from "@/components/auth-kit";
 import { PageShell, SectionTitle } from "@/components/ui/page";
 import { initialsOf } from "@/components/ui/slot-dot";
+import { UserAvatar } from "@/components/ui/user-avatar";
+import { ProfilePhotoSection } from "@/components/profile-photo-section";
 
 /**
  * Página "Perfil" (Fatia 3, `.plans/0005-user-profile-preferences-plan.md`,
@@ -604,12 +606,20 @@ export default function PerfilPage() {
         data-testid="perfil-card"
         className="flex items-center gap-4 md:gap-5"
       >
-        <span
-          aria-hidden="true"
-          className="score flex size-20 shrink-0 items-center justify-center rounded-full bg-primary text-[32px] text-primary-foreground md:size-24 md:text-[38px]"
-        >
-          {initialsOf(headerName)}
-        </span>
+        <UserAvatar
+          photoUrl={loadedProfile?.photoUrl}
+          name={headerName}
+          className="size-20 md:size-24"
+          data-testid="perfil-header-avatar"
+          fallback={
+            <span
+              aria-hidden="true"
+              className="score flex size-20 shrink-0 items-center justify-center rounded-full bg-primary text-[32px] text-primary-foreground md:size-24 md:text-[38px]"
+            >
+              {initialsOf(headerName)}
+            </span>
+          }
+        />
 
         <div className="flex min-w-0 flex-col gap-1">
           <h1 className="headline truncate text-[32px] md:text-5xl">
@@ -691,6 +701,19 @@ export default function PerfilPage() {
 
       <div className="grid gap-10 md:grid-cols-2 md:items-start md:gap-8">
         <div className="flex min-w-0 flex-col gap-10">
+          {loadedProfile && (
+            <ProfilePhotoSection
+              name={headerName}
+              photoUrl={loadedProfile.photoUrl}
+              onChange={(photoUrl) =>
+                setProfileFetch((previous) =>
+                  previous.kind === "loaded"
+                    ? { kind: "loaded", data: { ...previous.data, photoUrl } }
+                    : previous,
+                )
+              }
+            />
+          )}
           <section className="flex flex-col gap-5">
             <SectionTitle>Dados pessoais</SectionTitle>
 

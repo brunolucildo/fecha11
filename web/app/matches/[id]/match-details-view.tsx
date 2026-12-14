@@ -38,6 +38,7 @@ import { OrganizerReservationsPanel } from "@/components/organizer-reservations-
 import { Button } from "@/components/ui/button";
 import { SectionTitle } from "@/components/ui/page";
 import { SlotDot } from "@/components/ui/slot-dot";
+import { UserAvatar } from "@/components/ui/user-avatar";
 import {
   PAYMENT_LABELS,
   PAYMENT_NOTICE,
@@ -107,6 +108,8 @@ type MatchDetails = {
   minimumPlayers: number;
   availableSlots: number;
   confirmedCount: number;
+  /** Spec 0034: confirmados com foto (e o próprio usuário), sem nome nem id. */
+  confirmedParticipants?: ConfirmedParticipant[];
   myReservationStatus: "Pending" | "Confirmed" | "Waitlisted" | null;
   myReservationId: string | null;
   isOrganizer: boolean;
@@ -126,6 +129,8 @@ type MatchDetails = {
   occurrences: OccurrenceOption[];
   organizerRating?: OrganizerRating | null;
 };
+
+type ConfirmedParticipant = { photoUrl: string | null; isMe: boolean };
 
 type OccurrenceOption = {
   occurrenceId: string;
@@ -985,6 +990,12 @@ export function MatchDetailsView({
   const occupiedCount = Math.max(0, match.totalCapacity - match.availableSlots);
   const filledShown = Math.min(occupiedCount, MAX_VISIBLE_FILLED_SLOTS);
   const filledHidden = occupiedCount - filledShown;
+  // Spec 0034: só confirmados com foto (e o próprio usuário) vêm identificados;
+  // as demais ocupadas (sem foto e externas) ficam genéricas.
+  const identifiedSlots = (match.confirmedParticipants ?? []).slice(
+    0,
+    filledShown,
+  );
   const startsAt = new Date(match.startsAt);
   const endsAt = new Date(match.endsAt);
   const price = formatPrice(match);
@@ -1453,20 +1464,51 @@ export function MatchDetailsView({
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
-            {Array.from({ length: filledShown }, (_, index) => (
-              <span
-                key={index}
-                data-testid="match-details-filled-slot"
-                aria-hidden="true"
-                className={`inline-flex size-8 items-center justify-center rounded-full ${
-                  index === 0 && reservationStatus === "Confirmed"
-                    ? "bg-primary text-primary-foreground"
-                    : "bg-muted text-foreground"
-                }`}
-              >
-                <User className="size-4" />
-              </span>
-            ))}
+            {Array.from({ length: filledShown }, (_, index) => {
+              const participant = identifiedSlots[index];
+              if (participant?.photoUrl) {
+                return (
+                  <span
+                    key={index}
+                    data-testid="match-details-filled-slot"
+                    className="inline-flex"
+                  >
+                    <UserAvatar
+                      photoUrl={participant.photoUrl}
+                      emphasis={participant.isMe}
+                      className="size-8"
+                      data-testid="match-details-slot-photo"
+                      fallback={
+                        <span
+                          aria-hidden="true"
+                          className={`inline-flex size-8 items-center justify-center rounded-full ${
+                            participant.isMe
+                              ? "bg-primary text-primary-foreground"
+                              : "bg-muted text-foreground"
+                          }`}
+                        >
+                          <User className="size-4" />
+                        </span>
+                      }
+                    />
+                  </span>
+                );
+              }
+              return (
+                <span
+                  key={index}
+                  data-testid="match-details-filled-slot"
+                  aria-hidden="true"
+                  className={`inline-flex size-8 items-center justify-center rounded-full ${
+                    participant?.isMe
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-muted text-foreground"
+                  }`}
+                >
+                  <User className="size-4" />
+                </span>
+              );
+            })}
             {filledHidden > 0 && (
               <span
                 data-testid="match-details-more-confirmed"

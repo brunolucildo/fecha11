@@ -13,7 +13,20 @@ public interface IImageStorage
     /// cada upload. Lança <see cref="ImageStorageUnavailableException"/> em qualquer
     /// falha do storage (rede, timeout, recusa).
     /// </summary>
-    Task PutAsync(string key, ReadOnlyMemory<byte> content, string contentType, CancellationToken cancellationToken);
+    /// <param name="cacheMaxAge">
+    /// Validade de cache do objeto (<c>cache-control: max-age</c>). <c>null</c> = 1 ano
+    /// (<see cref="DefaultCacheMaxAge"/>), adequado a objetos imutáveis como a capa; a foto
+    /// de perfil usa um valor curto para a remoção valer logo (spec 0034).
+    /// </param>
+    Task PutAsync(
+        string key,
+        ReadOnlyMemory<byte> content,
+        string contentType,
+        CancellationToken cancellationToken,
+        TimeSpan? cacheMaxAge = null);
+
+    /// <summary>Validade de cache padrão: 1 ano.</summary>
+    public static readonly TimeSpan DefaultCacheMaxAge = TimeSpan.FromDays(365);
 
     /// <summary>
     /// Apaga o objeto. Chave inexistente conta como sucesso. Lança

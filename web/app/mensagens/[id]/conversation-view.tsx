@@ -12,7 +12,7 @@ import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, AlertCircle, SendHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageShell } from "@/components/ui/page";
-import { SlotDot, initialsOf } from "@/components/ui/slot-dot";
+import { UserAvatar } from "@/components/ui/user-avatar";
 import { textareaClassName } from "@/components/match-form-fields";
 import { useAuth } from "@/lib/auth-context";
 import {
@@ -64,6 +64,9 @@ export function ConversationView() {
   const [status, setStatus] = useState<Status>("loading");
   const [messages, setMessages] = useState<DirectMessage[]>([]);
   const [counterpart, setCounterpart] = useState("");
+  const [counterpartPhotoUrl, setCounterpartPhotoUrl] = useState<string | null>(
+    null,
+  );
   const [blockedByMe, setBlockedByMe] = useState(false);
   const [canWrite, setCanWrite] = useState(true);
   const [hasOlder, setHasOlder] = useState(false);
@@ -129,6 +132,7 @@ export function ConversationView() {
       }
       absorb(result.value.items);
       setCounterpart(result.value.counterpartName);
+      setCounterpartPhotoUrl(result.value.counterpartPhotoUrl ?? null);
       setBlockedByMe(result.value.blockedByMe);
       setCanWrite(result.value.canWrite);
       setHasOlder(result.value.hasMore);
@@ -296,9 +300,9 @@ export function ConversationView() {
           <span className="sr-only">Mensagens</span>
         </Link>
         {status === "ready" && (
-          <SlotDot
-            kind="filled"
-            label={initialsOf(counterpart)}
+          <UserAvatar
+            photoUrl={counterpartPhotoUrl}
+            name={counterpart}
             className="size-12"
           />
         )}

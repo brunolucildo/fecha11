@@ -18,10 +18,15 @@ public sealed class FakeImageStorage : IImageStorage
 
     public IReadOnlyCollection<string> Keys => _objects.Keys.ToArray();
 
-    public Task PutAsync(string key, ReadOnlyMemory<byte> content, string contentType, CancellationToken cancellationToken)
+    public Task PutAsync(
+        string key,
+        ReadOnlyMemory<byte> content,
+        string contentType,
+        CancellationToken cancellationToken,
+        TimeSpan? cacheMaxAge = null)
     {
         ThrowIfFailing();
-        _objects[key] = new StoredImage(content.ToArray(), contentType);
+        _objects[key] = new StoredImage(content.ToArray(), contentType, cacheMaxAge ?? IImageStorage.DefaultCacheMaxAge);
         return Task.CompletedTask;
     }
 
@@ -42,5 +47,5 @@ public sealed class FakeImageStorage : IImageStorage
         }
     }
 
-    public sealed record StoredImage(byte[] Content, string ContentType);
+    public sealed record StoredImage(byte[] Content, string ContentType, TimeSpan CacheMaxAge);
 }

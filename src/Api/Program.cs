@@ -370,6 +370,10 @@ if (builder.Environment.IsDevelopment())
         builder.Configuration["Media:DevPublicBaseUrl"]?.Trim().TrimEnd('/') is { Length: > 0 } devImagesBase
             ? devImagesBase
             : "http://localhost:5047/api/v1/dev/images"));
+    builder.Services.AddSingleton(new Fecha11.Modules.Users.Application.UserPhotoUrlOptions(
+        builder.Configuration["Media:DevPublicBaseUrl"]?.Trim().TrimEnd('/') is { Length: > 0 } devPhotosBase
+            ? devPhotosBase
+            : "http://localhost:5047/api/v1/dev/images"));
 }
 else
 {
@@ -395,12 +399,8 @@ else
         supabaseUrl.TrimEnd('/'), supabaseKey, supabaseBucket);
     builder.Services.AddSingleton(supabaseOptions);
     builder.Services.AddSingleton(new CoverImageUrlOptions(supabaseOptions.PublicBaseUrl));
-    builder.Services.AddHttpClient<
-        Fecha11.Shared.Contracts.Media.IImageStorage,
-        Fecha11.Modules.Media.Infrastructure.SupabaseImageStorage>(client =>
-    {
-        client.Timeout = TimeSpan.FromSeconds(10);
-    });
+    builder.Services.AddSingleton(new Fecha11.Modules.Users.Application.UserPhotoUrlOptions(supabaseOptions.PublicBaseUrl));
+    builder.Services.AddSupabaseImageStorageClient();
 }
 
 // Web Push (spec 0020, ADR 0024): fora de Development, `VAPID_PUBLIC_KEY`,
@@ -477,6 +477,8 @@ var matchPreviewPermitLimit = builder.Configuration.GetValue("RateLimiting:Match
 // Spec 0015: upload/remoção de capa (processa imagem e escreve no storage) —
 // orçamento próprio por usuário.
 var imageUploadsPermitLimit = builder.Configuration.GetValue("RateLimiting:ImageUploads:PermitLimit", 10);
+// Spec 0034: envio/remoção da foto de perfil — orçamento próprio por usuário.
+var profilePhotoUploadsPermitLimit = builder.Configuration.GetValue("RateLimiting:ProfilePhotoUploads:PermitLimit", 10);
 var pushSubscriptionsPermitLimit = builder.Configuration.GetValue("RateLimiting:PushSubscriptions:PermitLimit", 20);
 var playerStatisticsPermitLimit = builder.Configuration.GetValue("RateLimiting:PlayerStatistics:PermitLimit", 30);
 var badgesPermitLimit = builder.Configuration.GetValue("RateLimiting:Badges:PermitLimit", 30);
@@ -559,6 +561,19 @@ builder.Services.AddRateLimiter(options =>
             _ => new FixedWindowRateLimiterOptions
             {
                 PermitLimit = imageUploadsPermitLimit,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+            }));
+
+    // Por usuário autenticado, IP só como fallback (spec 0034), como ImageUploads.
+    options.AddPolicy(Fecha11.Modules.Users.Infrastructure.RateLimiterPolicyNames.ProfilePhotoUploads, httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)
+                ?? httpContext.Connection.RemoteIpAddress?.ToString()
+                ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = profilePhotoUploadsPermitLimit,
                 Window = TimeSpan.FromMinutes(1),
                 QueueLimit = 0,
             }));

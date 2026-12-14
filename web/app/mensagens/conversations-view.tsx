@@ -7,7 +7,7 @@ import { AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageShell, PageTitle } from "@/components/ui/page";
-import { SlotDot, initialsOf } from "@/components/ui/slot-dot";
+import { UserAvatar } from "@/components/ui/user-avatar";
 import { useAuth } from "@/lib/auth-context";
 import { fetchConversations, type ConversationItem } from "@/lib/messages";
 
@@ -152,9 +152,9 @@ export function ConversationsView() {
                 data-testid={`conversation-${item.id}`}
                 className="flex min-h-[72px] items-center gap-3 px-4 py-3 outline-none transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
               >
-                <SlotDot
-                  kind="filled"
-                  label={initialsOf(item.counterpartName)}
+                <UserAvatar
+                  photoUrl={item.counterpartPhotoUrl}
+                  name={item.counterpartName}
                   emphasis={item.unread}
                   className="size-12"
                 />

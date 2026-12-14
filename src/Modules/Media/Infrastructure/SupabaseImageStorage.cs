@@ -19,7 +19,12 @@ public sealed record SupabaseStorageOptions(string Url, string ServiceKey, strin
 /// </summary>
 public sealed class SupabaseImageStorage(HttpClient httpClient, SupabaseStorageOptions options) : IImageStorage
 {
-    public async Task PutAsync(string key, ReadOnlyMemory<byte> content, string contentType, CancellationToken cancellationToken)
+    public async Task PutAsync(
+        string key,
+        ReadOnlyMemory<byte> content,
+        string contentType,
+        CancellationToken cancellationToken,
+        TimeSpan? cacheMaxAge = null)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, ObjectPath(key))
         {
@@ -27,8 +32,9 @@ public sealed class SupabaseImageStorage(HttpClient httpClient, SupabaseStorageO
         };
         request.Content.Headers.ContentType = new MediaTypeHeaderValue(contentType);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", options.ServiceKey);
-        // Chave nova a cada upload: o objeto é imutável, pode ficar em cache por 1 ano.
-        request.Headers.TryAddWithoutValidation("cache-control", "max-age=31536000");
+        // Chave nova a cada upload: o objeto é imutável; por padrão fica em cache por 1 ano.
+        var maxAgeSeconds = (long)(cacheMaxAge ?? IImageStorage.DefaultCacheMaxAge).TotalSeconds;
+        request.Headers.TryAddWithoutValidation("cache-control", $"max-age={maxAgeSeconds}");
         request.Headers.TryAddWithoutValidation("x-upsert", "false");
 
         using var response = await SendAsync(request, cancellationToken);

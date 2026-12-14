@@ -34,6 +34,12 @@ public sealed record MatchDetailsOccurrence(
     int? PrefilledSlots = null);
 
 /// <summary>
+/// Um confirmado na escalação do detalhe (spec 0034, R10): só a foto e se é o próprio usuário.
+/// Deliberadamente sem id, nome nem e-mail.
+/// </summary>
+public sealed record MatchConfirmedParticipant(string? PhotoUrl, bool IsMe);
+
+/// <summary>
 /// Endereço completo liberado só ao dono de reserva <c>Confirmed</c> (o
 /// organizador sempre; spec 0010, R10). Coordenadas nunca fazem parte.
 /// </summary>
@@ -60,6 +66,7 @@ public sealed record MatchAddress(string Street, string ZipCode);
 /// <param name="OccurrenceCount">Total de ocorrências da partida (1 na partida única).</param>
 /// <param name="Occurrences">Todas as ocorrências da partida, ordenadas por <c>StartsAt</c>.</param>
 /// <param name="OccurrenceStatus">Status da ocorrência exibida (<c>Active</c> ou <c>Cancelled</c>).</param>
+/// <param name="ConfirmedParticipants">Confirmados da ocorrência exibida que têm foto ou são o próprio usuário (máx. 10), em ordem sem relação com a de entrada.</param>
 public sealed record MatchDetails(
     Guid MatchId,
     Guid OccurrenceId,
@@ -96,7 +103,8 @@ public sealed record MatchDetails(
     string? CoverImageKey = null,
     OrganizerRating? OrganizerRating = null,
     MyPaymentStatus? MyPaymentStatus = null,
-    int? PrefilledSlots = null);
+    int? PrefilledSlots = null,
+    IReadOnlyList<MatchConfirmedParticipant>? ConfirmedParticipants = null);
 
 public enum GetMatchDetailsOutcome { Found, NotFound, Cancelled }
 
@@ -120,9 +128,14 @@ public sealed class GetMatchDetailsUseCase(
     IUserDisplayNameLookup userDisplayNameLookup,
     IReservationStatusLookup reservationStatusLookup,
     IOrganizerRatingLookup organizerRatingLookup,
+    IOccurrenceRecipientsLookup recipientsLookup,
+    IUserPhotoLookup userPhotoLookup,
     TimeProvider timeProvider)
 {
     private const string FallbackOrganizerName = "Organizador";
+
+    /// <summary>Máximo de rostos na escalação do detalhe (spec 0034, R10).</summary>
+    internal const int MaxConfirmedParticipants = 10;
 
     public async Task<GetMatchDetailsResult> ExecuteAsync(GetMatchDetailsInput input, CancellationToken cancellationToken)
     {
@@ -229,6 +242,8 @@ public sealed class GetMatchDetailsUseCase(
         var organizerRatings = await organizerRatingLookup.GetAsync([row.OrganizerId], cancellationToken);
         OrganizerRating? organizerRating = organizerRatings.TryGetValue(row.OrganizerId, out var found) ? found : null;
 
+        var confirmedParticipants = await LoadConfirmedParticipantsAsync(occurrence.Id, input.UserId, cancellationToken);
+
         // Arredondado a 1 casa decimal no back: mitiga trilateração por
         // chamadas com pontos arbitrários (plano 0009, D6).
         var distanceKm = row.DistanceKm is { } rawDistance
@@ -278,7 +293,55 @@ public sealed class GetMatchDetailsUseCase(
                 !row.IsFree && !isOrganizer && myReservationStatus == ActiveReservationStatus.Confirmed
                     ? myReservation.PaymentStatus
                     : null,
-                isOrganizer ? occurrence.ExternalConfirmedCount + 1 : null));
+                isOrganizer ? occurrence.ExternalConfirmedCount + 1 : null,
+                confirmedParticipants));
+    }
+
+    /// <summary>
+    /// Escalação com fotos (spec 0034, R10): confirmados da ocorrência (contrato de Reservations) e fotos
+    /// em lote (contrato de Users, sem N+1). Entra só quem tem foto ou é o próprio usuário; o organizador
+    /// é um confirmado como os demais. A ordem é a da URL da foto (chave aleatória, sem id), com os sem
+    /// foto no fim: estável, mas sem relação com a ordem de entrada nem com o papel. Se o corte de 10
+    /// deixaria o próprio usuário de fora, ele ocupa a última vaga.
+    /// </summary>
+    private async Task<IReadOnlyList<MatchConfirmedParticipant>> LoadConfirmedParticipantsAsync(
+        Guid occurrenceId,
+        Guid currentUserId,
+        CancellationToken cancellationToken)
+    {
+        var recipients = await recipientsLookup.GetRecipientsAsync(
+            [occurrenceId],
+            [ActiveReservationStatus.Confirmed],
+            cancellationToken);
+        var userIds = recipients.Select(r => r.UserId).Distinct().ToList();
+        if (userIds.Count == 0)
+        {
+            return [];
+        }
+
+        var photos = await userPhotoLookup.GetPhotoUrlsAsync(userIds, cancellationToken);
+        var candidates = userIds
+            .Select(id => new MatchConfirmedParticipant(photos.GetValueOrDefault(id), id == currentUserId))
+            .Where(p => p.PhotoUrl is not null || p.IsMe)
+            .OrderBy(p => p.PhotoUrl is null)
+            .ThenBy(p => p.PhotoUrl, StringComparer.Ordinal)
+            .ToList();
+
+        if (candidates.Count <= MaxConfirmedParticipants)
+        {
+            return candidates;
+        }
+
+        var kept = candidates.Take(MaxConfirmedParticipants).ToList();
+        if (!kept.Any(p => p.IsMe))
+        {
+            kept[^1] = candidates.First(p => p.IsMe);
+        }
+
+        return kept
+            .OrderBy(p => p.PhotoUrl is null)
+            .ThenBy(p => p.PhotoUrl, StringComparer.Ordinal)
+            .ToList();
     }
 
     /// <summary>Linha intermediária da consulta; <c>OrganizerId</c>, <c>Status</c> e o endereço completo não saem do caso de uso sem a checagem de R10.</summary>

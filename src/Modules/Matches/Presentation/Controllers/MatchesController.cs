@@ -1366,7 +1366,10 @@ public sealed class MatchesController(
             details.CoverImageSource.ToString(),
             ToRatingResponse(details.OrganizerRating),
             details.MyPaymentStatus?.ToString(),
-            details.PrefilledSlots);
+            details.PrefilledSlots,
+            (details.ConfirmedParticipants ?? [])
+                .Select(p => new MatchConfirmedParticipantResponse(p.PhotoUrl, p.IsMe))
+                .ToList());
     }
 
     /// <summary>
@@ -1766,6 +1769,7 @@ public sealed record ListMatchesResponse(
 /// <param name="DistanceKm">Distância em km, 1 casa decimal — <c>null</c> sem localização de referência válida.</param>
 /// <param name="OccurrenceCount">Total de ocorrências da partida (1 na partida única).</param>
 /// <param name="Occurrences">Todas as ocorrências, ordenadas por <c>StartsAt</c>, sem dados de terceiros.</param>
+/// <param name="ConfirmedParticipants">Escalação com fotos da ocorrência exibida (spec 0034): só quem tem foto ou é o próprio usuário, máx. 10, ordem sem relação com a de entrada; sem nome nem id.</param>
 /// <param name="OccurrenceStatus">Status da ocorrência exibida (<c>Active</c> ou <c>Cancelled</c>).</param>
 public sealed record MatchDetailsResponse(
     Guid MatchId,
@@ -1803,7 +1807,14 @@ public sealed record MatchDetailsResponse(
     string CoverImageSource,
     OrganizerRatingResponse? OrganizerRating,
     string? MyPaymentStatus,
-    int? PrefilledSlots = null);
+    int? PrefilledSlots = null,
+    IReadOnlyList<MatchConfirmedParticipantResponse>? ConfirmedParticipants = null);
+
+/// <summary>
+/// Confirmado na escalação (spec 0034, R10): só <c>PhotoUrl</c> (chave sem id; <c>null</c> para o próprio
+/// usuário sem foto) e <c>IsMe</c>. Nunca nome, id nem e-mail.
+/// </summary>
+public sealed record MatchConfirmedParticipantResponse(string? PhotoUrl, bool IsMe);
 
 /// <summary>Nota média agregada do organizador (spec 0021): 1 casa decimal e quantidade de avaliações; nunca o id nem comentários.</summary>
 public sealed record OrganizerRatingResponse(decimal Average, int Count);
@@ -1918,7 +1929,7 @@ public sealed record PlaceImageResponse(string PhotoUri, IReadOnlyList<PlaceAttr
 public static class MatchImageRequestLimits
 {
     /// <summary>Arquivo: 5 MB.</summary>
-    public const int MaxFileBytes = 5 * 1024 * 1024;
+    public const int MaxFileBytes = Fecha11.Shared.Contracts.Media.ImageLimits.MaxBytes;
 
     /// <summary>Corpo inteiro (arquivo + envelope multipart): 5,5 MB.</summary>
     public const int MaxRequestBytes = MaxFileBytes + 512 * 1024;

@@ -11,15 +11,15 @@ namespace Fecha11.Modules.Messages.Presentation.Controllers;
 
 public sealed record StartConversationRequest(string? Kind, Guid? MatchId, Guid? GroupId, Guid? MemberId, Guid? ReservationId);
 
-public sealed record ConversationRefResponse(Guid Id, string CounterpartName);
+public sealed record ConversationRefResponse(Guid Id, string CounterpartName, string? CounterpartPhotoUrl);
 
-public sealed record ConversationItemResponse(Guid Id, string CounterpartName, DateTimeOffset? LastMessageAt, string? Preview, bool Unread, bool BlockedByMe);
+public sealed record ConversationItemResponse(Guid Id, string CounterpartName, string? CounterpartPhotoUrl, DateTimeOffset? LastMessageAt, string? Preview, bool Unread, bool BlockedByMe);
 
 public sealed record ConversationListResponse(IReadOnlyList<ConversationItemResponse> Items);
 
 public sealed record DmMessageResponse(long Id, bool IsMine, string? Text, DateTimeOffset CreatedAt);
 
-public sealed record DmPageResponse(string CounterpartName, bool BlockedByMe, bool CanWrite, IReadOnlyList<DmMessageResponse> Items, bool HasMore);
+public sealed record DmPageResponse(string CounterpartName, string? CounterpartPhotoUrl, bool BlockedByMe, bool CanWrite, IReadOnlyList<DmMessageResponse> Items, bool HasMore);
 
 public sealed record SendDmRequest(string? Text);
 
@@ -49,7 +49,7 @@ public sealed class ConversationsController(DirectMessageUseCases useCases) : Co
         var target = new DmTarget(request?.Kind, request?.MatchId, request?.GroupId, request?.MemberId, request?.ReservationId);
         var result = await useCases.StartAsync(CurrentUserId, target, cancellationToken);
         return result.Outcome == DmOutcome.Ok
-            ? Ok(new ConversationRefResponse(result.Value!.Id, result.Value.CounterpartName))
+            ? Ok(new ConversationRefResponse(result.Value!.Id, result.Value.CounterpartName, result.Value.CounterpartPhotoUrl))
             : ProblemFor(result.Outcome);
     }
 
@@ -61,7 +61,7 @@ public sealed class ConversationsController(DirectMessageUseCases useCases) : Co
         var items = await useCases.ListAsync(CurrentUserId, cancellationToken);
         Response.Headers.CacheControl = "no-store";
         return Ok(new ConversationListResponse(
-            items.Select(i => new ConversationItemResponse(i.Id, i.CounterpartName, i.LastMessageAt, i.Preview, i.Unread, i.BlockedByMe)).ToList()));
+            items.Select(i => new ConversationItemResponse(i.Id, i.CounterpartName, i.CounterpartPhotoUrl, i.LastMessageAt, i.Preview, i.Unread, i.BlockedByMe)).ToList()));
     }
 
     [HttpGet("{id:guid}/messages")]
@@ -87,6 +87,7 @@ public sealed class ConversationsController(DirectMessageUseCases useCases) : Co
         var page = result.Value!;
         return Ok(new DmPageResponse(
             page.CounterpartName,
+            page.CounterpartPhotoUrl,
             page.BlockedByMe,
             page.CanWrite,
             page.Items.Select(m => new DmMessageResponse(m.Id, m.IsMine, m.Text, m.CreatedAt)).ToList(),

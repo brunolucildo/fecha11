@@ -32,4 +32,11 @@ public sealed record ImageSanitizeResult(SanitizedImage? Image, ImageRejection? 
 public interface IImageSanitizer
 {
     Task<ImageSanitizeResult> SanitizeAsync(ReadOnlyMemory<byte> content, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Mesmas validações e regravação de <see cref="SanitizeAsync"/>, mas recorta o quadrado
+    /// central e entrega exatamente <paramref name="side"/>×<paramref name="side"/> (imagens
+    /// menores são ampliadas) — usado na foto de perfil (spec 0034, R3).
+    /// </summary>
+    Task<ImageSanitizeResult> SanitizeSquareAsync(ReadOnlyMemory<byte> content, int side, CancellationToken cancellationToken);
 }
