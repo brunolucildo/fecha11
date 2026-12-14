@@ -376,6 +376,57 @@ test.describe("edição por data e por série — jornada", () => {
     expect(after3).toEqual(before3);
   });
 
+  test("(i-b) edita a duração de uma data: o término no detalhe reflete a nova duração", async ({
+    page,
+  }) => {
+    const series = await createSeriesViaUi(page);
+
+    await page.goto(
+      `/matches/${series.matchId}/editar?occurrenceId=${series.occ2}`,
+    );
+    await expect(
+      page.getByTestId("editar-partida-tab-occurrence"),
+    ).toHaveAttribute("aria-selected", "true", { timeout: 15_000 });
+
+    // Criada às 19:00 com 1:00 de duração.
+    await expect(
+      page.getByTestId("editar-partida-start-date-input"),
+    ).toHaveValue(spDateInDays(SERIES_DAYS_AHEAD + 7));
+    await expect(
+      page.getByTestId("editar-partida-occurrence-start-time-input"),
+    ).toHaveValue(`${SERIES_HOUR}:00`);
+    await expect(
+      page.getByTestId("editar-partida-occurrence-duration-select"),
+    ).toHaveValue("60");
+    await expect(page.getByTestId("editar-partida-end-time")).toContainText(
+      "Termina às 20:00",
+    );
+
+    await page
+      .getByTestId("editar-partida-occurrence-duration-select")
+      .selectOption("120");
+    await expect(page.getByTestId("editar-partida-end-time")).toContainText(
+      "Termina às 21:00",
+    );
+    await page.getByTestId("editar-partida-submit").click();
+    await expect(page.getByTestId("editar-partida-success")).toContainText(
+      "Pronto! Data atualizada.",
+      { timeout: 15_000 },
+    );
+
+    await page.goto(`/matches/${series.matchId}?occurrenceId=${series.occ2}`);
+    await expect(page.getByTestId("match-details-endtime")).toHaveText(
+      "–21:00",
+      { timeout: 15_000 },
+    );
+    // A 1ª data segue com 1:00.
+    await page.goto(`/matches/${series.matchId}?occurrenceId=${series.occ1}`);
+    await expect(page.getByTestId("match-details-endtime")).toHaveText(
+      "–20:00",
+      { timeout: 15_000 },
+    );
+  });
+
   test("(ii) edita a série toda: resumo do dry-run, confirma e as 3 datas mudam", async ({
     page,
     request,
