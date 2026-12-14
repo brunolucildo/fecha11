@@ -16,6 +16,7 @@ public enum UpdateOccurrenceOutcome
     OccurrenceCancelled,
     OccurrenceAlreadyStarted,
     CapacityBelowConfirmed,
+    PrefilledSlotsExceedCapacity,
     MatchFrozen,
 }
 
@@ -27,7 +28,8 @@ public sealed record UpdateOccurrenceInput(
     DateTimeOffset StartsAt,
     DateTimeOffset EndsAt,
     int TotalCapacity,
-    int MinimumPlayers);
+    int MinimumPlayers,
+    int? PrefilledSlots = null);
 
 /// <summary>Resultado de <see cref="UpdateOccurrenceUseCase.ExecuteAsync"/>.</summary>
 public sealed class UpdateOccurrenceResult
@@ -35,11 +37,13 @@ public sealed class UpdateOccurrenceResult
     private UpdateOccurrenceResult(
         UpdateOccurrenceOutcome outcome,
         MatchOccurrence? occurrence,
-        IReadOnlyList<MatchValidationError> errors)
+        IReadOnlyList<MatchValidationError> errors,
+        int? limit = null)
     {
         Outcome = outcome;
         Occurrence = occurrence;
         Errors = errors;
+        Limit = limit;
     }
 
     public UpdateOccurrenceOutcome Outcome { get; }
@@ -47,6 +51,16 @@ public sealed class UpdateOccurrenceResult
     public MatchOccurrence? Occurrence { get; }
 
     public IReadOnlyList<MatchValidationError> Errors { get; }
+
+    /// <summary>
+    /// Em <see cref="UpdateOccurrenceOutcome.PrefilledSlotsExceedCapacity"/>, o máximo de
+    /// <c>prefilledSlots</c> aceito agora; em <see cref="UpdateOccurrenceOutcome.CapacityBelowConfirmed"/>,
+    /// a menor capacidade aceita agora (<c>ConfirmedCount + ExternalConfirmedCount</c>).
+    /// </summary>
+    public int? Limit { get; }
+
+    public static UpdateOccurrenceResult Failed(UpdateOccurrenceOutcome outcome, int limit) =>
+        new(outcome, null, [], limit);
 
     public static UpdateOccurrenceResult Updated(MatchOccurrence occurrence) =>
         new(UpdateOccurrenceOutcome.Updated, occurrence, []);
@@ -59,14 +73,17 @@ public sealed class UpdateOccurrenceResult
 
 /// <summary>
 /// Edição de uma única ocorrência (spec 0014, R1/R5): só
-/// <c>startsAt</c>/<c>endsAt</c>/<c>totalCapacity</c>/<c>minimumPlayers</c>,
+/// <c>startsAt</c>/<c>endsAt</c>/<c>totalCapacity</c>/<c>minimumPlayers</c>/<c>prefilledSlots</c>,
 /// nunca o <see cref="Match"/> nem outra ocorrência. Ordem: <c>404</c> (partida
 /// ou ocorrência inexistente/de outra partida) → <c>403</c> → <c>400</c> →
 /// transação com a trava só da ocorrência alvo (não escreve no <c>Match</c>) →
 /// revalidação sob a trava (<c>match-cancelled</c>, <c>occurrence-cancelled</c>,
 /// <c>occurrence-already-started</c>, <c>capacity-below-confirmed</c>,
 /// <c>match-frozen</c>). Com confirmado além do organizador só a capacidade
-/// muda (0006 R8). <c>ConfirmedCount</c> nunca é tocado.
+/// muda (0006 R8), mais <c>prefilledSlots</c> (spec 0033, R7: opcional, fora do congelamento;
+/// grava <c>ExternalConfirmedCount = prefilledSlots - 1</c> junto com a capacidade, exigindo
+/// <c>capacidade &gt;= ConfirmedCount + externos</c> sob a trava; excesso de externos →
+/// <c>PrefilledSlotsExceedCapacity</c>). <c>ConfirmedCount</c> nunca é tocado.
 /// </summary>
 public sealed class UpdateOccurrenceUseCase(
     DbContext dbContext,
@@ -102,7 +119,8 @@ public sealed class UpdateOccurrenceUseCase(
             input.EndsAt,
             input.TotalCapacity,
             input.MinimumPlayers,
-            timeProvider);
+            timeProvider,
+            input.PrefilledSlots);
         if (errors.Count > 0)
         {
             return UpdateOccurrenceResult.ValidationFailed(errors);
@@ -132,16 +150,23 @@ public sealed class UpdateOccurrenceUseCase(
         }
 
         var rejection = await FindRejectionAsync(matchStatus, occurrence, input, now, cancellationToken);
-        if (rejection is { } outcome)
+        if (rejection.Outcome is { } outcome)
         {
             await transaction.RollbackAsync(cancellationToken);
-            return UpdateOccurrenceResult.Failed(outcome);
+            return rejection.Limit is { } limit
+                ? UpdateOccurrenceResult.Failed(outcome, limit)
+                : UpdateOccurrenceResult.Failed(outcome);
         }
 
         occurrence.StartsAt = input.StartsAt.ToUniversalTime();
         occurrence.EndsAt = input.EndsAt.ToUniversalTime();
         occurrence.TotalCapacity = input.TotalCapacity;
         occurrence.MinimumPlayers = input.MinimumPlayers;
+        if (input.PrefilledSlots is { } prefilledSlots)
+        {
+            // Capacidade e externos saem no mesmo UPDATE (ADR 0036): o CHECK da soma vale ao fim do comando.
+            occurrence.ExternalConfirmedCount = prefilledSlots - 1;
+        }
 
         await dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
@@ -149,7 +174,7 @@ public sealed class UpdateOccurrenceUseCase(
         return UpdateOccurrenceResult.Updated(occurrence);
     }
 
-    private async Task<UpdateOccurrenceOutcome?> FindRejectionAsync(
+    private async Task<(UpdateOccurrenceOutcome? Outcome, int? Limit)> FindRejectionAsync(
         MatchStatus matchStatus,
         MatchOccurrence occurrence,
         UpdateOccurrenceInput input,
@@ -158,22 +183,30 @@ public sealed class UpdateOccurrenceUseCase(
     {
         if (matchStatus == MatchStatus.Cancelled)
         {
-            return UpdateOccurrenceOutcome.MatchCancelled;
+            return (UpdateOccurrenceOutcome.MatchCancelled, null);
         }
 
         if (occurrence.Status == MatchOccurrenceStatus.Cancelled)
         {
-            return UpdateOccurrenceOutcome.OccurrenceCancelled;
+            return (UpdateOccurrenceOutcome.OccurrenceCancelled, null);
         }
 
         if (occurrence.StartsAt <= now)
         {
-            return UpdateOccurrenceOutcome.OccurrenceAlreadyStarted;
+            return (UpdateOccurrenceOutcome.OccurrenceAlreadyStarted, null);
         }
 
-        if (input.TotalCapacity < occurrence.ConfirmedCount)
+        // Valores finais sob a trava (spec 0033, R7): capacidade >= Confirmed + externos novos.
+        var externalAfter = input.PrefilledSlots is { } prefilled ? prefilled - 1 : occurrence.ExternalConfirmedCount;
+        if (input.TotalCapacity < occurrence.ConfirmedCount
+            || (input.PrefilledSlots is null && input.TotalCapacity < occurrence.ConfirmedCount + externalAfter))
         {
-            return UpdateOccurrenceOutcome.CapacityBelowConfirmed;
+            return (UpdateOccurrenceOutcome.CapacityBelowConfirmed, occurrence.ConfirmedCount + externalAfter);
+        }
+
+        if (input.TotalCapacity < occurrence.ConfirmedCount + externalAfter)
+        {
+            return (UpdateOccurrenceOutcome.PrefilledSlotsExceedCapacity, input.TotalCapacity - occurrence.ConfirmedCount + 1);
         }
 
         var changesFrozenFields = occurrence.StartsAt != input.StartsAt.ToUniversalTime()
@@ -182,7 +215,7 @@ public sealed class UpdateOccurrenceUseCase(
 
         return changesFrozenFields
             && await reservationStatusLookup.HasConfirmedOtherThanAsync(occurrence.Id, input.OrganizerId, cancellationToken)
-            ? UpdateOccurrenceOutcome.MatchFrozen
-            : null;
+            ? (UpdateOccurrenceOutcome.MatchFrozen, null)
+            : (null, null);
     }
 }

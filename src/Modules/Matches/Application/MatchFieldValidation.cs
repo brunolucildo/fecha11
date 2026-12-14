@@ -201,16 +201,43 @@ internal static class MatchFieldValidation
     }
 
     /// <summary>
+    /// Spec 0033 (R5): <c>prefilledSlots</c> opcional, total incluindo o organizador; faixa
+    /// <c>1..totalCapacity</c>. Ausente (<c>null</c>) é válido (zero externos). Capacidade fora da
+    /// faixa já é reportada em <c>TotalCapacity</c>, então a faixa só é checada com capacidade válida.
+    /// </summary>
+    public static IEnumerable<MatchValidationError> ValidatePrefilledSlots(int? prefilledSlots, int totalCapacity)
+    {
+        if (prefilledSlots is not { } slots)
+        {
+            yield break;
+        }
+
+        if (totalCapacity is > 0 and <= 1000 && (slots < 1 || slots > totalCapacity))
+        {
+            yield return new MatchValidationError(
+                "PrefilledSlots",
+                "As vagas já preenchidas (incluindo você) devem estar entre 1 e a capacidade total.");
+        }
+        else if (slots < 1)
+        {
+            yield return new MatchValidationError("PrefilledSlots", "As vagas já preenchidas (incluindo você) devem ser no mínimo 1.");
+        }
+    }
+
+    /// <summary>
     /// Campos próprios da ocorrência (datas, capacidade, mínimo) para a edição de
     /// uma data isolada (spec 0014): as mesmas regras de <see cref="Validate"/>
     /// mais a guarda de ano, que evita estouro de data em cálculos posteriores.
+    /// <paramref name="prefilledSlots"/> (spec 0033, R7) é opcional; informado, deve estar em
+    /// <c>1..totalCapacity</c>.
     /// </summary>
     public static List<MatchValidationError> ValidateOccurrence(
         DateTimeOffset startsAt,
         DateTimeOffset endsAt,
         int totalCapacity,
         int minimumPlayers,
-        TimeProvider timeProvider)
+        TimeProvider timeProvider,
+        int? prefilledSlots = null)
     {
         var errors = new List<MatchValidationError>();
 
@@ -221,6 +248,7 @@ internal static class MatchFieldValidation
         }
 
         AddOccurrenceErrors(errors, startsAt, endsAt, totalCapacity, minimumPlayers, timeProvider);
+        errors.AddRange(ValidatePrefilledSlots(prefilledSlots, totalCapacity));
         return errors;
     }
 

@@ -7,6 +7,7 @@ namespace Fecha11.Shared.Contracts.Matches;
 /// <param name="MatchStatus">Status da partida (<c>Active</c> ou <c>Cancelled</c>), como texto.</param>
 /// <param name="OccurrenceStatus">Status da ocorrência (<c>Active</c> ou <c>Cancelled</c>), como texto.</param>
 /// <param name="ConfirmedCount">Reservas confirmadas (inclui o organizador).</param>
+/// <param name="ExternalConfirmedCount">Vagas externas pré-preenchidas (spec 0033); consomem vaga junto com <paramref name="ConfirmedCount"/>.</param>
 /// <param name="OrganizerId">Organizador da partida; uso interno entre módulos, nunca serializado em resposta HTTP.</param>
 /// <param name="EndsAt">Término da ocorrência (spec 0021: libera a avaliação).</param>
 public sealed record OccurrenceSummary(
@@ -21,4 +22,5 @@ public sealed record OccurrenceSummary(
     int TotalCapacity,
     int ConfirmedCount,
     Guid OrganizerId,
-    DateTimeOffset EndsAt);
+    DateTimeOffset EndsAt,
+    int ExternalConfirmedCount = 0);

@@ -68,7 +68,7 @@ public enum MatchSortOrder { Soon, Distance, Recent, Availability }
 /// resposta, mesmo padrão já usado em <c>MatchesController.ToResponse</c>.
 /// </summary>
 /// <param name="AvailableSlots">
-/// Vagas reais (R9/R11, spec 0010): <c>TotalCapacity - ConfirmedCount</c>,
+/// Vagas reais (R9/R11, spec 0010): <c>TotalCapacity - ConfirmedCount - ExternalConfirmedCount</c>,
 /// lido direto das colunas; reservas pendentes não consomem vaga.
 /// </param>
 /// <param name="DistanceKm">
@@ -242,7 +242,7 @@ public sealed class ListMatchesUseCase(
         // spec 0010 R11); partida lotada fica fora.
         if (input.HasAvailableSlots == true)
         {
-            query = query.Where(x => x.occurrence.ConfirmedCount < x.occurrence.TotalCapacity);
+            query = query.Where(x => x.occurrence.ConfirmedCount + x.occurrence.ExternalConfirmedCount < x.occurrence.TotalCapacity);
         }
 
         // R10 — data/dia da semana/horário, fuso fixo America/São Paulo
@@ -339,7 +339,7 @@ public sealed class ListMatchesUseCase(
             (MatchSortOrder.Recent, _) => (featured ? query.OrderByDescending(x => featuredIds.Contains(x.match.OrganizerId)).ThenByDescending(x => x.match.CreatedAt) : query.OrderByDescending(x => x.match.CreatedAt))
                 .ThenBy(x => x.occurrence.StartsAt)
                 .ThenBy(x => x.occurrence.Id),
-            (MatchSortOrder.Availability, _) => (featured ? query.OrderByDescending(x => featuredIds.Contains(x.match.OrganizerId)).ThenByDescending(x => x.occurrence.TotalCapacity - x.occurrence.ConfirmedCount) : query.OrderByDescending(x => x.occurrence.TotalCapacity - x.occurrence.ConfirmedCount))
+            (MatchSortOrder.Availability, _) => (featured ? query.OrderByDescending(x => featuredIds.Contains(x.match.OrganizerId)).ThenByDescending(x => x.occurrence.TotalCapacity - x.occurrence.ConfirmedCount - x.occurrence.ExternalConfirmedCount) : query.OrderByDescending(x => x.occurrence.TotalCapacity - x.occurrence.ConfirmedCount - x.occurrence.ExternalConfirmedCount))
                 .ThenBy(x => x.occurrence.StartsAt)
                 .ThenBy(x => x.occurrence.Id),
             (MatchSortOrder.Distance, not null) => (featured ? query.OrderByDescending(x => featuredIds.Contains(x.match.OrganizerId)).ThenBy(x => x.location.Coordinates.Distance(referencePoint)) : query.OrderBy(x => x.location.Coordinates.Distance(referencePoint)))
@@ -378,7 +378,7 @@ public sealed class ListMatchesUseCase(
                     x.match.IsFree,
                     x.match.PricePerParticipant,
                     x.occurrence.TotalCapacity,
-                    x.occurrence.TotalCapacity - x.occurrence.ConfirmedCount,
+                    x.occurrence.TotalCapacity - x.occurrence.ConfirmedCount - x.occurrence.ExternalConfirmedCount,
                     x.location.Coordinates.Distance(referencePoint) / 1000.0,
                     x.location.Coordinates,
                     x.match.CoverImageSource,
@@ -397,7 +397,7 @@ public sealed class ListMatchesUseCase(
                     x.match.IsFree,
                     x.match.PricePerParticipant,
                     x.occurrence.TotalCapacity,
-                    x.occurrence.TotalCapacity - x.occurrence.ConfirmedCount,
+                    x.occurrence.TotalCapacity - x.occurrence.ConfirmedCount - x.occurrence.ExternalConfirmedCount,
                     (double?)null,
                     x.location.Coordinates,
                     x.match.CoverImageSource,

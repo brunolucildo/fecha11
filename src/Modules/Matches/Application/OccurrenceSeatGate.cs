@@ -76,7 +76,7 @@ public sealed class OccurrenceSeatGate(
             FROM "Matches" m
             WHERE o."Id" = {occurrenceId}
               AND m."Id" = o."MatchId"
-              AND o."ConfirmedCount" < o."TotalCapacity"
+              AND o."ConfirmedCount" + o."ExternalConfirmedCount" < o."TotalCapacity"
               AND o."Status" = {activeStatus}
               AND m."Status" = {activeMatchStatus}
               AND o."StartsAt" > {now}

@@ -35,7 +35,7 @@ public interface IOccurrenceSeatGate
 
     /// <summary>
     /// Consome uma vaga com um <c>UPDATE</c> condicional atômico
-    /// (<c>ConfirmedCount &lt; TotalCapacity</c>, partida e ocorrência ativas,
+    /// (<c>ConfirmedCount + ExternalConfirmedCount &lt; TotalCapacity</c>, partida e ocorrência ativas,
     /// início no futuro). Exige transação aberta.
     /// </summary>
     Task<SeatGateResult> TryConsumeAsync(Guid occurrenceId, CancellationToken cancellationToken);

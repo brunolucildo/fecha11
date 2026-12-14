@@ -49,6 +49,7 @@ public sealed class OccurrenceSummaryLookup(DbContext dbContext) : IOccurrenceSu
                     pair.occurrence.ConfirmedCount,
                     pair.match.OrganizerId,
                     pair.occurrence.EndsAt,
+                    pair.occurrence.ExternalConfirmedCount,
                 })
             .ToListAsync(cancellationToken);
 
@@ -66,6 +67,7 @@ public sealed class OccurrenceSummaryLookup(DbContext dbContext) : IOccurrenceSu
                 row.TotalCapacity,
                 row.ConfirmedCount,
                 row.OrganizerId,
-                row.EndsAt));
+                row.EndsAt,
+                row.ExternalConfirmedCount));
     }
 }
