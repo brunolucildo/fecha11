@@ -101,8 +101,7 @@ Como validar que a spec foi atendida:
 
 ## 12. Refinamento
 
-| Data       | O que mudou            | Motivo                                                                                      |
-| ---------- | ---------------------- | ------------------------------------------------------------------------------------------- |
-| 2026-12-14 | Spec criada (rascunho) | Achados da verificação visual de 2026-12-14 (capturas em 390 e 1280 px) aprovados por Bruno |
-
-| 2026-12-14 | R3 e R4 (perfil) removidos desta spec e substituídos pela spec `0037-profile-menu-sections`; risco e pergunta sobre reordenar o perfil retirados | Bruno escolheu um menu com uma tela por seção, que absorve a reordenação do perfil |
+| Data       | O que mudou                                                                                                                                      | Motivo                                                                                      |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
+| 2026-12-14 | Spec criada (rascunho)                                                                                                                           | Achados da verificação visual de 2026-12-14 (capturas em 390 e 1280 px) aprovados por Bruno |
+| 2026-12-14 | R3 e R4 (perfil) removidos desta spec e substituídos pela spec `0037-profile-menu-sections`; risco e pergunta sobre reordenar o perfil retirados | Bruno escolheu um menu com uma tela por seção, que absorve a reordenação do perfil          |
