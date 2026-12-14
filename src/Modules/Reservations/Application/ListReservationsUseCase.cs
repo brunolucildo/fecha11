@@ -21,14 +21,18 @@ public sealed record ListReservationsInput(
     int Page,
     int PageSize);
 
-/// <summary>Item da lista do organizador: nunca expõe e-mail, telefone, data de nascimento nem <c>userId</c>.</summary>
+/// <summary>
+/// Item da lista do organizador: nunca expõe e-mail, telefone, data de nascimento nem <c>userId</c>.
+/// <c>PhotoUrl</c> (spec 0034, R10) é a URL pública da foto de perfil ou <c>null</c>; só o organizador acessa esta lista.
+/// </summary>
 public sealed record ReservationListItem(
     Guid ReservationId,
     string DisplayName,
     MatchReservationStatus Status,
     DateTimeOffset CreatedAt,
     bool IsOrganizer,
-    ReservationPaymentStatus? PaymentStatus);
+    ReservationPaymentStatus? PaymentStatus,
+    string? PhotoUrl);
 
 public sealed record ListReservationsResult(
     ListReservationsOutcome Outcome,
@@ -49,7 +53,8 @@ public sealed record ListReservationsResult(
 public sealed class ListReservationsUseCase(
     DbContext dbContext,
     IOccurrenceInfoProvider occurrenceInfoProvider,
-    IUserDisplayNameLookup userDisplayNameLookup)
+    IUserDisplayNameLookup userDisplayNameLookup,
+    IUserPhotoLookup userPhotoLookup)
 {
     public const int DefaultPageSize = 20;
     public const int MaxPageSize = 50;
@@ -94,6 +99,10 @@ public sealed class ListReservationsUseCase(
             pageRows.Select(row => row.UserId).ToList(),
             cancellationToken);
 
+        var photos = await userPhotoLookup.GetPhotoUrlsAsync(
+            pageRows.Select(row => row.UserId).ToList(),
+            cancellationToken);
+
         var items = pageRows
             .Select(row => new ReservationListItem(
                 row.Id,
@@ -103,7 +112,8 @@ public sealed class ListReservationsUseCase(
                 row.UserId == info.OrganizerId,
                 row.Status == MatchReservationStatus.Confirmed && !info.IsFree && row.UserId != info.OrganizerId
                     ? row.PaymentStatus
-                    : null))
+                    : null,
+                photos.GetValueOrDefault(row.UserId)))
             .ToList();
 
         return new ListReservationsResult(ListReservationsOutcome.Found, items, page, pageSize, hasNextPage);

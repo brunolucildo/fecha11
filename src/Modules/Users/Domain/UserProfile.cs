@@ -2,8 +2,8 @@ namespace Fecha11.Modules.Users.Domain;
 
 /// <summary>
 /// Perfil do usuário (módulo Users). Campos pessoais expandidos pela spec
-/// 0005 (fatia 1 — "Perfil"): foto (somente leitura, sempre <c>null</c> nesta
-/// fatia — upload real fica para o P1), data de nascimento, telefone,
+/// 0005 (fatia 1 — "Perfil"): foto (chave do objeto no storage, spec 0034),
+/// data de nascimento, telefone,
 /// endereço. Todos os campos novos são anuláveis de propósito (facilita a
 /// futura anonimização de conta, P1/P2, sem exigir migration nova —
 /// `.specs/0005-user-profile-preferences.md`, seção "Riscos e dependências").
@@ -22,11 +22,12 @@ public sealed class UserProfile
     public required string FullName { get; set; }
 
     /// <summary>
-    /// Somente leitura nesta fatia — nunca aceito por nenhum request DTO
-    /// (plano, "Contratos de dados"). Sempre <c>null</c> até o P1 implementar
-    /// upload real (Supabase Storage).
+    /// Chave do objeto da foto de perfil no storage (<c>avatars/{guid}.jpg</c>, sem id de
+    /// usuário; spec 0034, ADR 0037) ou <c>null</c> (sem foto). Nunca aceita por nenhum
+    /// request DTO: só os endpoints <c>PUT/DELETE /me/profile/photo</c> a alteram. A URL
+    /// pública é montada na leitura por <c>UserPhotoUrlBuilder</c>.
     /// </summary>
-    public string? PhotoUrl { get; set; }
+    public string? PhotoKey { get; set; }
 
     /// <summary>
     /// Data de nascimento (opcional). Validada no caso de uso: não pode estar

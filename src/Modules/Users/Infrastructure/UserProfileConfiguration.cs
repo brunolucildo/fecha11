@@ -26,7 +26,8 @@ public sealed class UserProfileConfiguration : IEntityTypeConfiguration<UserProf
 
         // Campos da spec 0005 (fatia 1) — todos anuláveis de propósito
         // (futura anonimização de conta sem migration nova).
-        builder.Property(profile => profile.PhotoUrl);
+        // Chave do objeto no storage (`avatars/{guid:N}.jpg`, 44 caracteres).
+        builder.Property(profile => profile.PhotoKey).HasMaxLength(100);
 
         builder.Property(profile => profile.BirthDate);
 

@@ -86,7 +86,8 @@ public sealed class ReservationsController(
                         item.Status.ToString(),
                         item.CreatedAt,
                         item.IsOrganizer,
-                        item.PaymentStatus?.ToString()))
+                        item.PaymentStatus?.ToString(),
+                        item.PhotoUrl))
                     .ToList(),
                 result.Page,
                 result.PageSize,
@@ -500,7 +501,8 @@ public sealed record ReservationListItemResponse(
     string Status,
     DateTimeOffset CreatedAt,
     bool IsOrganizer,
-    string? PaymentStatus);
+    string? PaymentStatus,
+    string? PhotoUrl);
 
 /// <summary>Corpo do <c>200</c> de <c>GET .../reservations</c> (paginação <c>page</c>/<c>pageSize</c>, padrão 20, máx 50).</summary>
 public sealed record ListReservationsResponse(

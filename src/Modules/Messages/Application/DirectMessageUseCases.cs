@@ -40,11 +40,16 @@ public sealed record DmResult<T>(DmOutcome Outcome, T? Value = default)
 /// <summary>Alvo para iniciar conversa: o contexto compartilhado que leva ao destinatário (sem userId).</summary>
 public sealed record DmTarget(string? Kind, Guid? MatchId, Guid? GroupId, Guid? MemberId, Guid? ReservationId);
 
-public sealed record ConversationRef(Guid Id, string CounterpartName);
+/// <param name="CounterpartPhotoUrl">
+/// Foto pública do outro lado (spec 0034, R10); <c>null</c> sem foto ou quando o outro lado bloqueou o
+/// chamador (o avatar volta às iniciais). Nunca traz id de usuário nem a chave do objeto.
+/// </param>
+public sealed record ConversationRef(Guid Id, string CounterpartName, string? CounterpartPhotoUrl);
 
 public sealed record ConversationListItem(
     Guid Id,
     string CounterpartName,
+    string? CounterpartPhotoUrl,
     DateTimeOffset? LastMessageAt,
     string? Preview,
     bool Unread,
@@ -54,7 +59,7 @@ public sealed record ReportReceipt(bool Created);
 
 public sealed record DmMessageView(long Id, bool IsMine, string? Text, DateTimeOffset CreatedAt);
 
-public sealed record DmPage(string CounterpartName, bool BlockedByMe, bool CanWrite, IReadOnlyList<DmMessageView> Items, bool HasMore);
+public sealed record DmPage(string CounterpartName, string? CounterpartPhotoUrl, bool BlockedByMe, bool CanWrite, IReadOnlyList<DmMessageView> Items, bool HasMore);
 
 /// <summary>
 /// Mensagem direta 1:1 (spec 0027, ADR 0031). Iniciar só por contexto compartilhado (organizador de partida,
@@ -69,6 +74,7 @@ public sealed class DirectMessageUseCases(
     IGroupMembersLookup groupMembers,
     IReservationParticipantLookup participants,
     IUserDisplayNameLookup displayNames,
+    IUserPhotoLookup photos,
     INotificationPublisher notificationPublisher,
     TimeProvider timeProvider)
 {
@@ -129,7 +135,8 @@ public sealed class DirectMessageUseCases(
             cancellationToken);
 
         var name = await displayNames.GetDisplayNameAsync(other, cancellationToken) ?? Fallback;
-        return new DmResult<ConversationRef>(DmOutcome.Ok, new ConversationRef(conversationId, name));
+        var photo = await CounterpartPhotoAsync(callerId, other, cancellationToken);
+        return new DmResult<ConversationRef>(DmOutcome.Ok, new ConversationRef(conversationId, name, photo));
     }
 
     public async Task<IReadOnlyList<ConversationListItem>> ListAsync(Guid callerId, CancellationToken cancellationToken)
@@ -147,6 +154,14 @@ public sealed class DirectMessageUseCases(
             .Where(b => b.BlockerId == callerId && others.Contains(b.BlockedId))
             .Select(b => b.BlockedId)
             .ToListAsync(cancellationToken)).ToHashSet();
+
+        // Quem me bloqueou: a foto dessa contraparte não é devolvida (o avatar volta às iniciais).
+        var blockedMe = (await dbContext.Set<UserBlock>().AsNoTracking()
+            .Where(b => b.BlockedId == callerId && others.Contains(b.BlockerId))
+            .Select(b => b.BlockerId)
+            .ToListAsync(cancellationToken)).ToHashSet();
+        var names = await displayNames.GetDisplayNamesAsync(others, cancellationToken);
+        var photoUrls = await photos.GetPhotoUrlsAsync(others.Where(o => !blockedMe.Contains(o)).ToList(), cancellationToken);
 
         var ids = rows.Select(r => r.Id).ToList();
         var lastRead = await dbContext.Set<ConversationReadState>().AsNoTracking()
@@ -167,10 +182,10 @@ public sealed class DirectMessageUseCases(
                 .Where(m => m.ConversationId == row.Id)
                 .OrderByDescending(m => m.Id)
                 .FirstOrDefaultAsync(cancellationToken);
-            var name = await displayNames.GetDisplayNameAsync(other, cancellationToken) ?? Fallback;
             items.Add(new ConversationListItem(
                 row.Id,
-                name,
+                names.GetValueOrDefault(other) ?? Fallback,
+                photoUrls.GetValueOrDefault(other),
                 row.LastMessageAt,
                 Preview(last?.Text),
                 Unread: lastFromOther.TryGetValue(row.Id, out var maxOther) && maxOther > lastRead.GetValueOrDefault(row.Id),
@@ -232,7 +247,8 @@ public sealed class DirectMessageUseCases(
         var blockedByMe = await dbContext.Set<UserBlock>().AsNoTracking()
             .AnyAsync(b => b.BlockerId == callerId && b.BlockedId == other, cancellationToken);
 
-        return new DmResult<DmPage>(DmOutcome.Ok, new DmPage(name, blockedByMe, CanWrite: !blockedByMe, items, hasMore));
+        var photo = await CounterpartPhotoAsync(callerId, other, cancellationToken);
+        return new DmResult<DmPage>(DmOutcome.Ok, new DmPage(name, photo, blockedByMe, CanWrite: !blockedByMe, items, hasMore));
     }
 
     public async Task<DmResult<DmMessageView>> SendAsync(Guid callerId, Guid conversationId, string? text, CancellationToken cancellationToken)
@@ -493,6 +509,20 @@ public sealed class DirectMessageUseCases(
                             : null;
                 }
         }
+    }
+
+    /// <summary>Foto pública da contraparte, ou <c>null</c> se ela me bloqueou ou não tem foto (spec 0034, R10).</summary>
+    private async Task<string?> CounterpartPhotoAsync(Guid callerId, Guid other, CancellationToken cancellationToken)
+    {
+        var blockedMe = await dbContext.Set<UserBlock>().AsNoTracking()
+            .AnyAsync(b => b.BlockerId == other && b.BlockedId == callerId, cancellationToken);
+        if (blockedMe)
+        {
+            return null;
+        }
+
+        var urls = await photos.GetPhotoUrlsAsync([other], cancellationToken);
+        return urls.GetValueOrDefault(other);
     }
 
     private async Task<Conversation?> FindForAsync(Guid callerId, Guid conversationId, CancellationToken cancellationToken) =>
