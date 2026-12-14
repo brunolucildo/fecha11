@@ -7,11 +7,11 @@
 
 ## Os três sinais e o caminho de cada um
 
-| Sinal | Ferramenta | Caminho |
-|---|---|---|
-| Logs | Serilog, estruturado, saída para console/arquivo | Render e Vercel expõem logs nativos da plataforma; sem agregador externo pago no MVP |
-| Métricas | Nenhuma ferramenta de APM paga no MVP | ⚠ A DEFINIR: revisitar se o orçamento mudar ou o tráfego crescer — dono: Bruno |
-| Traces | Nenhuma ferramenta dedicada no MVP | ⚠ A DEFINIR: mesma condição acima — dono: Bruno |
+| Sinal    | Ferramenta                                       | Caminho                                                                              |
+| -------- | ------------------------------------------------ | ------------------------------------------------------------------------------------ |
+| Logs     | Serilog, estruturado, saída para console/arquivo | Render e Vercel expõem logs nativos da plataforma; sem agregador externo pago no MVP |
+| Métricas | Nenhuma ferramenta de APM paga no MVP            | ⚠ A DEFINIR: revisitar se o orçamento mudar ou o tráfego crescer — dono: Bruno       |
+| Traces   | Nenhuma ferramenta dedicada no MVP               | ⚠ A DEFINIR: mesma condição acima — dono: Bruno                                      |
 
 Decisão explícita (rodada de qualidade/operação, 2026-12-04): sem ferramenta de APM paga agora, dado o orçamento zero. Logging estruturado é o sinal prioritário no MVP.
 
@@ -21,7 +21,7 @@ Decisão explícita (rodada de qualidade/operação, 2026-12-04): sem ferramenta
 
 ## O que nunca é logado
 
-Regra fixa (decidida): **nunca logar** senha, token de sessão, endereço completo, data de nascimento completa, telefone. Logs podem referenciar um usuário pelo `UserId`, nunca pelos campos de PII acima.
+Regra fixa (decidida): **nunca logar** senha, token de sessão, endereço completo, data de nascimento completa, telefone. Logs podem referenciar um usuário pelo `UserId`, nunca pelos campos de PII acima. **Foto de perfil (spec 0034):** nunca logar a chave do objeto (`avatars/...`), a URL pública, o nome do arquivo enviado nem os bytes; falhas de upload/remoção logam só uma mensagem fixa sobre o tipo da falha, sem `UserId`, chave nem URL. O cliente HTTP do Supabase Storage tem os loggers padrão do `IHttpClientFactory` removidos (eles registrariam a URI completa do objeto).
 
 ## Instrumentação (onde e como)
 
@@ -48,10 +48,10 @@ Nenhum alerta ou dashboard automatizado no MVP (decorre de "sem meta formal de S
 
 ## Decisões e premissas
 
-| Item | Estado | Origem | Impacto | Dono (se pendente) |
-|---|---|---|---|---|
-| Serilog, sem APM pago no MVP | decidido | Rodada de qualidade/operação, 2026-12-04 | Define a instrumentação disponível | — |
-| O que nunca é logado | decidido | Rodada de qualidade/operação, 2026-12-04 | Regra de todo o código que loga | — |
-| Convenção de campos estruturados | A DEFINIR | Não decidido, não bloqueante | Baixo | Bruno |
-| Teste automatizado de observabilidade | A DEFINIR | Não decidido, não bloqueante | Baixo | Bruno |
-| Alertas/dashboards | Fora do MVP (consequência de "sem SLA formal") | Rodada de qualidade/operação, 2026-12-04 | Revisitar com tráfego real | Bruno |
+| Item                                  | Estado                                         | Origem                                   | Impacto                            | Dono (se pendente) |
+| ------------------------------------- | ---------------------------------------------- | ---------------------------------------- | ---------------------------------- | ------------------ |
+| Serilog, sem APM pago no MVP          | decidido                                       | Rodada de qualidade/operação, 2026-12-04 | Define a instrumentação disponível | —                  |
+| O que nunca é logado                  | decidido                                       | Rodada de qualidade/operação, 2026-12-04 | Regra de todo o código que loga    | —                  |
+| Convenção de campos estruturados      | A DEFINIR                                      | Não decidido, não bloqueante             | Baixo                              | Bruno              |
+| Teste automatizado de observabilidade | A DEFINIR                                      | Não decidido, não bloqueante             | Baixo                              | Bruno              |
+| Alertas/dashboards                    | Fora do MVP (consequência de "sem SLA formal") | Rodada de qualidade/operação, 2026-12-04 | Revisitar com tráfego real         | Bruno              |
