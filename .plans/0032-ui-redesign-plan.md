@@ -1,6 +1,6 @@
 # Plano — Redesenho da interface (0032)
 
-- **Status:** pronto para implementar
+- **Status:** mesclado na `main` (PR #46); fechamento formal das fatias e verificação manual pendentes de Bruno
 - **Slug:** 0032-ui-redesign
 - **Spec:** `.specs/0032-ui-redesign.md`
 - **Data:** 2026-12-13

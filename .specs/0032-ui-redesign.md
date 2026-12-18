@@ -1,6 +1,6 @@
 # 0032 — Redesenho da interface conforme DESIGN/DESIGN_SYSTEM e telas aprovadas
 
-- **Status:** em implementação
+- **Status:** mesclada na `main` (PR #46); cobertura por tela e verificação manual pendentes de Bruno
 - **Slug:** 0032-ui-redesign
 - **Data:** 2026-12-13
 - **Owner:** Bruno Silva
