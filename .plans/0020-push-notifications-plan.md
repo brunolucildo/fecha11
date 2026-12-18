@@ -1,6 +1,6 @@
 # Plano — Push notifications
 
-- **Status:** implementado (fatias 1–5 concluídas; pendências do responsável abaixo) (Advisor: APROVADO COM AJUSTES A1–A16, incorporados; Bruno autorizou em 2026-12-12 seguir sem pausas e confirmou fail-closed das `VAPID_*`)
+- **Status:** concluído (2026-12-18). Fatias 1–5 implementadas em 2026-12-12 (Advisor: APROVADO COM AJUSTES A1–A16, incorporados); Bruno provisionou as `VAPID_*` no Render e finalizou a spec.
 - **Slug:** push-notifications
 - **Spec:** `.specs/0020-push-notifications.md`
 - **Data:** 2026-12-12
