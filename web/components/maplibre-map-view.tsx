@@ -27,7 +27,7 @@ if (typeof window !== "undefined") {
  * pins de coordenadas diferentes e próximas, e o clique no cluster dá zoom.
  */
 
-const CLUSTER_RADIUS_PX = 60;
+const CLUSTER_RADIUS_PX = 40;
 const MAX_CLUSTER_ZOOM = 16;
 
 type PinProperties = { key: string; count: number };
