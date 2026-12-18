@@ -49,7 +49,7 @@ public sealed class MatchDetailsTests
     private static readonly string[] ExpectedDetailFields =
     [
         "matchId", "occurrenceId", "name", "description", "sportCategoryId", "competitionLevelId",
-        "minAge", "maxAge", "isFree", "pricePerParticipant", "approvalMode", "additionalInstructions",
+        "minAge", "maxAge", "isFree", "pricePerParticipant", "shareCode", "approvalMode", "additionalInstructions",
         "startsAt", "endsAt", "totalCapacity", "minimumPlayers", "availableSlots", "confirmedCount",
         "myReservationStatus", "myReservationId", "isOrganizer", "myLastOutcome", "occurrenceStatus",
         "organizerDisplayName", "neighborhood", "city", "state", "address", "distanceKm",

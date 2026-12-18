@@ -39,6 +39,11 @@ public sealed class MatchConfiguration : IEntityTypeConfiguration<Match>
         builder.Property(match => match.CoverImageKey).HasMaxLength(200);
         builder.Property(match => match.CoverPlaceId).HasMaxLength(300);
 
+        // Código do link compartilhável (spec 0038): único; o índice é a rede de
+        // segurança do gerador contra corrida.
+        builder.Property(match => match.ShareCode).IsRequired().HasMaxLength(ShareCodeGenerator.Length);
+        builder.HasIndex(match => match.ShareCode).IsUnique();
+
         builder.HasOne<SportCategory>()
             .WithMany()
             .HasForeignKey(match => match.SportCategoryId)

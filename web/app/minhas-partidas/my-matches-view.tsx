@@ -44,6 +44,9 @@ export function MyMatchesView() {
   const searchParams = useSearchParams();
   const tab: TabId =
     searchParams.get("aba") === "organizadas" ? "organizadas" : "participacoes";
+  // Códigos novos gerados em "Gerar novo link" (R18), por partida: valem para
+  // todos os cartões da mesma série, nas duas seções.
+  const [shareCodes, setShareCodes] = useState<Record<string, string>>({});
   const [organizedMounted, setOrganizedMounted] = useState(
     tab === "organizadas",
   );
@@ -61,6 +64,10 @@ export function MyMatchesView() {
       router.replace(loginRedirectFor(tab));
     }
   }, [auth.status, router, tab]);
+
+  function handleShareCodeRegenerated(matchId: string, shareCode: string) {
+    setShareCodes((current) => ({ ...current, [matchId]: shareCode }));
+  }
 
   function goToLogin() {
     router.replace(loginRedirectFor(tab));
@@ -210,7 +217,12 @@ export function MyMatchesView() {
               path="/api/v1/me/matches?section=Active"
               idOf={occurrenceId}
               renderItem={(item) => (
-                <OrganizedCard item={item} allowPendingLink />
+                <OrganizedCard
+                  item={item}
+                  allowPendingLink
+                  shareCode={shareCodes[item.matchId]}
+                  onShareCodeRegenerated={handleShareCodeRegenerated}
+                />
               )}
               emptyMessage="Você não tem partidas ativas. Crie uma e chame a galera."
               emptyAction={{ href: "/partidas/criar", label: "Criar partida" }}
@@ -222,7 +234,12 @@ export function MyMatchesView() {
               path="/api/v1/me/matches?section=Past"
               idOf={occurrenceId}
               renderItem={(item) => (
-                <OrganizedCard item={item} allowPendingLink={false} />
+                <OrganizedCard
+                  item={item}
+                  allowPendingLink={false}
+                  shareCode={shareCodes[item.matchId]}
+                  onShareCodeRegenerated={handleShareCodeRegenerated}
+                />
               )}
               emptyMessage="As partidas que já rolaram ou foram canceladas aparecem aqui."
               onUnauthorized={goToLogin}

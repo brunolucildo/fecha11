@@ -363,6 +363,11 @@ namespace Fecha11.Api.Infrastructure.Migrations
                         .HasPrecision(10, 2)
                         .HasColumnType("numeric(10,2)");
 
+                    b.Property<string>("ShareCode")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)");
+
                     b.Property<string>("SportCategoryId")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -376,6 +381,9 @@ namespace Fecha11.Api.Infrastructure.Migrations
                     b.HasIndex("CompetitionLevelId");
 
                     b.HasIndex("OrganizerId");
+
+                    b.HasIndex("ShareCode")
+                        .IsUnique();
 
                     b.HasIndex("SportCategoryId");
 

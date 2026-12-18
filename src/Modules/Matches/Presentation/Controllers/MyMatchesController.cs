@@ -71,7 +71,10 @@ public sealed class MyMatchesController(ListMyMatchesUseCase listMyMatchesUseCas
                     item.TotalCapacity,
                     item.ConfirmedCount,
                     item.AvailableSlots,
-                    item.PendingCount))
+                    item.PendingCount,
+                    item.ShareCode,
+                    item.Neighborhood,
+                    item.IsSeries))
                 .ToList(),
             result.Page,
             result.PageSize,
@@ -96,7 +99,10 @@ public sealed record MyMatchItemResponse(
     int TotalCapacity,
     int ConfirmedCount,
     int AvailableSlots,
-    int PendingCount);
+    int PendingCount,
+    string ShareCode,
+    string? Neighborhood,
+    bool IsSeries);
 
 /// <summary>Corpo do <c>200</c> de <c>GET /me/matches</c> (sem <c>totalCount</c>).</summary>
 public sealed record MyMatchesResponse(

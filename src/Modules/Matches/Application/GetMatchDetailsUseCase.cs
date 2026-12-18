@@ -67,6 +67,7 @@ public sealed record MatchAddress(string Street, string ZipCode);
 /// <param name="Occurrences">Todas as ocorrências da partida, ordenadas por <c>StartsAt</c>.</param>
 /// <param name="OccurrenceStatus">Status da ocorrência exibida (<c>Active</c> ou <c>Cancelled</c>).</param>
 /// <param name="ConfirmedParticipants">Confirmados da ocorrência exibida que têm foto ou são o próprio usuário (máx. 10), em ordem sem relação com a de entrada.</param>
+/// <param name="ShareCode">Código do link curto (spec 0038): vai a qualquer usuário autenticado que já vê a partida; nunca em rota anônima.</param>
 public sealed record MatchDetails(
     Guid MatchId,
     Guid OccurrenceId,
@@ -99,6 +100,7 @@ public sealed record MatchDetails(
     int OccurrenceCount,
     IReadOnlyList<MatchDetailsOccurrence> Occurrences,
     MatchOccurrenceStatus OccurrenceStatus,
+    string ShareCode,
     MatchCoverImageSource CoverImageSource = MatchCoverImageSource.None,
     string? CoverImageKey = null,
     OrganizerRating? OrganizerRating = null,
@@ -186,7 +188,8 @@ public sealed class GetMatchDetailsUseCase(
                     x.location.AddressZipCode,
                     x.location.Coordinates.Distance(referencePoint) / 1000.0,
                     x.match.CoverImageSource,
-                    x.match.CoverImageKey))
+                    x.match.CoverImageKey,
+                    x.match.ShareCode))
                 .FirstOrDefaultAsync(cancellationToken)
             : await baseQuery
                 .Select(x => new DetailsRow(
@@ -210,7 +213,8 @@ public sealed class GetMatchDetailsUseCase(
                     x.location.AddressZipCode,
                     (double?)null,
                     x.match.CoverImageSource,
-                    x.match.CoverImageKey))
+                    x.match.CoverImageKey,
+                    x.match.ShareCode))
                 .FirstOrDefaultAsync(cancellationToken);
 
         if (row is null)
@@ -287,6 +291,7 @@ public sealed class GetMatchDetailsUseCase(
                         isOrganizer ? o.ExternalConfirmedCount + 1 : null))
                     .ToList(),
                 occurrence.Status,
+                row.ShareCode,
                 row.CoverImageSource,
                 row.CoverImageKey,
                 organizerRating,
@@ -366,5 +371,6 @@ public sealed class GetMatchDetailsUseCase(
         string AddressZipCode,
         double? DistanceKm,
         MatchCoverImageSource CoverImageSource,
-        string? CoverImageKey);
+        string? CoverImageKey,
+        string ShareCode);
 }

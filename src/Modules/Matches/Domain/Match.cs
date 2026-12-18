@@ -59,6 +59,13 @@ public sealed class Match
     /// <summary><c>place_id</c> do Google; só com <see cref="MatchCoverImageSource.GooglePlace"/>.</summary>
     public string? CoverPlaceId { get; set; }
 
+    /// <summary>
+    /// Código curto único do link compartilhável (spec 0038): 8 símbolos de
+    /// <see cref="ShareCodeGenerator.Alphabet"/>. Nasce aleatório; a criação
+    /// reatribui após checar colisão.
+    /// </summary>
+    public string ShareCode { get; set; } = ShareCodeGenerator.Generate();
+
     /// <summary><see cref="TimeProvider.GetUtcNow"/> no momento da criação.</summary>
     public DateTimeOffset CreatedAt { get; set; }
 }

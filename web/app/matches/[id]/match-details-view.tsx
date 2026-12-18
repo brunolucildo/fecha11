@@ -23,6 +23,7 @@ import {
 } from "@/lib/reviews";
 import { readErrorCode } from "@/lib/api-error";
 import { getSearchLocation } from "@/lib/search-location";
+import { SharePanel } from "@/components/share-panel";
 import { shareMatch } from "@/lib/share";
 import {
   COMPETITION_LEVEL_LABELS,
@@ -128,6 +129,8 @@ type MatchDetails = {
   occurrenceCount: number;
   occurrences: OccurrenceOption[];
   organizerRating?: OrganizerRating | null;
+  /** Spec 0038: código do link curto; ausente em resposta antiga (cai no link do detalhe). */
+  shareCode?: string;
 };
 
 type ConfirmedParticipant = { photoUrl: string | null; isMe: boolean };
@@ -505,6 +508,7 @@ export function MatchDetailsView({
   const auth = useAuth();
   const [state, setState] = useState<ViewState>({ kind: "loading" });
   const [shareFeedback, setShareFeedback] = useState<string | null>(null);
+  const [sharePanelOpen, setSharePanelOpen] = useState(false);
   const requestIdRef = useRef(0);
   // Sem `occurrenceId` na URL, a carga inicial usa a próxima data; depois dela a
   // data exibida fica fixa (recargas, redirects e compartilhar não "pulam").
@@ -909,8 +913,21 @@ export function MatchDetailsView({
     load();
   }
 
-  async function handleShare(name: string) {
-    // Sem latitude/longitude: só a origem + caminho da partida.
+  function handleShareCodeRegenerated(shareCode: string) {
+    setState((current) =>
+      current.kind === "loaded"
+        ? { ...current, match: { ...current.match, shareCode } }
+        : current,
+    );
+  }
+
+  async function handleShare(match: MatchDetails) {
+    if (match.shareCode) {
+      setSharePanelOpen(true);
+      return;
+    }
+    // Resposta sem código: link do detalhe, sem latitude/longitude.
+    const { name } = match;
     const url = `${window.location.origin}${buildPagePath(matchId, effectiveOccurrenceId)}`;
     const outcome = await shareMatch({ name, url });
     if (outcome === "copied") {
@@ -1128,15 +1145,17 @@ export function MatchDetailsView({
           </Link>
           <div className="absolute right-4 top-4 flex gap-2 [&>button]:bg-background [&>button]:text-foreground">
             <NotificationBell variant="cover" />
-            <button
-              type="button"
-              aria-label="Compartilhar partida"
-              data-testid="match-details-share"
-              onClick={() => void handleShare(match.name)}
-              className={COVER_BUTTON}
-            >
-              <Share2 aria-hidden="true" className="size-5" />
-            </button>
+            {!isOccurrenceCancelled && (
+              <button
+                type="button"
+                aria-label="Compartilhar partida"
+                data-testid="match-details-share"
+                onClick={() => void handleShare(match)}
+                className={COVER_BUTTON}
+              >
+                <Share2 aria-hidden="true" className="size-5" />
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -1651,6 +1670,22 @@ export function MatchDetailsView({
         )}
       </div>
 
+      {match.shareCode && (
+        <SharePanel
+          open={sharePanelOpen}
+          onClose={() => setSharePanelOpen(false)}
+          shareCode={match.shareCode}
+          name={match.name}
+          startsAt={match.startsAt}
+          neighborhood={match.neighborhood}
+          city={match.city}
+          occurrenceId={effectiveOccurrenceId}
+          canRegenerate={match.isOrganizer}
+          matchId={match.matchId}
+          onRegenerated={handleShareCodeRegenerated}
+        />
+      )}
+
       <div className="fixed inset-x-0 bottom-(--app-bottom-nav-h) z-30 border-t border-border bg-background shadow-bar md:bottom-0">
         <p
           role="status"
@@ -1713,7 +1748,7 @@ export function MatchDetailsView({
                     variant="brand"
                     size="lg"
                     className="min-w-0 flex-1 px-3"
-                    onClick={() => void handleShare(match.name)}
+                    onClick={() => void handleShare(match)}
                     data-testid="match-details-invite"
                   >
                     Chamar a galera

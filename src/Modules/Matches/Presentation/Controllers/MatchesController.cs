@@ -34,6 +34,7 @@ public sealed class MatchesController(
     CreateMatchUseCase createMatchUseCase,
     UpdateMatchUseCase updateMatchUseCase,
     CancelMatchUseCase cancelMatchUseCase,
+    RegenerateShareCodeUseCase regenerateShareCodeUseCase,
     UpdateOccurrenceUseCase updateOccurrenceUseCase,
     CancelOccurrenceUseCase cancelOccurrenceUseCase,
     UpdateSeriesUseCase updateSeriesUseCase,
@@ -42,6 +43,7 @@ public sealed class MatchesController(
     SearchMatchLocationUseCase searchMatchLocationUseCase,
     GetMatchDetailsUseCase getMatchDetailsUseCase,
     GetMatchPreviewUseCase getMatchPreviewUseCase,
+    GetSharedMatchUseCase getSharedMatchUseCase,
     CoverImageUrlBuilder coverImageUrlBuilder,
     UploadMatchImageUseCase uploadMatchImageUseCase,
     RemoveMatchImageUseCase removeMatchImageUseCase,
@@ -119,6 +121,54 @@ public sealed class MatchesController(
                 result.Preview.StartsAt,
                 coverImageUrlBuilder.Build(result.Preview.CoverImageSource, result.Preview.CoverImageKey)))
             : MatchNotFoundProblem();
+    }
+
+    /// <summary>
+    /// Página pública do link curto (spec 0038, R3–R5, R13) — orquestração em
+    /// <see cref="GetSharedMatchUseCase"/>. Anônima e sem restrição de rota em <c>code</c>:
+    /// código mal formado, inexistente e de partida cancelada voltam o mesmo <c>404</c>
+    /// (corpo idêntico ao do preview). Token inválido é ignorado (responde como anônimo).
+    /// Projeção restrita (<see cref="SharedMatchResponse"/>). Rate limit por IP
+    /// (<see cref="RateLimiterPolicyNames.PublicShare"/>).
+    /// </summary>
+    [HttpGet("share/{code}")]
+    [AllowAnonymous]
+    [EnableRateLimiting(RateLimiterPolicyNames.PublicShare)]
+    [ProducesResponseType(typeof(SharedMatchResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
+    public async Task<IActionResult> GetShared(
+        string code,
+        [FromQuery] string? occurrenceId = null,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await getSharedMatchUseCase.ExecuteAsync(new GetSharedMatchInput(code, RequestedOccurrenceId(occurrenceId)), cancellationToken);
+
+        if (result.Outcome != GetSharedMatchOutcome.Found)
+        {
+            return MatchNotFoundProblem();
+        }
+
+        var shared = result.Match!;
+        return Ok(new SharedMatchResponse(
+            shared.MatchId,
+            shared.OccurrenceId,
+            shared.Name,
+            shared.SportCategoryId,
+            shared.CompetitionLevelId,
+            shared.StartsAt,
+            shared.EndsAt,
+            shared.IsFree,
+            shared.PricePerParticipant,
+            shared.TotalCapacity,
+            shared.AvailableSlots,
+            coverImageUrlBuilder.Build(shared.CoverImageSource, shared.CoverImageKey),
+            ToRatingResponse(shared.OrganizerRating),
+            shared.Neighborhood,
+            shared.City,
+            shared.State,
+            shared.OccurrenceStatus,
+            shared.NextOccurrenceId));
     }
 
     /// <summary>
@@ -895,6 +945,44 @@ public sealed class MatchesController(
     }
 
     /// <summary>
+    /// Gerar novo link da partida (spec 0038, R18) — orquestração em
+    /// <see cref="RegenerateShareCodeUseCase"/>. Sem corpo; <c>OrganizerId</c> do claim.
+    /// O código antigo deixa de funcionar. Rate limit por usuário
+    /// (<see cref="RateLimiterPolicyNames.ShareCodeRegeneration"/>).
+    /// </summary>
+    [HttpPost("{id:guid}/share-code/regenerate")]
+    [EnableRateLimiting(RateLimiterPolicyNames.ShareCodeRegeneration)]
+    [ProducesResponseType(typeof(RegenerateShareCodeResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
+    public async Task<IActionResult> RegenerateShareCode(Guid id, CancellationToken cancellationToken)
+    {
+        var organizerId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+
+        var result = await regenerateShareCodeUseCase.ExecuteAsync(
+            new RegenerateShareCodeInput(id, organizerId),
+            cancellationToken);
+
+        return result.Outcome switch
+        {
+            RegenerateShareCodeOutcome.Regenerated => Ok(new RegenerateShareCodeResponse(result.ShareCode!)),
+            RegenerateShareCodeOutcome.Forbidden => Problem(
+                type: "https://fecha11.app/errors/not-organizer",
+                title: "Acesso negado",
+                detail: "Só o organizador pode gerar um novo link desta pelada.",
+                statusCode: StatusCodes.Status403Forbidden),
+            RegenerateShareCodeOutcome.MatchCancelled => Problem(
+                type: "https://fecha11.app/errors/match-cancelled",
+                title: "Partida cancelada",
+                detail: "Não é possível gerar novo link de uma pelada cancelada.",
+                statusCode: StatusCodes.Status409Conflict),
+            _ => MatchNotFoundProblem(),
+        };
+    }
+
+    /// <summary>
     /// Editar uma única data (spec 0014, R1) — orquestração em
     /// <see cref="UpdateOccurrenceUseCase"/>. Só <c>startsAt</c>, <c>endsAt</c>,
     /// <c>totalCapacity</c> e <c>minimumPlayers</c> (obrigatórios) e <c>prefilledSlots</c> (opcional, spec 0033); nenhum
@@ -1263,7 +1351,8 @@ public sealed class MatchesController(
             occurrences
                 .OrderBy(o => o.StartsAt)
                 .Select(o => new MatchOccurrenceResponse(o.Id, o.StartsAt, o.EndsAt))
-                .ToList());
+                .ToList(),
+            match.ShareCode);
     }
 
     /// <summary>
@@ -1363,6 +1452,7 @@ public sealed class MatchesController(
                 .Select(o => new MatchDetailsOccurrenceResponse(o.OccurrenceId, o.StartsAt, o.Status.ToString(), o.AvailableSlots, o.PrefilledSlots))
                 .ToList(),
             details.OccurrenceStatus.ToString(),
+            details.ShareCode,
             details.CoverImageSource.ToString(),
             ToRatingResponse(details.OrganizerRating),
             details.MyPaymentStatus?.ToString(),
@@ -1618,7 +1708,8 @@ public sealed record MatchResponse(
     string AddressZipCode,
     string CoverImageUrl,
     int OccurrenceCount,
-    IReadOnlyList<MatchOccurrenceResponse> Occurrences);
+    IReadOnlyList<MatchOccurrenceResponse> Occurrences,
+    string ShareCode);
 
 /// <summary>Uma ocorrência da série em <see cref="MatchResponse"/>.</summary>
 public sealed record MatchOccurrenceResponse(Guid OccurrenceId, DateTimeOffset StartsAt, DateTimeOffset EndsAt);
@@ -1629,6 +1720,9 @@ public sealed record MatchOccurrenceResponse(Guid OccurrenceId, DateTimeOffset S
 /// <c>"Cancelled"</c> numa resposta de sucesso (idempotente).
 /// </summary>
 public sealed record MatchCancelResponse(Guid Id, string Status, string OccurrenceStatus);
+
+/// <summary>Corpo de <c>200</c> de <c>POST /api/v1/matches/{id}/share-code/regenerate</c> (spec 0038, R18).</summary>
+public sealed record RegenerateShareCodeResponse(string ShareCode);
 
 /// <summary>Corpo de <c>PATCH /api/v1/matches/{id}/occurrences/{occurrenceId}</c> (spec 0014): os quatro campos próprios da ocorrência, obrigatórios, mais <c>prefilledSlots</c> opcional (spec 0033).</summary>
 public sealed record UpdateOccurrenceRequest
@@ -1771,6 +1865,7 @@ public sealed record ListMatchesResponse(
 /// <param name="Occurrences">Todas as ocorrências, ordenadas por <c>StartsAt</c>, sem dados de terceiros.</param>
 /// <param name="ConfirmedParticipants">Escalação com fotos da ocorrência exibida (spec 0034): só quem tem foto ou é o próprio usuário, máx. 10, ordem sem relação com a de entrada; sem nome nem id.</param>
 /// <param name="OccurrenceStatus">Status da ocorrência exibida (<c>Active</c> ou <c>Cancelled</c>).</param>
+/// <param name="ShareCode">Código do link curto (spec 0038); só nesta resposta autenticada, nunca em rota anônima.</param>
 public sealed record MatchDetailsResponse(
     Guid MatchId,
     Guid OccurrenceId,
@@ -1804,6 +1899,7 @@ public sealed record MatchDetailsResponse(
     int OccurrenceCount,
     IReadOnlyList<MatchDetailsOccurrenceResponse> Occurrences,
     string OccurrenceStatus,
+    string ShareCode,
     string CoverImageSource,
     OrganizerRatingResponse? OrganizerRating,
     string? MyPaymentStatus,
@@ -1834,6 +1930,32 @@ public sealed record MatchPreviewResponse(
     string SportCategoryId,
     DateTimeOffset StartsAt,
     string CoverImageUrl);
+
+/// <summary>
+/// Corpo de sucesso de <c>GET /api/v1/matches/share/{code}</c> (200, spec 0038, R3) — anônimo,
+/// exatamente estas chaves: nunca descrição, rua, número, CEP, coordenadas, organizador
+/// (id ou nome), participantes, contagens de confirmados/externas, vagas pré-preenchidas nem código.
+/// <c>OccurrenceStatus</c> é <c>Active</c> ou <c>Cancelled</c>.
+/// </summary>
+public sealed record SharedMatchResponse(
+    Guid MatchId,
+    Guid OccurrenceId,
+    string Name,
+    string SportCategoryId,
+    string CompetitionLevelId,
+    DateTimeOffset StartsAt,
+    DateTimeOffset EndsAt,
+    bool IsFree,
+    decimal? PricePerParticipant,
+    int TotalCapacity,
+    int AvailableSlots,
+    string CoverImageUrl,
+    OrganizerRatingResponse? OrganizerRating,
+    string Neighborhood,
+    string City,
+    string State,
+    string OccurrenceStatus,
+    Guid? NextOccurrenceId);
 
 /// <summary>
 /// Corpo de sucesso de <c>GET /api/v1/matches</c> para o visitante anônimo (R2, spec 0031):
