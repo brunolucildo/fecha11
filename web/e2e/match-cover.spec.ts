@@ -148,6 +148,10 @@ test("envia uma foto depois de criar a partida, vê na tela de detalhes e remove
   const matchId = await createMatch(page, `Capa upload ${Date.now()}`);
   const preview = page.getByTestId("criar-partida-success-cover-image");
   await expect(preview).toHaveAttribute("src", /match-cover-fallback/);
+  // A capa só vem de foto própria: não existe mais "Usar imagem do local".
+  await expect(page.getByTestId("criar-partida-capa-place-button")).toHaveCount(
+    0,
+  );
 
   await page.getByTestId("criar-partida-capa-file-input").setInputFiles({
     name: "foto.png",
@@ -227,40 +231,4 @@ test("arquivo inválido mostra erro claro e a partida criada continua na tela", 
     "JPEG, PNG ou WebP",
   );
   expect(uploads).toHaveLength(0);
-});
-
-test("usa a foto do local com atribuição, só confirma depois e mostra a foto do Google nos detalhes", async ({
-  page,
-}) => {
-  const matchId = await createMatch(page, `Capa local ${Date.now()}`);
-
-  await page.getByTestId("criar-partida-capa-place-button").click();
-  const suggestion = page.getByTestId("criar-partida-capa-suggestion");
-  await expect(suggestion).toBeVisible({ timeout: 15_000 });
-  await expect(
-    page.getByTestId("criar-partida-capa-suggestion-attribution"),
-  ).toContainText("Fulano de Tal");
-
-  // Cancelar não grava nada: a capa segue no fallback.
-  await page.getByTestId("criar-partida-capa-suggestion-cancel").click();
-  await expect(suggestion).toBeHidden();
-  await expect(
-    page.getByTestId("criar-partida-success-cover-image"),
-  ).toHaveAttribute("src", /match-cover-fallback/);
-
-  await page.getByTestId("criar-partida-capa-place-button").click();
-  await expect(suggestion).toBeVisible({ timeout: 15_000 });
-  await page.getByTestId("criar-partida-capa-suggestion-confirm").click();
-  await expect(page.getByTestId("criar-partida-capa-google-note")).toBeVisible({
-    timeout: 15_000,
-  });
-
-  await page.goto(`/matches/${matchId}`);
-  const cover = page.getByTestId("match-details-cover");
-  await expect(cover).toHaveAttribute("src", /lh3\.googleusercontent\.com/, {
-    timeout: 15_000,
-  });
-  await expect(
-    page.getByTestId("match-details-cover-attribution"),
-  ).toContainText("Fulano de Tal");
 });

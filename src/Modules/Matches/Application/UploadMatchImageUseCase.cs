@@ -66,7 +66,7 @@ public sealed class UploadMatchImageUseCase(
         try
         {
             swapped = await MatchCoverChange.TrySwapAsync(
-                dbContext, matchId, snapshot!, MatchCoverImageSource.Upload, newKey, null, cancellationToken);
+                dbContext, matchId, snapshot!, MatchCoverImageSource.Upload, newKey, cancellationToken);
         }
         catch
         {

@@ -30,7 +30,7 @@ public sealed class RemoveMatchImageUseCase(
         }
 
         var swapped = await MatchCoverChange.TrySwapAsync(
-            dbContext, matchId, snapshot, MatchCoverImageSource.None, null, null, cancellationToken);
+            dbContext, matchId, snapshot, MatchCoverImageSource.None, null, cancellationToken);
         if (!swapped)
         {
             return new MatchCoverResult(MatchCoverOutcome.CoverConflict);

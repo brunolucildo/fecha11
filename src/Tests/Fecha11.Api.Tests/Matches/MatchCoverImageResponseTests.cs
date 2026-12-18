@@ -18,11 +18,10 @@ namespace Fecha11.Api.Tests.Matches;
 
 /// <summary>
 /// Spec 0015, Fatia 1 (`.plans/0015-match-image-upload-plan.md`): a capa passa a
-/// ter origem persistida (`CoverImageSource`/`CoverImageKey`/`CoverPlaceId`) e
+/// ter origem persistida (`CoverImageSource`/`CoverImageKey`) e
 /// todo `coverImageUrl` sai de <see cref="CoverImageUrlBuilder"/>. Aqui só o
 /// contrato de resposta (sem upload ainda): `Upload` vira URL do storage;
-/// `None` e `GooglePlace` ficam no fallback em cards, listagem, preview e
-/// criação/edição (a foto do Google só aparece nos detalhes, com atribuição).
+/// `None` fica no fallback em cards, listagem, preview e detalhes.
 /// </summary>
 public sealed class MatchCoverImageResponseTests
 {
@@ -56,8 +55,6 @@ public sealed class MatchCoverImageResponseTests
     [Theory]
     [InlineData(MatchCoverImageSource.None, null)]
     [InlineData(MatchCoverImageSource.None, Key)]
-    [InlineData(MatchCoverImageSource.GooglePlace, null)]
-    [InlineData(MatchCoverImageSource.GooglePlace, Key)]
     [InlineData(MatchCoverImageSource.Upload, null)]
     [InlineData(MatchCoverImageSource.Upload, "")]
     public void Builder_falls_back_for_every_other_combination(MatchCoverImageSource source, string? key)
@@ -102,37 +99,6 @@ public sealed class MatchCoverImageResponseTests
 
             var preview = await GetJsonAsync(client, $"{MatchesPath}/{matchId}/preview", null);
             Assert.Equal(expected, preview.GetProperty("coverImageUrl").GetString());
-        }
-        finally
-        {
-            await CleanupAsync(configured, email);
-        }
-    }
-
-    [Fact]
-    public async Task Google_place_cover_never_leaves_the_fallback_outside_the_details_screen()
-    {
-        await using var factory = new MatchTestFactory();
-        await using var configured = WithStorageBase(factory);
-        using var client = configured.CreateClient();
-        var email = UniqueEmail("cover-google");
-
-        try
-        {
-            var (userId, token) = await CreateVerifiedUserAsync(configured, client, email);
-            var day = DayBase.AddDays(2);
-            var matchId = await InsertAsync(configured, userId, AtLocal(day, 10), MatchCoverImageSource.GooglePlace, null, "place-123");
-
-            Assert.Equal(MatchCoverImage.FallbackUrl, await ListedCoverAsync(client, token, day, matchId));
-
-            var details = await GetJsonAsync(client, $"{MatchesPath}/{matchId}", token);
-            Assert.Equal(MatchCoverImage.FallbackUrl, details.GetProperty("coverImageUrl").GetString());
-            Assert.Equal("GooglePlace", details.GetProperty("coverImageSource").GetString());
-
-            // R14: o preview público (og:image) nunca devolve a foto do Google sem atribuição.
-            var preview = await GetJsonAsync(client, $"{MatchesPath}/{matchId}/preview", null);
-            Assert.Equal(MatchCoverImage.FallbackUrl, preview.GetProperty("coverImageUrl").GetString());
-            Assert.DoesNotContain("place-123", preview.GetRawText(), StringComparison.Ordinal);
         }
         finally
         {
@@ -233,8 +199,7 @@ public sealed class MatchCoverImageResponseTests
         Guid organizerId,
         DateTimeOffset startsAt,
         MatchCoverImageSource source,
-        string? key,
-        string? placeId = null)
+        string? key)
     {
         var match = new Match
         {
@@ -249,7 +214,6 @@ public sealed class MatchCoverImageResponseTests
             CreatedAt = DateTimeOffset.UtcNow,
             CoverImageSource = source,
             CoverImageKey = key,
-            CoverPlaceId = placeId,
         };
 
         using var scope = factory.Services.CreateScope();

@@ -32,13 +32,12 @@ public sealed class GeocodingProviderSelectionTests
     [Theory]
     [InlineData("Google")]
     [InlineData("google")]
-    public async Task Development_with_google_opt_in_uses_the_google_geocoder_and_keeps_the_fake_place_image(string provider)
+    public async Task Development_with_google_opt_in_uses_the_google_geocoder(string provider)
     {
         await using var factory = new GeocodingTestFactory(provider, VerificationTestHelpers.DefaultTestGoogleMapsApiKey);
         using var _ = factory.CreateClient();
 
         Assert.IsType<GoogleMapsAddressGeocoder>(factory.Services.GetRequiredService<IAddressGeocoder>());
-        Assert.IsType<FakePlaceImageProvider>(factory.Services.GetRequiredService<IPlaceImageProvider>());
     }
 
     [Fact]

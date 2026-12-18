@@ -4,8 +4,8 @@ namespace Fecha11.Modules.Matches.Domain;
 /// A partida (a "série" — R2, spec 0006): atributos compartilhados por todas
 /// as ocorrências da série quando a recorrência (P1) existir. Capacidade e
 /// vagas moram em <see cref="MatchOccurrence"/>, não aqui (ADR 0010). A capa
-/// (spec 0015, ADR 0023) são três colunas: origem, chave do objeto no storage
-/// e <c>place_id</c> do Google; <c>None</c> mantém o fallback da marca (R7, 0006).
+/// (spec 0015, ADR 0023) são duas colunas: origem (<c>None</c>/<c>Upload</c>) e chave do
+/// objeto no storage; <c>None</c> mantém o fallback da marca (R7, 0006).
 /// </summary>
 public sealed class Match
 {
@@ -55,9 +55,6 @@ public sealed class Match
 
     /// <summary>Caminho do objeto no bucket; só com <see cref="MatchCoverImageSource.Upload"/>.</summary>
     public string? CoverImageKey { get; set; }
-
-    /// <summary><c>place_id</c> do Google; só com <see cref="MatchCoverImageSource.GooglePlace"/>.</summary>
-    public string? CoverPlaceId { get; set; }
 
     /// <summary>
     /// Código curto único do link compartilhável (spec 0038): 8 símbolos de
