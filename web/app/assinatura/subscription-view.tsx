@@ -178,7 +178,7 @@ export function SubscriptionView() {
       {state.kind === "ready" && state.subscription.enabled && (
         <div className="flex flex-col gap-5">
           <ul
-            className="flex flex-col gap-3 rounded-xl bg-brand-band p-5 text-[#eef5ee] md:p-6"
+            className="flex flex-col gap-3 rounded-xl bg-brand-band p-5 text-brand-on-band md:p-6"
             data-testid="subscription-benefits"
           >
             {[
@@ -194,7 +194,7 @@ export function SubscriptionView() {
               <li key={index} className="flex items-start gap-3 text-[15px]">
                 <span
                   aria-hidden="true"
-                  className="mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-lime text-[#0f1a13]"
+                  className="mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-lime text-brand-on-lime"
                 >
                   <Check className="size-3.5" strokeWidth={3} />
                 </span>

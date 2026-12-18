@@ -1,6 +1,6 @@
 # Plano — Redesenho da interface (0032)
 
-- **Status:** mesclado na `main` (PR #46); fechamento formal das fatias e verificação manual pendentes de Bruno
+- **Status:** concluído (2026-12-18). Fatias 1–7 mescladas na `main` (PR #46). Verificação final em 2026-12-18: R1 e R2 conferidos por Bruno; R3 fechado com tokens de marca; R4: lint, `tsc` e Vitest (85 arquivos, 1194 testes) verdes e Playwright em banco limpo com 171 passando e só `push-notifications` falhando (permissão de notificação do navegador de teste, lógica do componente inalterada pelo redesenho; dívida do ambiente de teste).
 - **Slug:** 0032-ui-redesign
 - **Spec:** `.specs/0032-ui-redesign.md`
 - **Data:** 2026-12-13

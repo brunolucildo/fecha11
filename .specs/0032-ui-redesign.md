@@ -1,6 +1,6 @@
 # 0032 — Redesenho da interface conforme DESIGN/DESIGN_SYSTEM e telas aprovadas
 
-- **Status:** mesclada na `main` (PR #46); cobertura por tela e verificação manual pendentes de Bruno
+- **Status:** concluída (2026-12-18). Mesclada na `main` (PR #46); Bruno conferiu R1 e R2; R3 fechado com tokens de marca (`brand-on-band`, `brand-on-band-muted`, `brand-on-lime`, `brand-ink`); R4 verificado (lint, tsc, Vitest, E2E).
 - **Slug:** 0032-ui-redesign
 - **Data:** 2026-12-13
 - **Owner:** Bruno Silva
@@ -27,3 +27,9 @@ O app implementado divergiu das telas aprovadas (mistura A + B, 2026-12-05): con
 | R3 | Nenhuma cor/fonte hardcoded; só tokens | Must | grep |
 | R4 | Zero mudança de comportamento: `npm run lint`, `tsc`, `npm run test` verdes; E2E não regridem | Must | gates |
 | R5 | Escalas de raio, sombra e movimento definidas e documentadas | Should | `DESIGN_SYSTEM.md` atualizado |
+
+## Refinamento
+
+| Data | O que mudou | Motivo |
+|---|---|---|
+| 2026-12-18 | Status `concluída`; 26 cores hexadecimais fixas viram tokens de marca | R3 (nenhuma cor hardcoded) não estava atendido |

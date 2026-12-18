@@ -55,7 +55,7 @@ export function NotificationBell({
           className={`relative flex size-11 items-center justify-center rounded-full outline-none transition-colors focus-visible:ring-3 focus-visible:ring-brand-lime/60 ${
             variant === "cover"
               ? "bg-brand-band text-white shadow-lift"
-              : "border border-white/15 text-[#eef5ee] hover:bg-white/10"
+              : "border border-white/15 text-brand-on-band hover:bg-white/10"
           }`}
         >
           <Bell aria-hidden="true" className="size-5" />
@@ -63,7 +63,7 @@ export function NotificationBell({
             <span
               aria-hidden="true"
               data-testid="notification-bell-count"
-              className="score absolute -right-1 -top-1 flex min-w-5 items-center justify-center rounded-full bg-brand-lime px-1 text-xs leading-5 text-[#0f1a13]"
+              className="score absolute -right-1 -top-1 flex min-w-5 items-center justify-center rounded-full bg-brand-lime px-1 text-xs leading-5 text-brand-on-lime"
             >
               {formatUnreadBadge(count)}
             </span>

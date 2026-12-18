@@ -85,7 +85,7 @@ export default function Home() {
 
   return (
     <main className="flex flex-1 flex-col bg-background text-foreground">
-      <section className="rounded-b-3xl bg-brand-band px-5 pt-4 pb-10 text-[#eef5ee] md:px-8 md:pt-8 md:pb-16">
+      <section className="rounded-b-3xl bg-brand-band px-5 pt-4 pb-10 text-brand-on-band md:px-8 md:pt-8 md:pb-16">
         <div className="mx-auto grid max-w-5xl items-center gap-10 md:grid-cols-[1.2fr_1fr] md:gap-12">
           <div className="flex flex-col gap-5">
             <h1
@@ -96,7 +96,7 @@ export default function Home() {
               Faltou jogador? A gente fecha o time.
             </h1>
             <p
-              className="max-w-md text-base leading-relaxed text-[#eef5ee]/75"
+              className="max-w-md text-base leading-relaxed text-brand-on-band/75"
               style={enter(120)}
             >
               Ache uma pelada com vaga perto de você ou chame a galera para a
@@ -119,7 +119,7 @@ export default function Home() {
                   variant="outline"
                   className={cn(
                     CTA_CLASS,
-                    "border-white/25 bg-transparent text-[#eef5ee] hover:bg-white/10 hover:text-[#eef5ee]",
+                    "border-white/25 bg-transparent text-brand-on-band hover:bg-white/10 hover:text-brand-on-band",
                   )}
                 >
                   <Link href="/cadastro" data-testid="home-cta-cadastro">
@@ -145,7 +145,7 @@ export default function Home() {
                   variant="outline"
                   className={cn(
                     CTA_CLASS,
-                    "border-white/25 bg-transparent text-[#eef5ee] hover:bg-white/10 hover:text-[#eef5ee]",
+                    "border-white/25 bg-transparent text-brand-on-band hover:bg-white/10 hover:text-brand-on-band",
                   )}
                 >
                   <Link

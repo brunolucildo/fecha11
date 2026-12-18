@@ -92,7 +92,7 @@ function Logo() {
  * canto inferior some e a página fecha a curva.
  */
 const HEADER_CLASS =
-  "relative z-30 min-h-16 items-center gap-3 bg-brand-band px-5 pt-[env(safe-area-inset-top)] text-[#eef5ee] md:sticky md:top-0 md:rounded-none md:px-[max(2rem,calc((100vw-72rem)/2))]";
+  "relative z-30 min-h-16 items-center gap-3 bg-brand-band px-5 pt-[env(safe-area-inset-top)] text-brand-on-band md:sticky md:top-0 md:rounded-none md:px-[max(2rem,calc((100vw-72rem)/2))]";
 const HEADER_ROUNDED = "rounded-b-3xl";
 
 /** Esqueleto neutro: logo e espaço dos itens (sessão `loading` ou prerender). */
@@ -127,7 +127,7 @@ function TopLink({ item, active }: { item: NavItem; active: boolean }) {
         FOCUS_RING,
         active
           ? "bg-white/10 font-semibold text-brand-lime"
-          : "text-[#c9d8cd] hover:bg-white/10 hover:text-white",
+          : "text-brand-on-band-muted hover:bg-white/10 hover:text-white",
       )}
     >
       <Icon aria-hidden="true" className="size-4" />
@@ -196,7 +196,7 @@ export function AppHeader() {
             disabled={loggingOut}
             data-testid="nav-top-logout"
             className={cn(
-              "hidden min-h-11 items-center gap-2 rounded-full border border-white/15 px-4 text-sm font-medium text-[#eef5ee] transition-colors hover:bg-white/10 disabled:opacity-50 md:inline-flex",
+              "hidden min-h-11 items-center gap-2 rounded-full border border-white/15 px-4 text-sm font-medium text-brand-on-band transition-colors hover:bg-white/10 disabled:opacity-50 md:inline-flex",
               FOCUS_RING,
             )}
           >
@@ -239,7 +239,7 @@ function BottomLink({ item, active }: { item: NavItem; active: boolean }) {
         aria-current={active ? "page" : undefined}
         data-testid={`nav-bottom-item-${item.id}`}
         className={cn(
-          "-mt-7 flex size-14 items-center justify-center justify-self-center rounded-2xl bg-brand-band text-brand-lime shadow-lift ring-4 ring-background transition-transform duration-150 active:scale-95 dark:bg-brand-lime dark:text-[#0f1a13]",
+          "-mt-7 flex size-14 items-center justify-center justify-self-center rounded-2xl bg-brand-band text-brand-lime shadow-lift ring-4 ring-background transition-transform duration-150 active:scale-95 dark:bg-brand-lime dark:text-brand-on-lime",
           BOTTOM_FOCUS,
           active && "outline-2 outline-offset-2 outline-primary",
         )}

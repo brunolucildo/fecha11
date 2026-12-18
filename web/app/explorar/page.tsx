@@ -1051,7 +1051,7 @@ function ExplorarContent() {
 
   return (
     <main className="flex flex-1 flex-col bg-background text-foreground">
-      <div className="rounded-b-3xl bg-brand-band pb-5 text-[#eef5ee]">
+      <div className="rounded-b-3xl bg-brand-band pb-5 text-brand-on-band">
         <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 px-5 md:px-8">
           <button
             type="button"
@@ -1072,7 +1072,7 @@ function ExplorarContent() {
               className={
                 locationDenied
                   ? "text-sm font-semibold"
-                  : "text-sm text-[#eef5ee]/70"
+                  : "text-sm text-brand-on-band/70"
               }
             >
               {locationHintMessage}
@@ -1088,7 +1088,7 @@ function ExplorarContent() {
               onSubmit={handleManualSearchSubmit}
               className="flex flex-col gap-2"
             >
-              <Label htmlFor="explorar-address" className="text-[#eef5ee]">
+              <Label htmlFor="explorar-address" className="text-brand-on-band">
                 Buscar por endereço
               </Label>
               <div className="flex gap-2">
@@ -1142,8 +1142,8 @@ function ExplorarContent() {
                   className={cn(
                     "flex h-16 min-w-14 flex-1 shrink-0 flex-col items-center justify-center rounded-2xl border outline-none transition-[background-color,color,border-color] duration-150 focus-visible:ring-3 focus-visible:ring-brand-lime/60",
                     selected
-                      ? "border-brand-lime bg-brand-lime text-[#0f1a13]"
-                      : "border-white/15 text-[#eef5ee] hover:bg-white/10",
+                      ? "border-brand-lime bg-brand-lime text-brand-on-lime"
+                      : "border-white/15 text-brand-on-band hover:bg-white/10",
                   )}
                 >
                   <span

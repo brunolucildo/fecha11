@@ -460,12 +460,12 @@ export function ConversationView() {
                   data-testid="conversation-message"
                   className={`flex max-w-[85%] flex-col gap-1 px-4 py-2.5 text-[15px] ${
                     message.isMine
-                      ? "self-end rounded-2xl rounded-br-md bg-brand-band text-[#eef5ee]"
+                      ? "self-end rounded-2xl rounded-br-md bg-brand-band text-brand-on-band"
                       : "self-start rounded-2xl rounded-bl-md border border-border bg-card"
                   }`}
                 >
                   <span
-                    className={`text-xs font-semibold ${message.isMine ? "text-[#eef5ee]/70" : "text-muted-foreground"}`}
+                    className={`text-xs font-semibold ${message.isMine ? "text-brand-on-band/70" : "text-muted-foreground"}`}
                   >
                     {message.isMine ? "Você" : counterpart} ·{" "}
                     {formatTime(message.createdAt)}
