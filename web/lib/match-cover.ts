@@ -2,8 +2,8 @@ import { readErrorCode } from "@/lib/api-error";
 import { apiFetch } from "@/lib/session";
 
 /**
- * Capa da partida (spec 0015): upload próprio, foto do local (Google Places)
- * e remoção. Tudo por caminho relativo (rewrite `/api/v1/matches/:path*`).
+ * Capa da partida (spec 0015): upload próprio e remoção (a foto do Google
+ * Places foi retirada, ADR 0039). Tudo por caminho relativo (rewrite `/api/v1/matches/:path*`).
  * Sem barra de progresso: `apiFetch` usa `fetch`, que não reporta progresso de
  * upload; o botão mostra "Enviando…".
  */
@@ -11,19 +11,11 @@ import { apiFetch } from "@/lib/session";
 export const MAX_COVER_BYTES = 5 * 1024 * 1024;
 export const ACCEPTED_COVER_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
-export type CoverImageSource = "None" | "Upload" | "GooglePlace";
+export type CoverImageSource = "None" | "Upload";
 
 export type CoverState = {
   coverImageUrl: string;
   coverImageSource: CoverImageSource;
-};
-
-export type PlaceAttribution = { displayName: string; uri: string | null };
-
-export type PlaceSuggestion = {
-  photoUri: string;
-  attributions: PlaceAttribution[];
-  selectionToken: string;
 };
 
 export type CoverResult<T> =
@@ -39,11 +31,6 @@ const MESSAGES: Record<string, string> = {
   "cover-conflict": "A capa foi alterada em outro lugar. Tente de novo.",
   "image-storage-unavailable":
     "Não foi possível salvar a imagem agora. Tente novamente em instantes.",
-  "place-image-not-found":
-    "Não encontramos uma foto para o local desta partida.",
-  "place-lookup-unavailable":
-    "Não foi possível buscar a foto do local agora. Tente novamente em instantes.",
-  "invalid-selection": "A sugestão expirou. Busque a imagem do local de novo.",
   "not-organizer": "Só quem organiza a partida pode mudar a capa.",
   "match-not-found": "Partida não encontrada.",
 };
@@ -130,60 +117,5 @@ export async function removeCover(matchId: string): Promise<CoverResult<null>> {
     return { ok: true, value: null };
   } catch {
     return networkFailure();
-  }
-}
-
-export async function lookupPlaceImage(
-  matchId: string,
-): Promise<CoverResult<PlaceSuggestion>> {
-  try {
-    const response = await apiFetch(matchPath(matchId, "image/place-lookup"), {
-      method: "POST",
-    });
-    if (!response.ok) {
-      return await failure(response);
-    }
-    return { ok: true, value: (await response.json()) as PlaceSuggestion };
-  } catch {
-    return networkFailure();
-  }
-}
-
-export async function selectPlaceImage(
-  matchId: string,
-  selectionToken: string,
-): Promise<CoverResult<CoverState>> {
-  try {
-    const response = await apiFetch(matchPath(matchId, "image/place"), {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ selectionToken }),
-    });
-    if (!response.ok) {
-      return await failure(response);
-    }
-    return { ok: true, value: (await response.json()) as CoverState };
-  } catch {
-    return networkFailure();
-  }
-}
-
-export type PlaceImage = { photoUri: string; attributions: PlaceAttribution[] };
-
-/** Foto do Google dos detalhes; qualquer falha vira `null` (o fallback da marca fica visível, sem erro). */
-export async function fetchPlaceImage(
-  matchId: string,
-  signal?: AbortSignal,
-): Promise<PlaceImage | null> {
-  try {
-    const response = await apiFetch(matchPath(matchId, "place-image"), {
-      signal,
-    });
-    if (!response.ok) {
-      return null;
-    }
-    return (await response.json()) as PlaceImage;
-  } catch {
-    return null;
   }
 }

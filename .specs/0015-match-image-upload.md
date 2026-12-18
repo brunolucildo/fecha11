@@ -3,7 +3,9 @@
 > Spec executável. Preencha todas as seções; `TODO` é lacuna, não requisito.
 > Use `create-spec` para criar, `refine-spec` para auditar e `implement-me` para executar.
 
-- **Status:** implementada (2026-12-12) — pendente: provisionamento manual (bucket Supabase + `SUPABASE_*` no Render, teto de gasto da Places API, upload de 5 MB no preview do Vercel) e verificação com serviços reais (Bruno)
+- **Status:** implementada (2026-12-12; foto do Google Places retirada em 2026-12-18, ADR 0039) — pendente: provisionamento manual (bucket Supabase + `SUPABASE_*` no Render, teto de gasto da Places API, upload de 5 MB no preview do Vercel) e verificação com serviços reais (Bruno)
+> **Atualização de 2026-12-18:** por decisão de Bruno, a **foto do Google Places foi retirada do produto** (ADR 0039). A capa passa a vir só da imagem enviada pelo próprio usuário. R3 e R4 estão retirados e tudo o que abaixo cita Google Places, atribuição do Google ou teto de gasto da Places API é histórico e não vale mais.
+
 - **Slug:** match-image-upload
 - **Data:** 2026-12-05
 - **Atualizado em:** 2026-12-05
@@ -43,11 +45,11 @@
 |---|---|---|---|
 | R1 | Upload de imagem própria | Must | Given um arquivo de imagem válido (formato e tamanho dentro do limite), When o organizador faz upload ao criar/editar a partida, Then a imagem é salva no Supabase Storage e vira a capa |
 | R2 | Validação de arquivo | Must | Given um arquivo inválido (formato não suportado, maior que o limite), When tentar upload, Then é recusado com mensagem clara do motivo |
-| R3 | Seleção de imagem do Google Places | Must | Given um local que corresponde a um estabelecimento no Google Places, When o organizador escolhe "usar imagem do local", Then uma imagem real do Google Places é definida como capa, com a atribuição exigida pelos termos do Google Maps Platform visível |
-| R4 | Sem correspondência no Google Places | Must | Given um local sem correspondência conhecida, When tentar usar imagem do local, Then o sistema informa que não há imagem disponível e sugere upload próprio ou fallback |
+| R3 | ~~Seleção de imagem do Google Places~~ | — | **Retirado (ADR 0039).** Não existe mais "Usar imagem do local". |
+| R4 | ~~Sem correspondência no Google Places~~ | — | **Retirado (ADR 0039).** |
 | R5 | Falha no upload | Must | Given uma falha de rede/Supabase durante o upload, When ocorrer, Then o organizador vê um erro claro e pode tentar de novo, sem perder os demais dados já preenchidos no formulário |
-| R6 | Fallback mantido | Must | Given nenhuma imagem própria nem do Google Places escolhida, Then a imagem de fallback da marca continua sendo usada (comportamento de `0006`, inalterado) |
-| R7 | Trocar a imagem depois | Should | Given uma partida já criada, When o organizador quer trocar a imagem, Then consegue fazer isso a qualquer momento (upload novo ou nova seleção do Google Places) |
+| R6 | Fallback mantido | Must | Given nenhuma imagem própria escolhida, Then a imagem de fallback da marca continua sendo usada (comportamento de `0006`, inalterado) |
+| R7 | Trocar a imagem depois | Should | Given uma partida já criada, When o organizador quer trocar a imagem, Then consegue fazer isso a qualquer momento (upload novo ou remoção da capa) |
 
 ## 5. Fluxos e estados
 
@@ -107,3 +109,4 @@ Como validar que a spec foi atendida:
 |---|---|---|
 | 2026-12-05 | Spec criada via `breakdown-specs` (modo lote) | Terceira spec do épico `p1-mvp-completion` |
 | 2026-12-05 | Auditada via `refine-spec`; sem achados que exigissem mudança nesta spec (a extensão de `0006` R7 foi registrada do lado de lá) | Checklist já estava satisfeito |
+| 2026-12-18 | R3 e R4 retirados; R6 e R7 sem Google Places | Decisão de Bruno de retirar a foto do Google Places (ADR 0039) |

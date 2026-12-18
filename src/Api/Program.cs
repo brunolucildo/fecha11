@@ -327,24 +327,6 @@ else
 
 }
 
-// Foto do local (spec 0015): fake em Development (mesmo com
-// `Geocoding:Provider=Google`, para não gastar cota da Places API); fora
-// disso, Places API (New) com a mesma chave (já validada acima); sem seguir
-// redirects.
-if (builder.Environment.IsDevelopment())
-{
-    builder.Services.AddSingleton<Fecha11.Modules.Matches.Application.IPlaceImageProvider, Fecha11.Modules.Matches.Infrastructure.FakePlaceImageProvider>();
-}
-else
-{
-    builder.Services.AddHttpClient<Fecha11.Modules.Matches.Application.IPlaceImageProvider, Fecha11.Modules.Matches.Infrastructure.GooglePlacesImageProvider>(client =>
-    {
-        client.BaseAddress = new Uri("https://places.googleapis.com/");
-        client.Timeout = TimeSpan.FromSeconds(5);
-    })
-    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
-}
-
 // E-mail de notificações (spec 0019): fake só em Development; fora disso,
 // Resend real com a mesma chave já validada acima (`RESEND_API_KEY`, sem
 // credencial nova). `FRONTEND_URL` monta os links dos e-mails: fora de
@@ -531,8 +513,6 @@ var subscriptionActionsPermitLimit = builder.Configuration.GetValue("RateLimitin
 var billingWebhookPermitLimit = builder.Configuration.GetValue("RateLimiting:BillingWebhook:PermitLimit", 120);
 var groupInvitesPermitLimit = builder.Configuration.GetValue("RateLimiting:GroupInvites:PermitLimit", 5);
 var reviewMutationsPermitLimit = builder.Configuration.GetValue("RateLimiting:ReviewMutations:PermitLimit", 10);
-var placeLookupsPermitLimit = builder.Configuration.GetValue("RateLimiting:PlaceLookups:PermitLimit", 10);
-var placeImagePermitLimit = builder.Configuration.GetValue("RateLimiting:PlaceImage:PermitLimit", 60);
 // Spec 0031 (R5): listagem pública de partidas, só anônimos contam (por IP).
 var publicMatchListPermitLimit = builder.Configuration.GetValue("RateLimiting:PublicMatchList:PermitLimit", 60);
 
@@ -781,30 +761,6 @@ builder.Services.AddRateLimiter(options =>
             _ => new FixedWindowRateLimiterOptions
             {
                 PermitLimit = reviewMutationsPermitLimit,
-                Window = TimeSpan.FromMinutes(1),
-                QueueLimit = 0,
-            }));
-
-    options.AddPolicy(Fecha11.Modules.Matches.Infrastructure.RateLimiterPolicyNames.PlaceLookups, httpContext =>
-        RateLimitPartition.GetFixedWindowLimiter(
-            httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)
-                ?? httpContext.Connection.RemoteIpAddress?.ToString()
-                ?? "unknown",
-            _ => new FixedWindowRateLimiterOptions
-            {
-                PermitLimit = placeLookupsPermitLimit,
-                Window = TimeSpan.FromMinutes(1),
-                QueueLimit = 0,
-            }));
-
-    options.AddPolicy(Fecha11.Modules.Matches.Infrastructure.RateLimiterPolicyNames.PlaceImage, httpContext =>
-        RateLimitPartition.GetFixedWindowLimiter(
-            httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)
-                ?? httpContext.Connection.RemoteIpAddress?.ToString()
-                ?? "unknown",
-            _ => new FixedWindowRateLimiterOptions
-            {
-                PermitLimit = placeImagePermitLimit,
                 Window = TimeSpan.FromMinutes(1),
                 QueueLimit = 0,
             }));

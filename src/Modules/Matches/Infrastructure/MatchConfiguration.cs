@@ -31,13 +31,12 @@ public sealed class MatchConfiguration : IEntityTypeConfiguration<Match>
         builder.Property(match => match.AdditionalInstructions).HasMaxLength(500);
 
         // Capa (spec 0015, ADR 0023): origem em texto (legível e imune a
-        // reordenação do enum), chave do objeto e place_id do Google.
+        // reordenação do enum) e chave do objeto.
         builder.Property(match => match.CoverImageSource)
             .HasConversion<string>()
             .HasMaxLength(20)
             .HasDefaultValue(MatchCoverImageSource.None);
         builder.Property(match => match.CoverImageKey).HasMaxLength(200);
-        builder.Property(match => match.CoverPlaceId).HasMaxLength(300);
 
         // Código do link compartilhável (spec 0038): único; o índice é a rede de
         // segurança do gerador contra corrida.

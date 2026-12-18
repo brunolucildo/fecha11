@@ -46,7 +46,7 @@ import {
   type PaymentStatus,
 } from "@/lib/payments";
 import { NotificationBell } from "@/components/notification-bell";
-import { MatchDetailsCover } from "@/components/match-details-cover";
+import { CoverImage } from "@/components/cover-image";
 import { MatchDetailsSkeleton } from "@/components/match-details-skeleton";
 import { cn } from "@/lib/utils";
 
@@ -1130,10 +1130,14 @@ export function MatchDetailsView({
     <main className="flex flex-1 flex-col bg-background pb-32 text-foreground md:pb-28">
       <div className="mx-auto w-full max-w-2xl">
         <div className="relative h-[210px] overflow-hidden md:mt-6 md:h-72 md:rounded-t-3xl">
-          <MatchDetailsCover
-            matchId={match.matchId}
-            coverImageUrl={match.coverImageUrl}
-            coverImageSource={match.coverImageSource}
+          <CoverImage
+            src={match.coverImageUrl}
+            alt=""
+            width={640}
+            height={256}
+            priority
+            data-testid="match-details-cover"
+            className="h-full w-full object-cover"
           />
           <Link
             href="/explorar"

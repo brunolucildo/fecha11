@@ -331,10 +331,6 @@ namespace Fecha11.Api.Infrastructure.Migrations
                         .HasColumnType("character varying(20)")
                         .HasDefaultValue("None");
 
-                    b.Property<string>("CoverPlaceId")
-                        .HasMaxLength(300)
-                        .HasColumnType("character varying(300)");
-
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 

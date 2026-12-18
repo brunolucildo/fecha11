@@ -2,6 +2,7 @@
 
 - **Status:** aceito (Bruno Silva, 2026-12-12, quiz de decisões da spec 0015: SkiaSharp, JPEG, Google só nos detalhes; as demais decisões estão no plano `0015-match-image-upload-plan.md`, revisado pelo Advisor)
 - **Data:** 2026-12-12
+- **Atualização (2026-12-18):** as decisões sobre a foto do Google Places (colunas `CoverPlaceId`/`GooglePlace`, decisão 5) foram **substituídas** pela ADR 0039, que retira a foto do Google. Valem o upload, o `CoverImageUrlBuilder` e os contratos de imagem.
 
 ## Contexto
 

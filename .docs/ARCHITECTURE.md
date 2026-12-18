@@ -48,7 +48,7 @@ A fundação do projeto (spec `0001-project-foundation`: scaffold de `/web` e `/
     /Subscriptions         → assinatura do organizador (implementado, spec 0029, ADR 0033: estado local espelhado do gateway `IBillingGateway` — `None` padrão, `Fake` só em Development —, webhook HMAC idempotente, job de reconciliação; expõe `IOrganizerSubscriptionLookup` em `Shared` para o limite de partidas e o destaque em Matches)
     /Chat                  → chat da ocorrência (implementado, spec 0026, ADR 0030: tabelas `ChatMessages`/`ChatReadStates`; acesso por `IOccurrenceSummaryLookup` + `IReservationStatusLookup`; o envio usa a trava da ocorrência (`IOccurrenceSeatGate`) e o aviso agregado `MatchChatMessages` por `INotificationPublisher`; só referencia `Shared`)
     /Messages              → mensagens diretas 1:1 (implementado, spec 0027, ADR 0031: tabelas `Conversations`/`ConversationMessages`/`ConversationReadStates`/`UserBlocks`/`UserReports`; início por contexto compartilhado via `IOccurrenceInfoProvider`, `IGroupMembersLookup` e `IReservationParticipantLookup`; trava por conversa; aviso agregado `DirectMessage` por `INotificationPublisher`, sem e-mail; só referencia `Shared`)
-    /Media                 → upload de imagens, integração Google Places
+    /Media                 → upload de imagens
     /Administration         → moderação, denúncias
   /Shared                  → contratos públicos entre módulos (interfaces, eventos de domínio, DTOs compartilhados)
 ```
@@ -126,7 +126,7 @@ Entidades principais (detalhamento completo em `DATA.md`): `User`, `UserProfile`
 
 Detalhamento completo em `INTEGRATIONS.md`. Resumo:
 
-- **Google Maps Platform** — **só no back-end**: geocodificação, busca de endereço, imagens de local (Google Places), respeitando termos de atribuição.
+- **Google Maps Platform** — **só no back-end**: geocodificação e busca de endereço, respeitando os termos do Google.
 - **MapLibre GL JS + supercluster + tiles OpenStreetMap** — mapa exibido no navegador, sem chave (ADR 0021; implementado, spec `0016-interactive-map`).
 - **Resend** — envio de e-mail transacional.
 - **Supabase Storage** — upload de imagens de partida (S3-compatível).

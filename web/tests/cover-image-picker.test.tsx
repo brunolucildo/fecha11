@@ -156,92 +156,6 @@ describe("CoverImagePicker", () => {
     );
   });
 
-  it("sugere a foto do local com atribuição e só grava ao confirmar", async () => {
-    apiFetchMock
-      .mockResolvedValueOnce(
-        json(200, {
-          photoUri: "https://lh3.googleusercontent.com/p/abc",
-          attributions: [
-            { displayName: "Maria Souza", uri: "https://maps.google.com/c/1" },
-          ],
-          selectionToken: "TOKEN-123",
-        }),
-      )
-      .mockResolvedValueOnce(
-        json(200, {
-          coverImageUrl: "/brand/match-cover-fallback.svg",
-          coverImageSource: "GooglePlace",
-        }),
-      );
-    const onChange = renderPicker();
-
-    fireEvent.click(screen.getByTestId("capa-place-button"));
-
-    expect(await screen.findByTestId("capa-suggestion-photo")).toHaveAttribute(
-      "src",
-      "https://lh3.googleusercontent.com/p/abc",
-    );
-    const attribution = screen.getByTestId("capa-suggestion-attribution");
-    expect(attribution).toHaveTextContent("Foto: Maria Souza · Google");
-    expect(screen.getByRole("link", { name: "Maria Souza" })).toHaveAttribute(
-      "href",
-      "https://maps.google.com/c/1",
-    );
-    expect(onChange).not.toHaveBeenCalled(); // nada gravado antes de confirmar
-    expect(apiFetchMock).toHaveBeenCalledTimes(1);
-
-    fireEvent.click(screen.getByTestId("capa-suggestion-confirm"));
-
-    await waitFor(() =>
-      expect(onChange).toHaveBeenCalledWith({
-        coverImageUrl: "/brand/match-cover-fallback.svg",
-        coverImageSource: "GooglePlace",
-      }),
-    );
-    const [path, options] = apiFetchMock.mock.calls[1] as [string, RequestInit];
-    expect(path).toBe(`/api/v1/matches/${MATCH_ID}/image/place`);
-    expect(options.method).toBe("PUT");
-    expect(JSON.parse(options.body as string)).toEqual({
-      selectionToken: "TOKEN-123",
-    });
-    expect(screen.queryByTestId("capa-suggestion")).not.toBeInTheDocument();
-  });
-
-  it("cancelar a sugestão não grava nada", async () => {
-    apiFetchMock.mockResolvedValueOnce(
-      json(200, {
-        photoUri: "https://lh3.googleusercontent.com/p/abc",
-        attributions: [],
-        selectionToken: "T",
-      }),
-    );
-    const onChange = renderPicker();
-
-    fireEvent.click(screen.getByTestId("capa-place-button"));
-    await screen.findByTestId("capa-suggestion");
-    fireEvent.click(screen.getByTestId("capa-suggestion-cancel"));
-
-    expect(screen.queryByTestId("capa-suggestion")).not.toBeInTheDocument();
-    expect(onChange).not.toHaveBeenCalled();
-    expect(apiFetchMock).toHaveBeenCalledTimes(1);
-  });
-
-  it.each([
-    [404, "place-image-not-found", "Não encontramos uma foto"],
-    [503, "place-lookup-unavailable", "buscar a foto do local"],
-  ])(
-    "erro %s %s na busca do local vira mensagem clara",
-    async (status, code, text) => {
-      apiFetchMock.mockResolvedValueOnce(json(status, {}, code));
-      renderPicker();
-
-      fireEvent.click(screen.getByTestId("capa-place-button"));
-
-      expect(await screen.findByTestId("capa-error")).toHaveTextContent(text);
-      expect(screen.queryByTestId("capa-suggestion")).not.toBeInTheDocument();
-    },
-  );
-
   it("remove a capa e volta ao fallback; sem capa o botão não aparece", async () => {
     apiFetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
     const onChange = renderPicker(UPLOADED);
@@ -260,14 +174,11 @@ describe("CoverImagePicker", () => {
     expect(screen.queryByTestId("capa-remove-button")).not.toBeInTheDocument();
   });
 
-  it("explica que a foto do Google aparece nos detalhes", () => {
-    renderPicker({
-      coverImageUrl: "/brand/match-cover-fallback.svg",
-      coverImageSource: "GooglePlace",
-    });
+  it("só oferece enviar foto própria: não há mais foto do local (Google)", () => {
+    renderPicker(FALLBACK);
 
-    expect(screen.getByTestId("capa-google-note")).toHaveTextContent(
-      "tela de detalhes",
-    );
+    expect(screen.getByTestId("capa-upload-button")).toBeInTheDocument();
+    expect(screen.queryByTestId("capa-place-button")).not.toBeInTheDocument();
+    expect(screen.queryByText(/imagem do local/i)).not.toBeInTheDocument();
   });
 });

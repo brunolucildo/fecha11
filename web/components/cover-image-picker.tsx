@@ -4,25 +4,20 @@ import { useRef, useState } from "react";
 import { CoverImage } from "@/components/cover-image";
 import { Button } from "@/components/ui/button";
 import {
-  lookupPlaceImage,
   removeCover,
-  selectPlaceImage,
   uploadCover,
   validateCoverFile,
   type CoverResult,
   type CoverState,
-  type PlaceSuggestion,
 } from "@/lib/match-cover";
 
-type Busy = "upload" | "lookup" | "select" | "remove" | null;
+type Busy = "upload" | "remove" | null;
 
 /**
  * Escolha da capa da partida (spec 0015): enviar foto própria (JPEG/PNG/WebP,
- * até 5 MB), usar a foto do local (Google Places, com atribuição e confirmação
- * explícita) ou remover e voltar ao fallback da marca. É independente do
+ * até 5 MB) ou remover e voltar ao fallback da marca. É independente do
  * formulário da partida: uma falha aqui nunca perde dados já salvos nem
- * desfaz a criação. A foto do Google só aparece de verdade nos detalhes; aqui
- * o preview dela é a sugestão antes de confirmar.
+ * desfaz a criação.
  */
 export function CoverImagePicker({
   matchId,
@@ -39,7 +34,6 @@ export function CoverImagePicker({
 }) {
   const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState<string | null>(null);
-  const [suggestion, setSuggestion] = useState<PlaceSuggestion | null>(null);
   const retryRef = useRef<(() => Promise<void>) | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -69,7 +63,6 @@ export function CoverImagePicker({
       setError(invalid);
       return;
     }
-    setSuggestion(null);
     await run(
       "upload",
       () => uploadCover(matchId, file),
@@ -78,33 +71,7 @@ export function CoverImagePicker({
     );
   }
 
-  async function lookup() {
-    await run(
-      "lookup",
-      () => lookupPlaceImage(matchId),
-      (value) => setSuggestion(value),
-      lookup,
-    );
-  }
-
-  async function confirmSuggestion() {
-    if (!suggestion) {
-      return;
-    }
-    const token = suggestion.selectionToken;
-    await run(
-      "select",
-      () => selectPlaceImage(matchId, token),
-      (value) => {
-        setSuggestion(null);
-        onChange(value);
-      },
-      confirmSuggestion,
-    );
-  }
-
   async function remove() {
-    setSuggestion(null);
     await run(
       "remove",
       () => removeCover(matchId),
@@ -139,16 +106,6 @@ export function CoverImagePicker({
         className="h-40 w-full rounded-xl object-cover"
       />
 
-      {cover.coverImageSource === "GooglePlace" && (
-        <p
-          data-testid={`${testIdPrefix}-google-note`}
-          className="text-xs text-muted-foreground"
-        >
-          Usando a foto do local (Google). Ela aparece na tela de detalhes da
-          partida.
-        </p>
-      )}
-
       <div className="flex flex-wrap gap-2">
         <input
           ref={fileInputRef}
@@ -176,15 +133,6 @@ export function CoverImagePicker({
         >
           {busy === "upload" ? "Enviando…" : "Enviar foto"}
         </Button>
-        <Button
-          type="button"
-          variant="outline"
-          disabled={disabled}
-          data-testid={`${testIdPrefix}-place-button`}
-          onClick={() => void lookup()}
-        >
-          {busy === "lookup" ? "Buscando…" : "Usar imagem do local"}
-        </Button>
         {hasCover && (
           <Button
             type="button"
@@ -202,42 +150,6 @@ export function CoverImagePicker({
         JPEG, PNG ou WebP, até 5 MB. A foto é regravada pelo Fecha11 (sem dados
         de localização).
       </p>
-
-      {suggestion && (
-        <div
-          data-testid={`${testIdPrefix}-suggestion`}
-          className="flex flex-col gap-2 rounded-xl border border-border p-3"
-        >
-          <SuggestionPhoto
-            key={suggestion.selectionToken}
-            src={suggestion.photoUri}
-            testId={`${testIdPrefix}-suggestion-photo`}
-          />
-          <PlaceAttributionLine
-            attributions={suggestion.attributions}
-            testId={`${testIdPrefix}-suggestion-attribution`}
-          />
-          <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              disabled={disabled}
-              data-testid={`${testIdPrefix}-suggestion-confirm`}
-              onClick={() => void confirmSuggestion()}
-            >
-              {busy === "select" ? "Salvando…" : "Usar esta imagem"}
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={disabled}
-              data-testid={`${testIdPrefix}-suggestion-cancel`}
-              onClick={() => setSuggestion(null)}
-            >
-              Cancelar
-            </Button>
-          </div>
-        </div>
-      )}
 
       {error && (
         <div
@@ -263,80 +175,4 @@ export function CoverImagePicker({
   );
 }
 
-/** Rótulo "Foto: Fulano" (link quando o Google deu um), exigido pelos termos da Places API. */
-export function PlaceAttributionLine({
-  attributions,
-  testId,
-  className,
-}: {
-  attributions: { displayName: string; uri: string | null }[];
-  testId: string;
-  className?: string;
-}) {
-  if (attributions.length === 0) {
-    return null;
-  }
-  return (
-    <p
-      data-testid={testId}
-      className={className ?? "text-xs text-muted-foreground"}
-    >
-      Foto:{" "}
-      {attributions.map((attribution, index) => (
-        <span key={`${attribution.displayName}-${index}`}>
-          {index > 0 && ", "}
-          {attribution.uri ? (
-            <a
-              href={attribution.uri}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="underline underline-offset-2"
-            >
-              {attribution.displayName}
-            </a>
-          ) : (
-            attribution.displayName
-          )}
-        </span>
-      ))}{" "}
-      · Google
-    </p>
-  );
-}
-
 const FALLBACK_COVER = "/brand/match-cover-fallback.svg";
-
-/**
- * Prévia da foto sugerida. A URL do Google é temporária e pode falhar no
- * navegador (bloqueio de referer, expiração); a gravação é feita pelo servidor,
- * então a prévia quebrada não impede de usar a foto. Mostra o aviso no lugar da
- * imagem quebrada.
- */
-function SuggestionPhoto({ src, testId }: { src: string; testId: string }) {
-  const [failed, setFailed] = useState(false);
-
-  if (failed) {
-    return (
-      <div
-        role="status"
-        data-testid={`${testId}-fallback`}
-        className="pitch flex h-40 w-full items-center justify-center rounded-xl p-4 text-center text-sm font-medium text-white"
-      >
-        A prévia não carregou, mas você ainda pode usar a foto do local.
-      </div>
-    );
-  }
-
-  return (
-    <CoverImage
-      src={src}
-      alt="Foto sugerida do local da partida"
-      width={640}
-      height={240}
-      referrerPolicy="no-referrer"
-      onError={() => setFailed(true)}
-      data-testid={testId}
-      className="h-40 w-full rounded-xl object-cover"
-    />
-  );
-}

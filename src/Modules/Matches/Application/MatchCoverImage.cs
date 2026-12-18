@@ -4,8 +4,7 @@ namespace Fecha11.Modules.Matches.Application;
 
 /// <summary>
 /// Imagem de capa padrão (R7, spec 0006): usada quando a partida não tem capa
-/// própria (<see cref="MatchCoverImageSource.None"/>) e também quando a capa é
-/// uma foto do Google, que só é exibida na tela de detalhes (spec 0015, D7).
+/// própria (<see cref="MatchCoverImageSource.None"/>).
 /// URL relativa, servida pelo front, não pela API.
 /// </summary>
 public static class MatchCoverImage
@@ -23,8 +22,7 @@ public sealed record CoverImageUrlOptions(string? PublicBaseUrl);
 /// <summary>
 /// Único ponto que decide o <c>coverImageUrl</c> de uma resposta (spec 0015): só
 /// <see cref="MatchCoverImageSource.Upload"/> com chave e base configurada vira URL do
-/// storage; <c>None</c> e <c>GooglePlace</c> usam o fallback (a foto do Google nunca sai
-/// em cards, listagem nem preview — termos do Google, sem atribuição do autor).
+/// storage; <c>None</c> usa o fallback.
 /// </summary>
 public sealed class CoverImageUrlBuilder(CoverImageUrlOptions options)
 {

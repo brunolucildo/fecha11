@@ -18,7 +18,7 @@ namespace Fecha11.Api.Tests.Matches;
 /// Spec 0038, fatia 2: <c>GET /api/v1/matches/share/{code}?occurrenceId=</c> (rota pública do
 /// link curto) contra Postgres real. Cobre R3 (projeção exata, JSON bruto), R4 (seleção de data,
 /// <c>occurrenceStatus</c>/<c>nextOccurrenceId</c>), R5 (<c>404</c> uniforme), R13 (token inválido
-/// responde anônimo; rate limit <c>PublicShare</c> por IP) e a imagem de capa sem foto do Google.
+/// responde anônimo; rate limit <c>PublicShare</c> por IP).
 ///
 /// Cada teste busca pelo <c>ShareCode</c> da própria partida (não depende da primeira página da
 /// listagem) e remove suas fixtures ao fim.
@@ -455,37 +455,6 @@ public sealed class MatchSharePublicTests
         Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
         using var json = await JsonAsync(limited);
         Assert.Equal(ProblemTooManyRequests, json.RootElement.GetProperty("type").GetString());
-    }
-
-    // ---------------------------------------------------------------------
-    // 8. Capa nunca é a foto do Google: GooglePlace → URL de fallback da marca.
-    // ---------------------------------------------------------------------
-    [Fact]
-    public async Task Google_place_cover_is_replaced_by_brand_fallback()
-    {
-        await using var factory = new MatchTestFactory();
-        using var client = factory.CreateClient();
-        var email = UniqueEmail("share-cover");
-
-        try
-        {
-            var (organizerId, _) = await CreateVerifiedUserAsync(factory, client, email);
-            var (matchId, code) = await InsertMatchAsync(
-                factory, organizerId, cover: MatchCoverImageSource.GooglePlace, coverKey: "https://lh3.googleusercontent.com/places-foto-teste");
-            await InsertOccurrenceAsync(factory, matchId, DaysFromNow(10));
-
-            using var response = await GetShareAsync(client, code);
-
-            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-            var body = await response.Content.ReadAsStringAsync();
-            var coverUrl = (await JsonAsync(response)).RootElement.GetProperty("coverImageUrl").GetString();
-            Assert.Equal(FallbackCoverUrl, coverUrl);
-            Assert.DoesNotContain("googleusercontent", body, StringComparison.OrdinalIgnoreCase);
-        }
-        finally
-        {
-            await CleanupAsync(factory, email);
-        }
     }
 
     // ---------------------------------------------------------------------

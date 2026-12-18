@@ -36,11 +36,6 @@ public static class MatchesModuleExtensions
         services.AddScoped<ListMyMatchesUseCase>();
         services.AddScoped<UploadMatchImageUseCase>();
         services.AddScoped<RemoveMatchImageUseCase>();
-        services.AddScoped<LookupPlaceImageUseCase>();
-        services.AddScoped<SelectPlaceImageUseCase>();
-        services.AddScoped<GetPlaceImageUseCase>();
-        services.TryAddSingleton(new PlaceSelectionTokenOptions(TimeSpan.FromMinutes(10)));
-        services.AddSingleton<PlaceSelectionTokens>();
 
         // Contratos consumidos pelo módulo Reservations (spec 0010).
         services.AddScoped<OccurrenceInfoProvider>();
