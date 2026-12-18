@@ -3,13 +3,23 @@ namespace Fecha11.Modules.Subscriptions.Application;
 /// <summary>
 /// Configuração da cobrança (spec 0029, ADR 0033), montada e validada pelo host na inicialização.
 /// <c>Provider</c> é <c>None</c> (padrão: sem assinatura, sem limite, sem destaque), <c>Fake</c> (só em Development)
-/// ou, no futuro, <c>Stripe</c> (adaptador ainda não implementado: o host recusa subir com ele).
+/// ou <c>Stripe</c> (spec 0039; a chave secreta da API nunca fica aqui, só no <see cref="HttpClient"/> do host).
 /// </summary>
 public sealed class BillingOptions
 {
     public const string None = "None";
 
     public const string Fake = "Fake";
+
+    public const string Stripe = "Stripe";
+
+    public bool IsStripe => string.Equals(Provider, Stripe, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Id do preço mensal no Stripe (<c>price_…</c>); não é segredo.</summary>
+    public string StripePriceId { get; set; } = string.Empty;
+
+    /// <summary>Cabeçalho que carrega a assinatura do webhook, conforme o provedor.</summary>
+    public string WebhookSignatureHeader => IsStripe ? "Stripe-Signature" : "X-Billing-Signature";
 
     public string Provider { get; set; } = None;
 

@@ -46,7 +46,7 @@ public sealed class BillingWebhookController(SubscriptionUseCases useCases, Bill
             return StatusCode(StatusCodes.Status413PayloadTooLarge);
         }
 
-        var signature = Request.Headers[SignatureHeader].ToString();
+        var signature = Request.Headers[options.WebhookSignatureHeader].ToString();
         var outcome = await useCases.HandleWebhookAsync(rawBody, signature, cancellationToken);
         return outcome switch
         {
