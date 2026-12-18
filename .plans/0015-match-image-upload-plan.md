@@ -1,6 +1,6 @@
 # Plano — Match image upload
 
-- **Status:** implementado (Fatias 1–6, 2026-12-12; a parte do Google Places foi retirada em 2026-12-18, ADR 0039); aguardando só o provisionamento/verificação manual (Bruno) e o PR. Histórico: revisado (1ª revisão do Advisor: **REPROVADO**, 3 bloqueantes e 10 importantes; todos incorporados nesta versão, verificados no código; sem 2ª revisão). Decisões do Bruno de 2026-12-12 incorporadas.
+- **Status:** concluído (2026-12-18). Fatias 1–6 implementadas em 2026-12-12; a parte do Google Places foi retirada em 2026-12-18 (ADR 0039); Bruno verificou o upload e a remoção de capa e encerrou a spec.
 - **Slug:** match-image-upload
 - **Spec:** `.specs/0015-match-image-upload.md`
 - **Data:** 2026-12-12

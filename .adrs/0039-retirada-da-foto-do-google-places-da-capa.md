@@ -1,6 +1,6 @@
 # 0039 — Retirada da foto do Google Places da capa da partida
 
-- **Status:** proposto
+- **Status:** aceito (Bruno Silva, 2026-12-18)
 - **Data:** 2026-12-18
 - **Spec:** `.specs/0015-match-image-upload.md` (R3 e R4 retirados)
 - **Substitui:** decisão 5 e as colunas de Google Places da ADR 0023
@@ -27,4 +27,4 @@ A spec 0015 entregou duas fontes de capa: upload próprio e "Usar imagem do loca
 - Nenhuma chamada à Places API e nenhum custo associado.
 - As partidas que tinham a foto do Google passam a mostrar a capa padrão (já era o que os cartões mostravam); o organizador pode enviar uma foto própria.
 - Reintroduzir a funcionalidade exige nova decisão, nova spec e nova migration.
-- Aceite de Bruno pendente.
+- Aceite formal de Bruno em 2026-12-18.

@@ -3,7 +3,7 @@
 > Spec executável. Preencha todas as seções; `TODO` é lacuna, não requisito.
 > Use `create-spec` para criar, `refine-spec` para auditar e `implement-me` para executar.
 
-- **Status:** implementada (2026-12-12; foto do Google Places retirada em 2026-12-18, ADR 0039) — pendente: provisionamento manual (bucket Supabase + `SUPABASE_*` no Render, teto de gasto da Places API, upload de 5 MB no preview do Vercel) e verificação com serviços reais (Bruno)
+- **Status:** concluída (2026-12-18). Implementada em 2026-12-12; a foto do Google Places foi retirada em 2026-12-18 (ADR 0039) e Bruno verificou o upload e a remoção de capa na interface e deu a spec por encerrada.
 > **Atualização de 2026-12-18:** por decisão de Bruno, a **foto do Google Places foi retirada do produto** (ADR 0039). A capa passa a vir só da imagem enviada pelo próprio usuário. R3 e R4 estão retirados e tudo o que abaixo cita Google Places, atribuição do Google ou teto de gasto da Places API é histórico e não vale mais.
 
 - **Slug:** match-image-upload
@@ -110,3 +110,4 @@ Como validar que a spec foi atendida:
 | 2026-12-05 | Spec criada via `breakdown-specs` (modo lote) | Terceira spec do épico `p1-mvp-completion` |
 | 2026-12-05 | Auditada via `refine-spec`; sem achados que exigissem mudança nesta spec (a extensão de `0006` R7 foi registrada do lado de lá) | Checklist já estava satisfeito |
 | 2026-12-18 | R3 e R4 retirados; R6 e R7 sem Google Places | Decisão de Bruno de retirar a foto do Google Places (ADR 0039) |
+| 2026-12-18 | Status `concluída` | Bruno verificou na interface e encerrou a spec |
