@@ -3,7 +3,7 @@
 > Spec executável. Preencha todas as seções; `TODO` é lacuna, não requisito.
 > Use `create-spec` para criar, `refine-spec` para auditar e `implement-me` para executar.
 
-- **Status:** implementada (2026-12-12) — pendente: checklist manual com tiles reais (Bruno) e confirmação dos termos do OpenFreeMap
+- **Status:** concluída (2026-12-18). Implementada em 2026-12-12; Bruno executou o checklist manual com tiles reais e conferiu os termos e limites do OpenFreeMap em 2026-12-18.
 - **Slug:** interactive-map
 - **Data:** 2026-12-05
 - **Atualizado em:** 2026-12-11
@@ -104,3 +104,4 @@ Como validar que a spec foi atendida:
 | 2026-12-05 | Spec criada via `breakdown-specs` (modo lote) | Quarta spec do épico `p1-mvp-completion` |
 | 2026-12-05 | Auditada via `refine-spec`; sem achados que exigissem mudança | Checklist já estava satisfeito |
 | 2026-12-11 | R1 passa a exigir posição **aproximada** (2 casas); tecnologia do mapa trocada de Google Maps Platform para MapLibre GL JS + supercluster, com tiles OpenStreetMap sem chave (§7, §9, §11) | Conflito entre R1 e a regra de coordenadas do `SECURITY.md` (decisão B1 do Bruno) e decisão técnica do Bruno em 2026-12-11 (ADR 0021) |
+| 2026-12-18 | Status `concluída`; raio de agrupamento dos pins de 60 para 40 px | Bruno concluiu o checklist manual e a verificação dos termos do OpenFreeMap; os pins agrupavam longe demais |

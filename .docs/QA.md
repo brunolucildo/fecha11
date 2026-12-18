@@ -377,14 +377,14 @@ Back-end (xUnit, Postgres real): `Matches/MatchMapCoordinatesTests.cs` — coord
 
 Front-end: Vitest `web/tests/{match-pins,maps-config,match-map,explorar-map}.test.ts(x)` (agrupamento de pins, configuração, `MatchMap` com `FakeMapView`, toggle e `?view=mapa`, cap de 200, erro parcial, lista sem busca na visão Mapa, redirect de anônimo, **substituído na spec 0031**: o anônimo vê a lista e o convite no lugar do mapa) e `proxy-protected-routes.test.ts` (desde a spec 0031 `/explorar` não é mais protegida, então o proxy já não trata `?view=mapa`). E2E Playwright `web/e2e/interactive-map.spec.ts` (back e banco reais, **mapa falso** via `NEXT_PUBLIC_MAPS_FAKE=1`): pin agrupado → mini-card → detalhes; filtro aplicado no Mapa persiste na Lista; vazio; anônimo volta ao Mapa depois do login (desde a spec 0031, a partir do convite do mapa em `/explorar`, que o anônimo agora abre).
 
-**Não coberto por teste automatizado:** `components/maplibre-map-view.tsx` (MapLibre + supercluster; jsdom e o headless do CI não garantem WebGL). Verificação manual obrigatória antes de dar a spec por entregue:
+**Não coberto por teste automatizado:** `components/maplibre-map-view.tsx` (MapLibre + supercluster; jsdom e o headless do CI não garantem WebGL). Verificação manual (executada por Bruno em 2026-12-18, com tiles reais):
 
 1. Em dev, com `NEXT_PUBLIC_MAP_STYLE_URL` apontando para um style OpenStreetMap, abrir `/explorar` → **Mapa** num navegador com WebGL.
 2. Pins na posição aproximada; afastar o zoom forma clusters; clicar num cluster aproxima; clicar num pin abre o mini-card (foco nele; `Esc` fecha e devolve o foco ao pin).
 3. Alternar Lista ↔ Mapa algumas vezes: o mapa reaparece com o tamanho certo (P-8) e os filtros continuam aplicados.
 4. Tema escuro: com `NEXT_PUBLIC_MAP_STYLE_URL_DARK` o estilo troca; sem ela, permanece o claro.
 5. Conferir a atribuição "© OpenStreetMap contributors" visível.
-6. **B4 (aberto):** confirmar termos de uso, limites e style escuro do provedor de tiles escolhido; o host do OpenFreeMap não foi alcançável do sandbox de desenvolvimento, então esse ponto continua não verificado.
+6. **B4 (conferido por Bruno em 2026-12-18):** termos de uso, limites e style escuro do OpenFreeMap.
 
 **Smoke do MapLibre real (executado em 2026-12-12, não versionado):** Chromium headless com WebGL por swiftshader, `NEXT_PUBLIC_MAP_STYLE_URL` apontando para um style local interceptado (fundo + uma fonte GeoJSON), sem rede de tiles. Em `next dev` **e** em build de produção: o canvas monta com tamanho correto, o polígono GeoJSON é desenhado (prova que o worker processa dados), o pin agrupado aparece com a contagem certa, abrir/fechar o mini-card (`Esc`) funciona e o ciclo Lista → Mapa mantém o canvas dimensionado; atribuição "© OpenStreetMap contributors" visível. Esse smoke achou o defeito "Worker failed to load" (o MapLibre deduz a URL do worker de `import.meta.url` do bundle do Next, que não contém o worker): corrigido servindo o worker como estático (`web/scripts/copy-maplibre-worker.mjs`, rodado em `predev`/`prebuild`, e `setWorkerUrl` em `maplibre-map-view.tsx`). Não foi versionado como teste da suíte por depender de WebGL no runner; o checklist manual abaixo continua obrigatório para o provedor de tiles real.
 

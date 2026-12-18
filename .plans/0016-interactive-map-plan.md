@@ -1,6 +1,6 @@
 # Plano — Interactive map
 
-- **Status:** implementado (Fatias 1–4, 2026-12-12) — ADR 0022 aceito e provedor de tiles OpenFreeMap decidido (2026-12-12); aguardando só o checklist manual com tiles reais, executado pelo Bruno (confirmar termos/limites do OpenFreeMap), e o PR. Histórico: pronto para implementar (Fatias 1–4). **Tecnologia do mapa trocada em 2026-12-11 (ADR 0021): MapLibre GL JS + supercluster, sem chave** — esta troca foi aplicada ao plano depois da revisão do Advisor e **não foi revista por ele**. Advisor: **REPROVADO** na 1ª revisão (3 bloqueantes + 9 importantes), ajustes incorporados e conferidos contra o código; sem 2ª revisão. Pendência não bloqueante: confirmar provedor de tiles e estilo escuro (B4)
+- **Status:** concluído (2026-12-18). Fatias 1–4 implementadas em 2026-12-12; Bruno executou o checklist manual com tiles reais e conferiu os termos e limites do OpenFreeMap (B4) em 2026-12-18. Em 2026-12-18 o raio de agrupamento dos pins passou de 60 para 40 px. Histórico: ADR 0022 aceito e provedor OpenFreeMap decidido (2026-12-12); tecnologia trocada em 2026-12-11 (ADR 0021: MapLibre GL JS + supercluster, sem chave); Advisor reprovou a 1ª revisão e os ajustes foram incorporados.
 - **Slug:** interactive-map
 - **Spec:** `.specs/0016-interactive-map.md`
 - **Data:** 2026-12-11
@@ -171,14 +171,14 @@ Usuário autenticado alterna em `/explorar` entre **Lista** e **Mapa**. No mapa 
 
 ## Critério de pronto
 
-- [x] B1, B3, D1 e a troca de tecnologia (D7) decididos pelo Bruno (2026-12-11); B4 (provedor de tiles) em aberto, não bloqueia a implementação
+- [x] B1, B3, D1 e a troca de tecnologia (D7) decididos pelo Bruno (2026-12-11); B4 (provedor de tiles) conferido por Bruno em 2026-12-18
 - [x] Plano revisado pelo Advisor (1ª revisão: REPROVADO; ajustes incorporados nesta versão; sem 2ª revisão)
-- [ ] R1–R9 com teste passando (Vitest, xUnit, Playwright)
-- [ ] JSON bruto de `GET /api/v1/matches` sem a coordenada armazenada (teste com fixture de mais de 2 casas)
-- [ ] Gates 1–6 de `QA.md` verdes (ou só com dívida pré-existente documentada)
-- [ ] Verificação manual com o provedor de tiles real registrada em `QA.md`
-- [ ] `.docs/` atualizados, spec corrigida (já feita) e ADR 0022 (coordenada aproximada) criado como `proposto`
-- [ ] Commits com autor `brunolucildo`, sem atribuição de IA; PR só a pedido
+- [x] R1–R9 com teste passando (Vitest, xUnit, Playwright)
+- [x] JSON bruto de `GET /api/v1/matches` sem a coordenada armazenada (teste com fixture de mais de 2 casas)
+- [x] Gates 1–6 de `QA.md` verdes (ou só com dívida pré-existente documentada)
+- [x] Verificação manual com o provedor de tiles real registrada em `QA.md`
+- [x] `.docs/` atualizados, spec corrigida (já feita) e ADR 0022 (coordenada aproximada) criado como `proposto`
+- [x] Commits com autor `brunolucildo`, sem atribuição de IA; PR só a pedido
 
 ## Perguntas abertas
 
