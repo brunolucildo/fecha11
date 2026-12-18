@@ -49,6 +49,22 @@ public static class RateLimiterPolicyNames
     public const string MatchPreview = "MatchPreview";
 
     /// <summary>
+    /// Janela fixa de 1 min por IP, limite configurável
+    /// (<c>RateLimiting:PublicShare:PermitLimit</c>, padrão 300), aplicada só a
+    /// <c>GET /api/v1/matches/share/{code}</c> (anônimo, spec 0038). Quem chama é o
+    /// servidor do Next (um IP só), então o front valida o formato do código antes
+    /// de chamar a API para não esgotar a cota compartilhada.
+    /// </summary>
+    public const string PublicShare = "PublicShare";
+
+    /// <summary>
+    /// Janela fixa por usuário autenticado (IP como fallback), limite configurável
+    /// (<c>RateLimiting:ShareCodeRegeneration:PermitLimit</c>, padrão 10/min), aplicada a
+    /// <c>POST /api/v1/matches/{id}/share-code/regenerate</c> (spec 0038, R18).
+    /// </summary>
+    public const string ShareCodeRegeneration = "ShareCodeRegeneration";
+
+    /// <summary>
     /// Janela fixa por usuário autenticado (IP como fallback), limite configurável
     /// (<c>RateLimiting:ImageUploads:PermitLimit</c>, padrão 10/min): upload e remoção de capa
     /// (spec 0015) processam imagem (CPU/memória) e escrevem no storage.

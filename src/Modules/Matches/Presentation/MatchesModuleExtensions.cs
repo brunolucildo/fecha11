@@ -23,6 +23,7 @@ public static class MatchesModuleExtensions
         services.AddScoped<CreateMatchUseCase>();
         services.AddScoped<UpdateMatchUseCase>();
         services.AddScoped<CancelMatchUseCase>();
+        services.AddScoped<RegenerateShareCodeUseCase>();
         services.AddScoped<UpdateOccurrenceUseCase>();
         services.AddScoped<CancelOccurrenceUseCase>();
         services.AddScoped<UpdateSeriesUseCase>();
@@ -31,6 +32,7 @@ public static class MatchesModuleExtensions
         services.AddScoped<SearchMatchLocationUseCase>();
         services.AddScoped<GetMatchDetailsUseCase>();
         services.AddScoped<GetMatchPreviewUseCase>();
+        services.AddScoped<GetSharedMatchUseCase>();
         services.AddScoped<ListMyMatchesUseCase>();
         services.AddScoped<UploadMatchImageUseCase>();
         services.AddScoped<RemoveMatchImageUseCase>();

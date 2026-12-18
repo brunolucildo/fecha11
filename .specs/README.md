@@ -43,3 +43,4 @@ Todas as specs abaixo estão implementadas e mescladas na `main`. Mapas de épic
 | 0029 | [0029 — Organizer subscription plans](0029-organizer-subscription-plans.md) | [plano](../.plans/0029-organizer-subscription-plans-plan.md) |
 | 0030 | [0030 — Global navigation & home](0030-global-navigation-home.md) | [plano](../.plans/0030-global-navigation-home-plan.md) |
 | 0031 | [0031 — Public explore](0031-public-explore.md) | [plano](../.plans/0031-public-explore-plan.md) |
+| 0038 | [0038 — Shareable match link](0038-shareable-match-link.md) | [plano](../.plans/0038-shareable-match-link-plan.md) |

@@ -4,7 +4,8 @@ import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { apiFetch } from "@/lib/session";
 import { SPORT_CATEGORY_LABELS } from "@/lib/match-reference-data";
-import { AlertCircle } from "lucide-react";
+import { AlertCircle, Share2 } from "lucide-react";
+import { SharePanel } from "@/components/share-panel";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FillBar } from "@/components/ui/fill-bar";
@@ -53,6 +54,9 @@ export type MyOrganizedItem = {
   confirmedCount: number;
   availableSlots: number;
   pendingCount: number;
+  shareCode: string;
+  neighborhood: string | null;
+  isSeries: boolean;
 };
 
 type PagedResponse<T> = {
@@ -275,6 +279,7 @@ function CardShell({
   totalCapacity,
   badges,
   notice,
+  actions,
 }: {
   href: string;
   testId: string;
@@ -287,6 +292,7 @@ function CardShell({
   totalCapacity: number;
   badges: React.ReactNode;
   notice?: React.ReactNode;
+  actions?: React.ReactNode;
 }) {
   const sportLabel = SPORT_CATEGORY_LABELS[sportCategoryId] ?? sportCategoryId;
   const date = new Date(startsAt);
@@ -341,6 +347,7 @@ function CardShell({
           {notice}
         </div>
       </Link>
+      {actions && <div className="flex px-4 pb-4">{actions}</div>}
     </li>
   );
 }
@@ -398,15 +405,53 @@ export function ReservationCard({
 export function OrganizedCard({
   item,
   allowPendingLink,
+  shareCode,
+  onShareCodeRegenerated,
 }: {
   item: MyOrganizedItem;
   allowPendingLink: boolean;
+  /** Código vigente quando o organizador gerou novo link (R18); senão o do item. */
+  shareCode?: string;
+  onShareCodeRegenerated?: (matchId: string, shareCode: string) => void;
 }) {
+  const [sharing, setSharing] = useState(false);
   const hasPending = allowPendingLink && item.pendingCount > 0;
   const isCancelled =
     item.matchStatus === "Cancelled" || item.occurrenceStatus === "Cancelled";
   return (
     <CardShell
+      actions={
+        !isCancelled && (
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="min-h-11"
+              data-testid={`my-organized-share-${item.occurrenceId}`}
+              onClick={() => setSharing(true)}
+            >
+              <Share2 aria-hidden="true" />
+              Compartilhar
+            </Button>
+            <SharePanel
+              open={sharing}
+              onClose={() => setSharing(false)}
+              shareCode={shareCode ?? item.shareCode}
+              name={item.name}
+              startsAt={item.startsAt}
+              neighborhood={item.neighborhood}
+              city={item.city}
+              occurrenceId={item.isSeries ? item.occurrenceId : null}
+              canRegenerate
+              matchId={item.matchId}
+              onRegenerated={(code) =>
+                onShareCodeRegenerated?.(item.matchId, code)
+              }
+            />
+          </>
+        )
+      }
       href={
         hasPending
           ? `/matches/${item.matchId}?occurrenceId=${item.occurrenceId}#pedidos`

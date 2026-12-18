@@ -24,6 +24,10 @@
          Npgsql.EntityFrameworkCore.PostgreSQL.NetTopologySuite, para não
          divergir de versão entre módulo e host. -->
     <PackageReference Include="NetTopologySuite" Version="2.6.0" />
+    <!-- Para inspecionar `PostgresException.SqlState` (unique_violation) ao
+         trocar o código do link compartilhável (spec 0038, R18). Mesma versão
+         de Identity/Reservations. -->
+    <PackageReference Include="Npgsql" Version="10.0.0" />
   </ItemGroup>
 
   <ItemGroup>

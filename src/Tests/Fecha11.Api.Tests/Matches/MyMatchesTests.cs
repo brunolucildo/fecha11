@@ -29,7 +29,8 @@ public sealed class MyMatchesTests
     private static readonly string[] ItemKeys =
     [
         "matchId", "occurrenceId", "name", "sportCategoryId", "startsAt", "city", "state",
-        "matchStatus", "occurrenceStatus", "totalCapacity", "confirmedCount", "availableSlots", "pendingCount",
+        "matchStatus", "occurrenceStatus", "totalCapacity", "confirmedCount", "availableSlots", "pendingCount", "shareCode",
+        "neighborhood", "isSeries",
     ];
 
     private sealed record Actors(
@@ -844,6 +845,54 @@ public sealed class MyMatchesTests
     }
 
     [Fact]
+    public async Task Organized_items_report_isSeries_true_for_series_and_false_for_single_match_with_neighborhood()
+    {
+        await using var factory = new MatchTestFactory();
+        using var client = factory.CreateClient();
+        var actors = await CreateActorsAsync(factory, client, "series-flag");
+
+        try
+        {
+            var (singleMatchId, singleOccurrenceId) = await CreateMatchOverHttpAsync(factory, client, actors.OrganizerToken, body =>
+            {
+                body["addressNeighborhood"] = "Consolação";
+            });
+            var seriesBody = ValidBody();
+            seriesBody["minAge"] = null;
+            seriesBody["maxAge"] = null;
+            seriesBody["name"] = "Serie Organizadas";
+            seriesBody["addressNeighborhood"] = "Pinheiros";
+            seriesBody["recurrenceType"] = "Weekly";
+            seriesBody["recurrenceCount"] = 2;
+            using var createdSeries = await PostMatchAsync(client, seriesBody, actors.OrganizerToken);
+            Assert.Equal(HttpStatusCode.Created, createdSeries.StatusCode);
+            using var createdSeriesJson = JsonDocument.Parse(await createdSeries.Content.ReadAsStringAsync());
+            var seriesMatchId = createdSeriesJson.RootElement.GetProperty("id").GetGuid();
+            var seriesOccurrenceId = createdSeriesJson.RootElement.GetProperty("occurrences")
+                .EnumerateArray().Select(o => o.GetProperty("occurrenceId").GetGuid()).First();
+
+            var (status, raw) = await GetAsync(client, actors.OrganizerToken, "section=Active&pageSize=50");
+            Assert.Equal(HttpStatusCode.OK, status);
+            using var json = JsonDocument.Parse(raw);
+            var items = json.RootElement.GetProperty("items").EnumerateArray().ToList();
+
+            var single = items.Single(i => i.GetProperty("occurrenceId").GetGuid() == singleOccurrenceId);
+            Assert.Equal(singleMatchId, single.GetProperty("matchId").GetGuid());
+            Assert.False(single.GetProperty("isSeries").GetBoolean());
+            Assert.Equal("Consolação", single.GetProperty("neighborhood").GetString());
+
+            var series = items.Single(i => i.GetProperty("occurrenceId").GetGuid() == seriesOccurrenceId);
+            Assert.Equal(seriesMatchId, series.GetProperty("matchId").GetGuid());
+            Assert.True(series.GetProperty("isSeries").GetBoolean());
+            Assert.Equal("Pinheiros", series.GetProperty("neighborhood").GetString());
+        }
+        finally
+        {
+            await CleanupActorsAsync(factory, actors);
+        }
+    }
+
+    [Fact]
     public async Task Raw_json_has_exact_keys_and_no_sensitive_data()
     {
         await using var factory = new MatchTestFactory();
@@ -870,13 +919,16 @@ public sealed class MyMatchesTests
 
             Assert.Equal("São Paulo", first.GetProperty("city").GetString());
             Assert.Equal("SP", first.GetProperty("state").GetString());
+            // Bairro é do próprio organizador (Organizadas, R10); partida única não é série.
+            Assert.Equal("Consolação", first.GetProperty("neighborhood").GetString());
+            Assert.False(first.GetProperty("isSeries").GetBoolean());
 
-            foreach (var forbidden in new[] { "organizerId", "userId", "street", "zipCode", "latitude", "longitude", "neighborhood", "displayName" })
+            foreach (var forbidden in new[] { "organizerId", "userId", "street", "zipCode", "latitude", "longitude", "displayName" })
             {
                 Assert.DoesNotContain(forbidden, raw, StringComparison.OrdinalIgnoreCase);
             }
 
-            foreach (var forbiddenValue in new[] { "Augusta", "01305000", "Consola", "Organizador", actors.OrganizerId.ToString(), actors.PlayerId.ToString() })
+            foreach (var forbiddenValue in new[] { "Augusta", "01305000", "Organizador", actors.OrganizerId.ToString(), actors.PlayerId.ToString() })
             {
                 Assert.DoesNotContain(forbiddenValue, raw, StringComparison.OrdinalIgnoreCase);
             }

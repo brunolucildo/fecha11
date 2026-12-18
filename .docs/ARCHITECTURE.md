@@ -144,6 +144,7 @@ Detalhamento completo em `INTEGRATIONS.md`. Resumo:
 | Esquema de sessão: JWT de acesso + refresh rotativo, mesma origem front/back via rewrite do Next.js | `.adrs/0009-esquema-de-sessao-jwt.md` |
 | Capacidade (`TotalCapacity`/`MinimumPlayers`) mora em `MatchOccurrence`, não em `Match` | `.adrs/0010-capacidade-na-ocorrencia.md` |
 | Mapa no navegador: MapLibre GL JS + supercluster, tiles OpenStreetMap sem chave | `.adrs/0021-mapa-no-navegador-maplibre-supercluster.md` |
+| Link curto por partida: página pública `/p/<código>` (front) e rota anônima `GET /api/v1/matches/share/{code}` (back), com código de 8 caracteres por partida; exceção à regra 1 de `BUSINESS.md` decidida pelo responsável em 2026-12-14 (ADR 0038 `aceito` por Bruno em 2026-12-18) | `.adrs/0038-link-curto-e-pagina-publica-da-partida.md` |
 
 ## Dívidas e lacunas conhecidas
 

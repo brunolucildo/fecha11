@@ -173,6 +173,14 @@ Migration aditiva `AddNotificationEmailOutbox`, **sem backfill**:
 
 Índice parcial `IX_Notifications_EmailOutbox` em `CreatedAt` `WHERE "EmailStatus" IN (1, 2)` (a varredura do job). **O endereço de e-mail do destinatário nunca é gravado** nesta tabela: é lido do Identity no envio. **Critério de "entregável":** `Email != null && EmailConfirmed`; a futura anonimização de usuário deve deixar o placeholder não entregável (senão o job tentaria enviar ao placeholder). **Privacidade:** o e-mail enviado carrega ao Resend o nome de exibição de terceiros e o nome da partida (`SECURITY.md`). **Retenção:** as colunas `Email*` acompanham a retenção da `Notification` (A DEFINIR, sem expurgo). **Dívida:** sem opt-out/preferência por tipo ou canal (LGPD/UX).
 
+### `Match.ShareCode` (spec 0038, ADR 0038 `aceito`)
+
+- **Coluna:** `Matches.ShareCode`, `character varying(8) NOT NULL`, com índice único `IX_Matches_ShareCode`. Dono: módulo Matches. Um código por `Match` (a série inteira divide o mesmo); editar ou remarcar não o muda.
+- **Formato:** 8 símbolos aleatórios (`RandomNumberGenerator`) de um alfabeto de 31 caracteres, sem os ambíguos `0 o 1 l i`. **Nunca derivado de dado pessoal** (nem de id, nome ou e-mail). Não é PII nem segredo; mesmo assim não vai a log junto de IP (`SECURITY.md`).
+- **Troca:** só o organizador gera um novo código (`POST /api/v1/matches/{id}/share-code/regenerate`); o antigo some (sem histórico) e passa a responder `404` na rota pública. Sem retenção própria: vive com a partida.
+- **Migration `AddMatchShareCode` (`20261218114959`):** editada à mão. Cria a coluna anulável, preenche **aleatoriamente** as partidas existentes (repetindo em colisão), troca para `NOT NULL` e cria o índice único; verificação manual: `SELECT count(*) FROM "Matches" WHERE "ShareCode" IS NULL` deve dar 0 (não há teste automatizado da migration). **Aplicar antes do deploy do código** (código novo sem a coluna dá `500`).
+- **Rollback:** `dotnet ef database update <migration anterior>` (`20261213232734_RenameUserProfilePhotoUrlToPhotoKey`). ⚠ O `Down` remove o índice e a coluna e **perde os códigos já divulgados**: os links curtos compartilhados deixam de funcionar e, ao reaplicar, as partidas ganham códigos novos. Só com confirmação explícita. `dotnet ef migrations remove` só vale antes de aplicar.
+
 ## Fuso horário e janelas de horário (canônico, spec 0008)
 
 Todo filtro de data/hora de `ListMatchesUseCase` (`startsOnDate`, `dayOfWeek`, `timeOfDay` — `GET /api/v1/matches`, ver `API.md`) interpreta `MatchOccurrence.StartsAt` (armazenado em UTC) no fuso fixo **America/São Paulo, offset -03:00**, sem horário de verão desde 2019 — Brasil é o único país atendido (ADR 0004, "single-tenant"), sem indício de outro fuso em nenhum documento. Janelas fixas do enum `MatchTimeOfDay` (hora local, `src/Modules/Matches/Application/ListMatchesUseCase.cs`):

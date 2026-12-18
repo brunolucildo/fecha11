@@ -10,7 +10,7 @@
 - Dados pessoais sensíveis: endereço residencial, data de nascimento, telefone, e-mail — nunca expostos publicamente por padrão.
 - Capacidade de partida é um alvo de condição de corrida: duas aprovações simultâneas não podem consumir a mesma última vaga (ver `ARCHITECTURE.md`/`QA.md`).
 - Conta de usuário é o principal ativo a proteger (acesso indevido a reservas, dados pessoais, criação de partidas em nome de outro usuário).
-- Superfície pública (antes do login) é mínima: autenticação é exigida para ver detalhes de partida (inclusive via link compartilhado).
+- Superfície pública (antes do login) é mínima: autenticação é exigida para ver detalhes de partida; o link compartilhado curto (`/p/<código>`, spec 0038) mostra só um resumo sem endereço completo (ver "Superfície pública do link curto").
 
 ## Autenticação e autorização
 
@@ -187,6 +187,24 @@ Decisão de Bruno Silva em 2026-12-13: o visitante sem conta vê a listagem de p
 - **No navegador:** `<img>` com `referrerPolicy="no-referrer"`, `alt=""` (decorativa) e fallback de iniciais se a imagem falhar. Se um dia houver CSP, `img-src` precisa incluir o host do bucket.
 - **Abuso:** rate limit próprio `ProfilePhotoUploads` por usuário; antes de ler o corpo só se checam o usuário verificado e a existência do perfil (tipo e tamanho dependem dos bytes e são checados pelo sanitizador depois da leitura); sem moderação de conteúdo nesta spec (denúncia/moderação ficam como pendência futura).
 - **Dívida (LGPD):** a exclusão de conta **ainda não apaga** a foto do bucket nem a chave em `UserProfile.PhotoKey`; existe a operação interna de remoção para a futura spec de exclusão usar (obrigação dela, junto com o prazo de retenção).
+
+## Superfície pública do link curto (spec 0038, ADR 0038 `aceito`)
+
+Decisão do responsável em 2026-12-14: a página `/p/<código>` mostra um resumo da partida a quem tem o link, sem conta, **incluindo bairro, cidade e UF**. É uma **terceira exceção pública** (após o preview da 0009 e a listagem da 0031) e uma exceção estreita à regra 1 de `BUSINESS.md`. Aceite formal de Bruno pendente (ADR `proposto`).
+
+- **Rota:** `GET /api/v1/matches/share/{code}?occurrenceId=` (`[AllowAnonymous]`). Token inválido é ignorado (responde como anônimo); `RejectIfIdentifiedButNotAllowedAsync` não é usado de propósito.
+- **Campos expostos (18 chaves):** `matchId`, `occurrenceId`, `name`, `sportCategoryId`, `competitionLevelId`, `startsAt`, `endsAt`, `isFree`, `pricePerParticipant`, `totalCapacity`, `availableSlots`, `coverImageUrl`, `organizerRating` (média e contagem), `neighborhood`, `city`, `state`, `occurrenceStatus`, `nextOccurrenceId`.
+- **Nunca sai:** descrição, rua, número, CEP, coordenadas (nem aproximadas), `organizerId` e nome do organizador, participantes, contagens de confirmados e externas, `prefilledSlots`, o próprio código. Há teste sobre o JSON bruto.
+- **`404` uniforme:** código mal formado, inexistente, código substituído (R18), partida cancelada e `occurrenceId` inválido ou de outra partida respondem o mesmo `404 match-not-found`, com corpo idêntico ao do preview (sem enumeração de estado). O formato é validado no caso de uso, sem restrição de rota.
+- **Raspagem por código:** 8 símbolos de um alfabeto de 31 (≈ 8,5 × 10¹¹ códigos), aleatórios; o limite por IP encarece a tentativa, mas não a impede vinda de muitos IPs.
+- **Limite por IP:** policy `PublicShare` (`RateLimiting:PublicShare:PermitLimit`, padrão 300/min por IP); `429` em Problem Details.
+- **Cota compartilhada do servidor do Next:** quem chama a API é o servidor do Next, de um IP só, então todas as visitas dividem os 300/min e uma rajada de códigos aleatórios poderia esgotá-los para visitantes legítimos. **Mitigação:** o front valida o formato (8 símbolos do alfabeto, minúsculas) e o `occurrenceId` (GUID) **antes** de chamar a API e cacheia a resposta; não elimina o risco.
+- **Cache e queda da API:** a resposta fica em cache do Next por `cacheLife('minutes')`, perfil embutido do Next 16 (`web/node_modules/next/dist/server/config-shared.js`; `web/next.config.ts` não o sobrescreve): `stale` 5 min, `revalidate` 1 min, `expire` 1 h. Depois de `revalidate` o Next serve o cacheado e regenera em segundo plano; com a API fora do ar, o conteúdo cacheado persiste até `expire` (1 h), e depois disso a página mostra o estado de erro. O mesmo prazo vale para a página aberta após "Gerar novo link" ou cancelamento.
+- **Prévias em caches de terceiros:** WhatsApp e Telegram guardam a prévia (nome, data, bairro, cidade) e **não dá para invalidá-la**; gerar um novo link só faz o código antigo responder `404`.
+- **Cookie e log:** a página lê o cookie de sessão só para redirecionar o logado ao detalhe; nenhum log guarda o IP junto do código, e o código não vai a métricas nem a mensagens de erro.
+- **Redirecionamento do logado:** o servidor do Next lê apenas a **presença** do cookie `fecha11_refresh` (nunca o valor nem a validade) dentro de `Suspense`; com cookie, mostra o esqueleto e faz `router.replace` ao detalhe, e se a sessão estiver expirada o conteúdo público aparece. A autorização continua sendo da API.
+- **`/p` não é rota protegida:** o prefixo não consta em `PROTECTED_ROUTE_PREFIXES` do `web/proxy.ts` (coberto por `web/tests/proxy-public-share-route.test.ts`), então o `proxy.ts` nunca redireciona o visitante ao login.
+- **Gerar novo link:** `POST /api/v1/matches/{id}/share-code/regenerate` é só do organizador (`403` aos demais), com a policy por usuário `ShareCodeRegeneration`.
 
 ## Isolamento entre tenants
 

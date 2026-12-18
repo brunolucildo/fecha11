@@ -28,7 +28,10 @@ public sealed record MyMatchItem(
     int TotalCapacity,
     int ConfirmedCount,
     int AvailableSlots,
-    int PendingCount);
+    int PendingCount,
+    string ShareCode,
+    string? Neighborhood,
+    bool IsSeries);
 
 public sealed record ListMyMatchesResult(
     IReadOnlyList<MyMatchItem> Items,
@@ -80,6 +83,7 @@ public sealed class ListMyMatchesUseCase(
                     pair.match,
                     City = location.AddressCity,
                     State = location.AddressState,
+                    Neighborhood = location.AddressNeighborhood,
                 });
 
         query = isActive
@@ -111,6 +115,10 @@ public sealed class ListMyMatchesUseCase(
                 pair.occurrence.TotalCapacity,
                 pair.occurrence.ConfirmedCount,
                 pair.occurrence.ExternalConfirmedCount,
+                pair.match.ShareCode,
+                pair.Neighborhood,
+                IsSeries = dbContext.Set<MatchOccurrence>()
+                    .Count(sibling => sibling.MatchId == pair.match.Id) > 1,
             })
             .ToListAsync(cancellationToken);
 
@@ -136,7 +144,10 @@ public sealed class ListMyMatchesUseCase(
                 row.TotalCapacity,
                 row.ConfirmedCount,
                 row.TotalCapacity - row.ConfirmedCount - row.ExternalConfirmedCount,
-                pendingCounts.GetValueOrDefault(row.OccurrenceId)))
+                pendingCounts.GetValueOrDefault(row.OccurrenceId),
+                row.ShareCode,
+                row.Neighborhood,
+                row.IsSeries))
             .ToList();
 
         return new ListMyMatchesResult(items, page, pageSize, window.Count > pageSize);

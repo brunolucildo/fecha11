@@ -199,6 +199,7 @@ public sealed class CreateMatchUseCase(
             ApprovalMode = approvalMode,
             AdditionalInstructions = input.AdditionalInstructions,
             Status = MatchStatus.Active,
+            ShareCode = await ShareCodeAllocator.GenerateUniqueAsync(dbContext, cancellationToken),
             CreatedAt = now,
         };
 

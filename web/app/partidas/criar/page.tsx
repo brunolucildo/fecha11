@@ -54,6 +54,7 @@ import { Label } from "@/components/ui/label";
 import { PageShell, PageTitle } from "@/components/ui/page";
 import { AlertCircle, CircleCheck, Info } from "lucide-react";
 import { CoverImagePicker } from "@/components/cover-image-picker";
+import { PromoteMatch } from "@/components/promote-match";
 import type { CoverImageSource } from "@/lib/match-cover";
 
 /**
@@ -173,6 +174,7 @@ type MatchResponse = {
   addressZipCode: string;
   coverImageUrl: string;
   coverImageSource?: CoverImageSource;
+  shareCode: string;
   occurrenceCount: number;
   occurrences: { occurrenceId: string; startsAt: string; endsAt: string }[];
 };
@@ -625,6 +627,15 @@ export default function CriarPartidaPage() {
               ))}
             </ul>
           )}
+
+          <PromoteMatch
+            matchId={match.id}
+            shareCode={match.shareCode}
+            name={match.name}
+            startsAt={match.startsAt}
+            neighborhood={match.addressNeighborhood}
+            city={match.addressCity}
+          />
 
           <CoverImagePicker
             matchId={match.id}

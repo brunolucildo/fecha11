@@ -509,6 +509,10 @@ var locationSearchPermitLimit = builder.Configuration.GetValue("RateLimiting:Loc
 // chamado pelo servidor do Next (um IP só) — limite generoso, só contra abuso
 // direto.
 var matchPreviewPermitLimit = builder.Configuration.GetValue("RateLimiting:MatchPreview:PermitLimit", 300);
+// Spec 0038: GET /api/v1/matches/share/{code} é anônimo e também chamado pelo servidor do Next.
+var publicSharePermitLimit = builder.Configuration.GetValue("RateLimiting:PublicShare:PermitLimit", 300);
+// Spec 0038 (R18): gerar novo link da partida — orçamento próprio por usuário.
+var shareCodeRegenerationPermitLimit = builder.Configuration.GetValue("RateLimiting:ShareCodeRegeneration:PermitLimit", 10);
 // Spec 0015: upload/remoção de capa (processa imagem e escreve no storage) —
 // orçamento próprio por usuário.
 var imageUploadsPermitLimit = builder.Configuration.GetValue("RateLimiting:ImageUploads:PermitLimit", 10);
@@ -596,6 +600,19 @@ builder.Services.AddRateLimiter(options =>
             _ => new FixedWindowRateLimiterOptions
             {
                 PermitLimit = imageUploadsPermitLimit,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+            }));
+
+    // Por usuário autenticado, IP só como fallback (spec 0038, R18), como ImageUploads.
+    options.AddPolicy(Fecha11.Modules.Matches.Infrastructure.RateLimiterPolicyNames.ShareCodeRegeneration, httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)
+                ?? httpContext.Connection.RemoteIpAddress?.ToString()
+                ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = shareCodeRegenerationPermitLimit,
                 Window = TimeSpan.FromMinutes(1),
                 QueueLimit = 0,
             }));
@@ -799,6 +816,17 @@ builder.Services.AddRateLimiter(options =>
             _ => new FixedWindowRateLimiterOptions
             {
                 PermitLimit = matchPreviewPermitLimit,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+            }));
+
+    // Spec 0038: link curto anônimo, só IP.
+    options.AddPolicy(Fecha11.Modules.Matches.Infrastructure.RateLimiterPolicyNames.PublicShare, httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = publicSharePermitLimit,
                 Window = TimeSpan.FromMinutes(1),
                 QueueLimit = 0,
             }));
