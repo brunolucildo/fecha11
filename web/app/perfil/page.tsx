@@ -1,8 +1,5 @@
 "use client";
 
-import { formatPhone, phoneDigits } from "@/lib/phone-mask";
-import { cepDigits, formatCep } from "@/lib/cep";
-import { CEP_STATUS_MESSAGES, useCepAutofill } from "@/lib/use-cep-autofill";
 import * as React from "react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
@@ -12,6 +9,15 @@ import { logoutAndGoHome } from "@/lib/logout-redirect";
 import { apiFetch } from "@/lib/session";
 import { fetchSubscription } from "@/lib/subscription";
 import {
+  extractValidationMessages,
+  GENERIC_VALIDATION_MESSAGE,
+  LOAD_ERROR_MESSAGE,
+  NETWORK_ERROR_MESSAGE,
+  type FetchState,
+  type FormSubmitState,
+} from "@/lib/me-profile";
+import { useMeProfile } from "@/lib/use-me-profile";
+import {
   ChevronRight,
   CalendarDays,
   Crown,
@@ -20,6 +26,7 @@ import {
   MessageCircle,
   PlusCircle,
   Search,
+  UserRound,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -44,29 +51,12 @@ import { ProfilePhotoSection } from "@/components/profile-photo-section";
  * "Trocar senha" e o botão "Sair" já existentes desde a Fatia 3 da spec 0003
  * (`web/e2e/password-recovery.spec.ts` depende de `perfil-email`,
  * `trocar-senha-link` e `logout-button` continuarem funcionando exatamente
- * como hoje) e acrescenta duas seções novas, cada uma com seu próprio
- * carregamento/estado de formulário/salvamento, independentes entre si:
+ * como hoje) e a seção "Preferências esportivas" (`GET`/`PUT
+ * /api/v1/me/preferences`).
  *
- * - "Dados pessoais" — `GET`/`PUT /api/v1/me/profile`.
- * - "Preferências esportivas" — `GET`/`PUT /api/v1/me/preferences`.
- *
- * Dados pessoais (telefone, endereço, data de nascimento) são PII
- * (`.docs/SECURITY.md`) — nunca passam por `console.log`/`console.error` em
- * nenhum caminho de erro desta página.
+ * "Dados pessoais" foi movido para `/perfil/dados` (spec 0037, fatia 1); o
+ * cabeçalho lê o perfil pelo hook compartilhado `useMeProfile`.
  */
-
-type ProfileData = {
-  id: string;
-  fullName: string;
-  displayName: string;
-  photoUrl: string | null;
-  birthDate: string | null;
-  phone: string | null;
-  addressStreet: string | null;
-  addressCity: string | null;
-  addressState: string | null;
-  addressZipCode: string | null;
-};
 
 type PreferencesData = {
   id: string;
@@ -79,29 +69,6 @@ type PreferencesData = {
   preferredTimesOfDay: string[];
 };
 
-type FetchState<T> =
-  { kind: "loading" } | { kind: "error" } | { kind: "loaded"; data: T };
-
-type FormSubmitState =
-  | { kind: "idle" }
-  | { kind: "loading" }
-  | { kind: "success" }
-  | { kind: "validation-error"; messages: string[] }
-  | { kind: "network-error" };
-
-type ValidationProblemDetails = {
-  errors?: Record<string, string[]>;
-};
-
-type ProfileFormFields = {
-  birthDate: string;
-  phone: string;
-  addressStreet: string;
-  addressCity: string;
-  addressState: string;
-  addressZipCode: string;
-};
-
 type PreferencesFormFields = {
   sportCategories: string[];
   competitionLevels: string[];
@@ -111,13 +78,6 @@ type PreferencesFormFields = {
   maxAge: string;
   maxDistance: string;
 };
-
-const NETWORK_ERROR_MESSAGE =
-  "Não foi possível falar com o servidor agora. Verifique sua conexão ou tente novamente em instantes.";
-const LOAD_ERROR_MESSAGE =
-  "Não foi possível carregar essas informações agora. Tente recarregar a página.";
-const GENERIC_VALIDATION_MESSAGE =
-  "Não foi possível salvar. Confira os dados informados.";
 
 const SPORT_CATEGORIES = ["Futsal", "Society", "Campo"] as const;
 const SPORT_CATEGORY_LABELS: Record<string, string> = {
@@ -159,17 +119,6 @@ const TIME_OF_DAY_LABELS: Record<string, string> = {
   Noite: "Noite",
 };
 
-function toProfileFormFields(data: ProfileData): ProfileFormFields {
-  return {
-    birthDate: data.birthDate ?? "",
-    phone: formatPhone(data.phone ?? ""),
-    addressStreet: data.addressStreet ?? "",
-    addressCity: data.addressCity ?? "",
-    addressState: data.addressState ?? "",
-    addressZipCode: formatCep(data.addressZipCode ?? ""),
-  };
-}
-
 function toPreferencesFormFields(data: PreferencesData): PreferencesFormFields {
   return {
     sportCategories: data.preferredSportCategories,
@@ -197,20 +146,6 @@ function parseOptionalInt(value: string): number | null {
 
   const parsed = Number.parseInt(trimmed, 10);
   return Number.isNaN(parsed) ? null : parsed;
-}
-
-function emptyToNull(value: string): string | null {
-  const trimmed = value.trim();
-  return trimmed === "" ? null : trimmed;
-}
-
-async function extractValidationMessages(
-  response: Response,
-): Promise<string[]> {
-  const problem = (await response
-    .json()
-    .catch(() => null)) as ValidationProblemDetails | null;
-  return Object.values(problem?.errors ?? {}).flat();
 }
 
 /** Atalho da conta: linha de toque grande com ícone, texto e chevron. */
@@ -332,32 +267,10 @@ export default function PerfilPage() {
   const isLoggingOutRef = useRef(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
-  const [profileFetch, setProfileFetch] = useState<FetchState<ProfileData>>({
-    kind: "loading",
-  });
+  const { state: profileFetch, setProfile } = useMeProfile();
   const [preferencesFetch, setPreferencesFetch] = useState<
     FetchState<PreferencesData>
   >({ kind: "loading" });
-
-  const [profileFields, setProfileFields] = useState<ProfileFormFields | null>(
-    null,
-  );
-
-  const cep = useCepAutofill({
-    values: profileFields ?? {},
-    fields: {
-      street: "addressStreet",
-      city: "addressCity",
-      state: "addressState",
-    },
-    onFill: (patch) =>
-      setProfileFields((previous) =>
-        previous ? { ...previous, ...patch } : previous,
-      ),
-  });
-  const [profileSubmit, setProfileSubmit] = useState<FormSubmitState>({
-    kind: "idle",
-  });
 
   const [preferencesFields, setPreferencesFields] =
     useState<PreferencesFormFields | null>(null);
@@ -377,27 +290,6 @@ export default function PerfilPage() {
     }
 
     let cancelled = false;
-
-    apiFetch("/api/v1/me/profile")
-      .then(async (response) => {
-        if (cancelled) {
-          return;
-        }
-
-        if (!response.ok) {
-          setProfileFetch({ kind: "error" });
-          return;
-        }
-
-        const data = (await response.json()) as ProfileData;
-        setProfileFetch({ kind: "loaded", data });
-        setProfileFields(toProfileFormFields(data));
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setProfileFetch({ kind: "error" });
-        }
-      });
 
     apiFetch("/api/v1/me/preferences")
       .then(async (response) => {
@@ -432,70 +324,6 @@ export default function PerfilPage() {
       await logoutAndGoHome(auth.logout);
     } finally {
       setLoggingOut(false);
-    }
-  }
-
-  function updateProfileField<K extends keyof ProfileFormFields>(
-    key: K,
-    value: string,
-  ) {
-    setProfileFields((previous) =>
-      previous ? { ...previous, [key]: value } : previous,
-    );
-  }
-
-  function handleProfileCancel() {
-    if (profileFetch.kind === "loaded") {
-      setProfileFields(toProfileFormFields(profileFetch.data));
-    }
-    setProfileSubmit({ kind: "idle" });
-  }
-
-  async function handleProfileSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-
-    if (!profileFields) {
-      return;
-    }
-
-    setProfileSubmit({ kind: "loading" });
-
-    try {
-      const response = await apiFetch("/api/v1/me/profile", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          birthDate: emptyToNull(profileFields.birthDate),
-          phone: emptyToNull(phoneDigits(profileFields.phone)),
-          addressStreet: emptyToNull(profileFields.addressStreet),
-          addressCity: emptyToNull(profileFields.addressCity),
-          addressState:
-            emptyToNull(profileFields.addressState)?.toUpperCase() ?? null,
-          addressZipCode: emptyToNull(cepDigits(profileFields.addressZipCode)),
-        }),
-      });
-
-      if (response.ok) {
-        const data = (await response.json()) as ProfileData;
-        setProfileFetch({ kind: "loaded", data });
-        setProfileFields(toProfileFormFields(data));
-        setProfileSubmit({ kind: "success" });
-        return;
-      }
-
-      if (response.status === 400) {
-        const messages = await extractValidationMessages(response);
-        setProfileSubmit({
-          kind: "validation-error",
-          messages:
-            messages.length > 0 ? messages : [GENERIC_VALIDATION_MESSAGE],
-        });
-        return;
-      }
-
-      setProfileSubmit({ kind: "network-error" });
-    } catch {
-      setProfileSubmit({ kind: "network-error" });
     }
   }
 
@@ -582,13 +410,7 @@ export default function PerfilPage() {
     );
   }
 
-  const profileIsLoading = profileSubmit.kind === "loading";
   const preferencesIsLoading = preferencesSubmit.kind === "loading";
-  const profileDirty =
-    profileFetch.kind === "loaded" &&
-    profileFields !== null &&
-    JSON.stringify(profileFields) !==
-      JSON.stringify(toProfileFormFields(profileFetch.data));
   const preferencesDirty =
     preferencesFetch.kind === "loaded" &&
     preferencesFields !== null &&
@@ -649,6 +471,15 @@ export default function PerfilPage() {
         <ul className="grid gap-3 sm:grid-cols-2">
           <li>
             <Shortcut
+              href="/perfil/dados"
+              icon={UserRound}
+              testId="perfil-dados-link"
+            >
+              Dados pessoais
+            </Shortcut>
+          </li>
+          <li>
+            <Shortcut
               href="/minhas-partidas"
               icon={CalendarDays}
               testId="minhas-partidas-link"
@@ -706,171 +537,10 @@ export default function PerfilPage() {
               name={headerName}
               photoUrl={loadedProfile.photoUrl}
               onChange={(photoUrl) =>
-                setProfileFetch((previous) =>
-                  previous.kind === "loaded"
-                    ? { kind: "loaded", data: { ...previous.data, photoUrl } }
-                    : previous,
-                )
+                setProfile((previous) => ({ ...previous, photoUrl }))
               }
             />
           )}
-          <section className="flex flex-col gap-5">
-            <SectionTitle>Dados pessoais</SectionTitle>
-
-            {profileFetch.kind === "loading" && (
-              <p className="text-sm text-muted-foreground">Carregando…</p>
-            )}
-
-            {profileFetch.kind === "error" && (
-              <FormAlert data-testid="perfil-dados-error">
-                {LOAD_ERROR_MESSAGE}
-              </FormAlert>
-            )}
-
-            {profileFetch.kind === "loaded" && profileFields && (
-              <form
-                onSubmit={handleProfileSubmit}
-                data-testid="perfil-dados-form"
-                className="flex flex-col gap-5"
-              >
-                <FormField
-                  id="birthDate"
-                  label="Data de nascimento"
-                  name="birthDate"
-                  type="date"
-                  value={profileFields.birthDate}
-                  onChange={(event) =>
-                    updateProfileField("birthDate", event.target.value)
-                  }
-                  data-testid="perfil-dados-birthdate-input"
-                />
-
-                <FormField
-                  id="phone"
-                  label="Telefone"
-                  name="phone"
-                  type="tel"
-                  inputMode="tel"
-                  autoComplete="tel-national"
-                  placeholder="(11) 99999-8888"
-                  maxLength={15}
-                  value={profileFields.phone}
-                  onChange={(event) =>
-                    updateProfileField("phone", formatPhone(event.target.value))
-                  }
-                  data-testid="perfil-dados-phone-input"
-                />
-
-                <FormField
-                  id="addressStreet"
-                  label="Endereço"
-                  name="addressStreet"
-                  type="text"
-                  value={profileFields.addressStreet}
-                  onChange={(event) =>
-                    updateProfileField("addressStreet", event.target.value)
-                  }
-                  data-testid="perfil-dados-street-input"
-                />
-
-                <FormField
-                  id="addressCity"
-                  label="Cidade"
-                  name="addressCity"
-                  type="text"
-                  value={profileFields.addressCity}
-                  onChange={(event) =>
-                    updateProfileField("addressCity", event.target.value)
-                  }
-                  data-testid="perfil-dados-city-input"
-                />
-
-                <div className="flex gap-4">
-                  <FormField
-                    id="addressState"
-                    label="Estado"
-                    name="addressState"
-                    type="text"
-                    maxLength={2}
-                    style={{ textTransform: "uppercase" }}
-                    value={profileFields.addressState}
-                    onChange={(event) =>
-                      updateProfileField("addressState", event.target.value)
-                    }
-                    data-testid="perfil-dados-state-input"
-                    className="w-24"
-                  />
-
-                  <FormField
-                    id="addressZipCode"
-                    label="CEP"
-                    name="addressZipCode"
-                    type="text"
-                    value={profileFields.addressZipCode}
-                    inputMode="numeric"
-                    autoComplete="postal-code"
-                    placeholder="00000-000"
-                    maxLength={9}
-                    onChange={(event) =>
-                      updateProfileField(
-                        "addressZipCode",
-                        cep.onZipChange(event.target.value),
-                      )
-                    }
-                    data-testid="perfil-dados-zipcode-input"
-                    className="flex-1"
-                  />
-                </div>
-
-                <p
-                  role="status"
-                  data-testid="perfil-dados-cep-status"
-                  className="-mt-2 min-h-5 text-sm text-muted-foreground empty:hidden"
-                >
-                  {CEP_STATUS_MESSAGES[cep.status]}
-                </p>
-
-                {profileSubmit.kind === "success" && (
-                  <FormNotice data-testid="perfil-dados-status">
-                    Dados pessoais salvos com sucesso!
-                  </FormNotice>
-                )}
-
-                {profileSubmit.kind === "validation-error" && (
-                  <FormAlert data-testid="perfil-dados-error">
-                    <MessageList messages={profileSubmit.messages} />
-                  </FormAlert>
-                )}
-
-                {profileSubmit.kind === "network-error" && (
-                  <FormAlert data-testid="perfil-dados-error">
-                    {NETWORK_ERROR_MESSAGE}
-                  </FormAlert>
-                )}
-
-                <div className="flex gap-3">
-                  <Button
-                    type="submit"
-                    disabled={profileIsLoading || !profileDirty}
-                    data-testid="perfil-dados-save"
-                    className="flex-1"
-                  >
-                    {profileIsLoading ? "Salvando…" : "Salvar"}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={profileIsLoading}
-                    onClick={handleProfileCancel}
-                    data-testid="perfil-dados-cancel"
-                  >
-                    Cancelar
-                  </Button>
-                </div>
-              </form>
-            )}
-          </section>
-
           <section className="flex flex-col gap-5">
             <SectionTitle>Preferências esportivas</SectionTitle>
 
