@@ -7,7 +7,7 @@
 
 ## Contexto
 
-A `0029` entregou a assinatura com a porta `IBillingGateway`, `NullBillingGateway`, `FakeBillingGateway`, webhook assinado e idempotente, job `reconcile-subscriptions` e direito por prazo. `Billing:Provider=Stripe` hoje derruba a subida. Falta o adaptador real.
+A `0029` entregou a assinatura com a porta `IBillingGateway`, `NullBillingGateway`, `FakeBillingGateway`, webhook assinado e idempotente, job `reconcile-subscriptions` e direito por prazo. `Billing:Provider=Stripe` hoje derruba a subida; o controller do webhook lê só `X-Billing-Signature`; a tela `/assinatura` carrega o estado uma vez. Falta o adaptador real.
 
 ## Objetivo
 
@@ -27,7 +27,7 @@ Ver a spec, seção 5. Estados novos: nenhum; a falha do Stripe passa a ter `Bil
 
 ## Requisitos
 
-R1–R11 da spec `0039`.
+R1–R12 da spec `0039`.
 
 ## Contratos de dados
 
@@ -62,8 +62,9 @@ Sem migration e sem mudança de contrato público. Campos novos só em configura
 | 1 | Configuração e guard fail-closed (`BillingOptions`, `Program.cs`) + `BillingGatewayException` e seu tratamento (checkout/cancelamento `503`, webhook `5xx`, job registra e segue) | R1, R7 | xUnit: subida falha sem cada variável, com chave `live` em Development e com prefixo inválido; checkout/cancelamento `503` e webhook `5xx` com gateway que lança; job continua | pendente |
 | 2 | Webhook: `Verify` com vários `v1` e tradução de eventos Stripe → `BillingEvent` | R3, R4, R8 | xUnit: assinatura válida/expirada/adulterada, vários `v1`, cada tipo de evento, tipo desconhecido, usuário só de `client_reference_id` | pendente |
 | 3 | `StripeBillingGateway`: checkout, cancelar e consultar estado | R2, R5, R6, R7, R8 | xUnit com `HttpMessageHandler` falso: corpo e cabeçalhos do checkout (sem e-mail), idempotência, URL só `checkout.stripe.com`, mapeamento de cada status, `404` → `null`, timeout/5xx/`429` → exceção, nenhum segredo em log | pendente |
-| 4 | Registro por `Provider=Stripe`, texto do preço e regressão com `Fake`/`None` | R11 | xUnit de seleção de provedor; `npm run lint` e Playwright de assinatura com `Fake` | pendente |
-| 5 | Documentação e ADR 0040; roteiro de sandbox no `QA.md` | R9, R10 | `prettier` nos `.md` tocados; revisão de links | pendente |
+| 4 | Registro por `Provider=Stripe`, cabeçalho do webhook por provedor, texto do preço e regressão com `Fake`/`None` | R3, R11 | xUnit de seleção de provedor; `npm run lint` e Playwright de assinatura com `Fake` | pendente |
+| 5 | Front: estado de retorno do checkout em `/assinatura` (`?checkout=sucesso`/`cancelado`, reconsulta a cada 3 s por 30 s) | R12 | Vitest com relógio falso (confirmando → ativa; tempo esgotado; cancelado; sem parâmetro) e Playwright com `page.route` simulando a 3ª consulta ativa | pendente |
+| 6 | Documentação e ADR 0040; roteiro de sandbox no `QA.md` | R9, R10 | `prettier` nos `.md` tocados; revisão de links | pendente |
 
 ## Arquivos previstos
 
@@ -71,6 +72,7 @@ Sem migration e sem mudança de contrato público. Campos novos só em configura
 - `src/Modules/Subscriptions/Presentation/SubscriptionsModuleExtensions.cs`, `Controllers/BillingWebhookController.cs`
 - `src/Api/Program.cs` — guard de inicialização
 - `src/Tests/Fecha11.Api.Tests/Subscriptions/` — testes novos
+- `web/app/assinatura/subscription-view.tsx` e `web/tests/` — retorno do checkout (R12); `web/e2e/organizer-subscription.spec.ts`
 - `.adrs/0040-adaptador-stripe-por-httpclient.md`, `.adrs/README.md`
 - `.docs/INFRASTRUCTURE.md`, `INTEGRATIONS.md`, `SECURITY.md`, `QA.md`, `TESTING.md`
 
@@ -88,7 +90,7 @@ Sem migration e sem mudança de contrato público. Campos novos só em configura
 
 ## Critério de pronto
 
-- [ ] R1–R8, R10 e R11 com teste passando; R9 executado por Bruno e registrado.
+- [ ] R1–R8, R10, R11 e R12 com teste passando; R9 executado por Bruno e registrado.
 - [ ] `dotnet test`, `dotnet format --verify-no-changes`, `npm run lint` verdes (falhas pré-existentes documentadas).
 - [ ] Playwright de assinatura verde com `Fake`.
 - [ ] ADR 0040 `proposto` e docs atualizados.
