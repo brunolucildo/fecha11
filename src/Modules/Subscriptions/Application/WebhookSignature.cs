@@ -11,6 +11,9 @@ public static class WebhookSignature
 {
     public static readonly TimeSpan Tolerance = TimeSpan.FromMinutes(5);
 
+    private const long MinUnixSeconds = -62135596800;
+    private const long MaxUnixSeconds = 253402300799;
+
     public static string Sign(string secret, DateTimeOffset timestamp, string rawBody)
     {
         var unix = timestamp.ToUnixTimeSeconds();
@@ -45,6 +48,12 @@ public static class WebhookSignature
         }
 
         if (unix is null || signatures.Count == 0)
+        {
+            return false;
+        }
+
+        // Fora da faixa de DateTimeOffset, FromUnixTimeSeconds lançaria (e o webhook anônimo viraria 500).
+        if (unix.Value is < MinUnixSeconds or > MaxUnixSeconds)
         {
             return false;
         }

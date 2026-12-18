@@ -242,6 +242,18 @@ public sealed class StripeBillingHostTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Webhook_with_a_timestamp_out_of_the_unix_range_is_rejected_as_invalid_signature_not_500()
+    {
+        using var factory = new StripeHostTestFactory(new StripeHostFake());
+        using var client = factory.CreateClient();
+
+        var response = await PostWebhookAsync(client, "{}", Signature, "t=99999999999999,v1=00");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(InvalidSignatureType, (await ReadJsonAsync(response)).GetProperty("type").GetString());
+    }
+
+    [Fact]
     public async Task Webhook_with_two_v1_signatures_applies_the_subscription_when_the_second_is_valid()
     {
         var fake = new StripeHostFake();

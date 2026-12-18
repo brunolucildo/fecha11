@@ -90,6 +90,17 @@ public sealed class WebhookSignatureTests
     }
 
     [Theory]
+    [InlineData("t=99999999999999,v1=00")]
+    [InlineData("t=9223372036854775807,v1=00")]
+    [InlineData("t=-99999999999999,v1=00")]
+    [InlineData("t=253402300800,v1=00")]
+    [InlineData("t=-62135596801,v1=00")]
+    public void Timestamp_outside_the_unix_range_does_not_verify_and_does_not_throw(string header)
+    {
+        Assert.False(WebhookSignature.Verify(Secret, header, Body, Now));
+    }
+
+    [Theory]
     [InlineData(null)]
     [InlineData("")]
     [InlineData("   ")]
