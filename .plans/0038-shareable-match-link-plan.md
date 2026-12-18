@@ -1,6 +1,6 @@
 # Plano — Link de compartilhamento da pelada (link curto e página pública)
 
-- **Status:** concluído (aguardando verificação manual e aceite da ADR por Bruno)
+- **Status:** concluído (2026-12-18). Verificação manual e aceite da ADR 0038 feitos por Bruno; mesclado na `main`.
 - **Slug:** 0038-shareable-match-link
 - **Spec:** `.specs/0038-shareable-match-link.md`
 - **Data:** 2026-12-14

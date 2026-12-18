@@ -3,7 +3,7 @@
 > Spec executável. Preencha todas as seções; `TODO` é lacuna, não requisito.
 > Use `create-spec` para criar, `refine-spec` para auditar e `implement-me` para executar.
 
-- **Status:** pronta
+- **Status:** concluída (2026-12-18). Implementada e mesclada na `main`; ADR 0038 aceita; Bruno fez as verificações manuais e deu a spec por finalizada.
 - **Slug:** shareable-match-link
 - **Data:** 2026-12-14
 - **Atualizado em:** 2026-12-14
@@ -200,3 +200,4 @@ Todas as premissas abaixo foram **confirmadas pelo responsável em 2026-12-14** 
 | 2026-12-14 | Novo R18 "Gerar novo link" (Must), com critérios, riscos e passos | Requisito novo pedido pelo responsável no quiz (antes estava fora do escopo) |
 | 2026-12-14 | R18: recusa a não organizador explicitada como `403` | Alinhar ao padrão de `CancelMatchUseCase` ao planejar (`.plans/0038-shareable-match-link-plan.md`) |
 | 2026-12-14 | §7: removido "liberar `/p/*` no `proxy.ts`"; §11: premissas viraram decisões; status `rascunho` → `pronta` | `proxy.ts` só lista rotas protegidas; premissas confirmadas, sem perguntas bloqueantes |
+| 2026-12-18 | Status `pronta` → `concluída` | Bruno concluiu as verificações manuais e finalizou a spec |

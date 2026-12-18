@@ -337,7 +337,7 @@ Cobertura (detalhe em `TESTING.md`): back-end em `src/Tests/Fecha11.Api.Tests/Me
   - **`429` real só no xUnit:** no E2E é um stub via `page.route`.
   - **xUnit rodou em `Release`** num banco dedicado (`fecha11_test0031`): o `Debug` estava bloqueado pelo `Fecha11.Api.exe` do desenvolvedor em execução.
   - **Não coberto por teste automatizado:** o `X-Forwarded-For` forjado direto no Render (depende da topologia, ver `SECURITY.md`) e o aspecto visual do convite do mapa.
-- **Verificação manual pendente (Bruno):** janela anônima em `/explorar`, em 390×844 e 1280×800: lista, filtros, GPS, endereço digitado, convite no lugar do mapa, clique numa partida leva ao login e volta ao detalhe, `Entrar`/`Criar conta`/`Explorar` na navegação.
+- **Verificação manual (conferida por Bruno em 2026-12-18):** janela anônima em `/explorar`, em 390×844 e 1280×800: lista, filtros, GPS, endereço digitado, convite no lugar do mapa, clique numa partida leva ao login e volta ao detalhe, `Entrar`/`Criar conta`/`Explorar` na navegação.
 
 ## Template de evidência
 
