@@ -38,6 +38,7 @@ public sealed class MatchConfiguration : IEntityTypeConfiguration<Match>
             .HasDefaultValue(MatchCoverImageSource.None);
         builder.Property(match => match.CoverImageKey).HasMaxLength(200);
         builder.Property(match => match.CoverPlaceId).HasMaxLength(300);
+        builder.Property(match => match.PlaceImageUsed).IsRequired().HasDefaultValue(false);
 
         // Código do link compartilhável (spec 0038): único; o índice é a rede de
         // segurança do gerador contra corrida.

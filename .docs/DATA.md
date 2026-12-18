@@ -181,6 +181,12 @@ Migration aditiva `AddNotificationEmailOutbox`, **sem backfill**:
 - **Migration `AddMatchShareCode` (`20261218114959`):** editada à mão. Cria a coluna anulável, preenche **aleatoriamente** as partidas existentes (repetindo em colisão), troca para `NOT NULL` e cria o índice único; verificação manual: `SELECT count(*) FROM "Matches" WHERE "ShareCode" IS NULL` deve dar 0 (não há teste automatizado da migration). **Aplicar antes do deploy do código** (código novo sem a coluna dá `500`).
 - **Rollback:** `dotnet ef database update <migration anterior>` (`20261213232734_RenameUserProfilePhotoUrlToPhotoKey`). ⚠ O `Down` remove o índice e a coluna e **perde os códigos já divulgados**: os links curtos compartilhados deixam de funcionar e, ao reaplicar, as partidas ganham códigos novos. Só com confirmação explícita. `dotnet ef migrations remove` só vale antes de aplicar.
 
+### Controle de custo da Places API (spec 0015, ADR 0039)
+
+- **`Matches.PlaceImageUsed`:** `boolean NOT NULL DEFAULT false`. Vira `true` quando a foto do Google é definida como capa (compare-and-set junto da troca da capa) e **nunca volta a `false`**: trocar por upload ou remover a capa não devolve o direito (uma vez por partida). A migration marca `true` nas partidas que já têm `CoverImageSource = 'GooglePlace'`.
+- **`PlacesApiUsages`:** `(Period varchar(7), Kind varchar(16), Calls int)`, chave composta `(Period, Kind)`. `Period` é o mês de cobrança do Google (`yyyy-MM`, fuso do Pacífico); `Kind` é `search`, `details` ou `photo`. Só contadores: sem endereço, usuário ou resposta do Google, sem retenção própria (poucas linhas por mês).
+- **Migration `AddPlacesCallBudgetAndPlaceImageUsed` (`20261218200000`):** escrita à mão (o `dotnet ef` não conseguiu compilar com a API em execução). Rollback: `dotnet ef database update 20261218114959_AddMatchShareCode`; o `Down` remove a tabela e a coluna e **perde** a marca de "foto do Google já usada" (partidas que trocaram de capa voltariam a poder usá-la).
+
 ## Fuso horário e janelas de horário (canônico, spec 0008)
 
 Todo filtro de data/hora de `ListMatchesUseCase` (`startsOnDate`, `dayOfWeek`, `timeOfDay` — `GET /api/v1/matches`, ver `API.md`) interpreta `MatchOccurrence.StartsAt` (armazenado em UTC) no fuso fixo **America/São Paulo, offset -03:00**, sem horário de verão desde 2019 — Brasil é o único país atendido (ADR 0004, "single-tenant"), sem indício de outro fuso em nenhum documento. Janelas fixas do enum `MatchTimeOfDay` (hora local, `src/Modules/Matches/Application/ListMatchesUseCase.cs`):

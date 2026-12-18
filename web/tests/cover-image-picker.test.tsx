@@ -207,6 +207,85 @@ describe("CoverImagePicker", () => {
     expect(screen.queryByTestId("capa-suggestion")).not.toBeInTheDocument();
   });
 
+  it("depois de confirmar a foto do local o botão some e não volta (uma vez por partida)", async () => {
+    apiFetchMock
+      .mockResolvedValueOnce(
+        json(200, {
+          photoUri: "https://lh3.googleusercontent.com/p/abc",
+          attributions: [],
+          selectionToken: "TOKEN-123",
+        }),
+      )
+      .mockResolvedValueOnce(
+        json(200, {
+          coverImageUrl: "/brand/match-cover-fallback.svg",
+          coverImageSource: "GooglePlace",
+        }),
+      );
+    renderPicker();
+
+    fireEvent.click(screen.getByTestId("capa-place-button"));
+    fireEvent.click(await screen.findByTestId("capa-suggestion-confirm"));
+
+    await waitFor(() =>
+      expect(screen.queryByTestId("capa-place-button")).not.toBeInTheDocument(),
+    );
+    expect(screen.getByTestId("capa-place-used-note")).toHaveTextContent(
+      "já foi usada nesta partida",
+    );
+    expect(screen.getByTestId("capa-upload-button")).toBeInTheDocument();
+  });
+
+  it("não mostra o botão da foto do local quando a partida já a usou", () => {
+    render(
+      <CoverImagePicker
+        matchId={MATCH_ID}
+        cover={UPLOADED}
+        onChange={vi.fn()}
+        testIdPrefix="capa"
+        placeImageUsed
+      />,
+    );
+
+    expect(screen.queryByTestId("capa-place-button")).not.toBeInTheDocument();
+    expect(screen.getByTestId("capa-place-used-note")).toBeInTheDocument();
+    expect(screen.getByTestId("capa-upload-button")).toBeInTheDocument();
+    expect(apiFetchMock).not.toHaveBeenCalled();
+  });
+
+  it("se o back recusar por já ter sido usada, mostra o motivo e esconde o botão", async () => {
+    apiFetchMock.mockResolvedValueOnce(
+      json(
+        409,
+        { title: "Foto do local já usada nesta partida" },
+        "place-image-already-used",
+      ),
+    );
+    renderPicker();
+
+    fireEvent.click(screen.getByTestId("capa-place-button"));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "só pode ser usada uma vez por partida",
+    );
+    expect(screen.queryByTestId("capa-place-button")).not.toBeInTheDocument();
+  });
+
+  it("falha na busca do local não gasta o direito: o botão continua e dá para tentar de novo", async () => {
+    apiFetchMock.mockResolvedValueOnce(
+      json(503, { title: "Indisponível" }, "place-lookup-unavailable"),
+    );
+    renderPicker();
+
+    fireEvent.click(screen.getByTestId("capa-place-button"));
+
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(screen.getByTestId("capa-place-button")).toBeEnabled();
+    expect(
+      screen.queryByTestId("capa-place-used-note"),
+    ).not.toBeInTheDocument();
+  });
+
   it("cancelar a sugestão não grava nada", async () => {
     apiFetchMock.mockResolvedValueOnce(
       json(200, {

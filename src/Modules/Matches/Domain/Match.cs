@@ -60,6 +60,13 @@ public sealed class Match
     public string? CoverPlaceId { get; set; }
 
     /// <summary>
+    /// <c>true</c> depois que a foto do Google virou capa desta partida (spec 0015): o direito de usar
+    /// "Usar imagem do local" é de <b>uma vez por partida</b> e não volta se a capa for trocada ou removida.
+    /// Falha ou local sem foto não consomem o direito.
+    /// </summary>
+    public bool PlaceImageUsed { get; set; }
+
+    /// <summary>
     /// Código curto único do link compartilhável (spec 0038): 8 símbolos de
     /// <see cref="ShareCodeGenerator.Alphabet"/>. Nasce aleatório; a criação
     /// reatribui após checar colisão.

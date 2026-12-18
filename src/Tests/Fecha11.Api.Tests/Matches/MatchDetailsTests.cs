@@ -56,6 +56,7 @@ public sealed class MatchDetailsTests
         "coverImageUrl", "coverImageSource", // spec 0015: origem da capa, só nos detalhes
         "organizerRating", // spec 0021: nota agregada do organizador (null sem avaliações)
         "confirmedParticipants", // spec 0034: escalação com fotos (só photoUrl/isMe; sem id nem nome)
+        "placeImageUsed", // spec 0015: só o organizador vê true (uma foto do Google por partida)
         "prefilledSlots", // spec 0033: só para o organizador (null para os demais)
         "myPaymentStatus", // spec 0028: pagamento do próprio usuário (null fora de reserva confirmada em partida paga)
         // Spec 0013 (R4): lista de ocorrências e contagem, sempre presentes (1 item na partida única).

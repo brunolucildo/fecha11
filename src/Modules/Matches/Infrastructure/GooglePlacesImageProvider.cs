@@ -20,6 +20,7 @@ namespace Fecha11.Modules.Matches.Infrastructure;
 public sealed partial class GooglePlacesImageProvider(
     HttpClient httpClient,
     GoogleMapsGeocodingOptions options,
+    IPlacesCallBudget budget,
     ILogger<GooglePlacesImageProvider> logger) : IPlaceImageProvider
 {
     [GeneratedRegex("^[A-Za-z0-9_-]{1,300}$")]
@@ -31,6 +32,7 @@ public sealed partial class GooglePlacesImageProvider(
     public async Task<PlaceImage?> FindByAddressAsync(string addressQuery, CancellationToken cancellationToken)
     {
         var search = await SendAsync<SearchResponse>(
+            PlacesCallKind.Search,
             HttpMethod.Post,
             "v1/places:searchText",
             "places.id",
@@ -54,6 +56,7 @@ public sealed partial class GooglePlacesImageProvider(
         }
 
         var details = await SendAsync<DetailsResponse>(
+            PlacesCallKind.Details,
             HttpMethod.Get,
             $"v1/places/{placeId}?languageCode=pt-BR",
             "photos",
@@ -67,6 +70,7 @@ public sealed partial class GooglePlacesImageProvider(
         }
 
         var media = await SendAsync<MediaResponse>(
+            PlacesCallKind.Photo,
             HttpMethod.Get,
             $"v1/{photoName}/media?maxWidthPx=800&skipHttpRedirect=true",
             null,
@@ -99,6 +103,7 @@ public sealed partial class GooglePlacesImageProvider(
             || uri.Host.EndsWith(".ggpht.com", StringComparison.OrdinalIgnoreCase));
 
     private async Task<T?> SendAsync<T>(
+        string callKind,
         HttpMethod method,
         string relativeUri,
         string? fieldMask,
@@ -106,6 +111,12 @@ public sealed partial class GooglePlacesImageProvider(
         CancellationToken cancellationToken)
         where T : class
     {
+        // Teto mensal (sempre abaixo da franquia gratuita): sem reserva, o Google nem é chamado.
+        if (!await budget.TryReserveAsync(callKind, cancellationToken))
+        {
+            throw new PlaceImageUnavailableException("Teto mensal de chamadas à Places API atingido.");
+        }
+
         using var request = new HttpRequestMessage(method, relativeUri) { Content = content };
         request.Headers.Add("X-Goog-Api-Key", options.ApiKey);
         if (fieldMask is not null)

@@ -24,11 +24,11 @@ Dar ao organizador duas fontes reais de capa — **upload próprio** (Supabase S
 
 ## Usuários e permissões
 
-| Papel | Pode |
-|---|---|
-| Organizador da partida, e-mail verificado | Enviar, trocar, remover imagem; buscar e confirmar foto do local |
-| Outro usuário autenticado | `403` nos endpoints de gestão (ordem igual à de `UpdateMatch`: `404` → `403` → `409` → `400`) |
-| Anônimo | `401` em tudo (a classe tem `[Authorize(EmailVerified)]`); preview público continua anônimo e só devolve upload ou fallback |
+| Papel                                     | Pode                                                                                                                        |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Organizador da partida, e-mail verificado | Enviar, trocar, remover imagem; buscar e confirmar foto do local                                                            |
+| Outro usuário autenticado                 | `403` nos endpoints de gestão (ordem igual à de `UpdateMatch`: `404` → `403` → `409` → `400`)                               |
+| Anônimo                                   | `401` em tudo (a classe tem `[Authorize(EmailVerified)]`); preview público continua anônimo e só devolve upload ou fallback |
 
 ## Fluxos e estados
 
@@ -44,15 +44,15 @@ Dar ao organizador duas fontes reais de capa — **upload próprio** (Supabase S
 
 R1–R7 da spec, mais:
 
-| ID | Requisito derivado | Critério |
-|---|---|---|
-| R8 | Metadados removidos | JPEG com EXIF/GPS enviado → o arquivo salvo não contém EXIF (teste lê os bytes salvos) |
-| R9 | Validação pelo conteúdo | Extensão/`Content-Type` mentindo (SVG, texto, GIF, WebP animado) → `400`; SVG nunca é aceito |
-| R10 | Sem estado quebrado | Falha do storage ou do banco → a partida mantém a capa anterior e nenhum objeto novo fica órfão (best-effort) |
-| R11 | Atribuição | Capa do Google só aparece com a atribuição do autor da **mesma foto** exibida |
-| R12 | Limpeza | Troca/remoção apaga o objeto antigo **depois** do commit (best-effort, falha só logada) |
-| R13 | Estados da partida | Partida cancelada → `409 match-cancelled`; encerrada → `409 match-ended`; com participantes confirmados **pode** trocar (decisão do Bruno) |
-| R14 | Preview público seguro | `GET .../preview` com capa do Google devolve o fallback (nunca a foto sem atribuição) |
+| ID  | Requisito derivado      | Critério                                                                                                                                   |
+| --- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| R8  | Metadados removidos     | JPEG com EXIF/GPS enviado → o arquivo salvo não contém EXIF (teste lê os bytes salvos)                                                     |
+| R9  | Validação pelo conteúdo | Extensão/`Content-Type` mentindo (SVG, texto, GIF, WebP animado) → `400`; SVG nunca é aceito                                               |
+| R10 | Sem estado quebrado     | Falha do storage ou do banco → a partida mantém a capa anterior e nenhum objeto novo fica órfão (best-effort)                              |
+| R11 | Atribuição              | Capa do Google só aparece com a atribuição do autor da **mesma foto** exibida                                                              |
+| R12 | Limpeza                 | Troca/remoção apaga o objeto antigo **depois** do commit (best-effort, falha só logada)                                                    |
+| R13 | Estados da partida      | Partida cancelada → `409 match-cancelled`; encerrada → `409 match-ended`; com participantes confirmados **pode** trocar (decisão do Bruno) |
+| R14 | Preview público seguro  | `GET .../preview` com capa do Google devolve o fallback (nunca a foto sem atribuição)                                                      |
 
 ## Contratos de dados
 
@@ -62,13 +62,13 @@ R1–R7 da spec, mais:
 
 **Endpoints** (`MatchesController`):
 
-| Verbo e rota | Corpo | Sucesso | Erros |
-|---|---|---|---|
-| `POST /api/v1/matches/{id}/image` | `multipart/form-data`, campo `file` | `200` com a capa nova (`coverImageUrl`) | `400 invalid-image`/`unsupported-image-type`, `413`, `401`, `403`, `404`, `409 match-cancelled`/`match-ended`/`cover-conflict`, `429`, `503 image-storage-unavailable` |
-| `DELETE /api/v1/matches/{id}/image` | — | `204` | `401`, `403`, `404`, `409 match-cancelled`/`match-ended`/`cover-conflict` |
-| `POST /api/v1/matches/{id}/image/place-lookup` | — (usa o endereço da partida) | `200 { photoUri, attributions: [{ displayName, uri }], selectionToken }` | `404 place-image-not-found`, `503 place-lookup-unavailable`, `429`, `401`, `403`, `404`, `409` |
-| `PUT /api/v1/matches/{id}/image/place` | `{ selectionToken }` | `200` | `400 invalid-selection` (token de outra partida/usuário ou expirado), `401`, `403`, `404`, `409`, `503` |
-| `GET /api/v1/matches/{id}/place-image` | — | `200 { photoUri, attributions }`, `Cache-Control: private, max-age=120` | `404`, `503`, `429`, `401` |
+| Verbo e rota                                   | Corpo                               | Sucesso                                                                  | Erros                                                                                                                                                                  |
+| ---------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/v1/matches/{id}/image`              | `multipart/form-data`, campo `file` | `200` com a capa nova (`coverImageUrl`)                                  | `400 invalid-image`/`unsupported-image-type`, `413`, `401`, `403`, `404`, `409 match-cancelled`/`match-ended`/`cover-conflict`, `429`, `503 image-storage-unavailable` |
+| `DELETE /api/v1/matches/{id}/image`            | —                                   | `204`                                                                    | `401`, `403`, `404`, `409 match-cancelled`/`match-ended`/`cover-conflict`                                                                                              |
+| `POST /api/v1/matches/{id}/image/place-lookup` | — (usa o endereço da partida)       | `200 { photoUri, attributions: [{ displayName, uri }], selectionToken }` | `404 place-image-not-found`, `503 place-lookup-unavailable`, `429`, `401`, `403`, `404`, `409`                                                                         |
+| `PUT /api/v1/matches/{id}/image/place`         | `{ selectionToken }`                | `200`                                                                    | `400 invalid-selection` (token de outra partida/usuário ou expirado), `401`, `403`, `404`, `409`, `503`                                                                |
+| `GET /api/v1/matches/{id}/place-image`         | —                                   | `200 { photoUri, attributions }`, `Cache-Control: private, max-age=120`  | `404`, `503`, `429`, `401`                                                                                                                                             |
 
 `photoUri` é sempre uma URL temporária do Google, usada só para exibir; nunca gravada. O `selectionToken` é gerado com `ITimeLimitedDataProtector` (chaves de Data Protection já ficam no banco), payload `{matchId, userId, placeId}`, validade de 10 minutos; o `PUT` aceita **só** o token, sem `placeId` vindo do cliente.
 
@@ -123,15 +123,15 @@ Shared: `Contracts/{IImageStorage,IImageSanitizer}.cs`. Media: `Application/Imag
 
 ## Riscos e rollback
 
-| Risco | Mitigação |
-|---|---|
-| Custo da Places API | Só nos detalhes, `max-age=120`, teto de gasto (P-4); desligável sem migration |
-| Bomba de descompressão / memória (512 MB) | Limites no cabeçalho, decodificação reduzida, 2 concorrentes, 16 MP |
-| Objetos órfãos | Limpeza best-effort e compare-and-set; falha só logada |
-| Dependência nativa (SkiaSharp) no Render | `NativeAssets.Linux.NoDependencies`; validar no CI antes do merge |
-| Termos do Google | Sem cópia, sem cache de servidor, atribuição do autor junto da foto, preview sem foto do Google |
-| Rewrite do Vercel com 5 MB | Validar em preview deploy; plano B upload direto com CORS |
-| Rollback | Migration só adiciona colunas com default; reverter o código devolve o fallback |
+| Risco                                     | Mitigação                                                                                       |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Custo da Places API                       | Só nos detalhes, `max-age=120`, teto de gasto (P-4); desligável sem migration                   |
+| Bomba de descompressão / memória (512 MB) | Limites no cabeçalho, decodificação reduzida, 2 concorrentes, 16 MP                             |
+| Objetos órfãos                            | Limpeza best-effort e compare-and-set; falha só logada                                          |
+| Dependência nativa (SkiaSharp) no Render  | `NativeAssets.Linux.NoDependencies`; validar no CI antes do merge                               |
+| Termos do Google                          | Sem cópia, sem cache de servidor, atribuição do autor junto da foto, preview sem foto do Google |
+| Rewrite do Vercel com 5 MB                | Validar em preview deploy; plano B upload direto com CORS                                       |
+| Rollback                                  | Migration só adiciona colunas com default; reverter o código devolve o fallback                 |
 
 ## Critério de pronto
 
@@ -144,10 +144,14 @@ Shared: `Contracts/{IImageStorage,IImageSanitizer}.cs`. Media: `Application/Imag
 - [x] `.docs/` atualizados e ADR 0023 criado
 - [x] Commits com autor `brunolucildo`, sem atribuição de IA; PR só a pedido
 
+## Atualização de 2026-12-18 (custo da Places API, ADR 0039)
+
+Por decisão de Bruno: (1) a foto do Google só pode ser usada **uma vez por partida** (por partida, não por pessoa), e só consome o direito quando vira capa; falha, timeout, teto mensal ou local sem foto não consomem (R15); (2) o servidor limita as chamadas à Places API a um teto mensal por tipo, sempre abaixo da franquia gratuita (R16). Desvios do plano original: coluna `Matches.PlaceImageUsed`, tabela `PlacesApiUsages` e a migration `AddPlacesCallBudgetAndPlaceImageUsed`; `placeImageUsed` nos detalhes; R7 deixa de permitir nova seleção do Google. Opt-in `PlaceImages:Provider=Google` em Development (PR #57).
+
 ## Perguntas abertas
 
-| Pergunta | Impacto | Bloqueante? | Quem decide |
-|---|---|---|---|
-| P-2 — Criar o bucket público e configurar `SUPABASE_*` no Render | Produção | Não (dev usa fake) | Bruno |
-| P-4 — Teto de gasto/cota da Places API | Custo | Só produção | Bruno |
-| D11 — Limite do rewrite do Vercel com 5 MB | Caminho do upload | Não (plano B definido) | Bruno, em preview deploy |
+| Pergunta                                                         | Impacto           | Bloqueante?            | Quem decide              |
+| ---------------------------------------------------------------- | ----------------- | ---------------------- | ------------------------ |
+| P-2 — Criar o bucket público e configurar `SUPABASE_*` no Render | Produção          | Não (dev usa fake)     | Bruno                    |
+| P-4 — Teto de gasto/cota da Places API                           | Custo             | Só produção            | Bruno                    |
+| D11 — Limite do rewrite do Vercel com 5 MB                       | Caminho do upload | Não (plano B definido) | Bruno, em preview deploy |

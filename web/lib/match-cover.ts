@@ -44,6 +44,8 @@ const MESSAGES: Record<string, string> = {
   "place-lookup-unavailable":
     "Não foi possível buscar a foto do local agora. Tente novamente em instantes.",
   "invalid-selection": "A sugestão expirou. Busque a imagem do local de novo.",
+  "place-image-already-used":
+    "A foto do local só pode ser usada uma vez por partida. Envie uma imagem própria ou use a capa padrão.",
   "not-organizer": "Só quem organiza a partida pode mudar a capa.",
   "match-not-found": "Partida não encontrada.",
 };

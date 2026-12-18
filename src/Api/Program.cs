@@ -362,6 +362,22 @@ if (!useGooglePlaceImage)
 }
 else
 {
+    // Teto mensal de chamadas à Places API, sempre abaixo da menor franquia
+    // gratuita (1.000 por SKU): `PlaceImages:MonthlyCallLimit` (padrão 900,
+    // máximo 999, 0 desliga a foto do Google). Contado no Postgres, por tipo
+    // de chamada, antes de cada chamada sair.
+    var placesMonthlyLimit = builder.Configuration.GetValue(
+        "PlaceImages:MonthlyCallLimit",
+        Fecha11.Modules.Matches.Application.PlacesCallBudgetOptions.Default);
+    if (placesMonthlyLimit < 0 || placesMonthlyLimit > Fecha11.Modules.Matches.Application.PlacesCallBudgetOptions.MaxAllowed)
+    {
+        throw new InvalidOperationException(
+            $"PlaceImages:MonthlyCallLimit inválido ({placesMonthlyLimit}). Use um valor entre 0 e " +
+            $"{Fecha11.Modules.Matches.Application.PlacesCallBudgetOptions.MaxAllowed} (a franquia gratuita mensal é 1.000 por SKU).");
+    }
+
+    builder.Services.AddSingleton(new Fecha11.Modules.Matches.Application.PlacesCallBudgetOptions(placesMonthlyLimit));
+    builder.Services.AddScoped<Fecha11.Modules.Matches.Application.IPlacesCallBudget, Fecha11.Modules.Matches.Infrastructure.PlacesCallBudget>();
     builder.Services.AddHttpClient<Fecha11.Modules.Matches.Application.IPlaceImageProvider, Fecha11.Modules.Matches.Infrastructure.GooglePlacesImageProvider>(client =>
     {
         client.BaseAddress = new Uri("https://places.googleapis.com/");

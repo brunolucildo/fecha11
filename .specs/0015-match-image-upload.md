@@ -30,24 +30,26 @@
 
 ## 3. Necessidade de negócio
 
-| Item | Descrição |
-|---|---|
-| Usuário/papel afetado | Organizador |
+| Item                     | Descrição                                                                                              |
+| ------------------------ | ------------------------------------------------------------------------------------------------------ |
+| Usuário/papel afetado    | Organizador                                                                                            |
 | Decisão ou ação que muda | Partida fica com uma imagem real em vez do fallback genérico, tornando-a mais reconhecível na listagem |
-| Resultado esperado | Imagem de capa própria ou do local, respeitando os termos do Google Maps Platform |
-| Métrica de sucesso | % de partidas com imagem própria/do local em vez do fallback |
+| Resultado esperado       | Imagem de capa própria ou do local, respeitando os termos do Google Maps Platform                      |
+| Métrica de sucesso       | % de partidas com imagem própria/do local em vez do fallback                                           |
 
 ## 4. Requisitos
 
-| ID | Requisito | Prioridade | Critério de aceite |
-|---|---|---|---|
-| R1 | Upload de imagem própria | Must | Given um arquivo de imagem válido (formato e tamanho dentro do limite), When o organizador faz upload ao criar/editar a partida, Then a imagem é salva no Supabase Storage e vira a capa |
-| R2 | Validação de arquivo | Must | Given um arquivo inválido (formato não suportado, maior que o limite), When tentar upload, Then é recusado com mensagem clara do motivo |
-| R3 | Seleção de imagem do Google Places | Must | Given um local que corresponde a um estabelecimento no Google Places, When o organizador escolhe "usar imagem do local", Then uma imagem real do Google Places é definida como capa, com a atribuição exigida pelos termos do Google Maps Platform visível |
-| R4 | Sem correspondência no Google Places | Must | Given um local sem correspondência conhecida, When tentar usar imagem do local, Then o sistema informa que não há imagem disponível e sugere upload próprio ou fallback |
-| R5 | Falha no upload | Must | Given uma falha de rede/Supabase durante o upload, When ocorrer, Then o organizador vê um erro claro e pode tentar de novo, sem perder os demais dados já preenchidos no formulário |
-| R6 | Fallback mantido | Must | Given nenhuma imagem própria nem do Google Places escolhida, Then a imagem de fallback da marca continua sendo usada (comportamento de `0006`, inalterado) |
-| R7 | Trocar a imagem depois | Should | Given uma partida já criada, When o organizador quer trocar a imagem, Then consegue fazer isso a qualquer momento (upload novo ou nova seleção do Google Places) |
+| ID  | Requisito                            | Prioridade | Critério de aceite                                                                                                                                                                                                                                                                                                                                                        |
+| --- | ------------------------------------ | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R1  | Upload de imagem própria             | Must       | Given um arquivo de imagem válido (formato e tamanho dentro do limite), When o organizador faz upload ao criar/editar a partida, Then a imagem é salva no Supabase Storage e vira a capa                                                                                                                                                                                  |
+| R2  | Validação de arquivo                 | Must       | Given um arquivo inválido (formato não suportado, maior que o limite), When tentar upload, Then é recusado com mensagem clara do motivo                                                                                                                                                                                                                                   |
+| R3  | Seleção de imagem do Google Places   | Must       | Given um local que corresponde a um estabelecimento no Google Places, When o organizador escolhe "usar imagem do local", Then uma imagem real do Google Places é definida como capa, com a atribuição exigida pelos termos do Google Maps Platform visível                                                                                                                |
+| R4  | Sem correspondência no Google Places | Must       | Given um local sem correspondência conhecida, When tentar usar imagem do local, Then o sistema informa que não há imagem disponível e sugere upload próprio ou fallback                                                                                                                                                                                                   |
+| R5  | Falha no upload                      | Must       | Given uma falha de rede/Supabase durante o upload, When ocorrer, Then o organizador vê um erro claro e pode tentar de novo, sem perder os demais dados já preenchidos no formulário                                                                                                                                                                                       |
+| R6  | Fallback mantido                     | Must       | Given nenhuma imagem própria nem do Google Places escolhida, Then a imagem de fallback da marca continua sendo usada (comportamento de `0006`, inalterado)                                                                                                                                                                                                                |
+| R15 | Foto do Google uma vez por partida   | Must       | Given uma partida em que a foto do Google já virou capa, When o organizador troca por upload, remove a capa ou tenta usar a foto do local de novo, Then a busca é recusada com `409 place-image-already-used` antes de qualquer chamada ao Google e o botão não aparece mais. Falha do Google, timeout, teto mensal atingido ou local sem foto **não** consomem o direito |
+| R16 | Teto mensal de chamadas ao Google    | Must       | Given o uso da Places API no mês, When uma chamada à busca, aos detalhes ou à foto atingiria o teto mensal por tipo (padrão 900, máximo 999, sempre abaixo da franquia gratuita de 1.000), Then a chamada não sai e o fluxo responde como serviço indisponível (`503 place-lookup-unavailable`); upload próprio e capa padrão seguem funcionando                          |
+| R7  | Trocar a imagem depois               | Should     | Given uma partida já criada, When o organizador quer trocar a imagem, Then consegue fazer isso a qualquer momento por upload novo ou removendo a capa; a seleção da foto do Google Places só vale **uma vez por partida** (R15)                                                                                                                                           |
 
 ## 5. Fluxos e estados
 
@@ -82,10 +84,10 @@
 
 ## 9. Riscos e dependências
 
-| Tipo | Descrição | Mitigação |
-|---|---|---|
-| Dependência | Supabase Storage e Google Places precisam estar provisionados (`INTEGRATIONS.md` deixa cotas/chaves como passo manual) | Em teste automatizado, usar fake/stub dos dois (`TESTING.md`) |
-| Risco | Termos de uso de imagens do Google Places têm restrições de armazenamento (cache por tempo limitado) | Seguir a política documentada em `BRAND.md`/PRD §3.12 ao implementar — não armazenar a imagem do Google além do que os termos permitem |
+| Tipo        | Descrição                                                                                                              | Mitigação                                                                                                                              |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Dependência | Supabase Storage e Google Places precisam estar provisionados (`INTEGRATIONS.md` deixa cotas/chaves como passo manual) | Em teste automatizado, usar fake/stub dos dois (`TESTING.md`)                                                                          |
+| Risco       | Termos de uso de imagens do Google Places têm restrições de armazenamento (cache por tempo limitado)                   | Seguir a política documentada em `BRAND.md`/PRD §3.12 ao implementar — não armazenar a imagem do Google além do que os termos permitem |
 
 ## 10. Resultado
 
@@ -97,13 +99,14 @@ Como validar que a spec foi atendida:
 
 ## 11. Perguntas abertas e premissas
 
-| Pergunta/Premissa | Impacto | Bloqueante? | Quem decide |
-|---|---|---|---|
-| Limite de tamanho/formato de arquivo de upload (premissa: até 5 MB, JPEG/PNG/WebP) | Baixo | Não | Bruno |
+| Pergunta/Premissa                                                                  | Impacto | Bloqueante? | Quem decide |
+| ---------------------------------------------------------------------------------- | ------- | ----------- | ----------- |
+| Limite de tamanho/formato de arquivo de upload (premissa: até 5 MB, JPEG/PNG/WebP) | Baixo   | Não         | Bruno       |
 
 ## 12. Refinamento
 
-| Data | O que mudou | Motivo |
-|---|---|---|
-| 2026-12-05 | Spec criada via `breakdown-specs` (modo lote) | Terceira spec do épico `p1-mvp-completion` |
-| 2026-12-05 | Auditada via `refine-spec`; sem achados que exigissem mudança nesta spec (a extensão de `0006` R7 foi registrada do lado de lá) | Checklist já estava satisfeito |
+| Data       | O que mudou                                                                                                                                                                   | Motivo                                     |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| 2026-12-05 | Spec criada via `breakdown-specs` (modo lote)                                                                                                                                 | Terceira spec do épico `p1-mvp-completion` |
+| 2026-12-05 | Auditada via `refine-spec`; sem achados que exigissem mudança nesta spec (a extensão de `0006` R7 foi registrada do lado de lá)                                               | Checklist já estava satisfeito             |
+| 2026-12-18 | R7 restringida e R15/R16 adicionados: foto do Google uma vez por partida (por decisão de Bruno, por partida; só consome ao virar capa) e teto mensal de chamadas à Places API | Controle de custo da Places API (ADR 0039) |

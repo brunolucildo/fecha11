@@ -182,6 +182,8 @@ export type EditableMatchDetails = {
   occurrenceCount: number;
   coverImageUrl?: string;
   coverImageSource?: string;
+  /** Spec 0015: a foto do Google já foi usada nesta partida (só o organizador recebe `true`). */
+  placeImageUsed?: boolean;
 };
 
 export function toSeriesFormValues(

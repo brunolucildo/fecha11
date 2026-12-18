@@ -83,7 +83,8 @@ public sealed class GeocodingProviderSelectionTests
             "", VerificationTestHelpers.DefaultTestGoogleMapsApiKey, provider);
         using var _ = factory.CreateClient();
 
-        Assert.IsType<GooglePlacesImageProvider>(factory.Services.GetRequiredService<IPlaceImageProvider>());
+        using var scope = factory.Services.CreateScope();
+        Assert.IsType<GooglePlacesImageProvider>(scope.ServiceProvider.GetRequiredService<IPlaceImageProvider>());
         Assert.IsType<FakeAddressGeocoder>(factory.Services.GetRequiredService<IAddressGeocoder>());
     }
 

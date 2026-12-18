@@ -300,6 +300,7 @@ export function EditMatchView({
                 }
               }
               onChange={setCoverOverride}
+              placeImageUsed={match.placeImageUsed ?? false}
               testIdPrefix="editar-partida-capa"
             />
           </Surface>

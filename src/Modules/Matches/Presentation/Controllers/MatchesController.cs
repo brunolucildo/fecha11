@@ -845,6 +845,11 @@ public sealed class MatchesController(
         PlaceImageOutcome.MatchCancelled => MatchCancelledProblem(),
         PlaceImageOutcome.MatchEnded => MatchEndedProblem(),
         PlaceImageOutcome.CoverConflict => CoverConflictProblem(),
+        PlaceImageOutcome.PlaceImageAlreadyUsed => Problem(
+            type: "https://fecha11.app/errors/place-image-already-used",
+            title: "Foto do local já usada nesta partida",
+            detail: "A foto do local só pode ser usada uma vez por partida. Envie uma imagem própria ou use a capa padrão.",
+            statusCode: StatusCodes.Status409Conflict),
         PlaceImageOutcome.InvalidSelection => Problem(
             type: "https://fecha11.app/errors/invalid-selection",
             title: "Seleção inválida",
@@ -1454,6 +1459,7 @@ public sealed class MatchesController(
             details.OccurrenceStatus.ToString(),
             details.ShareCode,
             details.CoverImageSource.ToString(),
+            details.IsOrganizer && details.PlaceImageUsed,
             ToRatingResponse(details.OrganizerRating),
             details.MyPaymentStatus?.ToString(),
             details.PrefilledSlots,
@@ -1901,6 +1907,7 @@ public sealed record MatchDetailsResponse(
     string OccurrenceStatus,
     string ShareCode,
     string CoverImageSource,
+    bool PlaceImageUsed,
     OrganizerRatingResponse? OrganizerRating,
     string? MyPaymentStatus,
     int? PrefilledSlots = null,

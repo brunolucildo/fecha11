@@ -299,7 +299,7 @@ public sealed class MatchSeriesTests
                 "confirmedCount", "confirmedParticipants", "coverImageSource", "coverImageUrl", "description", "distanceKm", "endsAt", "isFree", "isOrganizer",
                 "matchId", "maxAge", "minAge", "minimumPlayers", "myLastOutcome", "myPaymentStatus", "myReservationId",
                 "myReservationStatus", "name", "neighborhood", "occurrenceCount", "occurrenceId", "occurrenceStatus", "occurrences",
-                "organizerDisplayName", "organizerRating", "prefilledSlots", "pricePerParticipant", "shareCode", "sportCategoryId", "startsAt", "state", "totalCapacity",
+                "organizerDisplayName", "organizerRating", "placeImageUsed", "prefilledSlots", "pricePerParticipant", "shareCode", "sportCategoryId", "startsAt", "state", "totalCapacity",
             };
             Assert.Equal(expectedKeys.OrderBy(k => k, StringComparer.Ordinal).ToArray(), withoutParam.EnumerateObject().Select(p => p.Name).OrderBy(n => n, StringComparer.Ordinal).ToArray());
             Assert.Equal(single.Occurrences[0].Id, withoutParam.GetProperty("occurrenceId").GetGuid());

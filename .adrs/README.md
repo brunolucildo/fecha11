@@ -47,4 +47,5 @@ Crie um ADR quando a decisão muda estrutura de pastas, adiciona dependência re
 | 0035 | Explorar público sem conta: listagem anônima sem coordenadas, com limite por IP                                                                               | proposto |
 | 0036 | Vagas já preenchidas na ocorrência: coluna separada `ExternalConfirmedCount` e CHECK da soma                                                                  | aceito   |
 | 0037 | Foto de perfil: exposição, chave de storage (`avatars/{guid}.jpg`, `PhotoKey`) e contratos                                                                    | aceito   |
-| 0038 | Link curto e página pública da partida: código por partida, projeção restrita com bairro/cidade/UF e exceção estreita à regra 1 de `BUSINESS.md`            | aceito |
+| 0038 | Link curto e página pública da partida: código por partida, projeção restrita com bairro/cidade/UF e exceção estreita à regra 1 de `BUSINESS.md`              | aceito   |
+| 0039 | Teto mensal de chamadas à Places API e foto do Google uma vez por partida                                                                                     | proposto |

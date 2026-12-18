@@ -359,6 +359,11 @@ namespace Fecha11.Api.Infrastructure.Migrations
                     b.Property<Guid>("OrganizerId")
                         .HasColumnType("uuid");
 
+                    b.Property<bool>("PlaceImageUsed")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
                     b.Property<decimal?>("PricePerParticipant")
                         .HasPrecision(10, 2)
                         .HasColumnType("numeric(10,2)");
@@ -476,6 +481,24 @@ namespace Fecha11.Api.Infrastructure.Migrations
                         {
                             t.HasCheckConstraint("CK_MatchOccurrences_Capacity", "\"ExternalConfirmedCount\" >= 0 AND \"ConfirmedCount\" >= 0 AND \"ConfirmedCount\" + \"ExternalConfirmedCount\" <= \"TotalCapacity\"");
                         });
+                });
+
+            modelBuilder.Entity("Fecha11.Modules.Matches.Domain.PlacesApiUsage", b =>
+                {
+                    b.Property<string>("Period")
+                        .HasMaxLength(7)
+                        .HasColumnType("character varying(7)");
+
+                    b.Property<string>("Kind")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<int>("Calls")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Period", "Kind");
+
+                    b.ToTable("PlacesApiUsages", (string)null);
                 });
 
             modelBuilder.Entity("Fecha11.Modules.Matches.Domain.SportCategory", b =>

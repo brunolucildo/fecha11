@@ -30,9 +30,12 @@ export function CoverImagePicker({
   onChange,
   testIdPrefix,
   previewTestId,
+  placeImageUsed = false,
 }: {
   matchId: string;
   cover: CoverState;
+  /** A foto do Google já foi usada nesta partida: o botão não volta (uma vez por partida). */
+  placeImageUsed?: boolean;
   onChange: (cover: CoverState) => void;
   testIdPrefix: string;
   previewTestId?: string;
@@ -40,6 +43,7 @@ export function CoverImagePicker({
   const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState<string | null>(null);
   const [suggestion, setSuggestion] = useState<PlaceSuggestion | null>(null);
+  const [placeUsed, setPlaceUsed] = useState(placeImageUsed);
   const retryRef = useRef<(() => Promise<void>) | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -59,6 +63,10 @@ export function CoverImagePicker({
       onSuccess(result.value);
     } else {
       setError(result.message);
+      if (result.code === "place-image-already-used") {
+        setPlaceUsed(true);
+        setSuggestion(null);
+      }
     }
   }
 
@@ -97,6 +105,7 @@ export function CoverImagePicker({
       () => selectPlaceImage(matchId, token),
       (value) => {
         setSuggestion(null);
+        setPlaceUsed(true);
         onChange(value);
       },
       confirmSuggestion,
@@ -176,15 +185,17 @@ export function CoverImagePicker({
         >
           {busy === "upload" ? "Enviando…" : "Enviar foto"}
         </Button>
-        <Button
-          type="button"
-          variant="outline"
-          disabled={disabled}
-          data-testid={`${testIdPrefix}-place-button`}
-          onClick={() => void lookup()}
-        >
-          {busy === "lookup" ? "Buscando…" : "Usar imagem do local"}
-        </Button>
+        {!placeUsed && (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={disabled}
+            data-testid={`${testIdPrefix}-place-button`}
+            onClick={() => void lookup()}
+          >
+            {busy === "lookup" ? "Buscando…" : "Usar imagem do local"}
+          </Button>
+        )}
         {hasCover && (
           <Button
             type="button"
@@ -197,6 +208,16 @@ export function CoverImagePicker({
           </Button>
         )}
       </div>
+
+      {placeUsed && (
+        <p
+          data-testid={`${testIdPrefix}-place-used-note`}
+          className="text-sm text-muted-foreground"
+        >
+          A foto do local já foi usada nesta partida e não pode ser usada de
+          novo. Envie uma imagem própria ou use a capa padrão.
+        </p>
+      )}
 
       <p className="text-sm text-muted-foreground">
         JPEG, PNG ou WebP, até 5 MB. A foto é regravada pelo Fecha11 (sem dados

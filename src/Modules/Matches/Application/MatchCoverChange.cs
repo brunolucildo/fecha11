@@ -23,7 +23,7 @@ public enum MatchCoverOutcome
 public sealed record MatchCoverResult(MatchCoverOutcome Outcome, MatchCoverImageSource Source = MatchCoverImageSource.None, string? CoverImageUrl = null);
 
 /// <summary>Estado da capa lido antes da troca; é o "valor esperado" do compare-and-set.</summary>
-public sealed record MatchCoverSnapshot(MatchCoverImageSource Source, string? Key, string? PlaceId);
+public sealed record MatchCoverSnapshot(MatchCoverImageSource Source, string? Key, string? PlaceId, bool PlaceImageUsed = false);
 
 /// <summary>
 /// Regras comuns de trocar a capa (spec 0015, plano D8/D9): checagens na ordem
@@ -45,7 +45,7 @@ internal static class MatchCoverChange
         var match = await dbContext.Set<Match>()
             .AsNoTracking()
             .Where(m => m.Id == matchId)
-            .Select(m => new { m.OrganizerId, m.Status, m.CoverImageSource, m.CoverImageKey, m.CoverPlaceId })
+            .Select(m => new { m.OrganizerId, m.Status, m.CoverImageSource, m.CoverImageKey, m.CoverPlaceId, m.PlaceImageUsed })
             .FirstOrDefaultAsync(cancellationToken);
 
         if (match is null)
@@ -73,7 +73,7 @@ internal static class MatchCoverChange
             return (MatchCoverOutcome.MatchEnded, null);
         }
 
-        return (null, new MatchCoverSnapshot(match.CoverImageSource, match.CoverImageKey, match.CoverPlaceId));
+        return (null, new MatchCoverSnapshot(match.CoverImageSource, match.CoverImageKey, match.CoverPlaceId, match.PlaceImageUsed));
     }
 
     /// <summary>
@@ -87,7 +87,8 @@ internal static class MatchCoverChange
         MatchCoverImageSource newSource,
         string? newKey,
         string? newPlaceId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool consumePlaceImageRight = false)
     {
         var expectedSource = expected.Source;
         var expectedKey = expected.Key;
@@ -98,12 +99,14 @@ internal static class MatchCoverChange
                 && m.Status != MatchStatus.Cancelled
                 && m.CoverImageSource == expectedSource
                 && m.CoverImageKey == expectedKey
-                && m.CoverPlaceId == expectedPlaceId)
+                && m.CoverPlaceId == expectedPlaceId
+                && (!consumePlaceImageRight || !m.PlaceImageUsed))
             .ExecuteUpdateAsync(
                 s => s
                     .SetProperty(m => m.CoverImageSource, newSource)
                     .SetProperty(m => m.CoverImageKey, newKey)
-                    .SetProperty(m => m.CoverPlaceId, newPlaceId),
+                    .SetProperty(m => m.CoverPlaceId, newPlaceId)
+                    .SetProperty(m => m.PlaceImageUsed, m => consumePlaceImageRight || m.PlaceImageUsed),
                 cancellationToken);
 
         return rows == 1;

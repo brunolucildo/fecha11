@@ -101,6 +101,7 @@ public sealed record MatchDetails(
     IReadOnlyList<MatchDetailsOccurrence> Occurrences,
     MatchOccurrenceStatus OccurrenceStatus,
     string ShareCode,
+    bool PlaceImageUsed = false,
     MatchCoverImageSource CoverImageSource = MatchCoverImageSource.None,
     string? CoverImageKey = null,
     OrganizerRating? OrganizerRating = null,
@@ -189,7 +190,8 @@ public sealed class GetMatchDetailsUseCase(
                     x.location.Coordinates.Distance(referencePoint) / 1000.0,
                     x.match.CoverImageSource,
                     x.match.CoverImageKey,
-                    x.match.ShareCode))
+                    x.match.ShareCode,
+                    x.match.PlaceImageUsed))
                 .FirstOrDefaultAsync(cancellationToken)
             : await baseQuery
                 .Select(x => new DetailsRow(
@@ -214,7 +216,8 @@ public sealed class GetMatchDetailsUseCase(
                     (double?)null,
                     x.match.CoverImageSource,
                     x.match.CoverImageKey,
-                    x.match.ShareCode))
+                    x.match.ShareCode,
+                    x.match.PlaceImageUsed))
                 .FirstOrDefaultAsync(cancellationToken);
 
         if (row is null)
@@ -292,6 +295,7 @@ public sealed class GetMatchDetailsUseCase(
                     .ToList(),
                 occurrence.Status,
                 row.ShareCode,
+                row.PlaceImageUsed,
                 row.CoverImageSource,
                 row.CoverImageKey,
                 organizerRating,
@@ -372,5 +376,6 @@ public sealed class GetMatchDetailsUseCase(
         double? DistanceKm,
         MatchCoverImageSource CoverImageSource,
         string? CoverImageKey,
-        string ShareCode);
+        string ShareCode,
+        bool PlaceImageUsed);
 }

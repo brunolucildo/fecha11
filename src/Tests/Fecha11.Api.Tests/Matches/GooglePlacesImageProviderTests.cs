@@ -19,7 +19,24 @@ public sealed class GooglePlacesImageProviderTests
     private static HttpResponseMessage Json(string body, HttpStatusCode status = HttpStatusCode.OK) =>
         new(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
 
+    private sealed class StubBudget(Func<string, bool>? allow = null) : IPlacesCallBudget
+    {
+        public List<string> Reserved { get; } = [];
+
+        public Task<bool> TryReserveAsync(string kind, CancellationToken cancellationToken)
+        {
+            Reserved.Add(kind);
+            return Task.FromResult(allow?.Invoke(kind) ?? true);
+        }
+    }
+
     private static GooglePlacesImageProvider Create(Func<HttpRequestMessage, Task<HttpResponseMessage>> respond, out List<HttpRequestMessage> sent)
+        => Create(respond, out sent, new StubBudget());
+
+    private static GooglePlacesImageProvider Create(
+        Func<HttpRequestMessage, Task<HttpResponseMessage>> respond,
+        out List<HttpRequestMessage> sent,
+        IPlacesCallBudget budget)
     {
         var requests = new List<HttpRequestMessage>();
         sent = requests;
@@ -29,7 +46,7 @@ public sealed class GooglePlacesImageProviderTests
             return respond(r);
         });
         var client = new HttpClient(handler) { BaseAddress = new Uri("https://places.googleapis.com/"), Timeout = TimeSpan.FromSeconds(5) };
-        return new GooglePlacesImageProvider(client, new GoogleMapsGeocodingOptions(ApiKey), NullLogger<GooglePlacesImageProvider>.Instance);
+        return new GooglePlacesImageProvider(client, new GoogleMapsGeocodingOptions(ApiKey), budget, NullLogger<GooglePlacesImageProvider>.Instance);
     }
 
     private static Task<HttpResponseMessage> HappyPath(HttpRequestMessage r)
@@ -46,6 +63,33 @@ public sealed class GooglePlacesImageProviderTests
         }
 
         return Task.FromResult(Json("""{"name":"x","photoUri":"https://lh3.googleusercontent.com/p/abc=w800"}"""));
+    }
+
+    [Fact]
+    public async Task Each_google_call_reserves_budget_of_its_own_kind_before_going_out()
+    {
+        var budget = new StubBudget();
+        var provider = Create(HappyPath, out var sent, budget);
+
+        await provider.FindByAddressAsync("Rua Augusta, 123, Consolação", CancellationToken.None);
+
+        Assert.Equal([PlacesCallKind.Search, PlacesCallKind.Details, PlacesCallKind.Photo], budget.Reserved);
+        Assert.Equal(3, sent.Count);
+    }
+
+    [Theory]
+    [InlineData(PlacesCallKind.Search, 0)]
+    [InlineData(PlacesCallKind.Details, 1)]
+    [InlineData(PlacesCallKind.Photo, 2)]
+    public async Task When_the_monthly_budget_is_exhausted_the_call_is_not_sent_and_the_service_is_unavailable(string exhausted, int callsThatGoOut)
+    {
+        var budget = new StubBudget(kind => kind != exhausted);
+        var provider = Create(HappyPath, out var sent, budget);
+
+        await Assert.ThrowsAsync<PlaceImageUnavailableException>(
+            () => provider.FindByAddressAsync("Rua Augusta, 123, Consolação", CancellationToken.None));
+
+        Assert.Equal(callsThatGoOut, sent.Count);
     }
 
     [Fact]

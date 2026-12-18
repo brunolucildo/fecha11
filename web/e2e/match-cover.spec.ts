@@ -254,6 +254,9 @@ test("usa a foto do local com atribuição, só confirma depois e mostra a foto 
   await expect(page.getByTestId("criar-partida-capa-google-note")).toBeVisible({
     timeout: 15_000,
   });
+  await expect(page.getByTestId("criar-partida-capa-place-button")).toHaveCount(
+    0,
+  );
 
   await page.goto(`/matches/${matchId}`);
   const cover = page.getByTestId("match-details-cover");
@@ -263,4 +266,16 @@ test("usa a foto do local com atribuição, só confirma depois e mostra a foto 
   await expect(
     page.getByTestId("match-details-cover-attribution"),
   ).toContainText("Fulano de Tal");
+
+  // Uma vez por partida: o botão não volta nem na criação nem na edição.
+  await page.goto(`/matches/${matchId}/editar`);
+  await expect(page.getByTestId("editar-partida-capa-picker")).toBeVisible({
+    timeout: 15_000,
+  });
+  await expect(
+    page.getByTestId("editar-partida-capa-place-button"),
+  ).toHaveCount(0);
+  await expect(
+    page.getByTestId("editar-partida-capa-place-used-note"),
+  ).toBeVisible();
 });

@@ -16,6 +16,7 @@ public enum PlaceImageOutcome
     PlaceImageNotFound,
     PlaceUnavailable,
     InvalidSelection,
+    PlaceImageAlreadyUsed,
 }
 
 public sealed record PlaceLookupResult(PlaceImageOutcome Outcome, PlaceImage? Image = null, string? SelectionToken = null);
@@ -36,10 +37,16 @@ public sealed class LookupPlaceImageUseCase(
 {
     public async Task<PlaceLookupResult> ExecuteAsync(Guid matchId, Guid organizerId, CancellationToken cancellationToken)
     {
-        var (failure, _) = await MatchCoverChange.LoadAsync(dbContext, timeProvider, matchId, organizerId, cancellationToken);
+        var (failure, snapshot) = await MatchCoverChange.LoadAsync(dbContext, timeProvider, matchId, organizerId, cancellationToken);
         if (failure is { } outcome)
         {
             return new PlaceLookupResult(PlaceImageUseCaseMapping.From(outcome));
+        }
+
+        // "Usar imagem do local" é de uma vez por partida: bloqueia antes de qualquer chamada ao Google.
+        if (snapshot!.PlaceImageUsed)
+        {
+            return new PlaceLookupResult(PlaceImageOutcome.PlaceImageAlreadyUsed);
         }
 
         var location = await dbContext.Set<MatchLocation>()
@@ -92,6 +99,11 @@ public sealed class SelectPlaceImageUseCase(
             return new PlaceSelectResult(PlaceImageUseCaseMapping.From(outcome));
         }
 
+        if (snapshot!.PlaceImageUsed)
+        {
+            return new PlaceSelectResult(PlaceImageOutcome.PlaceImageAlreadyUsed);
+        }
+
         var placeId = tokens.ReadPlaceId(selectionToken, matchId, organizerId);
         if (placeId is null)
         {
@@ -99,7 +111,8 @@ public sealed class SelectPlaceImageUseCase(
         }
 
         var swapped = await MatchCoverChange.TrySwapAsync(
-            dbContext, matchId, snapshot!, MatchCoverImageSource.GooglePlace, null, placeId, cancellationToken);
+            dbContext, matchId, snapshot!, MatchCoverImageSource.GooglePlace, null, placeId, cancellationToken,
+            consumePlaceImageRight: true);
         if (!swapped)
         {
             return new PlaceSelectResult(PlaceImageOutcome.CoverConflict);

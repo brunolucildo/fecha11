@@ -288,6 +288,86 @@ public sealed class MatchPlaceImageTests
         }
     }
 
+    [Fact]
+    public async Task The_google_photo_can_be_used_only_once_per_match_even_after_the_cover_is_changed_or_removed()
+    {
+        await using var factory = new MatchTestFactory();
+        using var client = factory.CreateClient();
+        var email = UniqueEmail("place-once");
+
+        try
+        {
+            var (userId, token) = await CreateVerifiedUserAsync(factory, client, email);
+            var matchId = await InsertMatchAsync(factory, userId);
+            var otherMatchId = await InsertMatchAsync(factory, userId);
+
+            var details0 = await MatchSeriesTests.GetDetailsJsonAsync(client, token, matchId, null);
+            Assert.False(details0.GetProperty("placeImageUsed").GetBoolean());
+
+            var selectionToken = await LookupTokenAsync(client, matchId, token);
+            var staleToken = await LookupTokenAsync(client, matchId, token);
+            using var put = await client.SendAsync(Req(HttpMethod.Put, Path(matchId, "image/place"), token, new { selectionToken }));
+            Assert.Equal(HttpStatusCode.OK, put.StatusCode);
+
+            // Já usada: trocar por upload e remover não devolvem o direito.
+            using var up = await client.SendAsync(Upload(matchId, Jpeg(), token));
+            Assert.Equal(HttpStatusCode.OK, up.StatusCode);
+            using var remove = await client.SendAsync(Req(HttpMethod.Delete, Path(matchId, "image"), token));
+            Assert.Equal(HttpStatusCode.NoContent, remove.StatusCode);
+
+            using var lookupAgain = await client.SendAsync(Req(HttpMethod.Post, Path(matchId, "image/place-lookup"), token));
+            await AssertProblemTypeAsync(lookupAgain, HttpStatusCode.Conflict, "place-image-already-used");
+
+            // Um token emitido antes da seleção também não vale depois dela.
+            using var putAgain = await client.SendAsync(Req(HttpMethod.Put, Path(matchId, "image/place"), token, new { selectionToken = staleToken }));
+            await AssertProblemTypeAsync(putAgain, HttpStatusCode.Conflict, "place-image-already-used");
+            Assert.Equal(MatchCoverImageSource.None, (await CoverOfAsync(factory, matchId)).Source);
+
+            var details = await MatchSeriesTests.GetDetailsJsonAsync(client, token, matchId, null);
+            Assert.True(details.GetProperty("placeImageUsed").GetBoolean());
+
+            // O direito é por partida: outra partida do mesmo organizador segue livre.
+            Assert.False((await MatchSeriesTests.GetDetailsJsonAsync(client, token, otherMatchId, null)).GetProperty("placeImageUsed").GetBoolean());
+            _ = await LookupTokenAsync(client, otherMatchId, token);
+        }
+        finally
+        {
+            await CleanupAsync(factory, email);
+        }
+    }
+
+    [Fact]
+    public async Task A_failure_or_a_place_without_photo_does_not_use_up_the_google_photo_right()
+    {
+        await using var baseFactory = new MatchTestFactory();
+        var email = UniqueEmail("place-retry");
+
+        try
+        {
+            using var baseClient = baseFactory.CreateClient();
+            var (userId, token) = await CreateVerifiedUserAsync(baseFactory, baseClient, email);
+            var matchId = await InsertMatchAsync(baseFactory, userId);
+
+            await using var down = WithProvider(baseFactory, new FailingProvider());
+            using var downClient = down.CreateClient();
+            using var unavailable = await downClient.SendAsync(Req(HttpMethod.Post, Path(matchId, "image/place-lookup"), token));
+            await AssertProblemTypeAsync(unavailable, HttpStatusCode.ServiceUnavailable, "place-lookup-unavailable");
+
+            await using var none = WithProvider(baseFactory, new StubProvider(() => null));
+            using var noneClient = none.CreateClient();
+            using var notFound = await noneClient.SendAsync(Req(HttpMethod.Post, Path(matchId, "image/place-lookup"), token));
+            await AssertProblemTypeAsync(notFound, HttpStatusCode.NotFound, "place-image-not-found");
+
+            var selectionToken = await LookupTokenAsync(baseClient, matchId, token);
+            using var put = await baseClient.SendAsync(Req(HttpMethod.Put, Path(matchId, "image/place"), token, new { selectionToken }));
+            Assert.Equal(HttpStatusCode.OK, put.StatusCode);
+        }
+        finally
+        {
+            await CleanupAsync(baseFactory, email);
+        }
+    }
+
     private sealed class FailingProvider : IPlaceImageProvider
     {
         public Task<PlaceImage?> FindByAddressAsync(string addressQuery, CancellationToken cancellationToken) =>
@@ -312,6 +392,15 @@ public sealed class MatchPlaceImageTests
             using var none = await baseClient.SendAsync(Req(HttpMethod.Get, Path(matchId, "place-image"), token));
             await AssertProblemTypeAsync(none, HttpStatusCode.NotFound, "place-image-not-found");
 
+            // A busca só leva o endereço ao Google; vem antes da seleção, que gasta o direito de uma vez por partida.
+            string? sentQuery = null;
+            await using var capture = WithProvider(baseFactory, new CapturingProvider(q => sentQuery = q));
+            using var captureClient = capture.CreateClient();
+            using var lookup = await captureClient.SendAsync(Req(HttpMethod.Post, Path(matchId, "image/place-lookup"), token));
+            Assert.Equal(HttpStatusCode.OK, lookup.StatusCode);
+            Assert.Contains("Rua Augusta, 123", sentQuery, StringComparison.Ordinal);
+            Assert.DoesNotContain("Partida da imagem", sentQuery, StringComparison.Ordinal); // o nome da partida não vai ao Google
+
             var selectionToken = await LookupTokenAsync(baseClient, matchId, token);
             using var put = await baseClient.SendAsync(Req(HttpMethod.Put, Path(matchId, "image/place"), token, new { selectionToken }));
             Assert.Equal(HttpStatusCode.OK, put.StatusCode);
@@ -320,14 +409,6 @@ public sealed class MatchPlaceImageTests
             using var downClient = down.CreateClient();
             using var unavailable = await downClient.SendAsync(Req(HttpMethod.Get, Path(matchId, "place-image"), token));
             await AssertProblemTypeAsync(unavailable, HttpStatusCode.ServiceUnavailable, "place-lookup-unavailable");
-
-            string? sentQuery = null;
-            await using var capture = WithProvider(baseFactory, new CapturingProvider(q => sentQuery = q));
-            using var captureClient = capture.CreateClient();
-            using var lookup = await captureClient.SendAsync(Req(HttpMethod.Post, Path(matchId, "image/place-lookup"), token));
-            Assert.Equal(HttpStatusCode.OK, lookup.StatusCode);
-            Assert.Contains("Rua Augusta, 123", sentQuery, StringComparison.Ordinal);
-            Assert.DoesNotContain("Partida da imagem", sentQuery, StringComparison.Ordinal); // o nome da partida não vai ao Google
         }
         finally
         {
