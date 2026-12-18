@@ -11,6 +11,7 @@ import { useMeProfile } from "@/lib/use-me-profile";
 import {
   ChevronRight,
   CalendarDays,
+  Camera,
   Crown,
   KeyRound,
   LogOut,
@@ -29,7 +30,6 @@ import { ReceivedReviews } from "@/components/received-reviews";
 import { PageShell } from "@/components/ui/page";
 import { initialsOf } from "@/components/ui/slot-dot";
 import { UserAvatar } from "@/components/ui/user-avatar";
-import { ProfilePhotoSection } from "@/components/profile-photo-section";
 
 /**
  * Página "Perfil" (Fatia 3, `.plans/0005-user-profile-preferences-plan.md`,
@@ -116,7 +116,7 @@ export default function PerfilPage() {
   const isLoggingOutRef = useRef(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
-  const { state: profileFetch, setProfile } = useMeProfile();
+  const { state: profileFetch } = useMeProfile();
 
   useEffect(() => {
     if (auth.status === "anonymous" && !isLoggingOutRef.current) {
@@ -214,6 +214,15 @@ export default function PerfilPage() {
           </li>
           <li>
             <Shortcut
+              href="/perfil/foto"
+              icon={Camera}
+              testId="perfil-foto-link"
+            >
+              Foto de perfil
+            </Shortcut>
+          </li>
+          <li>
+            <Shortcut
               href="/minhas-partidas"
               icon={CalendarDays}
               testId="minhas-partidas-link"
@@ -264,26 +273,12 @@ export default function PerfilPage() {
         </ul>
       </nav>
 
-      <div className="grid gap-10 md:grid-cols-2 md:items-start md:gap-8">
-        <div className="flex min-w-0 flex-col gap-10">
-          {loadedProfile && (
-            <ProfilePhotoSection
-              name={headerName}
-              photoUrl={loadedProfile.photoUrl}
-              onChange={(photoUrl) =>
-                setProfile((previous) => ({ ...previous, photoUrl }))
-              }
-            />
-          )}
-        </div>
+      <div className="flex min-w-0 flex-col gap-10">
+        {auth.user && <PlayerStatistics userId={auth.user.id} />}
 
-        <div className="flex min-w-0 flex-col gap-10">
-          {auth.user && <PlayerStatistics userId={auth.user.id} />}
+        {auth.user && <Badges />}
 
-          {auth.user && <Badges />}
-
-          <ReceivedReviews />
-        </div>
+        <ReceivedReviews />
       </div>
 
       <div className="flex flex-col gap-4 border-t border-border pt-6">

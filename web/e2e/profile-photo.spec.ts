@@ -4,7 +4,8 @@ import { expect, test, type Page } from "@playwright/test";
  * E2E da foto de perfil (spec 0034): front real → API real → banco real, com o
  * storage em modo fake do `Development` (`FakeImageStorage`, servido por
  * `GET /api/v1/dev/images/...`). Cobre adicionar, trocar e remover a foto em
- * `/perfil`, arquivo inválido, e a foto do confirmado na escalação do detalhe
+ * `/perfil/foto` (atalho a partir de `/perfil`, volta com a foto no cabeçalho),
+ * arquivo inválido, acesso anônimo, e a foto do confirmado na escalação do detalhe
  * (sem nome). Serial para não estourar os rate limits.
  */
 
@@ -139,6 +140,8 @@ test("adiciona, troca e remove a foto de perfil; arquivo inválido mostra o erro
   page,
 }) => {
   await login(page, userEmail);
+  await page.getByTestId("perfil-foto-link").click();
+  await expect(page).toHaveURL("/perfil/foto");
 
   const avatar = page.getByTestId("perfil-foto-avatar");
   await expect(page.getByTestId("perfil-foto-aviso")).toContainText(
@@ -194,10 +197,6 @@ test("adiciona, troca e remove a foto de perfil; arquivo inválido mostra o erro
   );
   await expect(page.getByTestId("perfil-foto-error")).toHaveCount(0);
   await expect(avatar).toHaveAttribute("src", PHOTO_URL);
-  await expect(page.getByTestId("perfil-header-avatar")).toHaveAttribute(
-    "src",
-    PHOTO_URL,
-  );
   await expect(page.getByTestId("perfil-foto-trocar")).toHaveText(
     "Trocar foto",
   );
@@ -241,6 +240,45 @@ test("adiciona, troca e remove a foto de perfil; arquivo inválido mostra o erro
   await expect(page.getByTestId("perfil-foto-remover")).toHaveCount(0);
 });
 
+test("de /perfil, o atalho abre /perfil/foto; Voltar mostra a foto no cabeçalho", async ({
+  page,
+}) => {
+  await login(page, userEmail);
+  await page.getByTestId("perfil-foto-link").click();
+  await expect(page).toHaveURL("/perfil/foto");
+
+  await page.getByTestId("perfil-foto-input").setInputFiles({
+    name: "foto.png",
+    mimeType: "image/png",
+    buffer: PNG_1X1,
+  });
+  await expect(page.getByTestId("perfil-foto-status")).toHaveText(
+    "Foto atualizada.",
+    { timeout: 15_000 },
+  );
+  const photo = (await page
+    .getByTestId("perfil-foto-avatar")
+    .getAttribute("src"))!;
+  expect(photo).toMatch(PHOTO_URL);
+
+  await page.getByTestId("perfil-voltar-link").click();
+  await expect(page).toHaveURL("/perfil");
+  // Imagem (não iniciais): o cabeçalho relê photoUrl ao montar (spec 0037, R9).
+  await expect(page.getByTestId("perfil-header-avatar")).toHaveAttribute(
+    "src",
+    photo,
+  );
+});
+
+test("anônimo em /perfil/foto cai em /login com redirect para a subtela", async ({
+  page,
+}) => {
+  await page.goto("/perfil/foto");
+  await expect(page).toHaveURL("/login?redirect=%2Fperfil%2Ffoto", {
+    timeout: 15_000,
+  });
+});
+
 test("a escalação do detalhe mostra a foto do confirmado, sem nenhum nome", async ({
   browser,
 }) => {
@@ -254,6 +292,7 @@ test("a escalação do detalhe mostra a foto do confirmado, sem nenhum nome", as
   const userContext = await browser.newContext();
   const userPage = await userContext.newPage();
   await login(userPage, userEmail);
+  await userPage.goto("/perfil/foto");
   await userPage.getByTestId("perfil-foto-input").setInputFiles({
     name: "foto.png",
     mimeType: "image/png",

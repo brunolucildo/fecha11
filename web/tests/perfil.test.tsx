@@ -39,6 +39,7 @@ const USER_ID = "11111111-2222-3333-4444-555555555555";
 
 const PROFILE_PATH = "/api/v1/me/profile";
 const PREFERENCES_PATH = "/api/v1/me/preferences";
+const PHOTO_URL = "https://cdn.example.com/avatars/abc123.jpg";
 
 const PROFILE_DATA = {
   id: USER_ID,
@@ -228,6 +229,62 @@ describe("PerfilPage (/perfil)", () => {
     expect(screen.getByTestId("perfil-preferencias-link")).toHaveAttribute(
       "href",
       "/perfil/preferencias",
+    );
+  });
+
+  it("não renderiza a seção de foto em /perfil (sem perfil-foto-input nem perfil-foto-section)", async () => {
+    await renderLoaded();
+
+    expect(screen.queryByTestId("perfil-foto-input")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("perfil-foto-section")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("perfil-foto-trocar")).not.toBeInTheDocument();
+  });
+
+  it("atalho provisório perfil-foto-link leva a /perfil/foto", async () => {
+    await renderLoaded();
+
+    expect(screen.getByTestId("perfil-foto-link")).toHaveAttribute(
+      "href",
+      "/perfil/foto",
+    );
+  });
+
+  it("cabeçalho mostra o avatar com a photoUrl lida (imagem, não iniciais)", async () => {
+    handlers[`GET ${PROFILE_PATH}`] = () =>
+      jsonResponse({ ...PROFILE_DATA, photoUrl: PHOTO_URL });
+
+    await renderLoaded();
+
+    expect(screen.getByTestId("perfil-header-avatar")).toHaveAttribute(
+      "src",
+      PHOTO_URL,
+    );
+  });
+
+  it("R9 ida e volta: ao remontar /perfil faz novo GET de perfil e exibe a foto nova", async () => {
+    let reads = 0;
+    handlers[`GET ${PROFILE_PATH}`] = () => {
+      reads += 1;
+      return jsonResponse({
+        ...PROFILE_DATA,
+        photoUrl: reads === 1 ? null : PHOTO_URL,
+      });
+    };
+
+    const first = render(<PerfilPage />);
+    await screen.findByTestId("perfil-display-name");
+    expect(
+      screen.queryByTestId("perfil-header-avatar"),
+    ).not.toBeInTheDocument();
+    first.unmount();
+
+    render(<PerfilPage />);
+    await screen.findByTestId("perfil-display-name");
+
+    expect(callsTo(`GET ${PROFILE_PATH}`)).toHaveLength(2);
+    expect(screen.getByTestId("perfil-header-avatar")).toHaveAttribute(
+      "src",
+      PHOTO_URL,
     );
   });
 

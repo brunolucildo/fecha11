@@ -25,10 +25,16 @@ export function ProfilePhotoSection({
   name,
   photoUrl,
   onChange,
+  hideTitle = false,
+  labelledBy,
 }: {
   name: string;
   photoUrl: string | null;
   onChange: (photoUrl: string | null) => void;
+  /** Omite o `<h2>` visível (a tela já tem um `<h1>` com o mesmo nome). */
+  hideTitle?: boolean;
+  /** Id do elemento que nomeia a região quando `hideTitle` está ligado. */
+  labelledBy?: string;
 }) {
   const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState<string | null>(null);
@@ -92,11 +98,13 @@ export function ProfilePhotoSection({
 
   return (
     <section
-      aria-labelledby="perfil-foto-title"
+      aria-labelledby={hideTitle ? labelledBy : "perfil-foto-title"}
       data-testid="perfil-foto-section"
       className="flex flex-col gap-5"
     >
-      <SectionTitle id="perfil-foto-title">Foto de perfil</SectionTitle>
+      {!hideTitle && (
+        <SectionTitle id="perfil-foto-title">Foto de perfil</SectionTitle>
+      )}
 
       <div className="flex items-center gap-4">
         <UserAvatar
