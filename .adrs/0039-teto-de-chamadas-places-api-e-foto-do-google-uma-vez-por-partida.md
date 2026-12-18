@@ -1,6 +1,6 @@
 # 0039 — Teto mensal de chamadas à Places API e foto do Google uma vez por partida
 
-- **Status:** proposto
+- **Status:** aceito (Bruno Silva, 2026-12-18)
 - **Data:** 2026-12-18
 - **Spec:** `.specs/0015-match-image-upload.md` (R15, R16)
 
@@ -27,4 +27,4 @@
 - O tráfego da Places API deste servidor nunca passa de 999 chamadas por tipo e mês, abaixo da franquia gratuita. O contador não vê chamadas de outras origens com a mesma chave; por isso a cota diária e o orçamento no Google Cloud continuam recomendados.
 - Com o teto esgotado, a foto do Google some dos detalhes até o mês seguinte (a capa volta ao fallback na tela); upload próprio segue funcionando.
 - `Down` da migration perde a marca de "foto do Google já usada".
-- Aceite de Bruno pendente.
+- Aceite formal de Bruno em 2026-12-18.
