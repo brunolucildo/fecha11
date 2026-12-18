@@ -29,8 +29,8 @@ export function Chip({
             : "border-border bg-card text-foreground hover:border-muted-foreground/60"),
         tone === "onBand" &&
           (selected
-            ? "border-brand-lime bg-brand-lime text-[#0f1a13]"
-            : "border-white/15 bg-white/5 text-[#eef5ee] hover:bg-white/10"),
+            ? "border-brand-lime bg-brand-lime text-brand-on-lime"
+            : "border-white/15 bg-white/5 text-brand-on-band hover:bg-white/10"),
         className,
       )}
       {...props}

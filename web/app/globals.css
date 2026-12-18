@@ -51,6 +51,10 @@
   /* Cores de marca e semânticas (valores vivem em :root/.dark abaixo) */
   --color-brand-band: var(--color-brand-band);
   --color-brand-lime: var(--color-brand-lime);
+  --color-brand-on-band: var(--color-brand-on-band);
+  --color-brand-on-band-muted: var(--color-brand-on-band-muted);
+  --color-brand-on-lime: var(--color-brand-on-lime);
+  --color-brand-ink: var(--color-brand-ink);
   --color-success: var(--color-success);
   --color-success-bg: var(--color-success-bg);
   --color-warning: var(--color-warning);
@@ -85,6 +89,11 @@
 
   --color-brand-band: #15241c;
   --color-brand-lime: #8ee04e;
+  /* Texto sobre a faixa de marca e sobre o lima: iguais nos dois temas (a faixa é sempre escura) */
+  --color-brand-on-band: #eef5ee;
+  --color-brand-on-band-muted: #c9d8cd;
+  --color-brand-on-lime: #0f1a13;
+  --color-brand-ink: #15241c;
 
   /* Ponte shadcn/ui -> tokens Fecha11 acima (nunca cor hardcoded fora daqui) */
   --background: var(--color-bg);

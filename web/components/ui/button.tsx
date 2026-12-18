@@ -17,7 +17,7 @@ const buttonVariants = cva(
         default: "bg-primary text-primary-foreground hover:brightness-110",
         brand:
           "bg-brand-band text-brand-lime hover:brightness-125 dark:border-border",
-        lime: "bg-brand-lime text-[#0f1a13] hover:brightness-105",
+        lime: "bg-brand-lime text-brand-on-lime hover:brightness-105",
         outline:
           "border-border bg-background text-foreground hover:bg-surface aria-expanded:bg-surface",
         secondary:

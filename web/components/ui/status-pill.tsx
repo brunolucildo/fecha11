@@ -11,7 +11,7 @@ const TONES: Record<PillTone, string> = {
   neutral: "bg-muted text-muted-foreground",
   accent: "bg-primary/15 text-primary",
   // Selo sobre foto/gramado: sempre legível, nos dois temas.
-  onPhoto: "bg-white text-[#15241c]",
+  onPhoto: "bg-white text-brand-ink",
 };
 
 /**
