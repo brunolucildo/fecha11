@@ -1,6 +1,6 @@
 # 0035 — Explorar público sem conta: listagem anônima sem coordenadas, com limite por IP
 
-- **Status:** proposto
+- **Status:** aceito (Bruno Silva, 2026-12-18)
 - **Data:** 2026-12-13
 
 ## Contexto

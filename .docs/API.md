@@ -123,7 +123,7 @@ Validações (`400` por campo, mensagens em PT, antes do geocoding): `Single` co
 
 **Spec 0016 (ADR 0022):** cada item traz `latitude` e `longitude` **aproximadas** — a coordenada armazenada da partida **arredondada a 2 casas decimais** (≈ 1,1 km, `MidpointRounding.AwayFromZero`) —, só para posicionar o pin do mapa; **nunca** a coordenada real. Estão sempre presentes (a partida sempre tem local), com ou sem `lat`/`lng` de referência. `distanceKm` passa a vir **arredondado a 1 casa decimal** (mesma regra de `GET /matches/{id}`); a ordenação `sortBy=Distance` continua usando a distância real do banco, não o valor arredondado. Nenhum outro endpoint devolve coordenada (detalhes, preview, `/me/matches` e `/me/reservations` seguem sem).
 
-#### Listagem sem conta (spec 0031, ADR 0035 `proposto`)
+#### Listagem sem conta (spec 0031, ADR 0035 aceito)
 
 `GET /api/v1/matches` responde também **sem `Authorization`**. Mesmos parâmetros e normalização da 0008; o que muda:
 

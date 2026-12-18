@@ -2,7 +2,7 @@
 
 > Spec executável. Mexe na **trava de capacidade** (regra de negócio 2 de `BUSINESS.md`, ADR 0013): exige ADR, migration, e teste de concorrência atualizado (`DEVELOPMENT.md`).
 
-- **Status:** concluída (verificação manual na interface pendente de Bruno; R9 sem mudança de código, pois não existe "mínimo atingido")
+- **Status:** concluída (2026-12-18). Implementada e mesclada; Bruno fez a verificação manual na interface. R9 sem mudança de código, pois não existe "mínimo atingido".
 - **Slug:** prefilled-slots
 - **Data:** 2026-12-13
 - **Atualizado em:** 2026-12-13
@@ -126,3 +126,4 @@ O Fecha11 serve para **completar** o time ("Faltou jogador? A gente fecha o time
 | 2026-12-13 | P3 a P6 confirmadas por Bruno; escopo e critérios aprovados                                           | Resposta do quiz                                                                                                                                                                                                                                                                                                  |
 | 2026-12-13 | P1 e P2 decididos por Bruno; R6 e critério de aceite da série passam a valer para todas as datas      | Resposta do quiz de perguntas abertas: série vale para todas as datas                                                                                                                                                                                                                                             |
 | 2026-12-13 | R3, R5, R7, R8, R10, R11 detalhados; P1 e P6 esclarecidos; critério de aceite de edição alinhado a R7 | Refinamento: o exemplo de R7 (14 com 3 confirmadas) contradizia a fórmula; R3 não listava os pontos do código que usam `TotalCapacity − ConfirmedCount` (incl. lista de espera, Minhas reservas e edição de capacidade/série); R5 deixava o padrão e a faixa ambíguos; R10 não dizia quem recebe `prefilledSlots` |
+| 2026-12-18 | Verificação manual concluída | Bruno validou na interface |

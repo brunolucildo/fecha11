@@ -1,6 +1,6 @@
 # 0034 — Navegação global no layout raiz: lista única de itens, cabeçalho responsivo e barra inferior no celular
 
-- **Status:** proposto
+- **Status:** aceito (Bruno Silva, 2026-12-18)
 - **Data:** 2026-12-13
 
 ## Contexto
