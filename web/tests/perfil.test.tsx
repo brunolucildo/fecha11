@@ -1,5 +1,12 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import PerfilPage from "@/app/perfil/page";
 
 const ORIGINAL_LOCATION = window.location;
@@ -8,8 +15,13 @@ const ORIGINAL_LOCATION = window.location;
  * Tester, Fatia 3 da `.plans/0005-user-profile-preferences-plan.md` (R1–R4),
  * ajustado pelas Fatias 1 e 2 da `.plans/0037-profile-menu-sections-plan.md`.
  * Teste de componente da tela `/perfil` (agora curta): cabeçalho (nome,
- * e-mail, ID), atalhos provisórios para `/perfil/dados` e
- * `/perfil/preferencias`, e "Sair".
+ * e-mail, ID), o menu agrupado ("Minha conta" e "Atalhos") e "Sair".
+ *
+ * Removidos desta suíte por redundância total (justificativa): os casos
+ * "atalhos provisórios" de href de `perfil-dados-link`,
+ * `perfil-preferencias-link` e `perfil-foto-link`. Cada href já é verificado
+ * em `tests/profile-menu.test.tsx` ("$testId existe e aponta para $href") e
+ * no teste "os itens do menu apontam para os destinos reais" desta suíte.
  *
  * Saídas desta suíte, cada uma com destino:
  * - "Dados pessoais" (fatia 1) → `tests/perfil-dados.test.tsx`.
@@ -23,7 +35,8 @@ const ORIGINAL_LOCATION = window.location;
  *   só o cabeçalho (`perfil-display-name`), que é o que o logout usa.
  * - "ao montar": `/perfil` faz 1 GET de perfil (cabeçalho) e NENHUM GET de
  *   preferências; não renderiza dados nem preferências.
- * - Atalhos provisórios `perfil-dados-link` e `perfil-preferencias-link`.
+ * - Itens do menu `perfil-dados-link` e `perfil-preferencias-link`: a
+ *   verificação de href fica no teste do menu (ver acima).
  * - "GET de perfil falhando (500)" e "erro de rede": o cabeçalho cai no
  *   fallback, e `/perfil` não mostra erro de dados nem de preferências (não há
  *   formulário aqui, então não há erro de formulário para mostrar).
@@ -219,34 +232,12 @@ describe("PerfilPage (/perfil)", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("atalhos provisórios: perfil-dados-link leva a /perfil/dados e perfil-preferencias-link leva a /perfil/preferencias", async () => {
-    await renderLoaded();
-
-    expect(screen.getByTestId("perfil-dados-link")).toHaveAttribute(
-      "href",
-      "/perfil/dados",
-    );
-    expect(screen.getByTestId("perfil-preferencias-link")).toHaveAttribute(
-      "href",
-      "/perfil/preferencias",
-    );
-  });
-
   it("não renderiza a seção de foto em /perfil (sem perfil-foto-input nem perfil-foto-section)", async () => {
     await renderLoaded();
 
     expect(screen.queryByTestId("perfil-foto-input")).not.toBeInTheDocument();
     expect(screen.queryByTestId("perfil-foto-section")).not.toBeInTheDocument();
     expect(screen.queryByTestId("perfil-foto-trocar")).not.toBeInTheDocument();
-  });
-
-  it("atalho provisório perfil-foto-link leva a /perfil/foto", async () => {
-    await renderLoaded();
-
-    expect(screen.getByTestId("perfil-foto-link")).toHaveAttribute(
-      "href",
-      "/perfil/foto",
-    );
   });
 
   it("cabeçalho mostra o avatar com a photoUrl lida (imagem, não iniciais)", async () => {
@@ -321,5 +312,185 @@ describe("PerfilPage (/perfil)", () => {
       screen.queryByTestId("perfil-preferencias-error"),
     ).not.toBeInTheDocument();
     expect(callsTo(`GET ${PREFERENCES_PATH}`)).toHaveLength(0);
+  });
+});
+
+/**
+ * Spec 0037 (Fatia 4, R1, R2, R3, R6, R9, R10): `/perfil` com o menu final.
+ * O menu isolado é coberto em `tests/profile-menu.test.tsx`; aqui fica a
+ * página inteira: o menu é um único `nav`, aparece sem esperar leitura, a
+ * assinatura segue a cobrança, o nome longo ocupa até duas linhas, e
+ * estatísticas/medalhas/avaliações continuam em `/perfil`.
+ */
+const SUBSCRIPTION_PATH = "/api/v1/me/subscription";
+
+function subscriptionBody(enabled: boolean) {
+  return {
+    enabled,
+    status: "none",
+    entitled: false,
+    cancelAtPeriodEnd: false,
+    currentPeriodEnd: null,
+    freeMatchLimit: 3,
+    planPriceLabel: null,
+  };
+}
+
+describe("PerfilPage: menu final (spec 0037, Fatia 4)", () => {
+  beforeEach(() => {
+    for (const key of Object.keys(handlers)) {
+      delete handlers[key];
+    }
+    handlers[`GET ${PROFILE_PATH}`] = () => jsonResponse(PROFILE_DATA);
+    handlers[`GET ${PREFERENCES_PATH}`] = () => jsonResponse(PREFERENCES_DATA);
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+        const key = `${init?.method ?? "GET"} ${String(url)}`;
+        const handler = handlers[key];
+        if (!handler) {
+          throw new Error(`Chamada inesperada no teste: ${key}`);
+        }
+        return handler(init);
+      }),
+    );
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("um único nav 'Menu do perfil' com dois h2: 'Minha conta' e 'Atalhos'", async () => {
+    await renderLoaded();
+
+    expect(screen.getAllByRole("navigation")).toHaveLength(1);
+    const nav = screen.getByRole("navigation", { name: "Menu do perfil" });
+    expect(
+      within(nav).getByRole("heading", { level: 2, name: "Minha conta" }),
+    ).toBeInTheDocument();
+    expect(
+      within(nav).getByRole("heading", { level: 2, name: "Atalhos" }),
+    ).toBeInTheDocument();
+  });
+
+  it("os itens do menu apontam para os destinos reais e não se repetem", async () => {
+    handlers[`GET ${SUBSCRIPTION_PATH}`] = () =>
+      jsonResponse(subscriptionBody(true));
+    await renderLoaded();
+    await screen.findByTestId("assinatura-link");
+
+    const nav = screen.getByRole("navigation", { name: "Menu do perfil" });
+    const expected: Record<string, string> = {
+      "perfil-foto-link": "/perfil/foto",
+      "perfil-dados-link": "/perfil/dados",
+      "perfil-preferencias-link": "/perfil/preferencias",
+      "trocar-senha-link": "/perfil/senha",
+      "assinatura-link": "/assinatura",
+      "minhas-partidas-link": "/minhas-partidas",
+      "criar-partida-link": "/partidas/criar",
+      "grupos-link": "/grupos",
+      "mensagens-link": "/mensagens",
+      "explorar-link": "/explorar",
+    };
+    for (const [testId, href] of Object.entries(expected)) {
+      expect(within(nav).getByTestId(testId)).toHaveAttribute("href", href);
+    }
+    const hrefs = within(nav)
+      .getAllByRole("link")
+      .map((link) => link.getAttribute("href"));
+    expect(new Set(hrefs).size).toBe(hrefs.length);
+    expect(hrefs).toHaveLength(Object.keys(expected).length);
+  });
+
+  it("o menu aparece com o cabeçalho e a assinatura ainda pendentes para sempre", async () => {
+    handlers[`GET ${PROFILE_PATH}`] = () => new Promise<Response>(() => {});
+    handlers[`GET ${SUBSCRIPTION_PATH}`] = () =>
+      new Promise<Response>(() => {});
+
+    render(<PerfilPage />);
+
+    expect(
+      await screen.findByRole("navigation", { name: "Menu do perfil" }),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId("perfil-foto-link")).toHaveAttribute(
+      "href",
+      "/perfil/foto",
+    );
+    expect(screen.getByTestId("explorar-link")).toBeInTheDocument();
+    expect(screen.queryByTestId("assinatura-link")).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Perfil" }),
+    ).toBeInTheDocument();
+  });
+
+  it("com a cobrança ligada, Assinatura aparece no menu da página", async () => {
+    handlers[`GET ${SUBSCRIPTION_PATH}`] = () =>
+      jsonResponse(subscriptionBody(true));
+    await renderLoaded();
+
+    expect(await screen.findByTestId("assinatura-link")).toHaveAttribute(
+      "href",
+      "/assinatura",
+    );
+  });
+
+  it("com a cobrança desligada, Assinatura não aparece no menu da página", async () => {
+    handlers[`GET ${SUBSCRIPTION_PATH}`] = () =>
+      jsonResponse(subscriptionBody(false));
+    await renderLoaded();
+
+    await waitFor(() =>
+      expect(callsTo(`GET ${SUBSCRIPTION_PATH}`).length).toBeGreaterThanOrEqual(
+        1,
+      ),
+    );
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(screen.queryByTestId("assinatura-link")).not.toBeInTheDocument();
+  });
+
+  it("nome longo: o h1 ocupa até duas linhas (line-clamp-2) e mantém o nome", async () => {
+    handlers[`GET ${PROFILE_PATH}`] = () =>
+      jsonResponse({
+        ...PROFILE_DATA,
+        fullName: "Alexandre Organizador de Teste",
+      });
+    await renderLoaded();
+
+    const title = screen.getByRole("heading", { level: 1 });
+    expect(title).toHaveTextContent("Alexandre Organizador de Teste");
+    expect(title).toHaveClass("line-clamp-2");
+    expect(title).toHaveClass("break-words");
+  });
+
+  it("'Detalhes da conta' existe e mostra o ID da conta; Sair continua presente", async () => {
+    await renderLoaded();
+
+    expect(
+      screen.getByText("Detalhes da conta", { selector: "summary" }),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId("perfil-id")).toHaveTextContent(USER_ID);
+    expect(screen.getByTestId("logout-button")).toHaveTextContent("Sair");
+  });
+
+  it("estatísticas, medalhas e avaliações continuam em /perfil, depois do menu", async () => {
+    await renderLoaded();
+
+    const nav = screen.getByRole("navigation", { name: "Menu do perfil" });
+    const stats = screen.getByTestId("player-statistics");
+    const badges = screen.getByTestId("badges");
+    const reviews = screen.getByTestId("received-reviews");
+
+    expect(stats).toBeInTheDocument();
+    expect(badges).toBeInTheDocument();
+    expect(reviews).toBeInTheDocument();
+    // Ordem no DOM: menu antes das estatísticas, medalhas e avaliações.
+    expect(
+      nav.compareDocumentPosition(stats) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      nav.compareDocumentPosition(reviews) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 });

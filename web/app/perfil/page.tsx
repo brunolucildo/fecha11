@@ -1,31 +1,15 @@
 "use client";
 
-import * as React from "react";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { useAuth } from "@/lib/auth-context";
 import { logoutAndGoHome } from "@/lib/logout-redirect";
-import { fetchSubscription } from "@/lib/subscription";
 import { useMeProfile } from "@/lib/use-me-profile";
-import {
-  ChevronRight,
-  CalendarDays,
-  Camera,
-  Crown,
-  KeyRound,
-  LogOut,
-  MessageCircle,
-  PlusCircle,
-  Search,
-  SlidersHorizontal,
-  UserRound,
-  Users,
-  type LucideIcon,
-} from "lucide-react";
+import { LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badges } from "@/components/badges";
 import { PlayerStatistics } from "@/components/player-statistics";
+import { ProfileMenu } from "@/components/profile-menu";
 import { ReceivedReviews } from "@/components/received-reviews";
 import { PageShell } from "@/components/ui/page";
 import { initialsOf } from "@/components/ui/slot-dot";
@@ -39,71 +23,11 @@ import { UserAvatar } from "@/components/ui/user-avatar";
  * `trocar-senha-link` e `logout-button` continuarem funcionando exatamente
  * como hoje).
  *
- * "Dados pessoais" e "Preferências esportivas" foram movidos para
- * `/perfil/dados` e `/perfil/preferencias` (spec 0037, fatias 1 e 2); o
- * cabeçalho lê o perfil pelo hook compartilhado `useMeProfile`.
+ * "Dados pessoais", "Preferências esportivas" e "Foto de perfil" vivem em
+ * `/perfil/dados`, `/perfil/preferencias` e `/perfil/foto` (spec 0037); esta
+ * página mostra o cabeçalho (lido por `useMeProfile`), o `ProfileMenu`,
+ * estatísticas, emblemas e avaliações, o botão Sair e os detalhes da conta.
  */
-
-/** Atalho da conta: linha de toque grande com ícone, texto e chevron. */
-function Shortcut({
-  href,
-  icon: Icon,
-  testId,
-  children,
-}: {
-  href: string;
-  icon: LucideIcon;
-  testId: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <Link
-      href={href}
-      data-testid={testId}
-      className="flex min-h-14 items-center gap-3 rounded-xl border border-border bg-card px-4 py-2 text-[15px] font-semibold outline-none transition-[background-color,border-color] duration-150 hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
-    >
-      <span
-        aria-hidden="true"
-        className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-primary"
-      >
-        <Icon className="size-[18px]" />
-      </span>
-      <span className="min-w-0 flex-1">{children}</span>
-      <ChevronRight
-        aria-hidden="true"
-        className="size-5 shrink-0 text-muted-foreground"
-      />
-    </Link>
-  );
-}
-
-/** Atalho "Assinatura de organizador": só aparece com a cobrança ligada (spec 0029). */
-function SubscriptionShortcut() {
-  const [enabled, setEnabled] = useState(false);
-
-  useEffect(() => {
-    let active = true;
-    void (async () => {
-      const result = await fetchSubscription();
-      if (active && result.kind === "ok") {
-        setEnabled(result.value.enabled);
-      }
-    })();
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  if (!enabled) {
-    return null;
-  }
-
-  return (
-    <Shortcut href="/assinatura" icon={Crown} testId="assinatura-link">
-      Assinatura de organizador
-    </Shortcut>
-  );
-}
 
 export default function PerfilPage() {
   const router = useRouter();
@@ -169,7 +93,7 @@ export default function PerfilPage() {
         />
 
         <div className="flex min-w-0 flex-col gap-1">
-          <h1 className="headline truncate text-[32px] md:text-5xl">
+          <h1 className="headline line-clamp-2 break-words text-[32px] md:text-5xl">
             {loadedProfile?.fullName ?? "Perfil"}
           </h1>
           {loadedProfile && (
@@ -192,91 +116,14 @@ export default function PerfilPage() {
         </div>
       </header>
 
-      <nav aria-label="Atalhos da conta">
-        <ul className="grid gap-3 sm:grid-cols-2">
-          <li>
-            <Shortcut
-              href="/perfil/dados"
-              icon={UserRound}
-              testId="perfil-dados-link"
-            >
-              Dados pessoais
-            </Shortcut>
-          </li>
-          <li>
-            <Shortcut
-              href="/perfil/preferencias"
-              icon={SlidersHorizontal}
-              testId="perfil-preferencias-link"
-            >
-              Preferências esportivas
-            </Shortcut>
-          </li>
-          <li>
-            <Shortcut
-              href="/perfil/foto"
-              icon={Camera}
-              testId="perfil-foto-link"
-            >
-              Foto de perfil
-            </Shortcut>
-          </li>
-          <li>
-            <Shortcut
-              href="/minhas-partidas"
-              icon={CalendarDays}
-              testId="minhas-partidas-link"
-            >
-              Minhas partidas
-            </Shortcut>
-          </li>
-          <li>
-            <Shortcut
-              href="/partidas/criar"
-              icon={PlusCircle}
-              testId="criar-partida-link"
-            >
-              Criar partida
-            </Shortcut>
-          </li>
-          <li>
-            <Shortcut href="/grupos" icon={Users} testId="grupos-link">
-              Meus grupos
-            </Shortcut>
-          </li>
-          <li>
-            <Shortcut
-              href="/mensagens"
-              icon={MessageCircle}
-              testId="mensagens-link"
-            >
-              Mensagens
-            </Shortcut>
-          </li>
-          <li>
-            <Shortcut href="/explorar" icon={Search} testId="explorar-link">
-              Explorar partidas
-            </Shortcut>
-          </li>
-          <li className="empty:hidden">
-            <SubscriptionShortcut />
-          </li>
-          <li>
-            <Shortcut
-              href="/perfil/senha"
-              icon={KeyRound}
-              testId="trocar-senha-link"
-            >
-              Trocar senha
-            </Shortcut>
-          </li>
-        </ul>
-      </nav>
+      <ProfileMenu />
 
-      <div className="flex min-w-0 flex-col gap-10">
-        {auth.user && <PlayerStatistics userId={auth.user.id} />}
+      <div className="grid min-w-0 gap-10 md:grid-cols-2 md:items-start">
+        <div className="flex min-w-0 flex-col gap-10">
+          {auth.user && <PlayerStatistics userId={auth.user.id} />}
 
-        {auth.user && <Badges />}
+          {auth.user && <Badges />}
+        </div>
 
         <ReceivedReviews />
       </div>

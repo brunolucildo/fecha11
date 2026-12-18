@@ -40,6 +40,9 @@ export function useMeProfile() {
         }
 
         const data = (await response.json()) as ProfileData;
+        if (cancelled) {
+          return;
+        }
         setState({ kind: "loaded", data });
       })
       .catch(() => {

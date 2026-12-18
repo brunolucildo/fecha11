@@ -3,10 +3,10 @@
 > Spec executável. Preencha todas as seções; `TODO` é lacuna, não requisito.
 > Use `create-spec` para criar, `refine-spec` para auditar e `implement-me` para executar.
 
-- **Status:** pronta
+- **Status:** concluída
 - **Slug:** profile-menu-sections
 - **Data:** 2026-12-14
-- **Atualizado em:** 2026-12-14
+- **Atualizado em:** 2026-12-18
 - **Owner:** Bruno Silva
 - **Relacionados:** `0034-profile-photo` (seção "Foto de perfil"), `0036-layout-polish-390` (R3/R4 reordenam o perfil e ficam substituídos por esta spec), `.docs/DESIGN_SYSTEM.md`, `.docs/DESIGN.md`
 
@@ -65,19 +65,20 @@ A tela `/perfil` hoje empilha, numa só página, o cabeçalho, seis atalhos gran
 - **Caminho feliz:** `/perfil` → toca "Dados pessoais" → edita → Salvar → mensagem de sucesso → Voltar → `/perfil` com o menu.
 - **Vazio:** não se aplica (os dados sempre existem para um usuário logado).
 - **Carregando:** cada tela nova mostra "Carregando…" até a leitura terminar; o menu de `/perfil` aparece sem depender dela (só o cabeçalho espera o nome).
-- **Erro:** erro de leitura mostra o alerta atual; erros de gravação como hoje.
+- **Erro:** erro de leitura mostra o alerta atual; erros de gravação como hoje. Intencional: se o `GET` de perfil falhar, `/perfil` não mostra erro de dados, só o título "Perfil" e as iniciais do e-mail no avatar.
 - **Sucesso parcial:** não se aplica.
 - **Cancelamento/retry:** os botões Cancelar dos formulários (`perfil-dados-cancel`, `perfil-preferencias-cancel`) continuam restaurando os valores salvos; após salvar, a pessoa permanece na tela com a mensagem de sucesso (como hoje); Voltar descarta alterações não salvas, sem confirmação (comportamento atual de sair da página).
 
 ## 6. Acceptance Criteria
 
-- [ ] Given `/perfil`, When abro, Then vejo cabeçalho e menu agrupado, sem formulários nem seção de foto na página.
-- [ ] Given o menu, When toco em "Foto de perfil", "Dados pessoais" ou "Preferências esportivas", Then abro `/perfil/foto`, `/perfil/dados` ou `/perfil/preferencias` com o conteúdo atual funcionando igual.
-- [ ] Given cada tela nova, When toco em Voltar, Then volto a `/perfil`.
-- [ ] Given um anônimo, When abro qualquer rota nova, Then vou a `/login` com redirecionamento de volta.
-- [ ] Given a cobrança desligada, When abro o menu, Then a "Assinatura" não aparece.
-- [ ] Todos os testids de atalho existentes continuam presentes.
-- [ ] `npm run lint`, `tsc` e `vitest` verdes; E2E Playwright de perfil (`profile-preferences`, `profile-photo`, `password-recovery` e os que passam por `/perfil`) atualizados e verdes.
+- [x] Given `/perfil`, When abro, Then vejo cabeçalho e menu agrupado, sem formulários nem seção de foto na página.
+- [x] Given o menu, When toco em "Foto de perfil", "Dados pessoais" ou "Preferências esportivas", Then abro `/perfil/foto`, `/perfil/dados` ou `/perfil/preferencias` com o conteúdo atual funcionando igual.
+- [x] Given cada tela nova, When toco em Voltar, Then volto a `/perfil`.
+- [x] Given um anônimo, When abro qualquer rota nova, Then vou a `/login` com redirecionamento de volta.
+- [x] Given a cobrança desligada, When abro o menu, Then a "Assinatura" não aparece.
+- [x] Todos os testids de atalho existentes continuam presentes.
+- [x] `npm run lint`, `tsc` e `vitest` verdes.
+- [x] E2E Playwright de perfil (`profile-preferences`, `profile-photo`, `password-recovery` e os que passam por `/perfil`) atualizados e verdes: 19 arquivos E2E rodados um por vez (`--workers=1`) em 2026-12-18: 118 aprovados, nenhuma falha atribuível à mudança; `push-notifications.spec.ts:263` falha como antes desta spec (pré-existente, não relacionada) e os 2 testes seriais seguintes (`:288`, `:317`) não rodaram por isso.
 
 ## 7. O que fazer
 
@@ -122,6 +123,8 @@ Como validar que a spec foi atendida:
 | Premissa: no desktop (1280 px) vale a mesma estrutura de telas, com o menu em largura confortável (sem painel lateral)                                                               | Evita um layout mestre-detalhe; reversível, só front-end        | Não         | Bruno       |
 | Premissa: Voltar descarta alterações não salvas sem confirmar (comportamento atual de sair da página)                                                                                | Pode perder edição não salva; igual ao que existe hoje          | Não         | Bruno       |
 | Premissa: não há protótipo aprovado da tela Perfil (`.docs/assets/screens/README.md`: Perfil "sem referência"); vale `DESIGN_SYSTEM.md` e os mesmos componentes das telas existentes | Sem referência visual a seguir; o desenho segue o sistema atual | Não         | Bruno       |
+| Premissa (pendente de Bruno): Estatísticas, Medalhas e Avaliações recebidas permanecem em `/perfil`, abaixo do menu (nada some do que existe hoje)                                   | Só navegação/comprimento de `/perfil`; reversível               | Não         | Bruno       |
+| Premissa (pendente de Bruno): o link "Completar perfil" da partida continua apontando para `/perfil` (sugestão: `/perfil/dados`)                                                     | Só navegação/comprimento de `/perfil`; reversível               | Não         | Bruno       |
 
 ## 12. Refinamento
 
@@ -130,3 +133,4 @@ Como validar que a spec foi atendida:
 | 2026-12-14 | Spec criada (rascunho)                                                                                                                                                                                                                                                                                                                                                                                                       | Pedido de Bruno: perfil com tudo empilhado abaixo do menu; formato e menu único escolhidos no quiz |
 | 2026-12-14 | Rodada formal via skill `refine-spec`: R8 corrigido (não existe "tentar de novo" hoje); novo R11 (item Perfil da navegação global segue ativo nas subrotas, já garantido por `isPathOrChild`); premissa de ausência de protótipo aprovado da tela Perfil; sem mudança de escopo                                                                                                                                              | Checklist da skill, `lib/nav-items.ts`, `assets/screens/README.md` e estado real do código         |
 | 2026-12-14 | Status `pronta`. Sair e Detalhes da conta passam a constar (R1); novo R10 (testids preservados); R6 com `<h1>`, link Voltar e `<h2>` por grupo, mais testids dos itens novos; R7 corrigido (o `proxy.ts` já protege `/perfil/:path*`, o redirecionamento é de cliente por tela); R9 relê o perfil ao montar; Cancelar definido (não mais "se existir"); lista exata dos testes/E2E afetados; dependência da 0036 explicitada | Auditoria contra `perfil/page.tsx`, `proxy.ts`, `perfil/senha/page.tsx` e os testes existentes     |
+| 2026-12-18 | Implementada na branch `feat/0037-profile-menu-implementation`. Decisões: rótulos "Meus grupos" e "Explorar partidas" mantidos; novo testid `perfil-foto-load-error` (erro de leitura em `/perfil/foto`). Premissas pendentes de confirmação de Bruno: Estatísticas, Medalhas e Avaliações recebidas permanecem em `/perfil`, abaixo do menu; o link "Completar perfil" continua em `/perfil`                                |

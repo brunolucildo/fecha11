@@ -662,3 +662,40 @@ describe("acessibilidade da navegação (R11)", () => {
     expect(icon).toHaveAttribute("aria-hidden", "true");
   });
 });
+
+/**
+ * Spec 0037 (Fatia 5, R11): as subtelas do perfil continuam marcando o item
+ * "Perfil" da navegação global como ativo (`lib/nav-items.ts` não muda; o
+ * prefixo `/perfil` já cobre `/perfil/*`).
+ */
+describe("subtelas do perfil marcam Perfil (spec 0037, R11)", () => {
+  it.each(["/perfil/foto", "/perfil/dados", "/perfil/preferencias"])(
+    "%s marca Perfil como aria-current na barra superior e na inferior",
+    (path) => {
+      renderNav(path, AUTHENTICATED);
+
+      expect(screen.getByTestId("nav-top-item-perfil")).toHaveAttribute(
+        "aria-current",
+        "page",
+      );
+      expect(screen.getByTestId("nav-bottom-item-perfil")).toHaveAttribute(
+        "aria-current",
+        "page",
+      );
+    },
+  );
+
+  it.each(["/perfil/foto", "/perfil/dados", "/perfil/preferencias"])(
+    "%s não marca Explorar nem Minhas partidas como ativos",
+    (path) => {
+      renderNav(path, AUTHENTICATED);
+
+      expect(screen.getByTestId("nav-top-item-explorar")).not.toHaveAttribute(
+        "aria-current",
+      );
+      expect(
+        screen.getByTestId("nav-top-item-minhas-partidas"),
+      ).not.toHaveAttribute("aria-current");
+    },
+  );
+});
