@@ -6,23 +6,27 @@ const ORIGINAL_LOCATION = window.location;
 
 /**
  * Tester, Fatia 3 da `.plans/0005-user-profile-preferences-plan.md` (R1–R4),
- * ajustado pela Fatia 1 da `.plans/0037-profile-menu-sections-plan.md`.
- * Teste de componente da tela `/perfil`: cabeçalho (nome, e-mail, ID),
- * "Preferências esportivas" (`GET`/`PUT /api/v1/me/preferences`), atalhos,
- * "Sair" e o atalho provisório `perfil-dados-link` para `/perfil/dados`.
+ * ajustado pelas Fatias 1 e 2 da `.plans/0037-profile-menu-sections-plan.md`.
+ * Teste de componente da tela `/perfil` (agora curta): cabeçalho (nome,
+ * e-mail, ID), atalhos provisórios para `/perfil/dados` e
+ * `/perfil/preferencias`, e "Sair".
  *
- * Os testes de "Dados pessoais" saíram daqui para `tests/perfil-dados.test.tsx`
- * (a seção agora vive em `/perfil/dados`). Mudanças nesta suíte pela fatia 1:
- * - "ao montar": deixou de checar os campos de dados; agora confere que `/perfil`
- *   faz só o GET de perfil do cabeçalho (1 chamada) e o GET de preferências,
- *   e que os campos de dados não aparecem mais.
- * - "GET de perfil falhando" e "erro de rede no GET de perfil": a asserção de
- *   `perfil-dados-error` foi para `perfil-dados.test.tsx`; aqui fica que as
- *   preferências continuam carregando e que `/perfil` não mostra erro de dados.
- * - "GET de preferências falhando": a asserção de que a seção de dados segue
- *   montada foi removida (dados não estão mais em `/perfil`); fica o erro de
- *   preferências e a ausência dos campos de dados.
- * - Novos: atalho `perfil-dados-link` com href `/perfil/dados`.
+ * Saídas desta suíte, cada uma com destino:
+ * - "Dados pessoais" (fatia 1) → `tests/perfil-dados.test.tsx`.
+ * - "Preferências esportivas" (fatia 2): os testes de leitura com erro,
+ *   marcar/desmarcar categoria, salvar e 400 → `tests/perfil-preferencias.test.tsx`
+ *   (a seção agora vive em `/perfil/preferencias`).
+ *
+ * Mudanças que ficam aqui:
+ * - "Sair" e "desabilitado durante o logout": o `renderLoaded` esperava o
+ *   formulário de preferências, que não existe mais em `/perfil`; agora espera
+ *   só o cabeçalho (`perfil-display-name`), que é o que o logout usa.
+ * - "ao montar": `/perfil` faz 1 GET de perfil (cabeçalho) e NENHUM GET de
+ *   preferências; não renderiza dados nem preferências.
+ * - Atalhos provisórios `perfil-dados-link` e `perfil-preferencias-link`.
+ * - "GET de perfil falhando (500)" e "erro de rede": o cabeçalho cai no
+ *   fallback, e `/perfil` não mostra erro de dados nem de preferências (não há
+ *   formulário aqui, então não há erro de formulário para mostrar).
  *
  * `next/navigation` e `@/lib/auth-context` são mockados. O `fetch` global é
  * mockado com um roteador por `"<METHOD> <path>"`: `apiFetch` (de
@@ -99,15 +103,10 @@ function callsTo(key: string) {
   });
 }
 
-function bodyOf(key: string, index = 0) {
-  const call = callsTo(key)[index];
-  return JSON.parse(String(call?.[1]?.body));
-}
-
+/** Espera o cabeçalho carregado (único conteúdo lido em `/perfil`). */
 async function renderLoaded() {
   render(<PerfilPage />);
   await screen.findByTestId("perfil-display-name");
-  await screen.findByTestId("perfil-preferencias-form");
 }
 
 describe("PerfilPage (/perfil)", () => {
@@ -185,38 +184,19 @@ describe("PerfilPage (/perfil)", () => {
     expect(logoutMock).toHaveBeenCalledTimes(1);
   });
 
-  it("ao montar, faz 1 GET de perfil (cabeçalho) e 1 GET de preferências, e exibe cabeçalho e preferências", async () => {
+  it("ao montar, faz 1 GET de perfil (cabeçalho) e nenhum GET de preferências; exibe o cabeçalho", async () => {
     await renderLoaded();
 
     expect(callsTo(`GET ${PROFILE_PATH}`)).toHaveLength(1);
-    expect(callsTo(`GET ${PREFERENCES_PATH}`)).toHaveLength(1);
+    expect(callsTo(`GET ${PREFERENCES_PATH}`)).toHaveLength(0);
 
     expect(screen.getByTestId("perfil-display-name")).toHaveTextContent(
       "Maria S.",
     );
     expect(screen.getByTestId("perfil-email")).toHaveTextContent(EMAIL);
-
-    expect(screen.getByTestId("preferencias-sport-futsal")).toBeChecked();
-    expect(screen.getByTestId("preferencias-sport-society")).not.toBeChecked();
-    expect(screen.getByTestId("preferencias-level-rachao")).toBeChecked();
-    expect(
-      screen.getByTestId("preferencias-level-recreativo"),
-    ).not.toBeChecked();
-    expect(screen.getByTestId("preferencias-weekday-monday")).toBeChecked();
-    expect(
-      screen.getByTestId("preferencias-weekday-tuesday"),
-    ).not.toBeChecked();
-    expect(screen.getByTestId("preferencias-time-noite")).toBeChecked();
-    expect(screen.getByTestId("preferencias-time-manha")).not.toBeChecked();
-    expect(
-      screen.getByTestId("perfil-preferencias-max-distance-input"),
-    ).toHaveValue(10);
-    expect(screen.getByTestId("perfil-preferencias-min-age-input")).toHaveValue(
-      null,
-    );
   });
 
-  it("não renderiza mais os campos de Dados pessoais em /perfil", async () => {
+  it("não renderiza campos de Dados pessoais nem de Preferências esportivas em /perfil", async () => {
     await renderLoaded();
 
     expect(screen.queryByTestId("perfil-dados-form")).not.toBeInTheDocument();
@@ -230,124 +210,59 @@ describe("PerfilPage (/perfil)", () => {
       screen.queryByTestId("perfil-dados-birthdate-input"),
     ).not.toBeInTheDocument();
     expect(screen.queryByTestId("perfil-dados-save")).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId("perfil-preferencias-form"),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId("preferencias-sport-futsal"),
+    ).not.toBeInTheDocument();
   });
 
-  it("atalho provisório perfil-dados-link leva a /perfil/dados", async () => {
+  it("atalhos provisórios: perfil-dados-link leva a /perfil/dados e perfil-preferencias-link leva a /perfil/preferencias", async () => {
     await renderLoaded();
 
     expect(screen.getByTestId("perfil-dados-link")).toHaveAttribute(
       "href",
       "/perfil/dados",
     );
+    expect(screen.getByTestId("perfil-preferencias-link")).toHaveAttribute(
+      "href",
+      "/perfil/preferencias",
+    );
   });
 
-  it("GET de perfil falhando (500) não impede as preferências e /perfil não mostra erro de dados", async () => {
+  it("GET de perfil falhando (500) não mostra erro de dados nem de preferências e não lê preferências", async () => {
     handlers[`GET ${PROFILE_PATH}`] = () => jsonResponse({}, 500);
 
     render(<PerfilPage />);
 
+    await waitFor(() => expect(callsTo(`GET ${PROFILE_PATH}`)).toHaveLength(1));
     expect(
-      await screen.findByTestId("perfil-preferencias-form"),
+      await screen.findByRole("heading", { level: 1, name: "Perfil" }),
     ).toBeInTheDocument();
-    expect(screen.getByTestId("preferencias-sport-futsal")).toBeChecked();
+    expect(screen.queryByTestId("perfil-display-name")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("perfil-dados-error")).not.toBeInTheDocument();
     expect(
       screen.queryByTestId("perfil-preferencias-error"),
     ).not.toBeInTheDocument();
-    expect(screen.queryByTestId("perfil-dados-error")).not.toBeInTheDocument();
+    expect(callsTo(`GET ${PREFERENCES_PATH}`)).toHaveLength(0);
   });
 
-  it("erro de rede no GET de perfil não impede as preferências de carregar", async () => {
+  it("erro de rede no GET de perfil não mostra erro de dados nem de preferências", async () => {
     handlers[`GET ${PROFILE_PATH}`] = () => {
       throw new TypeError("Failed to fetch");
     };
 
     render(<PerfilPage />);
 
+    await waitFor(() => expect(callsTo(`GET ${PROFILE_PATH}`)).toHaveLength(1));
     expect(
-      await screen.findByTestId("perfil-preferencias-form"),
+      await screen.findByRole("heading", { level: 1, name: "Perfil" }),
     ).toBeInTheDocument();
     expect(screen.queryByTestId("perfil-dados-error")).not.toBeInTheDocument();
-  });
-
-  it("GET de preferências falhando mostra perfil-preferencias-error e não renderiza o formulário de preferências", async () => {
-    handlers[`GET ${PREFERENCES_PATH}`] = () => jsonResponse({}, 500);
-
-    render(<PerfilPage />);
-
     expect(
-      await screen.findByTestId("perfil-preferencias-error"),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByTestId("perfil-preferencias-form"),
+      screen.queryByTestId("perfil-preferencias-error"),
     ).not.toBeInTheDocument();
-    expect(screen.queryByTestId("perfil-dados-form")).not.toBeInTheDocument();
-  });
-
-  it("desmarcar categoria esportiva e salvar envia PUT de preferências sem ela", async () => {
-    await renderLoaded();
-
-    fireEvent.click(screen.getByTestId("preferencias-sport-futsal"));
-    expect(screen.getByTestId("preferencias-sport-futsal")).not.toBeChecked();
-
-    fireEvent.click(screen.getByTestId("perfil-preferencias-save"));
-
-    expect(
-      await screen.findByTestId("perfil-preferencias-status"),
-    ).toHaveTextContent("Preferências salvas com sucesso!");
-
-    const puts = callsTo(`PUT ${PREFERENCES_PATH}`);
-    expect(puts).toHaveLength(1);
-    expect(bodyOf(`PUT ${PREFERENCES_PATH}`)).toEqual({
-      preferredSportCategories: [],
-      preferredCompetitionLevels: ["Rachao"],
-      minPreferredAge: null,
-      maxPreferredAge: null,
-      maxDistanceKm: 10,
-      availableWeekdays: ["Monday"],
-      preferredTimesOfDay: ["Noite"],
-    });
-  });
-
-  it("marcar categoria esportiva e salvar envia PUT de preferências com o valor incluído", async () => {
-    await renderLoaded();
-
-    fireEvent.click(screen.getByTestId("preferencias-sport-society"));
-    fireEvent.click(screen.getByTestId("perfil-preferencias-save"));
-
-    await screen.findByTestId("perfil-preferencias-status");
-    expect(bodyOf(`PUT ${PREFERENCES_PATH}`).preferredSportCategories).toEqual([
-      "Futsal",
-      "Society",
-    ]);
-  });
-
-  it("400 em preferências (faixa etária invertida) mostra perfil-preferencias-error e mantém os valores", async () => {
-    handlers[`PUT ${PREFERENCES_PATH}`] = () =>
-      jsonResponse(
-        {
-          errors: {
-            MinPreferredAge: ["Idade mínima não pode ser maior que a máxima."],
-          },
-        },
-        400,
-      );
-
-    await renderLoaded();
-
-    fireEvent.change(screen.getByTestId("perfil-preferencias-min-age-input"), {
-      target: { value: "40" },
-    });
-    fireEvent.change(screen.getByTestId("perfil-preferencias-max-age-input"), {
-      target: { value: "20" },
-    });
-    fireEvent.click(screen.getByTestId("perfil-preferencias-save"));
-
-    expect(
-      await screen.findByTestId("perfil-preferencias-error"),
-    ).toHaveTextContent("Idade mínima não pode ser maior que a máxima.");
-    expect(screen.getByTestId("perfil-preferencias-min-age-input")).toHaveValue(
-      40,
-    );
-    expect(screen.getByTestId("preferencias-sport-futsal")).toBeChecked();
+    expect(callsTo(`GET ${PREFERENCES_PATH}`)).toHaveLength(0);
   });
 });

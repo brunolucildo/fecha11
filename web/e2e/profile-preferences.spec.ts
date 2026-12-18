@@ -79,9 +79,16 @@ async function waitForDadosLoaded(page: Page) {
   });
 }
 
-/** Espera o formulário de Preferências esportivas em /perfil (leitura concluída). */
+/** Espera o formulário de Preferências esportivas em /perfil/preferencias (leitura concluída). */
 async function waitForPreferenciasLoaded(page: Page) {
   await expect(page.getByTestId("perfil-preferencias-form")).toBeVisible({
+    timeout: 15_000,
+  });
+}
+
+/** Espera o cabeçalho de /perfil (nome de exibição, leitura concluída). */
+async function waitForPerfilLoaded(page: Page) {
+  await expect(page.getByTestId("perfil-display-name")).toBeVisible({
     timeout: 15_000,
   });
 }
@@ -145,6 +152,7 @@ test.describe("perfil — dados pessoais e preferências", () => {
     page,
   }) => {
     await loginViaUi(page, accountEmail, PASSWORD);
+    await page.goto("/perfil/preferencias");
     await waitForPreferenciasLoaded(page);
 
     await expect(
@@ -208,7 +216,7 @@ test.describe("perfil — dados pessoais e preferências", () => {
     page,
   }) => {
     await loginViaUi(page, accountEmail, PASSWORD);
-    await waitForPreferenciasLoaded(page);
+    await waitForPerfilLoaded(page);
 
     await page.getByTestId("perfil-dados-link").click();
     await expect(page).toHaveURL("/perfil/dados", { timeout: 15_000 });
@@ -223,7 +231,45 @@ test.describe("perfil — dados pessoais e preferências", () => {
 
     await page.getByTestId("perfil-voltar-link").click();
     await expect(page).toHaveURL("/perfil", { timeout: 15_000 });
+    await waitForPerfilLoaded(page);
+  });
+
+  test("de /perfil, o atalho Preferências esportivas abre /perfil/preferencias; salvar e Voltar levam de volta a /perfil", async ({
+    page,
+  }) => {
+    await loginViaUi(page, accountEmail, PASSWORD);
+    await waitForPerfilLoaded(page);
+
+    await page.getByTestId("perfil-preferencias-link").click();
+    await expect(page).toHaveURL("/perfil/preferencias", { timeout: 15_000 });
     await waitForPreferenciasLoaded(page);
+
+    // Alterna Campo para habilitar Salvar (a alteração fica salva no banco).
+    await page.getByTestId("preferencias-sport-campo").click();
+    await page.getByTestId("perfil-preferencias-save").click();
+    await expect(page.getByTestId("perfil-preferencias-status")).toBeVisible({
+      timeout: 15_000,
+    });
+
+    await page.getByTestId("perfil-voltar-link").click();
+    await expect(page).toHaveURL("/perfil", { timeout: 15_000 });
+    await waitForPerfilLoaded(page);
+  });
+
+  test("sem sessão, abrir /perfil/preferencias cai no login com redirect para a própria rota", async ({
+    browser,
+  }) => {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    await page.goto("/perfil/preferencias");
+
+    await expect(page).toHaveURL(
+      /\/login\?redirect=%2Fperfil%2Fpreferencias$/,
+      {
+        timeout: 15_000,
+      },
+    );
+    await context.close();
   });
 
   test("sem sessão, abrir /perfil/dados cai no login com redirect para a própria rota", async ({
