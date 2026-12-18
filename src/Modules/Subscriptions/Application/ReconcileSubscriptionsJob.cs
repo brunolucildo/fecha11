@@ -13,7 +13,9 @@ public sealed class ReconcileSubscriptionsJob(SubscriptionUseCases useCases, ILo
 {
     public async Task ExecuteAsync(CancellationToken cancellationToken)
     {
-        var changed = await useCases.ReconcileAsync(cancellationToken);
-        logger.LogInformation("ReconcileSubscriptionsJob concluído: {ChangedCount} assinaturas atualizadas.", changed);
+        var result = await useCases.ReconcileAsync(cancellationToken);
+        logger.LogInformation("ReconcileSubscriptionsJob concluído: {ChangedCount} assinaturas atualizadas, {FailedCount} falhas de consulta ao gateway.",
+            result.Changed,
+            result.Failed);
     }
 }

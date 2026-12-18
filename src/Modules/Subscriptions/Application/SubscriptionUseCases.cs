@@ -13,7 +13,11 @@ public enum SubscriptionOutcome
     AlreadySubscribed,
     NoActiveSubscription,
     InvalidSignature,
+    GatewayUnavailable,
 }
+
+/// <summary>Resultado da reconciliação: assinaturas atualizadas e falhas de consulta ao gateway (sem ids).</summary>
+public sealed record ReconcileResult(int Changed, int Failed);
 
 public sealed record SubscriptionView(
     bool Enabled,
@@ -71,8 +75,15 @@ public sealed class SubscriptionUseCases(
             return (SubscriptionOutcome.AlreadySubscribed, null);
         }
 
-        var url = await gateway.CreateCheckoutAsync(userId, cancellationToken);
-        return (SubscriptionOutcome.Ok, url);
+        try
+        {
+            var url = await gateway.CreateCheckoutAsync(userId, cancellationToken);
+            return (SubscriptionOutcome.Ok, url);
+        }
+        catch (BillingGatewayException)
+        {
+            return (SubscriptionOutcome.Unavailable, null);
+        }
     }
 
     /// <summary>Cancela ao fim do período pago; idempotente se já estiver agendado.</summary>
@@ -95,8 +106,26 @@ public sealed class SubscriptionUseCases(
             return SubscriptionOutcome.Ok;
         }
 
-        await gateway.CancelAtPeriodEndAsync(subscription.GatewaySubscriptionId, cancellationToken);
-        var state = await gateway.GetSubscriptionAsync(subscription.GatewaySubscriptionId, cancellationToken);
+        GatewaySubscriptionState? state;
+        try
+        {
+            await gateway.CancelAtPeriodEndAsync(subscription.GatewaySubscriptionId, cancellationToken);
+        }
+        catch (BillingGatewayException)
+        {
+            return SubscriptionOutcome.Unavailable;
+        }
+
+        try
+        {
+            state = await gateway.GetSubscriptionAsync(subscription.GatewaySubscriptionId, cancellationToken);
+        }
+        catch (BillingGatewayException)
+        {
+            // O cancelamento já valeu no gateway; sem o estado novo, só marca o agendamento localmente.
+            state = null;
+        }
+
         if (state is not null)
         {
             Apply(subscription, state);
@@ -135,7 +164,17 @@ public sealed class SubscriptionUseCases(
             return SubscriptionOutcome.Ok;
         }
 
-        var state = await gateway.GetSubscriptionAsync(billingEvent.GatewaySubscriptionId, cancellationToken);
+        GatewaySubscriptionState? state;
+        try
+        {
+            state = await gateway.GetSubscriptionAsync(billingEvent.GatewaySubscriptionId, cancellationToken);
+        }
+        catch (BillingGatewayException)
+        {
+            // Não grava o evento: o gateway reenvia e a próxima tentativa processa.
+            return SubscriptionOutcome.GatewayUnavailable;
+        }
+
         if (state is not null)
         {
             var subscription = await dbContext.Set<OrganizerSubscription>()
@@ -181,13 +220,14 @@ public sealed class SubscriptionUseCases(
 
     /// <summary>
     /// Reconciliação (job): consulta ao gateway as assinaturas cujo período já venceu e aplica o estado real, para
-    /// quem nunca recebeu webhook não ficar com benefício para sempre (spec 0029, A8). Devolve quantas mudaram.
+    /// quem nunca recebeu webhook não ficar com benefício para sempre (spec 0029, A8). Devolve quantas mudaram e quantas
+    /// falharam na consulta ao gateway (a falha de uma não impede as demais).
     /// </summary>
-    public async Task<int> ReconcileAsync(CancellationToken cancellationToken)
+    public async Task<ReconcileResult> ReconcileAsync(CancellationToken cancellationToken)
     {
         if (!options.Enabled)
         {
-            return 0;
+            return new ReconcileResult(0, 0);
         }
 
         var now = timeProvider.GetUtcNow();
@@ -198,9 +238,20 @@ public sealed class SubscriptionUseCases(
             .ToListAsync(cancellationToken);
 
         var changed = 0;
+        var failed = 0;
         foreach (var subscription in due)
         {
-            var state = await gateway.GetSubscriptionAsync(subscription.GatewaySubscriptionId, cancellationToken);
+            GatewaySubscriptionState? state;
+            try
+            {
+                state = await gateway.GetSubscriptionAsync(subscription.GatewaySubscriptionId, cancellationToken);
+            }
+            catch (BillingGatewayException)
+            {
+                failed++;
+                continue;
+            }
+
             if (state is null)
             {
                 continue;
@@ -215,7 +266,7 @@ public sealed class SubscriptionUseCases(
             await dbContext.SaveChangesAsync(cancellationToken);
         }
 
-        return changed;
+        return new ReconcileResult(changed, failed);
     }
 
     private void Apply(OrganizerSubscription subscription, GatewaySubscriptionState state)
