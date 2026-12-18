@@ -1,6 +1,6 @@
 # Plano — Edição de partida com data, hora de início e duração
 
-- **Status:** pronto para implementar
+- **Status:** concluído
 - **Slug:** 0035-edit-start-and-duration
 - **Spec:** `.specs/0035-edit-start-and-duration.md`
 - **Data:** 2026-12-14
@@ -76,10 +76,10 @@ Nenhuma nova. Chamadas existentes mantêm timeout, tratamento de `401`, `400`, `
 
 | #   | Fatia                                                                             | Requisitos        | Testes                                                                                                                                                                                                                                                              | Status   |
 | --- | --------------------------------------------------------------------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
-| 1   | Lib: `durationBetween` e `durationOptionsWith` (puras, com testes)                | R1, R3            | Unidade: 20:00–21:30 → 90; virada de dia; 100 min e 540 min viram opção extra sem duplicar; valor da lista não duplica                                                                                                                                              | pendente |
-| 2   | Edição de uma data: data + hora + duração + término, dirty, erros, bloqueios      | R1, R2, R3, R5–R8 | Vitest do formulário: preenchimento inicial; duração `2:00` envia `endsAt` correto; 100 min preservada e Salvar desabilitado; hora alterada e revertida desabilita Salvar; data vazia; `400` em `endsAt`/`startsAt`; cancelada/iniciada desabilitam; "dia seguinte" | pendente |
-| 3   | Edição da série: seletor `h:mm` com "Manter a duração atual" e validação conjunta | R4, R5, R6, R8    | Vitest: padrão vazio e Salvar desabilitado; `2:00` + horário envia 120; só duração → erro junto ao horário; só horário → erro atual                                                                                                                                 | pendente |
-| 4   | E2E Playwright da edição com duração, docs e gates finais                         | R1, R2, R7        | E2E: organizador muda a duração de uma data e vê o novo término no detalhe (`match-occurrence-edit`, `--workers=1`); `lint`, `tsc`, `vitest`                                                                                                                        | pendente |
+| 1   | Lib: `durationBetween` e `durationOptionsWith` (puras, com testes)                | R1, R3            | Unidade: 20:00–21:30 → 90; virada de dia; 100 min e 540 min viram opção extra sem duplicar; valor da lista não duplica                                                                                                                                              | concluída (2026-12-14): `durationBetween`/`durationOptionsWith` + testes em `match-duration.test.ts` verdes |
+| 2   | Edição de uma data: data + hora + duração + término, dirty, erros, bloqueios      | R1, R2, R3, R5–R8 | Vitest do formulário: preenchimento inicial; duração `2:00` envia `endsAt` correto; 100 min preservada e Salvar desabilitado; hora alterada e revertida desabilita Salvar; data vazia; `400` em `endsAt`/`startsAt`; cancelada/iniciada desabilitam; "dia seguinte" | concluída (2026-12-14): formulário da data com data/hora/duração; `edit-occurrence-form.test.tsx` + lib 62 verdes, Vitest total 1067, `tsc`/`eslint` limpos; 4 testes existentes ajustados (campos removidos) |
+| 3   | Edição da série: seletor `h:mm` com "Manter a duração atual" e validação conjunta | R4, R5, R6, R8    | Vitest: padrão vazio e Salvar desabilitado; `2:00` + horário envia 120; só duração → erro junto ao horário; só horário → erro atual                                                                                                                                 | concluída (2026-12-14): seletor `h:mm` com "Manter a duração atual"; `edit-series-form.test.tsx` verde; Vitest total 1069 |
+| 4   | E2E Playwright da edição com duração, docs e gates finais                         | R1, R2, R7        | E2E: organizador muda a duração de uma data e vê o novo término no detalhe (`match-occurrence-edit`, `--workers=1`); `lint`, `tsc`, `vitest`                                                                                                                        | concluída com ressalva (2026-12-14): `match-occurrence-edit` 7/7 com o cenário novo; `match-series` falha isolado no teste do /explorar (linha 289), sem relação com a edição (o banco de dev tem 548 ocorrências futuras, mesma causa dos testes de listagem já conhecidos); `lint`/`tsc` limpos |
 
 ## Arquivos previstos
 
@@ -103,6 +103,8 @@ Nenhuma nova. Chamadas existentes mantêm timeout, tratamento de `401`, `400`, `
 - Risco: duração antiga perder o valor ao abrir → opção extra (R3) e testes com 100 e 540 min.
 - Risco: conversão ISO ↔ local em borda (virada de dia, horário de verão) → reaproveitar `isoToSaoPauloInput`/`saoPauloInputToIso` e testar a virada.
 - Risco: E2E flaky em execução conjunta → rodar isolado e registrar o resultado real.
+- Dívida: o bloco data + hora + duração foi copiado da criação em vez de extraído; extrair depois, junto com o DESIGN_SYSTEM.
+- Dívida: `aria-describedby` ligando erros aos campos, nos dois formulários (criação e edição), ficou para depois.
 - Como reverter: `git revert` do PR; não há migration nem contrato.
 
 ## Critério de pronto

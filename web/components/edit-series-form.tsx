@@ -28,7 +28,9 @@ import {
   MatchAddressFieldset,
   MatchBasicsFieldset,
   MatchPricingFieldset,
+  selectClassName,
 } from "@/components/match-form-fields";
+import { DURATION_OPTIONS } from "@/lib/match-duration";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -310,20 +312,25 @@ export function EditSeriesForm({
             </div>
 
             <div className="flex flex-col gap-2">
-              <Label htmlFor="seriesDurationMinutes">Duração (minutos)</Label>
-              <Input
+              <Label htmlFor="seriesDurationMinutes">Duração (h:mm)</Label>
+              <select
                 id="seriesDurationMinutes"
                 name="durationMinutes"
-                type="number"
-                min={1}
-                max={1440}
                 aria-invalid={Boolean(fieldErrors.durationMinutes)}
                 value={values.durationMinutes}
                 onChange={(event) =>
                   update({ durationMinutes: event.target.value })
                 }
                 data-testid="editar-partida-duration-input"
-              />
+                className={selectClassName}
+              >
+                <option value="">Manter a duração atual</option>
+                {DURATION_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
               <FieldError
                 testId="editar-partida-duration-error"
                 message={fieldErrors.durationMinutes}

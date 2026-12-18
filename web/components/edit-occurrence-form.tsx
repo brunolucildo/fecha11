@@ -13,7 +13,16 @@ import {
 } from "@/lib/prefilled-slots";
 import { isoToSaoPauloInput, saoPauloInputToIso } from "@/lib/match-schedule";
 import type { EditableMatchDetails } from "@/lib/match-series-edit";
-import { FieldError, FormSection } from "@/components/match-form-fields";
+import {
+  computeEndFromInstant,
+  durationBetween,
+  durationOptionsWith,
+} from "@/lib/match-duration";
+import {
+  FieldError,
+  FormSection,
+  selectClassName,
+} from "@/components/match-form-fields";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -22,20 +31,26 @@ import { Label } from "@/components/ui/label";
  * Aba "Esta data" da edição (spec 0014, Fatia 3c): `PATCH
  * /api/v1/matches/{id}/occurrences/{occId}` com início, término, capacidade e
  * mínimo (os quatro obrigatórios; nada além disso muda, nem outra data).
- * Horários lidos/escritos em Brasília (`lib/match-schedule.ts`).
+ * O formulário pede data, hora de início e duração (como na criação, spec
+ * 0035); o término é calculado. Horários lidos/escritos em Brasília
+ * (`lib/match-schedule.ts`).
  */
 
 type OccurrenceFields = {
-  startsAt: string;
-  endsAt: string;
+  startDate: string;
+  startTime: string;
+  durationMinutes: string;
   totalCapacity: string;
   minimumPlayers: string;
   prefilledSlots: string;
 };
 
-type OccurrenceFieldErrors = Partial<Record<keyof OccurrenceFields, string>>;
+type ErrorFieldName =
+  "startsAt" | "endsAt" | "totalCapacity" | "minimumPlayers" | "prefilledSlots";
 
-const FIELD_NAMES: readonly (keyof OccurrenceFields)[] = [
+type OccurrenceFieldErrors = Partial<Record<ErrorFieldName, string>>;
+
+const FIELD_NAMES: readonly ErrorFieldName[] = [
   "startsAt",
   "endsAt",
   "totalCapacity",
@@ -81,22 +96,32 @@ export function EditOccurrenceForm({
   onUnauthorized: () => void;
 }) {
   const initialPrefilledSlots = String(match.prefilledSlots ?? 1);
-  const [fields, setFields] = useState<OccurrenceFields>({
-    startsAt: isoToSaoPauloInput(match.startsAt),
-    endsAt: isoToSaoPauloInput(match.endsAt),
+  const savedStart = isoToSaoPauloInput(match.startsAt);
+  const savedDuration = durationBetween(
+    savedStart,
+    isoToSaoPauloInput(match.endsAt),
+  );
+  const initialFields: OccurrenceFields = {
+    startDate: savedStart.slice(0, 10),
+    startTime: savedStart.slice(11, 16),
+    // Término salvo inválido (0): seletor vazio, sem assumir uma duração.
+    durationMinutes: savedDuration > 0 ? String(savedDuration) : "",
     totalCapacity: String(match.totalCapacity),
     minimumPlayers: String(match.minimumPlayers),
     prefilledSlots: initialPrefilledSlots,
-  });
-  const dirty =
-    JSON.stringify(fields) !==
-    JSON.stringify({
-      startsAt: isoToSaoPauloInput(match.startsAt),
-      endsAt: isoToSaoPauloInput(match.endsAt),
-      totalCapacity: String(match.totalCapacity),
-      minimumPlayers: String(match.minimumPlayers),
-      prefilledSlots: initialPrefilledSlots,
-    });
+  };
+  const [fields, setFields] = useState<OccurrenceFields>(initialFields);
+  const dirty = JSON.stringify(fields) !== JSON.stringify(initialFields);
+  const currentStartIso = saoPauloInputToIso(
+    `${fields.startDate}T${fields.startTime}`,
+  );
+  const computedEnd = computeEndFromInstant(
+    currentStartIso,
+    fields.durationMinutes,
+  );
+  const durationOptions = durationOptionsWith(
+    Number(initialFields.durationMinutes),
+  );
   const [fieldErrors, setFieldErrors] = useState<OccurrenceFieldErrors>({});
   const [message, setMessage] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -128,15 +153,23 @@ export function EditOccurrenceForm({
       return;
     }
 
-    const startsAtIso = saoPauloInputToIso(fields.startsAt);
-    const endsAtIso = saoPauloInputToIso(fields.endsAt);
+    const scheduleUnchanged =
+      fields.durationMinutes !== "" &&
+      fields.startDate === initialFields.startDate &&
+      fields.startTime === initialFields.startTime &&
+      fields.durationMinutes === initialFields.durationMinutes;
+    // Sem mexer em data, hora e duração, reenvia o par salvo exatamente.
+    const startsAtIso = scheduleUnchanged ? match.startsAt : currentStartIso;
+    const endsAtIso = scheduleUnchanged
+      ? match.endsAt
+      : (computedEnd?.endsAtIso ?? null);
     if (startsAtIso === null || endsAtIso === null) {
       showFailure(VALIDATION_ERROR, {
         ...(startsAtIso === null && {
-          startsAt: "Informe a data/hora de início.",
+          startsAt: "Informe a data e a hora de início.",
         }),
-        ...(endsAtIso === null && {
-          endsAt: "Informe a data/hora de término.",
+        ...(startsAtIso !== null && {
+          endsAt: "Informe a duração da partida.",
         }),
       });
       return;
@@ -270,43 +303,84 @@ export function EditOccurrenceForm({
           </p>
         )}
 
-        <div className="grid gap-5 sm:grid-cols-2">
+        <div className="grid gap-5 sm:grid-cols-3">
           <div className="flex flex-col gap-2">
-            <Label htmlFor="occurrenceStartsAt">Início</Label>
+            <Label htmlFor="occurrenceStartDate">Data</Label>
             <Input
-              id="occurrenceStartsAt"
-              name="startsAt"
-              type="datetime-local"
+              id="occurrenceStartDate"
+              name="startDate"
+              type="date"
               required
               aria-invalid={Boolean(fieldErrors.startsAt)}
-              value={fields.startsAt}
-              onChange={(event) => update({ startsAt: event.target.value })}
-              data-testid="editar-partida-starts-at-input"
-            />
-            <FieldError
-              testId="editar-partida-starts-at-error"
-              message={fieldErrors.startsAt}
+              value={fields.startDate}
+              onChange={(event) => update({ startDate: event.target.value })}
+              data-testid="editar-partida-start-date-input"
             />
           </div>
 
           <div className="flex flex-col gap-2">
-            <Label htmlFor="occurrenceEndsAt">Término</Label>
+            <Label htmlFor="occurrenceStartTime">Hora de início</Label>
             <Input
-              id="occurrenceEndsAt"
-              name="endsAt"
-              type="datetime-local"
+              id="occurrenceStartTime"
+              name="startTime"
+              type="time"
               required
-              aria-invalid={Boolean(fieldErrors.endsAt)}
-              value={fields.endsAt}
-              onChange={(event) => update({ endsAt: event.target.value })}
-              data-testid="editar-partida-ends-at-input"
-            />
-            <FieldError
-              testId="editar-partida-ends-at-error"
-              message={fieldErrors.endsAt}
+              aria-invalid={Boolean(fieldErrors.startsAt)}
+              value={fields.startTime}
+              onChange={(event) => update({ startTime: event.target.value })}
+              data-testid="editar-partida-occurrence-start-time-input"
             />
           </div>
+
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="occurrenceDuration">Duração (h:mm)</Label>
+            <select
+              id="occurrenceDuration"
+              name="durationMinutes"
+              aria-invalid={Boolean(fieldErrors.endsAt)}
+              value={fields.durationMinutes}
+              onChange={(event) =>
+                update({ durationMinutes: event.target.value })
+              }
+              data-testid="editar-partida-occurrence-duration-select"
+              className={selectClassName}
+            >
+              {fields.durationMinutes === "" && (
+                <option value="" disabled>
+                  Selecione
+                </option>
+              )}
+              {durationOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
+
+        <FieldError
+          testId="editar-partida-starts-at-error"
+          message={fieldErrors.startsAt}
+        />
+        <FieldError
+          testId="editar-partida-ends-at-error"
+          message={fieldErrors.endsAt}
+        />
+
+        {computedEnd !== null && (
+          <p
+            role="status"
+            data-testid="editar-partida-end-time"
+            className="-mt-2 text-sm text-muted-foreground"
+          >
+            Termina às{" "}
+            <span className="score text-base text-foreground">
+              {computedEnd.endTime}
+            </span>
+            {computedEnd.nextDay ? " do dia seguinte" : ""}.
+          </p>
+        )}
 
         <div className="grid gap-5 sm:grid-cols-2">
           <div className="flex flex-col gap-2">
