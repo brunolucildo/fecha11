@@ -2,14 +2,14 @@
 
 > **Público:** qualquer agente de código ou pessoa que vá trabalhar neste repositório.
 > **Fonte de verdade:** este arquivo é o índice; o conteúdo detalhado vive nos demais arquivos de `.docs/`.
-> **Status:** implementado — specs `0001`–`0029` mescladas na `main`; o que falta está em `ROADMAP.md` e nas pendências do `README.md` raiz (adaptador Stripe, gate de arquitetura, A DEFINIR dos docs)
-> **Última revisão aprovada por:** Bruno Silva em 2026-12-06 (sincronização de status após a implementação da spec 0001) · sincronização de status em 2026-12-13 (specs 0001–0029), ainda sem revisão formal de Bruno
+> **Status:** implementado — specs `0001`–`0034` mescladas na `main` (`0035` em PR, `0036`–`0037` a implementar, `0038` em PR); o que falta está em `ROADMAP.md` e nas pendências do `README.md` raiz (adaptador Stripe, gate de arquitetura, A DEFINIR dos docs)
+> **Última revisão aprovada por:** Bruno Silva em 2026-12-06 (sincronização de status após a implementação da spec 0001) · sincronização de status em 2026-12-18 (specs 0001–0038), ainda sem revisão formal de Bruno
 
 ## O que é o projeto
 
 Fecha11 é uma plataforma que conecta pessoas que querem jogar futebol amador com partidas próximas que têm vaga. Qualquer usuário com e-mail verificado pode organizar ou participar de partidas (futsal, society, campo), com aprovação manual ou automática de reservas e controle transacional de capacidade.
 
-**Estado atual:** a fundação do projeto (spec `0001-project-foundation`) está implementada — `/web` (front-end) e `/src` (back-end) existem de verdade, com CI e hooks de pre-commit rodando. As specs `0001`–`0029` estão implementadas e mescladas na `main`; a única entrega adiada é o adaptador real de pagamento (Stripe), sem o qual a assinatura do organizador fica desligada em produção.
+**Estado atual:** a fundação do projeto (spec `0001-project-foundation`) está implementada — `/web` (front-end) e `/src` (back-end) existem de verdade, com CI e hooks de pre-commit rodando. As specs `0001`–`0034` estão implementadas e mescladas na `main`; `0035` e `0038` aguardam a revisão de seus PRs e `0036`/`0037` ainda não foram implementadas; a única entrega adiada é o adaptador real de pagamento (Stripe), sem o qual a assinatura do organizador fica desligada em produção.
 
 ## Leia antes de trabalhar
 

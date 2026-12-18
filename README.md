@@ -6,7 +6,7 @@ Plataforma para descobrir, organizar e participar de partidas de futebol amador 
 
 ## Status
 
-As specs `0001`–`0029` estão implementadas e mescladas na `main` (fundação, cadastro/login, perfil, criação/listagem/detalhe de partidas, reservas e lista de espera, recorrência, imagens, mapa interativo, notificações in-app/e-mail/push, avaliações, estatísticas, conquistas, grupos de amigos, chat da partida, mensagens diretas, controle de pagamento e assinatura do organizador). Índice completo em [`.specs/README.md`](.specs/README.md).
+As specs `0001`–`0034` estão implementadas e mescladas na `main` (fundação, cadastro/login, perfil, criação/listagem/detalhe de partidas, reservas e lista de espera, recorrência, imagens, mapa interativo, notificações in-app/e-mail/push, avaliações, estatísticas, conquistas, grupos de amigos, chat da partida, mensagens diretas, controle de pagamento e assinatura do organizador). As specs `0035` e `0038` estão em PR; `0036` e `0037` ainda não foram implementadas. Índice completo em [`.specs/README.md`](.specs/README.md).
 
 Atenção: a **assinatura do organizador fica desligada em produção** (`Billing:Provider=None`) até existir um adaptador real de pagamento (Stripe, spec futura). Ver [`.docs/INFRASTRUCTURE.md`](.docs/INFRASTRUCTURE.md).
 
