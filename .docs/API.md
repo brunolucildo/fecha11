@@ -169,7 +169,7 @@ Detalhes:
 - `404` x `410` na rota autenticada: a tela precisa distinguir os dois estados. No `preview` anônimo ambos são `404`.
 - O `preview` é consumido pelo servidor do Next (`generateMetadata`), que o cacheia por minutos; por isso o limite é generoso (ver "Rate limit").
 
-### Link curto e página pública da partida (spec 0038, ADR 0038 `proposto`)
+### Link curto e página pública da partida (spec 0038, ADR 0038 `aceito`)
 
 Cada partida tem um `shareCode` (8 símbolos aleatórios; ver `DATA.md`). Exceção estreita à regra 1 de `BUSINESS.md` (decisão do responsável, 2026-12-14); campos e riscos em `SECURITY.md`.
 

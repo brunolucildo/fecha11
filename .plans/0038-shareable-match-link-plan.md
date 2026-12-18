@@ -223,6 +223,6 @@ Documentação: `.docs/BUSINESS.md`, `SECURITY.md`, `API.md`, `INFRASTRUCTURE.md
 
 ## Pendências para o responsável (Bruno)
 
-- Aceitar a ADR 0038 (status `proposto`).
+- ~~Aceitar a ADR 0038~~ — aceita por Bruno em 2026-12-18.
 - Verificação manual: janela anônima em 390×844 e 1280×800, prévia do link no WhatsApp Web e contagem de partidas antes de aplicar a migration em produção.
 - Decidir se a tagline também aparece na tela de "indisponível" (R16 fala da página pública da partida).

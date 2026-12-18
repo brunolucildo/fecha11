@@ -188,7 +188,7 @@ Decisão de Bruno Silva em 2026-12-13: o visitante sem conta vê a listagem de p
 - **Abuso:** rate limit próprio `ProfilePhotoUploads` por usuário; antes de ler o corpo só se checam o usuário verificado e a existência do perfil (tipo e tamanho dependem dos bytes e são checados pelo sanitizador depois da leitura); sem moderação de conteúdo nesta spec (denúncia/moderação ficam como pendência futura).
 - **Dívida (LGPD):** a exclusão de conta **ainda não apaga** a foto do bucket nem a chave em `UserProfile.PhotoKey`; existe a operação interna de remoção para a futura spec de exclusão usar (obrigação dela, junto com o prazo de retenção).
 
-## Superfície pública do link curto (spec 0038, ADR 0038 `proposto`)
+## Superfície pública do link curto (spec 0038, ADR 0038 `aceito`)
 
 Decisão do responsável em 2026-12-14: a página `/p/<código>` mostra um resumo da partida a quem tem o link, sem conta, **incluindo bairro, cidade e UF**. É uma **terceira exceção pública** (após o preview da 0009 e a listagem da 0031) e uma exceção estreita à regra 1 de `BUSINESS.md`. Aceite formal de Bruno pendente (ADR `proposto`).
 

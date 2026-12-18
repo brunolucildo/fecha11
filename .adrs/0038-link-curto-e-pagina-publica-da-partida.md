@@ -1,6 +1,6 @@
 # 0038 — Link curto e página pública da partida
 
-- **Status:** proposto
+- **Status:** aceito (Bruno Silva, 2026-12-18)
 - **Data:** 2026-12-18
 
 ## Contexto
@@ -15,7 +15,7 @@ Hoje o link de uma partida (`/matches/<guid>`) exige login: quem recebe no Whats
 - **`404` uniforme** para código mal formado, inexistente e de partida cancelada (corpo idêntico ao do preview); token inválido é ignorado (responde como anônimo).
 - **Rate limit** por IP, política `PublicShare` (`RateLimiting:PublicShare:PermitLimit`, padrão 300/min).
 - **Logado:** a página `/p/<código>` lê só a **presença** do cookie `fecha11_refresh` (nunca o valor) e redireciona ao detalhe com esqueleto; `/p` não é rota protegida no `proxy.ts`. Sem cookie novo e sem `Set-Cookie` na resposta.
-- **Exceção à regra 1 de `BUSINESS.md`:** decisão do responsável de 2026-12-14 (incluir bairro, cidade e UF na página pública). **Aceite formal de Bruno pendente**; esta ADR segue `proposto` até lá.
+- **Exceção à regra 1 de `BUSINESS.md`:** decisão do responsável de 2026-12-14 (incluir bairro, cidade e UF na página pública). **Aceite formal de Bruno em 2026-12-18.**
 
 ## Alternativas consideradas
 
@@ -37,5 +37,5 @@ Hoje o link de uma partida (`/matches/<guid>`) exige login: quem recebe no Whats
 
 ## Riscos
 
-- Aceite pendente de Bruno para a exceção à regra 1 e para bairro/cidade/UF públicos.
+- Exceção à regra 1 e bairro/cidade/UF públicos aceitos por Bruno em 2026-12-18.
 - Esgotar a cota compartilhada do IP do servidor do Next (mitigação em `SECURITY.md`).

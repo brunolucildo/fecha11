@@ -173,7 +173,7 @@ Migration aditiva `AddNotificationEmailOutbox`, **sem backfill**:
 
 Índice parcial `IX_Notifications_EmailOutbox` em `CreatedAt` `WHERE "EmailStatus" IN (1, 2)` (a varredura do job). **O endereço de e-mail do destinatário nunca é gravado** nesta tabela: é lido do Identity no envio. **Critério de "entregável":** `Email != null && EmailConfirmed`; a futura anonimização de usuário deve deixar o placeholder não entregável (senão o job tentaria enviar ao placeholder). **Privacidade:** o e-mail enviado carrega ao Resend o nome de exibição de terceiros e o nome da partida (`SECURITY.md`). **Retenção:** as colunas `Email*` acompanham a retenção da `Notification` (A DEFINIR, sem expurgo). **Dívida:** sem opt-out/preferência por tipo ou canal (LGPD/UX).
 
-### `Match.ShareCode` (spec 0038, ADR 0038 `proposto`)
+### `Match.ShareCode` (spec 0038, ADR 0038 `aceito`)
 
 - **Coluna:** `Matches.ShareCode`, `character varying(8) NOT NULL`, com índice único `IX_Matches_ShareCode`. Dono: módulo Matches. Um código por `Match` (a série inteira divide o mesmo); editar ou remarcar não o muda.
 - **Formato:** 8 símbolos aleatórios (`RandomNumberGenerator`) de um alfabeto de 31 caracteres, sem os ambíguos `0 o 1 l i`. **Nunca derivado de dado pessoal** (nem de id, nome ou e-mail). Não é PII nem segredo; mesmo assim não vai a log junto de IP (`SECURITY.md`).
