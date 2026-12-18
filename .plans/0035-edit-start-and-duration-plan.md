@@ -109,11 +109,11 @@ Nenhuma nova. Chamadas existentes mantêm timeout, tratamento de `401`, `400`, `
 
 ## Critério de pronto
 
-- [ ] R1–R8 atendidos com os testes acima.
-- [ ] `npm run lint`, `npx tsc --noEmit`, `npm run test` verdes.
-- [ ] `npx playwright test e2e/match-occurrence-edit.spec.ts --workers=1` verde (ou o resultado real registrado).
-- [ ] Nenhum campo `datetime-local` de término restante nos formulários de edição.
-- [ ] Spec e plano marcados como concluídos.
+- [x] R1–R8 atendidos com os testes acima.
+- [x] `npm run lint`, `npx tsc --noEmit`, `npm run test` verdes (reconferido em 2026-12-18 na `main`: Vitest 85 arquivos, 1194 testes).
+- [x] `npx playwright test e2e/match-occurrence-edit.spec.ts --workers=1` verde (2026-12-18, na `main`: 7 passaram).
+- [x] Nenhum campo `datetime-local` de término restante nos formulários de edição (grep em `web/app` e `web/components`: só um comentário em `partidas/criar/page.tsx`).
+- [x] Spec e plano marcados como concluídos.
 
 ## Perguntas abertas
 
