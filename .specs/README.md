@@ -8,7 +8,7 @@ Toda spec parte de `_template.md` (criado na Fase 4 do fluxo Spec Driven) e é g
 
 ## Índice
 
-As specs 0001–0034 estão implementadas e mescladas na `main`. Estados das demais: 0035 em PR (implementada na branch, ainda não mesclada), 0036 em rascunho e 0037 pronta, ambas sem código, e 0038 em PR. A 0032 foi mesclada, mas a spec e o plano ainda não foram fechados formalmente. Mapas de épico: [P0](../.plans/p0-core-mvp-breakdown.md), [P1](../.plans/p1-mvp-completion-breakdown.md), [P2](../.plans/p2-future-breakdown.md). Pendente: spec do adaptador Stripe (checkout real da assinatura, spec 0029 §10).
+As specs 0001–0034 estão implementadas e mescladas na `main`. Estados das demais: 0036 em rascunho e 0037 pronta, ambas sem código. As demais (inclusive 0032, 0035 e 0038) estão concluídas e mescladas. Mapas de épico: [P0](../.plans/p0-core-mvp-breakdown.md), [P1](../.plans/p1-mvp-completion-breakdown.md), [P2](../.plans/p2-future-breakdown.md). Pendente: spec do adaptador Stripe (checkout real da assinatura, spec 0029 §10).
 
 | #    | Spec                                                                                                            | Plano                                                                      |
 | ---- | --------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
