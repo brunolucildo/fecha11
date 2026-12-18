@@ -27,6 +27,7 @@ public sealed class BillingWebhookController(SubscriptionUseCases useCases, Bill
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status413PayloadTooLarge)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> Receive(CancellationToken cancellationToken)
     {
         if (!options.Enabled)
@@ -45,15 +46,22 @@ public sealed class BillingWebhookController(SubscriptionUseCases useCases, Bill
             return StatusCode(StatusCodes.Status413PayloadTooLarge);
         }
 
-        var signature = Request.Headers[SignatureHeader].ToString();
+        var signature = Request.Headers[options.WebhookSignatureHeader].ToString();
         var outcome = await useCases.HandleWebhookAsync(rawBody, signature, cancellationToken);
-        return outcome == SubscriptionOutcome.InvalidSignature
-            ? Problem(
+        return outcome switch
+        {
+            SubscriptionOutcome.InvalidSignature => Problem(
                 type: "https://fecha11.app/errors/invalid-signature",
                 title: "Assinatura inválida.",
                 detail: "A assinatura do webhook não confere.",
-                statusCode: StatusCodes.Status400BadRequest)
-            : Ok();
+                statusCode: StatusCodes.Status400BadRequest),
+            SubscriptionOutcome.GatewayUnavailable => Problem(
+                type: "https://fecha11.app/errors/billing-gateway-unavailable",
+                title: "Gateway de cobrança indisponível.",
+                detail: "Não foi possível consultar o gateway agora. Tente reenviar o evento.",
+                statusCode: StatusCodes.Status503ServiceUnavailable),
+            _ => Ok(),
+        };
     }
 
     private async Task<string?> ReadBodyAsync(CancellationToken cancellationToken)

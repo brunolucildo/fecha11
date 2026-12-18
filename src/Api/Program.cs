@@ -830,9 +830,10 @@ builder.Services.AddRateLimiter(options =>
 
 // Cobrança da assinatura do organizador (spec 0029, ADR 0033). `Billing:Provider`: `None` (padrão — sem
 // assinatura, sem limite e sem destaque; é o estado de produção até existir um meio real de pagar), `Fake`
-// (gateway em memória, só em Development) ou, no futuro, `Stripe` (adaptador ainda não implementado). Qualquer
-// outro valor, `Fake` fora de Development, `Stripe` agora ou provedor ligado sem `Billing:WebhookSecret`
-// derrubam a inicialização (mesmo padrão fail-closed dos blocos do Resend e do Google acima).
+// (gateway em memória, só em Development) ou `Stripe` (spec 0039; exige STRIPE_SECRET_KEY sk_/rk_,
+// Billing:StripePriceId price_ e Billing:WebhookSecret whsec_; chave live recusada em Development). Qualquer
+// outro valor, `Fake` fora de Development ou provedor ligado sem `Billing:WebhookSecret` derrubam a
+// inicialização (mesmo padrão fail-closed dos blocos do Resend e do Google acima).
 var billingOptions = new Fecha11.Modules.Subscriptions.Application.BillingOptions
 {
     Provider = builder.Configuration["Billing:Provider"]?.Trim() is { Length: > 0 } billingProvider
@@ -862,10 +863,49 @@ else if (string.Equals(billingOptions.Provider, Fecha11.Modules.Subscriptions.Ap
     builder.Services.AddSingleton<Fecha11.Modules.Subscriptions.Application.IBillingGateway>(
         sp => sp.GetRequiredService<Fecha11.Modules.Subscriptions.Application.FakeBillingGateway>());
 }
+else if (billingOptions.IsStripe)
+{
+    // Nenhuma mensagem abaixo inclui os valores informados: só o nome da variável/opção.
+    var stripeSecretKey = builder.Configuration["STRIPE_SECRET_KEY"]?.Trim() ?? string.Empty;
+    if (!stripeSecretKey.StartsWith("sk_", StringComparison.Ordinal)
+        && !stripeSecretKey.StartsWith("rk_", StringComparison.Ordinal))
+    {
+        throw new InvalidOperationException(
+            "STRIPE_SECRET_KEY ausente ou inválida: é obrigatória com Billing:Provider=Stripe e deve começar com sk_ ou rk_.");
+    }
+
+    billingOptions.StripePriceId = builder.Configuration["Billing:StripePriceId"]?.Trim() ?? string.Empty;
+    if (!billingOptions.StripePriceId.StartsWith("price_", StringComparison.Ordinal))
+    {
+        throw new InvalidOperationException(
+            "Billing:StripePriceId ausente ou inválido: é obrigatório com Billing:Provider=Stripe e deve começar com price_.");
+    }
+
+    if (!billingOptions.WebhookSecret.StartsWith("whsec_", StringComparison.Ordinal))
+    {
+        throw new InvalidOperationException(
+            "Billing:WebhookSecret ausente ou inválido: com Billing:Provider=Stripe deve começar com whsec_.");
+    }
+
+    if (builder.Environment.IsDevelopment()
+        && (stripeSecretKey.StartsWith("sk_live_", StringComparison.Ordinal)
+            || stripeSecretKey.StartsWith("rk_live_", StringComparison.Ordinal)))
+    {
+        throw new InvalidOperationException(
+            "STRIPE_SECRET_KEY de produção (live) não é permitida em Development: use uma chave de teste.");
+    }
+
+    // Fora de Development o FRONTEND_URL já foi validado (https, sem barra final) no bloco de e-mails acima; em
+    // Development, sem FRONTEND_URL, usa-se o mesmo padrão local (http://localhost:3000) daquele bloco.
+    var stripeFrontendUrl = builder.Configuration["FRONTEND_URL"]?.Trim().TrimEnd('/') is { Length: > 0 } configuredFrontendUrl
+        ? configuredFrontendUrl
+        : "http://localhost:3000";
+    builder.Services.AddStripeBilling(billingOptions, stripeSecretKey, stripeFrontendUrl);
+}
 else
 {
     throw new InvalidOperationException(
-        $"Billing:Provider '{billingOptions.Provider}' inválido ou indisponível neste ambiente (use None; Fake só em Development; Stripe ainda não implementado).");
+        $"Billing:Provider '{billingOptions.Provider}' inválido ou indisponível neste ambiente (use None, Stripe; Fake só em Development).");
 }
 
 builder.Services

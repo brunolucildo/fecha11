@@ -8,7 +8,7 @@ Toda spec parte de `_template.md` (criado na Fase 4 do fluxo Spec Driven) e é g
 
 ## Índice
 
-As specs 0001–0034 estão implementadas e mescladas na `main`. Estados das demais: 0036 em rascunho e 0037 pronta, ambas sem código. As demais (inclusive 0032, 0035 e 0038) estão concluídas e mescladas. Mapas de épico: [P0](../.plans/p0-core-mvp-breakdown.md), [P1](../.plans/p1-mvp-completion-breakdown.md), [P2](../.plans/p2-future-breakdown.md). Pendente: spec do adaptador Stripe (checkout real da assinatura, spec 0029 §10).
+As specs 0001–0034 estão implementadas e mescladas na `main`. Estados das demais: 0036 em rascunho e 0037 pronta, ambas sem código. As demais (inclusive 0032, 0035 e 0038) estão concluídas e mescladas. Mapas de épico: [P0](../.plans/p0-core-mvp-breakdown.md), [P1](../.plans/p1-mvp-completion-breakdown.md), [P2](../.plans/p2-future-breakdown.md). A spec 0039 (adaptador Stripe) está implementada no código; a evidência em sandbox (R9) aguarda a conta Stripe e a assinatura segue desligada em produção.
 
 | #    | Spec                                                                                                            | Plano                                                                      |
 | ---- | --------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
@@ -50,3 +50,4 @@ As specs 0001–0034 estão implementadas e mescladas na `main`. Estados das dem
 | 0036 | [0036 — Layout polish at 390 px](0036-layout-polish-390.md)                                                     | [plano](../.plans/0036-layout-polish-390-plan.md)                          |
 | 0037 | [0037 — Profile menu sections](0037-profile-menu-sections.md)                                                   | sem plano ainda                                                            |
 | 0038 | [0038 — Shareable match link](0038-shareable-match-link.md)                                                     | [plano](../.plans/0038-shareable-match-link-plan.md)                       |
+| 0039 | [0039 — Stripe billing adapter](0039-stripe-billing-adapter.md)                                                 | [plano](../.plans/0039-stripe-billing-adapter-plan.md)                     |

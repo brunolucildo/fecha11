@@ -341,7 +341,6 @@ public sealed class SubscriptionTests : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData("Stripe", "segredo")]
     [InlineData("Desconhecido", "segredo")]
     [InlineData("Fake", null)]
     public void Invalid_billing_configuration_fails_startup(string provider, string? secret)

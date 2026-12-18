@@ -23,6 +23,8 @@ Decisão explícita (rodada de qualidade/operação, 2026-12-04): sem ferramenta
 
 Regra fixa (decidida): **nunca logar** senha, token de sessão, endereço completo, data de nascimento completa, telefone. Logs podem referenciar um usuário pelo `UserId`, nunca pelos campos de PII acima. **Foto de perfil (spec 0034):** nunca logar a chave do objeto (`avatars/...`), a URL pública, o nome do arquivo enviado nem os bytes; falhas de upload/remoção logam só uma mensagem fixa sobre o tipo da falha, sem `UserId`, chave nem URL. O cliente HTTP do Supabase Storage tem os loggers padrão do `IHttpClientFactory` removidos (eles registrariam a URI completa do objeto).
 
+**Cobrança (spec 0039, ADR 0040):** nunca logar `STRIPE_SECRET_KEY` (`sk_`/`rk_`), `Billing:WebhookSecret` (`whsec_`), o corpo bruto do webhook, o `error.message` do Stripe nem ids do Stripe (`sub_`, `cus_`, `cs_`) ou URL/URI de chamada que os contenha. Falhas do Stripe logam só o status HTTP e `error.type`/`error.code`; o aviso de `api_version` divergente do evento não leva ids. O cliente HTTP do Stripe tem os loggers padrão do `IHttpClientFactory` removidos (`RemoveAllLoggers`, eles registrariam a URI com `sub_…`); a exceção do gateway tem mensagem fixa porque o Hangfire grava mensagem e stack trace no banco. Teste de integração captura os logs e confere a ausência de `sk_`, `rk_`, `whsec_`, `sub_`, `cus_` e `cs_`.
+
 ## Instrumentação (onde e como)
 
 - Toda operação que muda estado de reserva (criar, aprovar, rejeitar, cancelar, remover) gera um log estruturado com o evento, o `UserId` envolvido e o `OccurrenceId`.

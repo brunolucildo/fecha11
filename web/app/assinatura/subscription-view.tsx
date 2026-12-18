@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertCircle, Check } from "lucide-react";
+import { AlertCircle, Check, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageShell, PageTitle, Surface } from "@/components/ui/page";
 import { StatusPill } from "@/components/ui/status-pill";
@@ -25,7 +25,7 @@ type State =
  * Página `/assinatura` (spec 0029): benefícios, assinar, estado atual e cancelar. Só faz sentido com
  * a cobrança ligada (`enabled`); desligada, mostra que a assinatura não está disponível.
  */
-export function SubscriptionView() {
+export function SubscriptionView({ checkout }: { checkout?: string } = {}) {
   const router = useRouter();
   const auth = useAuth();
   const authenticated = auth.status === "authenticated";
@@ -34,6 +34,8 @@ export function SubscriptionView() {
   const [busy, setBusy] = useState(false);
   const [confirmingCancel, setConfirmingCancel] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [phase, setPhase] = useState<"waiting" | "timeout">("waiting");
+  const [refreshing, setRefreshing] = useState(false);
   const reload = useCallback(() => {
     setState({ kind: "loading" });
     setAttempt((value) => value + 1);
@@ -69,6 +71,62 @@ export function SubscriptionView() {
       active = false;
     };
   }, [authenticated, router, attempt]);
+
+  const awaitingPayment =
+    checkout === "sucesso" &&
+    (state.kind === "error" ||
+      (state.kind === "ready" &&
+        state.subscription.enabled &&
+        !state.subscription.entitled));
+  const polling = awaitingPayment && phase === "waiting";
+
+  // Volta do Stripe: o webhook pode demorar; reconsulta a cada 3 s por até 30 s (um ciclo por vez).
+  useEffect(() => {
+    if (!polling) {
+      return;
+    }
+    let active = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let ticks = 0;
+    const tick = async () => {
+      const result = await fetchSubscription();
+      if (!active) {
+        return;
+      }
+      ticks += 1;
+      if (result.kind === "unauthorized") {
+        router.replace("/login?redirect=%2Fassinatura");
+        return;
+      }
+      if (result.kind === "ok") {
+        setState({ kind: "ready", subscription: result.value });
+        if (result.value.entitled) {
+          return;
+        }
+      }
+      if (ticks >= 10) {
+        setPhase("timeout");
+        return;
+      }
+      timer = setTimeout(() => void tick(), 3000);
+    };
+    timer = setTimeout(() => void tick(), 3000);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [polling, router]);
+
+  async function refreshOnce() {
+    setRefreshing(true);
+    const result = await fetchSubscription();
+    setRefreshing(false);
+    if (result.kind === "unauthorized") {
+      router.replace("/login?redirect=%2Fassinatura");
+    } else if (result.kind === "ok") {
+      setState({ kind: "ready", subscription: result.value });
+    }
+  }
 
   async function subscribe() {
     setBusy(true);
@@ -143,7 +201,45 @@ export function SubscriptionView() {
         </p>
       )}
 
-      {state.kind === "error" && (
+      {awaitingPayment && (
+        <Surface
+          role="status"
+          aria-live="polite"
+          data-testid={
+            phase === "waiting"
+              ? "assinatura-confirmando"
+              : "assinatura-confirmando-timeout"
+          }
+        >
+          {phase === "waiting" ? (
+            <p className="flex items-center gap-3 text-sm font-medium">
+              <Loader2
+                aria-hidden="true"
+                className="size-5 shrink-0 text-primary motion-safe:animate-spin"
+              />
+              Confirmando seu pagamento…
+            </p>
+          ) : (
+            <>
+              <p className="text-sm">
+                Se o pagamento foi feito, a assinatura aparece em instantes.
+              </p>
+              <Button
+                variant="outline"
+                size="lg"
+                className="w-fit"
+                disabled={refreshing}
+                onClick={refreshOnce}
+                data-testid="assinatura-atualizar"
+              >
+                Atualizar
+              </Button>
+            </>
+          )}
+        </Surface>
+      )}
+
+      {state.kind === "error" && !awaitingPayment && (
         <div
           className="flex flex-col items-start gap-3 rounded-xl bg-danger-bg px-5 py-4 text-danger"
           role="status"
@@ -269,8 +365,17 @@ export function SubscriptionView() {
                   </Button>
                 ))}
             </Surface>
-          ) : (
+          ) : awaitingPayment ? null : (
             <Surface>
+              {checkout === "cancelado" && (
+                <p
+                  className="rounded-xl bg-muted px-4 py-3 text-sm font-medium"
+                  role="status"
+                  data-testid="assinatura-checkout-cancelado"
+                >
+                  Pagamento não concluído
+                </p>
+              )}
               {state.subscription.planPriceLabel && (
                 <p
                   className="score text-4xl text-primary"
