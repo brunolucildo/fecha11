@@ -3,7 +3,7 @@
 > Spec executável. Preencha todas as seções; `TODO` é lacuna, não requisito.
 > Use `create-spec` para criar, `refine-spec` para auditar e `implement-me` para executar.
 
-- **Status:** implementada (2026-12-12) — pendente: par VAPID de produção e `VAPID_*` no Render antes do deploy, e verificação manual do push real com essas chaves (Bruno); ADR 0024 `aceito`
+- **Status:** concluída (2026-12-18). Implementada em 2026-12-12 (ADR 0024 aceito); Bruno gerou o par VAPID de produção, configurou as variáveis no Render e deu a spec por finalizada.
 - **Slug:** push-notifications
 - **Data:** 2026-12-05
 - **Atualizado em:** 2026-12-05
@@ -103,3 +103,4 @@ Como validar que a spec foi atendida:
 |---|---|---|
 | 2026-12-05 | Spec criada via `breakdown-specs` (modo lote) | Primeira spec do épico `p2-future` |
 | 2026-12-05 | Adicionado R7: texto do push nunca expõe dado sensível | Gap real: push aparece na tela de bloqueio, visível a terceiros; o evento de reserva confirmada (`0010`) libera endereço completo, que não pode vazar nesse contexto |
+| 2026-12-18 | Status `concluída` | Bruno provisionou as `VAPID_*` no Render e finalizou a spec |
