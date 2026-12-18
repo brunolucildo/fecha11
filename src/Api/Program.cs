@@ -297,6 +297,42 @@ if (builder.Environment.IsDevelopment()
     }
 }
 
+// Opt-in em Development para a foto do local (spec 0015):
+// `PlaceImages:Provider=Google` (padrão `Fake`) usa a Places API (New) real,
+// que gasta cota (até 3 chamadas por "Usar imagem do local"). É independente
+// de `Geocoding:Provider` e exige `GOOGLE_MAPS_API_KEY` (fail-closed). Fora
+// de Development o valor é ignorado (sempre Google).
+var useGooglePlaceImage = !builder.Environment.IsDevelopment();
+if (builder.Environment.IsDevelopment()
+    && builder.Configuration["PlaceImages:Provider"]?.Trim() is { Length: > 0 } developmentPlaceImageProvider)
+{
+    if (string.Equals(developmentPlaceImageProvider, "Google", StringComparison.OrdinalIgnoreCase))
+    {
+        useGooglePlaceImage = true;
+    }
+    else if (!string.Equals(developmentPlaceImageProvider, "Fake", StringComparison.OrdinalIgnoreCase))
+    {
+        throw new InvalidOperationException(
+            $"PlaceImages:Provider inválido ('{developmentPlaceImageProvider}'). Valores aceitos em Development: " +
+            "'Fake' (padrão) ou 'Google' (exige GOOGLE_MAPS_API_KEY).");
+    }
+}
+
+if (useGoogleGeocoder || useGooglePlaceImage)
+{
+    var googleMapsApiKey = builder.Configuration["GOOGLE_MAPS_API_KEY"];
+    if (string.IsNullOrWhiteSpace(googleMapsApiKey))
+    {
+        throw new InvalidOperationException(
+            "GOOGLE_MAPS_API_KEY ausente. Fora de Development (ou com Geocoding:Provider=Google ou " +
+            "PlaceImages:Provider=Google), o host não pode subir sem uma chave do Google Maps funcional " +
+            "(fail-closed, ver .docs/INTEGRATIONS.md).");
+    }
+
+    builder.Services.AddSingleton(
+        new Fecha11.Modules.Matches.Infrastructure.GoogleMapsGeocodingOptions(googleMapsApiKey));
+}
+
 if (!useGoogleGeocoder)
 {
     builder.Services.AddSingleton<Fecha11.Modules.Matches.Infrastructure.FakeAddressGeocoder>();
@@ -305,17 +341,6 @@ if (!useGoogleGeocoder)
 }
 else
 {
-    var googleMapsApiKey = builder.Configuration["GOOGLE_MAPS_API_KEY"];
-    if (string.IsNullOrWhiteSpace(googleMapsApiKey))
-    {
-        throw new InvalidOperationException(
-            "GOOGLE_MAPS_API_KEY ausente. Fora de Development (ou com Geocoding:Provider=Google), " +
-            "o host não pode subir sem uma chave do Google Maps Geocoding funcional (fail-closed, ver .docs/INTEGRATIONS.md).");
-    }
-
-    builder.Services.AddSingleton(
-        new Fecha11.Modules.Matches.Infrastructure.GoogleMapsGeocodingOptions(googleMapsApiKey));
-
     // Registrado contra a interface, não a classe concreta (mesmo motivo do
     // Resend acima): sem isso, CreateMatchUseCase, que pede IAddressGeocoder
     // via DI, não conseguiria resolver a dependência.
@@ -328,10 +353,10 @@ else
 }
 
 // Foto do local (spec 0015): fake em Development (mesmo com
-// `Geocoding:Provider=Google`, para não gastar cota da Places API); fora
-// disso, Places API (New) com a mesma chave (já validada acima); sem seguir
-// redirects.
-if (builder.Environment.IsDevelopment())
+// `Geocoding:Provider=Google`, para não gastar cota da Places API) a não ser
+// que `PlaceImages:Provider=Google`; fora disso, Places API (New) com a mesma
+// chave (já validada acima); sem seguir redirects.
+if (!useGooglePlaceImage)
 {
     builder.Services.AddSingleton<Fecha11.Modules.Matches.Application.IPlaceImageProvider, Fecha11.Modules.Matches.Infrastructure.FakePlaceImageProvider>();
 }

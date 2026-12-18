@@ -20,6 +20,16 @@
         "Geocoding__Provider": "Google"
       }
     },
+    "http-google-places": {
+      "commandName": "Project",
+      "dotnetRunMessages": true,
+      "launchBrowser": false,
+      "applicationUrl": "http://localhost:5047",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "PlaceImages__Provider": "Google"
+      }
+    },
     "https": {
       "commandName": "Project",
       "dotnetRunMessages": true,
