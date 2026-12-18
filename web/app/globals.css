@@ -256,6 +256,29 @@
   line-height: 0.98;
 }
 
+/* Indício de mais conteúdo à direita numa faixa rolável. O atributo
+   data-more-end é mantido pelo componente quando há overflow.
+   scroll-padding-inline vale em qualquer largura (reserva a zona esmaecida para
+   o foco por teclado); só a máscara é aplicada abaixo de md. A máscara usa
+   apenas o canal alfa, por isso a cor é irrelevante (black). */
+@utility scroll-fade-end {
+  scroll-padding-inline: 2.5rem;
+  @variant max-md {
+    &[data-more-end="true"] {
+      -webkit-mask-image: linear-gradient(
+        to right,
+        black calc(100% - 2.5rem),
+        transparent
+      );
+      mask-image: linear-gradient(
+        to right,
+        black calc(100% - 2.5rem),
+        transparent
+      );
+    }
+  }
+}
+
 /* Rolagem horizontal sem barra (faixa de dias, chips) */
 @utility no-scrollbar {
   scrollbar-width: none;

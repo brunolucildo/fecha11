@@ -97,13 +97,13 @@ A tela `/perfil` hoje empilha, numa só página, o cabeçalho, seis atalhos gran
 
 ## 9. Riscos e dependências
 
-| Tipo        | Descrição                                                                                                                                                 | Mitigação                                                                                               |
-| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| Risco       | Testes que assumem tudo em `/perfil` (`perfil.test.tsx`, 495 linhas, `profile-preferences.spec.ts`, `profile-photo.spec.ts`, `password-recovery.spec.ts`) | Migrar por fatia, uma seção por vez, rodando os testes de cada fatia                                    |
-| Risco       | `perfil/page.tsx` tem cerca de 1080 linhas: a extração pode alterar comportamento sem querer                                                              | Mover sem reescrever; manter os testes existentes passando antes de mudar a UI                          |
-| Risco       | Avatar do cabeçalho desatualizado após trocar a foto em outra tela                                                                                        | `/perfil` relê `photoUrl` ao montar; teste cobrindo ida e volta                                         |
-| Dependência | Spec `0036` (R3/R4 reordenam o perfil), aberta no PR #51                                                                                                  | Antes de implementar a 0036, registrar nela que R3/R4 foram substituídos por esta spec (ação em aberto) |
-| Dependência | Regra de assinatura da spec 0029 (cobrança ligada/desligada)                                                                                              | Reaproveitar `SubscriptionShortcut` sem alteração                                                       |
+| Tipo        | Descrição                                                                                                                                                 | Mitigação                                                                                      |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Risco       | Testes que assumem tudo em `/perfil` (`perfil.test.tsx`, 495 linhas, `profile-preferences.spec.ts`, `profile-photo.spec.ts`, `password-recovery.spec.ts`) | Migrar por fatia, uma seção por vez, rodando os testes de cada fatia                           |
+| Risco       | `perfil/page.tsx` tem cerca de 1080 linhas: a extração pode alterar comportamento sem querer                                                              | Mover sem reescrever; manter os testes existentes passando antes de mudar a UI                 |
+| Risco       | Avatar do cabeçalho desatualizado após trocar a foto em outra tela                                                                                        | `/perfil` relê `photoUrl` ao montar; teste cobrindo ida e volta                                |
+| Dependência | Spec `0036` (R3/R4 reordenavam o perfil)                                                                                                                  | Registrar na 0036 que R3/R4 foram substituídos por esta spec: feito em 2026-12-18 na spec 0036 |
+| Dependência | Regra de assinatura da spec 0029 (cobrança ligada/desligada)                                                                                              | Reaproveitar `SubscriptionShortcut` sem alteração                                              |
 
 ## 10. Resultado
 

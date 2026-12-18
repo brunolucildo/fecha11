@@ -1,6 +1,6 @@
 # Plano — Ajustes de layout no mobile (painel de pedidos e detalhe)
 
-- **Status:** pronto para implementar
+- **Status:** concluído
 - **Slug:** 0036-layout-polish-390
 - **Spec:** `.specs/0036-layout-polish-390.md`
 - **Data:** 2026-12-14
@@ -29,12 +29,12 @@ Os estados atuais do painel (pedidos, confirmados, lista de espera, feedback, va
 
 Valem os da spec (`.specs/0036-layout-polish-390.md` §4); R3 e R4 foram substituídos pela spec 0037.
 
-| ID  | Requisito                                                                                       | Prioridade | Critério de aceite (resumo)                                                          |
-| --- | ----------------------------------------------------------------------------------------------- | ---------- | ------------------------------------------------------------------------------------ |
-| R1  | "Mensagem" com alvo ≥ 44×44 px e aparência de botão (borda/fundo)                               | Must       | Medido em 390 px: ≥ 44 px; `variant` com borda; `aria-label`/testid mantidos         |
-| R2  | Abas com indício de mais conteúdo à direita em 390 px, sem esconder o foco do teclado           | Must       | Terceira aba alcançável; indício visível; aba focada por Tab fica visível             |
-| R5  | Detalhe: último bloco rolável até ficar inteiro acima das barras (390 e 1280 px)                | Must       | Captura de viewport no fim da rolagem sem conteúdo coberto                           |
-| R6  | Sem quebrar testids/aria-label e comportamentos                                                 | Must       | Testes Vitest e E2E das telas afetadas verdes                                        |
+| ID  | Requisito                                                                             | Prioridade | Critério de aceite (resumo)                                                  |
+| --- | ------------------------------------------------------------------------------------- | ---------- | ---------------------------------------------------------------------------- |
+| R1  | "Mensagem" com alvo ≥ 44×44 px e aparência de botão (borda/fundo)                     | Must       | Medido em 390 px: ≥ 44 px; `variant` com borda; `aria-label`/testid mantidos |
+| R2  | Abas com indício de mais conteúdo à direita em 390 px, sem esconder o foco do teclado | Must       | Terceira aba alcançável; indício visível; aba focada por Tab fica visível    |
+| R5  | Detalhe: último bloco rolável até ficar inteiro acima das barras (390 e 1280 px)      | Must       | Captura de viewport no fim da rolagem sem conteúdo coberto                   |
+| R6  | Sem quebrar testids/aria-label e comportamentos                                       | Must       | Testes Vitest e E2E das telas afetadas verdes                                |
 
 ## Contratos de dados
 
@@ -61,12 +61,30 @@ Nenhuma.
 
 ## Fatias de implementação
 
-| #   | Fatia                                                                  | Requisitos | Testes                                                                                                                                  | Status   |
-| --- | ---------------------------------------------------------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------- | -------- |
-| 1   | Reproduzir em viewport (390 e 1280) e decidir R5; medir o botão       | R1, R5     | Script avulso: capturas e medições registradas no plano (alvo do botão, sobreposição no fim da rolagem)                                 | pendente |
-| 2   | Botão "Mensagem" com aparência de botão                                | R1, R6     | Vitest do painel: variante com borda, `aria-label` e testid mantidos; `messages.test.tsx` verde                                         | pendente |
-| 3   | Abas com indício de rolagem                                            | R2, R6     | Vitest: classe aplicada; captura em 390 px mostra o indício; foco por Tab na 3ª aba visível                                             | pendente |
-| 4   | Detalhe: espaçamento no fim da rolagem (se confirmado) + docs + gates   | R5, R6     | Captura de viewport no fim da rolagem em 390 e 1280 sem cobertura; E2E das telas afetadas (`match-details`, `reservation-review`) verdes | pendente |
+| #   | Fatia                                                           | Requisitos | Testes                                                                                                                                   | Status                 |
+| --- | --------------------------------------------------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| 1   | Reproduzir em viewport (390 e 1280) e decidir R5; medir o botão | R1, R5     | Script avulso: capturas e medições registradas no plano (alvo do botão, sobreposição no fim da rolagem)                                  | concluída (2026-12-18) |
+| 2   | Botão "Mensagem" com aparência de botão                         | R1, R6     | Vitest do painel: variante com borda, `aria-label` e testid mantidos; `messages.test.tsx` verde                                          | concluída (2026-12-18) |
+| 3   | Abas com indício de rolagem                                     | R2, R6     | Vitest: classe aplicada; captura em 390 px mostra o indício; foco por Tab na 3ª aba visível                                              | concluída (2026-12-18) |
+| 4   | Docs + gates (R5 não reproduzido: sem mudança no detalhe)       | R5, R6     | Captura de viewport no fim da rolagem em 390 e 1280 sem cobertura; E2E das telas afetadas (`match-details`, `reservation-review`) verdes | concluída (2026-12-18) |
+
+## Evidências por fatia
+
+### Fatia 1 — Reproduzir em viewport (390 e 1280) e decidir R5; medir o botão
+
+botão 'Mensagem' 107,7×44 px (altura já ≥ 44; variante `ghost` sem borda lê-se como texto); abas em 390 px: overflow de 150 px, 3ª aba com 13 de 147 px visíveis e aba focada por Tab fora da área (scrollLeft 0); em 1280 px sem overflow. **R5 não reproduzido:** folga de 47 px (390) e 31 px (1280) entre o último conteúdo e a barra fixa, 0 px de sobreposição nos 4 estados medidos (participante pendente/sem reserva, organizador, partida cheia); fica fechado sem alteração de espaçamento. Capturas e medições no scratchpad
+
+### Fatia 2 — Botão "Mensagem" com aparência de botão
+
+`variant="outline"`; Vitest do painel 6 novos + `organizer-payment` verdes; botão 107,7×44 px com borda 1 px (medido no navegador, 390 px)
+
+### Fatia 3 — Abas com indício de rolagem
+
+`data-more-end` e `scroll-fade-end` só `<md`; em 390 px a 3ª aba por Tab fica inteira dentro do contêiner (`scrollLeft` 150) e o indício some no fim; em 1280 px sem máscara; Playwright `organizer-reservations-layout` 4 aprovados; o risco do `useEffect` com `[]` não se confirmou (o contêiner é montado junto com o painel)
+
+### Fatia 4 — Docs + gates (R5 não reproduzido: sem mudança no detalhe)
+
+padrão registrado no `DESIGN_SYSTEM.md`; Vitest completo 87 arquivos / 1212 testes, lint e `tsc` limpos; Playwright `organizer-reservations-layout`, `reservation-review`, `match-details` 15 aprovados
 
 ## Arquivos previstos
 
@@ -82,6 +100,8 @@ Nenhuma.
 - E2E: Playwright das telas afetadas (`--workers=1`).
 - Manual: capturas de viewport em 390×844 e 1280×800.
 
+**Desvio registrado (2026-12-18):** as fatias 2 e 3 mexem no mesmo arquivo (`organizer-reservations-panel.tsx`) e são pequenas; rodam no mesmo ciclo Dev → Tester, com a evidência registrada por fatia. R5 não reproduzido: a fatia 4 não altera o detalhe.
+
 ## Riscos e rollback
 
 - Risco: o ponto do detalhe ser efeito de captura de página inteira → fatia 1 confirma antes.
@@ -90,12 +110,12 @@ Nenhuma.
 
 ## Critério de pronto
 
-- [ ] R1, R2, R5 (ou "não reproduzido" registrado) e R6 atendidos.
-- [ ] `lint`, `tsc`, `vitest` verdes; E2E das telas afetadas verdes.
-- [ ] Capturas de viewport em 390 e 1280 anexadas ao relatório.
+- [x] R1, R2, R5 (ou "não reproduzido" registrado) e R6 atendidos.
+- [x] `lint`, `tsc`, `vitest` verdes; E2E das telas afetadas verdes.
+- [x] Capturas de viewport em 390 e 1280 anexadas ao relatório.
 
 ## Perguntas abertas
 
-| Pergunta                                                         | Impacto                                    | Bloqueante? | Quem decide |
-| ---------------------------------------------------------------- | ------------------------------------------ | ----------- | ----------- |
-| Nenhuma pergunta bloqueante; premissas da spec 0036 §11 valem    | Reversíveis, só front-end                  | Não         | Bruno       |
+| Pergunta                                                      | Impacto                   | Bloqueante? | Quem decide |
+| ------------------------------------------------------------- | ------------------------- | ----------- | ----------- |
+| Nenhuma pergunta bloqueante; premissas da spec 0036 §11 valem | Reversíveis, só front-end | Não         | Bruno       |

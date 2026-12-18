@@ -192,6 +192,36 @@ export function OrganizerReservationsPanel({
 }) {
   const router = useRouter();
   const [tab, setTab] = useState<ReservationTab>("Pending");
+  const tabsRef = useRef<HTMLDivElement>(null);
+  const [moreEnd, setMoreEnd] = useState(false);
+
+  // Indício de mais abas à direita: só quando há overflow e ainda não chegou ao fim.
+  useEffect(() => {
+    const el = tabsRef.current;
+    if (!el) return;
+    const update = () =>
+      setMoreEnd(el.scrollLeft + el.clientWidth < el.scrollWidth - 1);
+    let active = true;
+    const refresh = () => {
+      if (active) update();
+    };
+    update();
+    el.addEventListener("scroll", refresh, { passive: true });
+    const observer =
+      typeof ResizeObserver === "undefined"
+        ? null
+        : new ResizeObserver(refresh);
+    // O scrollWidth muda com o conteúdo (ex.: troca da fonte web) mesmo sem o
+    // contêiner mudar de tamanho; por isso observa também os filhos.
+    observer?.observe(el);
+    Array.from(el.children).forEach((child) => observer?.observe(child));
+    void document.fonts?.ready.then(refresh);
+    return () => {
+      active = false;
+      el.removeEventListener("scroll", refresh);
+      observer?.disconnect();
+    };
+  }, []);
   const [list, setList] = useState<ListState>({
     phase: "loading",
     items: [],
@@ -403,7 +433,16 @@ export function OrganizerReservationsPanel({
         Pedidos e jogadores
       </SectionTitle>
 
-      <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:px-0">
+      <div
+        ref={tabsRef}
+        data-testid="organizer-tabs"
+        data-more-end={moreEnd ? "true" : undefined}
+        // Foco por teclado traz o chip para a área visível, fora da zona esmaecida.
+        onFocus={(event) =>
+          event.target.scrollIntoView({ inline: "nearest", block: "nearest" })
+        }
+        className="no-scrollbar scroll-fade-end -mx-4 -my-1 flex gap-2 overflow-x-auto px-4 py-1 md:mx-0 md:px-0"
+      >
         {(Object.keys(TAB_LABELS) as ReservationTab[]).map((key) => (
           <Chip
             key={key}
@@ -567,7 +606,7 @@ export function OrganizerReservationsPanel({
                         label="Mensagem"
                         ariaLabel={`Enviar mensagem para ${item.displayName}`}
                         testId={`reservation-message-${id}`}
-                        variant="ghost"
+                        variant="outline"
                       />
                     )}
                   </div>
