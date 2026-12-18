@@ -1,6 +1,6 @@
 # Plano — Global navigation & home
 
-- **Status:** concluído (verificação manual pendente de Bruno)
+- **Status:** concluído (2026-12-18). Verificação manual feita e ADR 0034 aceita por Bruno; mesclado na `main`.
 - **Slug:** 0030-global-navigation-home
 - **Spec:** `.specs/0030-global-navigation-home.md`
 - **Data:** 2026-12-13
@@ -50,7 +50,7 @@ Nenhuma nova. Falhas das chamadas existentes (sino, assinatura) já degradam sem
 - **Decisão:** item ativo no celular: `/grupos` e `/assinatura` marcam Perfil; `/mensagens*`, Mensagens; `/matches/*`, Explorar.
 - **Decisão:** rótulo "Criar partida" (Bruno).
 - **Premissa:** rotas de autenticação (R8) = `/login`, `/cadastro`, `/verifique-seu-email`, `/confirmar-email`, `/esqueci-minha-senha`, `/redefinir-senha`; no detalhe da partida e na edição (`/matches/[id]/editar`) segue R15 (não há spec de edição; a edição não tem a barra de reserva, então recebe a navegação normal). **Impacto:** baixo.
-- **Premissa:** ADR 0034 (proposto) registra o padrão "navegação global no layout raiz". **Impacto:** documentação.
+- **Premissa:** ADR 0034 (aceito) registra o padrão "navegação global no layout raiz". **Impacto:** documentação.
 
 ## Abordagem
 
@@ -69,7 +69,7 @@ Nenhuma nova. Falhas das chamadas existentes (sino, assinatura) já degradam sem
 | - | ----- | ---------- | ------ | ------ |
 | 1 | Navegação global completa e sem duplicatas: `nav-items.ts`, `app-nav.tsx` (cabeçalho responsivo, barra inferior, esqueleto, item ativo, variação de autenticação, variação do detalhe), montagem no `layout.tsx`, espaçamento do conteúdo, remoção dos sinos/topos das 4 telas, empilhamento no detalhe da partida | R2, R3, R4, R5, R8, R9, R10, R11, R12, R13, R15 | Vitest `web/tests/app-nav.test.tsx` (anônimo, logado, `loading`, item ativo, `/login`, detalhe, `aria-current`, `nav` com `aria-label`); testes existentes revisados (`explorar-location`, `minhas-partidas`, `minhas-partidas-entradas`, `match-details-notification-bell`, `perfil`: sem mudança necessária, só importam helpers e seguem válidos); Playwright `web/e2e/global-navigation.spec.ts` (390×844 e 1280×800: barra inferior x superior, `/login` sem barra, último elemento visível, 1 sino em cada tela, detalhe sem sobreposição) e `notifications.spec.ts`/`notificacoes-email.spec.ts` (sem mudança necessária, os locators do sino seguem únicos); `npm run lint`, `npm run build` | concluída (2026-12-13): lint ok; build ok; Vitest 65 arquivos / 917 testes verdes (41 novos em `app-nav.test.tsx`); Playwright `global-navigation` 9/9 (e 27/27 em 3 repetições), `notifications` 5/5, `notificacoes-email` 2/2. Desvio: rotas de autenticação mantêm a barra superior no desktop (a spec só proíbe a barra inferior) |
 | 2 | Home nova e Sair para `/`: `app/page.tsx` por sessão (R1, R14), destino do Sair, Sair da barra superior (navegar antes de `logout()`), Assinatura na barra só com cobrança ligada | R1, R6, R7, R14 | Vitest `page.test.tsx` (com mock de `@/lib/auth-context` e `next/navigation`) e `perfil.test.tsx`; Playwright: home anônima e logada, Sair a partir do Perfil e de outra tela protegida terminam em `/`, `login.spec.ts` e `password-recovery.spec.ts` ajustados, Assinatura só com cobrança ligada | concluída (2026-12-13): lint, build e Vitest (66 arquivos / 929 testes) verdes; Playwright `global-navigation` (23/23 em uma rodada) com home anônima/logada e Sair a partir do Perfil, `/minhas-partidas` e `/grupos` terminando em `/`; `login.spec`/`password-recovery.spec` ajustados para `/`, mas o trecho de logout deles não foi verificado ponta a ponta porque `confirmar-email` falha antes (pré-existente, confirmado na `main` limpa). Sair usa `logoutAndGoHome` |
-| 3 | Fechamento: cenários restantes da seção 6 da spec (temas claro/escuro, teclado, contraste), documentação (`DESIGN.md` linha 52, `DESIGN_SYSTEM.md` linha 102, `QA.md` linhas 135 e 217, `TESTING.md`), ADR 0034 | R11, R13, R16 | Playwright `global-navigation.spec.ts` completo; gates 1, 3, 6 e 8 de `QA.md`; checklist manual | concluída (2026-12-13): documentação (`DESIGN.md`, `DESIGN_SYSTEM.md`, `QA.md`, `TESTING.md`) e ADR 0034 (proposto) entregues; resultados dos testes em `QA.md` ("Testes da spec 0030") |
+| 3 | Fechamento: cenários restantes da seção 6 da spec (temas claro/escuro, teclado, contraste), documentação (`DESIGN.md` linha 52, `DESIGN_SYSTEM.md` linha 102, `QA.md` linhas 135 e 217, `TESTING.md`), ADR 0034 | R11, R13, R16 | Playwright `global-navigation.spec.ts` completo; gates 1, 3, 6 e 8 de `QA.md`; checklist manual | concluída (2026-12-13): documentação (`DESIGN.md`, `DESIGN_SYSTEM.md`, `QA.md`, `TESTING.md`) e ADR 0034 (aceito) entregues; resultados dos testes em `QA.md` ("Testes da spec 0030") |
 
 ## Arquivos previstos
 
@@ -102,13 +102,13 @@ Nenhuma nova. Falhas das chamadas existentes (sino, assinatura) já degradam sem
 
 - [x] R1–R16 atendidos, com as evidências por fatia (ver status das fatias).
 - [x] Gates de `QA.md` (1, 3, 6, 8 aplicáveis; 2, 4, 5 sem alteração de back) executados e com a saída real registrada (relatório final).
-- [ ] Revisão manual do checklist (390×844 e 1280×800, claro/escuro): pendente de Bruno.
-- [x] `DESIGN.md` e demais docs atualizados; ADR 0034 `proposto`.
-- [ ] Commit e push via `commit-and-push`, sem atribuição de IA.
+- [x] Revisão manual do checklist (390×844 e 1280×800, claro/escuro): feita por Bruno em 2026-12-18.
+- [x] `DESIGN.md` e demais docs atualizados; ADR 0034 aceito.
+- [x] Commit e push via `commit-and-push`, sem atribuição de IA (PR mesclado).
 
 ## Perguntas abertas
 
 | Pergunta | Impacto | Bloqueante? | Quem decide |
 | -------- | ------- | ----------- | ----------- |
 | Ordem das barras no detalhe da partida (reserva logo acima da global, adotada), a confirmar visualmente | Layout do detalhe | Não | Bruno |
-| Aceite da ADR 0034 | Documentação | Não | Bruno |
+| Aceite da ADR 0034 | Documentação | Não | Bruno (aceito em 2026-12-18) |

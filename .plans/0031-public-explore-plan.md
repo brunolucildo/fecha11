@@ -1,6 +1,6 @@
 # Plano — Public explore (listagem sem conta)
 
-- **Status:** concluído (verificação manual pendente de Bruno)
+- **Status:** concluído (2026-12-18). Verificação manual feita e ADR 0035 aceita por Bruno; mesclado na `main`.
 - **Slug:** 0031-public-explore
 - **Spec:** `.specs/0031-public-explore.md`
 - **Data:** 2026-12-13
@@ -96,8 +96,8 @@ Google Geocoding (via `search-location`) passa a ser alcançável por anônimo: 
 
 - [x] R1–R15 atendidos, com evidência por fatia.
 - [x] Gates de `QA.md` (1–6 e 8 aplicáveis) executados, com a saída real (ressalvas abaixo).
-- [x] Docs de R13 e ADR 0035 `proposto`.
-- [ ] Commit e push por `commit-and-push`, sem atribuição de IA; PR aberto com base na branch da 0030 (encadeado).
+- [x] Docs de R13 e ADR 0035 aceito.
+- [x] Commit e push por `commit-and-push`, sem atribuição de IA; PR aberto e mesclado.
 
 ## Perguntas abertas
 
@@ -105,7 +105,7 @@ Google Geocoding (via `search-location`) passa a ser alcançável por anônimo: 
 | -------- | ------- | ----------- | ----------- |
 | Mesclar a 0030 antes da 0031 (PR #42) ou revisar encadeado | Ordem de merge | Não | Bruno |
 | Teto de gasto/cota diária da Geocoding API no Google Cloud (P-4) | Custo | Não | Bruno |
-| Aceite da ADR 0035 | Documentação | Não | Bruno |
+| Aceite da ADR 0035 | Documentação | Não | Bruno (aceito em 2026-12-18) |
 | Validar a topologia Vercel/Render ou restringir a origem do Render: `X-Forwarded-For` forjável burla o limite por IP (`ForwardLimit=2`, `KnownProxies` vazio) | Raspagem, trilateração e custo do Geocoding | Não | Bruno |
 
 ## Ressalvas da verificação (2026-12-13)

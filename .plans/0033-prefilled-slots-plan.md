@@ -1,6 +1,6 @@
 # Plano — Vagas já preenchidas ao criar a partida (completar rachão)
 
-- **Status:** concluído
+- **Status:** concluído (2026-12-18). Verificação manual na interface feita por Bruno.
 - **Slug:** prefilled-slots
 - **Spec:** `.specs/0033-prefilled-slots.md`
 - **Data:** 2026-12-13

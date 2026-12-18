@@ -3,7 +3,7 @@
 > Spec executável. Preencha todas as seções; `TODO` é lacuna, não requisito.
 > Use `create-spec` para criar, `refine-spec` para auditar e `implement-me` para executar.
 
-- **Status:** concluída, com a verificação manual (390×844 e 1280×800, claro/escuro) e a confirmação visual da ordem das barras no detalhe pendentes de Bruno
+- **Status:** concluída (2026-12-18). Implementada e mesclada; Bruno fez a verificação manual (390×844 e 1280×800, claro e escuro, ordem das barras no detalhe) e aceitou a ADR 0034.
 - **Slug:** global-navigation-home
 - **Data:** 2026-12-13
 - **Atualizado em:** 2026-12-13
@@ -164,3 +164,4 @@ Como validar que a spec foi atendida:
 | 2026-12-13 | R15 e o passo 6 de "O que fazer" deixam de se contradizer (barra global no rodapé, reserva imediatamente acima; no desktop, sem sino na barra superior do detalhe); premissa de item ativo; correção da frase de atribuição de IA | Revisão do Advisor do plano |
 | 2026-12-13 | Spec marcada `concluída`; documentação (`DESIGN.md`, `DESIGN_SYSTEM.md`, `QA.md`, `TESTING.md`) e ADR 0034 (proposto) entregues | Fechamento da fatia 3 do plano |
 | 2026-12-13 | Implementada (fatias 1–3). Desvios: rotas de autenticação mantêm a barra superior no desktop (R8 só proíbe a barra inferior); "Assinatura só com cobrança ligada" (R6) coberta só em Vitest, porque a API do E2E roda com `Billing__Provider=None`; o logout de `login.spec`/`password-recovery.spec` não foi verificado ponta a ponta (a etapa `confirmar-email` falha antes, na `main` limpa também), mas o Sair para `/` é provado em `global-navigation.spec.ts` | Relatório final do `implement-me` e revisão do Advisor |
+| 2026-12-18 | Verificação manual concluída e ADR 0034 aceita | Bruno validou e aceitou |
