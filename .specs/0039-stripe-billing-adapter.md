@@ -3,7 +3,7 @@
 > Spec executável. Preencha todas as seções; `TODO` é lacuna, não requisito.
 > Use `create-spec` para criar, `refine-spec` para auditar e `implement-me` para executar.
 
-- **Status:** implementada; R9 pendente (evidência em sandbox) (2026-12-18). Código entregue (fatias 1–5); R9 depende de execução manual por Bruno, que aguarda a conta Stripe; ADR 0040 `proposto`; Stripe segue desligado em produção.
+- **Status:** implementada; R9 pendente (evidência em sandbox) (2026-12-18). Código entregue (fatias 1–5); R9 depende de execução manual por Bruno, que aguarda a conta Stripe; ADR 0040 aceito (Bruno Silva, 2026-12-18); Stripe segue desligado em produção.
 - **Slug:** stripe-billing-adapter
 - **Data:** 2026-12-18
 - **Atualizado em:** 2026-12-18
@@ -54,7 +54,7 @@ A `0029` entregou a assinatura do organizador com uma porta de gateway e dois pr
 | R7  | Falha do Stripe não vaza    | Must       | Given timeout (10 s), rede ou resposta 5xx/`429` do Stripe, Then o adaptador lança uma `BillingGatewayException` própria (sem retry cego em POST); checkout e cancelamento respondem `503` (hoje uma exceção do gateway viraria `500`: o caminho `Unavailable` só cobre o provedor desligado); no webhook, falha ao reler o estado devolve `503` (o evento não é registrado como processado, então o Stripe reenvia); no job de reconciliação, a falha é registrada (sem segredo) e o job segue para a próxima assinatura. Nenhum log, resposta ou exceção contém a chave, o segredo do webhook ou ids do Stripe na API pública. |
 | R8  | Dados mínimos ao Stripe     | Must       | Given o checkout, When a sessão é criada, Then o único dado nosso enviado é o id opaco do usuário (GUID) e o id do preço; **não** se envia e-mail, nome, telefone nem dados da partida. O Stripe coleta o e-mail no próprio checkout.                                                                                                                                                                                                                                                                                                                                                                                            |
 | R9  | Evidência em sandbox        | Must       | Given conta Stripe em modo teste e `stripe listen` encaminhando para `/api/v1/billing/webhook`, When se executa o roteiro (assinar com cartão `4242…`, ver a assinatura ativa e o benefício, cancelar e ver "ativa até o fim do período", falha de pagamento com o cartão de teste que aceita na assinatura e recusa na renovação), Then o estado local espelha cada etapa. A renovação e a falha são simuladas com um Test Clock do Stripe (não dá para esperar um mês). Registrar no `QA.md`.                                                                                                                                  |
-| R10 | Documentação e ADR          | Must       | Given a entrega, When se abre a documentação, Then existe ADR 0040 (`proposto`) com a decisão HttpClient × SDK e a versão fixa da API do Stripe, e `INFRASTRUCTURE.md`, `INTEGRATIONS.md`, `SECURITY.md` e `QA.md` descrevem variáveis, fluxo de dados, limite do portal, os quatro eventos a assinar no endpoint do webhook (`checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.payment_failed`), as permissões mínimas da chave restrita (`rk_`: sessões de checkout e assinaturas) e os passos manuais.                                                                 |
+| R10 | Documentação e ADR          | Must       | Given a entrega, When se abre a documentação, Then existe ADR 0040 (aceito por Bruno Silva em 2026-12-18) com a decisão HttpClient × SDK e a versão fixa da API do Stripe, e `INFRASTRUCTURE.md`, `INTEGRATIONS.md`, `SECURITY.md` e `QA.md` descrevem variáveis, fluxo de dados, limite do portal, os quatro eventos a assinar no endpoint do webhook (`checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.payment_failed`), as permissões mínimas da chave restrita (`rk_`: sessões de checkout e assinaturas) e os passos manuais.                                       |
 | R11 | Texto do preço              | Should     | Given `Billing:PlanPriceLabel` = "R$ 19,90/mês", Then `/assinatura` mostra esse texto; o valor real vive no Stripe e não está no código.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | R12 | Retorno do checkout na tela | Must       | Given o organizador volta do Stripe com `?checkout=sucesso`, When a assinatura ainda não consta como ativa, Then `/assinatura` mostra "Confirmando seu pagamento" e reconsulta o estado a cada 3 s por até 30 s, passando a mostrar a assinatura ativa assim que o webhook chegar; esgotado o tempo, mostra "Se o pagamento foi feito, a assinatura aparece em instantes" com botão "Atualizar". Com `?checkout=cancelado`, mostra "Pagamento não concluído" e o botão de assinar. Sem o parâmetro, nada muda.                                                                                                                   |
 
@@ -70,15 +70,15 @@ A `0029` entregou a assinatura do organizador com uma porta de gateway e dois pr
 
 ## 6. Acceptance Criteria
 
-- [ ] Given `Provider=Stripe` sem uma das três variáveis, When a API sobe, Then falha sem imprimir valores.
-- [ ] Given a chave `sk_live_` em `Development`, When a API sobe, Then falha.
-- [ ] Given um webhook com assinatura válida do Stripe (vários `v1`), When processado, Then vira o evento interno correto; com assinatura inválida/expirada, Then `null`.
-- [ ] Given cada status do Stripe, When `GetSubscriptionAsync`, Then o mapeamento de R5.
-- [ ] Given falha do Stripe, When checkout ou cancelamento, Then `503`; When o webhook não consegue reler o estado, Then `5xx`; em nenhum caso há segredo em log nem em resposta.
-- [ ] Given `?checkout=sucesso` e o estado ainda `none`, When a API passa a devolver ativa na 3ª consulta, Then a tela troca de "Confirmando seu pagamento" para a assinatura ativa; Given 30 s sem mudança, Then aparece a mensagem com "Atualizar"; Given `?checkout=cancelado`, Then "Pagamento não concluído".
-- [ ] Given um status `incomplete` ou `unpaid` no Stripe, When `GetSubscriptionAsync`, Then `Ended` e nenhum benefício concedido.
+- [x] Given `Provider=Stripe` sem uma das três variáveis, When a API sobe, Then falha sem imprimir valores.
+- [x] Given a chave `sk_live_` em `Development`, When a API sobe, Then falha.
+- [x] Given um webhook com assinatura válida do Stripe (vários `v1`), When processado, Then vira o evento interno correto; com assinatura inválida/expirada, Then `null`.
+- [x] Given cada status do Stripe, When `GetSubscriptionAsync`, Then o mapeamento de R5.
+- [x] Given falha do Stripe, When checkout ou cancelamento, Then `503`; When o webhook não consegue reler o estado, Then `5xx`; em nenhum caso há segredo em log nem em resposta.
+- [x] Given `?checkout=sucesso` e o estado ainda `none`, When a API passa a devolver ativa na 3ª consulta, Then a tela troca de "Confirmando seu pagamento" para a assinatura ativa; Given 30 s sem mudança, Then aparece a mensagem com "Atualizar"; Given `?checkout=cancelado`, Then "Pagamento não concluído".
+- [x] Given um status `incomplete` ou `unpaid` no Stripe, When `GetSubscriptionAsync`, Then `Ended` e nenhum benefício concedido.
 - [ ] Given o roteiro de sandbox de R9, When executado por Bruno, Then cada etapa fica registrada no `QA.md`.
-- [ ] `dotnet test`, `dotnet format --verify-no-changes`, `npm run lint` e os E2E de assinatura continuam verdes com `Billing:Provider=Fake`.
+- [x] `dotnet test`, `dotnet format --verify-no-changes`, `npm run lint` e os E2E de assinatura continuam verdes com `Billing:Provider=Fake`.
 
 ## 7. O que fazer
 

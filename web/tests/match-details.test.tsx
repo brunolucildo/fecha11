@@ -1079,7 +1079,7 @@ describe("MatchDetailsView (/matches/[id])", () => {
       ).toBeInTheDocument();
     });
 
-    it("birth-date-required (422): orienta completar o perfil com link para /perfil", async () => {
+    it("birth-date-required (422): orienta completar o perfil com link para /perfil/dados", async () => {
       await renderLoaded({ approvalMode: "Automatic", minAge: 18, maxAge: 45 });
       fetchMock.mockResolvedValueOnce(problem("birth-date-required", 422));
 
@@ -1093,7 +1093,7 @@ describe("MatchDetailsView (/matches/[id])", () => {
       );
       const link = screen.getByTestId("match-details-reserve-feedback-link");
       expect(link).toHaveTextContent("Completar perfil");
-      expect(link.getAttribute("href")).toBe("/perfil");
+      expect(link.getAttribute("href")).toBe("/perfil/dados");
     });
 
     it("403 (e-mail não verificado): mensagem de confirmação com link para /verifique-seu-email", async () => {

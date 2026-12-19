@@ -94,7 +94,7 @@ A ordem das fatias segue a independência de cada uma: até a fatia 3 o guard co
 - [x] R1–R8, R10, R11 e R12 com teste passando; R9: roteiro entregue no `QA.md` como **pendente manual** (aguarda a conta Stripe); o pronto desta execução não depende de R9.
 - [x] `dotnet test`, `dotnet format --verify-no-changes`, `npm run lint`, `npm run test` e `npm run build` verdes (falhas pré-existentes documentadas). Evidência por fatia na tabela acima; `dotnet format` falha só em `Program.cs` linhas 191–195, igual sem as mudanças (pré-existente local).
 - [x] Playwright de assinatura verde com `Fake`.
-- [x] ADR 0040 `proposto` e docs atualizados.
+- [x] ADR 0040 (aceito por Bruno Silva em 2026-12-18) e docs atualizados.
 - [x] Nenhum segredo em log, resposta ou repositório.
 
 ## Perguntas abertas

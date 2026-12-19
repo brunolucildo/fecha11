@@ -2,8 +2,8 @@
 
 > **Público:** agentes de código e pessoas que vão executar tarefas em Fecha11.
 > **Fonte de verdade:** este arquivo; em caso de conflito, siga a ordem de precedência da seção 1. Estas regras são obrigatórias.
-> **Status:** em uso — fluxo Spec Driven exercitado nas specs `0001`–`0029`
-> **Última revisão aprovada por:** Bruno Silva em 2026-12-04 · sincronização de status em 2026-12-13 (specs 0001–0029), ainda sem revisão formal de Bruno
+> **Status:** em uso — fluxo Spec Driven exercitado nas specs `0001`–`0039`
+> **Última revisão aprovada por:** Bruno Silva em 2026-12-04 · sincronização de status em 2026-12-18 (specs 0001–0039), ainda sem revisão formal de Bruno
 
 ## 1. Precedência de informação
 
@@ -75,64 +75,80 @@ Arquivo: `.plans/<slug>-plan.md`. A spec correspondente fica em `.specs/<slug>.m
 - **Data:** aaaa-mm-dd
 
 ## Contexto
+
 Problema, usuário afetado e estado atual.
 
 ## Objetivo
+
 Resultado observável esperado.
 
 ## Não-objetivos
+
 O que não será feito nesta tarefa.
 
 ## Usuários e permissões
+
 Papéis, isolamento e regras de acesso.
 
 ## Fluxos e estados
+
 Caminho feliz, vazio, carregando, erro, cancelamento e retry.
 
 ## Requisitos
+
 | ID  | Requisito | Prioridade (Must/Should/Could/Won't) | Critério de aceite       |
 | --- | --------- | ------------------------------------ | ------------------------ |
 | R1  | ...       | Must                                 | Given... When... Then... |
 
 ## Contratos de dados
+
 Entidades, campos, fonte de verdade, retenção e PII.
 
 ## Integrações
+
 Sistemas, autenticação, timeout, retry, idempotência e caminho de falha.
 
 ## Decisões e premissas
+
 - Decisão:
 - Premissa:
 - Dúvida em aberto:
 
 ## Abordagem
+
 1. Passo
 2. Passo
 
 ## Fatias de implementação
+
 Cada fatia é vertical (requisito → código → teste → verificação) e é a unidade que `implement-me` executa e marca.
 
-| # | Fatia | Requisitos | Testes (incluindo E2E, quando houver fluxo; Playwright, salvo exceção da seção 2, regra 4) | Status (pendente / em andamento / concluída / bloqueada) |
-| - | ----- | ---------- | ------------------------------------------------------------ | -------------------------------------------------------- |
-| 1 | ...   | R1         | ...                                                          | pendente                                                 |
+| #   | Fatia | Requisitos | Testes (incluindo E2E, quando houver fluxo; Playwright, salvo exceção da seção 2, regra 4) | Status (pendente / em andamento / concluída / bloqueada) |
+| --- | ----- | ---------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------------- |
+| 1   | ...   | R1         | ...                                                                                        | pendente                                                 |
 
 ## Arquivos previstos
+
 - `caminho` — motivo
 
 ## Testes
+
 - Unitário:
 - Integração:
 - E2E:
 - Manual:
 
 ## Riscos e rollback
+
 - Risco:
 - Como reverter:
 
 ## Critério de pronto
+
 - [ ] ...
 
 ## Perguntas abertas
+
 | Pergunta | Impacto | Bloqueante? | Quem decide |
 | -------- | ------- | ----------- | ----------- |
 ```
@@ -157,16 +173,20 @@ Arquivo: `.adrs/NNNN-titulo.md` (numeração sequencial, `kebab-case`).
 - **Data:** aaaa-mm-dd
 
 ## Contexto
+
 Situação, forças e restrições que exigem uma decisão.
 
 ## Decisão
+
 O que foi decidido, em uma frase clara.
 
 ## Alternativas consideradas
+
 | Alternativa | Prós | Contras | Por que não |
 | ----------- | ---- | ------- | ----------- |
 
 ## Consequências
+
 - Positivas:
 - Negativas:
 - Impacto em código, operação e time:
@@ -187,23 +207,29 @@ Ao final de cada tarefa de desenvolvimento, entregue **nesta ordem**:
 
 ```markdown
 ## Decisões
+
 - ...
 
 ## QA manual
+
 1. ...
 
 ## Arquivos modificados
+
 - `...`
 
 ## Bibliotecas instaladas
+
 Nenhuma. / `pacote@versao` em `workspace` — motivo.
 
 ## Racionais
+
 ...
 
 ## Comandos executados
-| Comando | Resultado |
-| ------- | --------- |
+
+| Comando          | Resultado                               |
+| ---------------- | --------------------------------------- |
 | `<comando real>` | Passou / Falhou / Não executado: motivo |
 ```
 
@@ -237,14 +263,14 @@ Nenhuma. / `pacote@versao` em `workspace` — motivo.
 
 ## 9. Skills
 
-| Contexto | Skill |
-| -------- | ----- |
-| Quebrar prompt grande em specs | `breakdown-specs` (quando houver 2+ capacidades) |
-| Criar spec a partir de prompt | `create-spec` |
-| Refinar/auditar spec existente | `refine-spec` |
-| Interrogatório profundo + plano | `feature-concept` |
-| Executar uma spec | `implement-me <slug>` |
-| Commitar e subir ao fim da spec | `commit-and-push` |
+| Contexto                        | Skill                                            |
+| ------------------------------- | ------------------------------------------------ |
+| Quebrar prompt grande em specs  | `breakdown-specs` (quando houver 2+ capacidades) |
+| Criar spec a partir de prompt   | `create-spec`                                    |
+| Refinar/auditar spec existente  | `refine-spec`                                    |
+| Interrogatório profundo + plano | `feature-concept`                                |
+| Executar uma spec               | `implement-me <slug>`                            |
+| Commitar e subir ao fim da spec | `commit-and-push`                                |
 
 As skills do projeto vivem em `.claude/skills/<nome>/SKILL.md`. Ao alterar uma skill, atualize esta tabela e o `AGENTS.md` na mesma mudança.
 
@@ -256,11 +282,11 @@ Se uma skill de terceiros esperada não estiver instalada, **não invente** e **
 
 Política aprovada pelo responsável do projeto:
 
-| Item | Valor |
-| ---- | ----- |
-| Papéis por modelo | Advisor: Opus; Dev: Sonnet; Tester: Haiku |
-| Iteração contínua | não |
-| Testes E2E | Playwright (regra fixa), sem exceção registrada |
+| Item              | Valor                                           |
+| ----------------- | ----------------------------------------------- |
+| Papéis por modelo | Advisor: Opus; Dev: Sonnet; Tester: Haiku       |
+| Iteração contínua | não                                             |
+| Testes E2E        | Playwright (regra fixa), sem exceção registrada |
 
 - **Papéis por modelo:** o **Advisor** valida o plano, resolve dúvidas técnicas e revisa o resultado final contra a spec e o plano, sem editar código; o **Dev** implementa as fatias e corrige falhas; o **Tester** escreve e roda os testes (unitários, de integração e E2E com Playwright) e os gates, devolve falhas com evidência e **não altera código de produção**.
 - **Iteração contínua:** desabilitada. O agente **para ao fim de cada fatia**, informa a evidência e pergunta se segue.
@@ -269,8 +295,8 @@ Política aprovada pelo responsável do projeto:
 
 ## Decisões e premissas
 
-| Item | Estado (decidido / sugestão aprovada / A DEFINIR) | Origem | Impacto | Dono (se pendente) |
-| ---- | ------------------------------------------------- | ------ | ------- | ------------------ |
-| Política de Git (seção 7) | decidido | R7 Rodada A, 2026-12-04 | Define como commit/push/PR funcionam em todo o projeto | — |
-| Papéis por modelo e iteração contínua (seção 10) | decidido | R7 Rodada C, 2026-12-04 | Define como a execução assistida por IA opera | — |
-| refactor-slices não instalada | decidido | G3, 2026-12-04 — projeto do zero, sem código para auditar | Sem gate automático de arquitetura até ela ser instalada | Bruno, quando houver código |
+| Item                                             | Estado (decidido / sugestão aprovada / A DEFINIR) | Origem                                                    | Impacto                                                  | Dono (se pendente)          |
+| ------------------------------------------------ | ------------------------------------------------- | --------------------------------------------------------- | -------------------------------------------------------- | --------------------------- |
+| Política de Git (seção 7)                        | decidido                                          | R7 Rodada A, 2026-12-04                                   | Define como commit/push/PR funcionam em todo o projeto   | —                           |
+| Papéis por modelo e iteração contínua (seção 10) | decidido                                          | R7 Rodada C, 2026-12-04                                   | Define como a execução assistida por IA opera            | —                           |
+| refactor-slices não instalada                    | decidido                                          | G3, 2026-12-04 — projeto do zero, sem código para auditar | Sem gate automático de arquitetura até ela ser instalada | Bruno, quando houver código |

@@ -4,7 +4,7 @@
 > Use `create-spec` para criar, `refine-spec` para auditar e `implement-me` para executar.
 > ⚠ **Escopo proposto nesta quebra, não confirmado por Bruno** — o PRD não detalha "gamificação"; veja a seção 11.
 
-- **Status:** implementada (2026-12-12; ADR 0027 aceito)
+- **Status:** concluída (2026-12-12; ADR 0027 aceito)
 - **Slug:** achievement-badges
 - **Data:** 2026-12-05
 - **Atualizado em:** 2026-12-12
@@ -31,22 +31,22 @@
 
 ## 3. Necessidade de negócio
 
-| Item | Descrição |
-|---|---|
-| Usuário/papel afetado | Qualquer usuário |
-| Decisão ou ação que muda | Usuário ganha reconhecimento visível por engajamento contínuo |
-| Resultado esperado | Emblemas corretos, desbloqueados no momento certo |
-| Métrica de sucesso | Engajamento (retorno ao app) correlacionado com emblemas quase alcançados |
+| Item                     | Descrição                                                                 |
+| ------------------------ | ------------------------------------------------------------------------- |
+| Usuário/papel afetado    | Qualquer usuário                                                          |
+| Decisão ou ação que muda | Usuário ganha reconhecimento visível por engajamento contínuo             |
+| Resultado esperado       | Emblemas corretos, desbloqueados no momento certo                         |
+| Métrica de sucesso       | Engajamento (retorno ao app) correlacionado com emblemas quase alcançados |
 
 ## 4. Requisitos
 
-| ID | Requisito | Prioridade | Critério de aceite |
-|---|---|---|---|
-| R1 | Catálogo de emblemas | Must | Given o catálogo fixo (ex.: "1ª partida", "5 partidas", "1ª organizada", "10 em sequência"), Then cada um tem critério e descrição definidos |
-| R2 | Desbloqueio automático | Must | Given uma estatística de `0022` atingindo o critério de um emblema ainda não desbloqueado, Then o emblema é concedido automaticamente |
-| R3 | Sem desbloqueio duplicado | Must | Given um emblema já desbloqueado, When o critério continua sendo atingido depois (ex.: mais partidas), Then ele não é concedido de novo |
-| R4 | Exibição no perfil | Must | Given emblemas desbloqueados, When abrir o perfil, Then eles aparecem visualmente, com o restante do catálogo mostrado como bloqueado (não escondido) |
-| R5 | Notificação de novo emblema | Should | Given um emblema recém-desbloqueado, Then o usuário recebe uma notificação (reaproveitando `0018`, como um evento adicional) |
+| ID  | Requisito                   | Prioridade | Critério de aceite                                                                                                                                    |
+| --- | --------------------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R1  | Catálogo de emblemas        | Must       | Given o catálogo fixo (ex.: "1ª partida", "5 partidas", "1ª organizada", "10 em sequência"), Then cada um tem critério e descrição definidos          |
+| R2  | Desbloqueio automático      | Must       | Given uma estatística de `0022` atingindo o critério de um emblema ainda não desbloqueado, Then o emblema é concedido automaticamente                 |
+| R3  | Sem desbloqueio duplicado   | Must       | Given um emblema já desbloqueado, When o critério continua sendo atingido depois (ex.: mais partidas), Then ele não é concedido de novo               |
+| R4  | Exibição no perfil          | Must       | Given emblemas desbloqueados, When abrir o perfil, Then eles aparecem visualmente, com o restante do catálogo mostrado como bloqueado (não escondido) |
+| R5  | Notificação de novo emblema | Should     | Given um emblema recém-desbloqueado, Then o usuário recebe uma notificação (reaproveitando `0018`, como um evento adicional)                          |
 
 ## 5. Fluxos e estados
 
@@ -79,10 +79,10 @@
 
 ## 9. Riscos e dependências
 
-| Tipo | Descrição | Mitigação |
-|---|---|---|
-| Dependência | Depende de `0022` (estatísticas já calculadas) | Ordem do mapa já garante isso |
-| Risco | Avaliar todos os critérios a cada ação pode ficar caro | Avaliar só os critérios relevantes ao evento que disparou a mudança (ex.: só os de "partidas jogadas" quando uma partida é confirmada) |
+| Tipo        | Descrição                                              | Mitigação                                                                                                                              |
+| ----------- | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Dependência | Depende de `0022` (estatísticas já calculadas)         | Ordem do mapa já garante isso                                                                                                          |
+| Risco       | Avaliar todos os critérios a cada ação pode ficar caro | Avaliar só os critérios relevantes ao evento que disparou a mudança (ex.: só os de "partidas jogadas" quando uma partida é confirmada) |
 
 ## 10. Resultado
 
@@ -94,13 +94,13 @@ Como validar que a spec foi atendida:
 
 ## 11. Perguntas abertas e premissas
 
-| Pergunta/Premissa | Impacto | Bloqueante? | Quem decide |
-|---|---|---|---|
-| **Escopo inteiro desta spec é proposta, não confirmação de Bruno** (catálogo específico de emblemas é só exemplo) | Alto — é definição de produto | Não | Bruno |
+| Pergunta/Premissa                                                                                                 | Impacto                       | Bloqueante? | Quem decide |
+| ----------------------------------------------------------------------------------------------------------------- | ----------------------------- | ----------- | ----------- |
+| **Escopo inteiro desta spec é proposta, não confirmação de Bruno** (catálogo específico de emblemas é só exemplo) | Alto — é definição de produto | Não         | Bruno       |
 
 ## 12. Refinamento
 
-| Data | O que mudou | Motivo |
-|---|---|---|
-| 2026-12-05 | Spec criada via `breakdown-specs` (modo lote) | Quarta spec do épico `p2-future` |
+| Data       | O que mudou                                                                                                                                                                                                                                | Motivo                                                                                                                                                                            |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-05 | Spec criada via `breakdown-specs` (modo lote)                                                                                                                                                                                              | Quarta spec do épico `p2-future`                                                                                                                                                  |
 | 2026-12-12 | Decisões de Bruno na implementação: catálogo de 8 emblemas; desbloqueio avaliado ao abrir o perfil (`GET /me/badges`), sem job nem evento; emblema permanente; notificação `BadgeUnlocked` implementada; só os emblemas do próprio usuário | Quiz da execução; substitui §7.3 ("não recalculando do zero") e §9 ("só os critérios do evento"), pois as estatísticas são derivadas na leitura e não há evento ao fim da partida |

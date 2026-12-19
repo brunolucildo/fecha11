@@ -9,7 +9,7 @@
 
 Fecha11 é uma plataforma que conecta pessoas que querem jogar futebol amador com partidas próximas que têm vaga. Qualquer usuário com e-mail verificado pode organizar ou participar de partidas (futsal, society, campo), com aprovação manual ou automática de reservas e controle transacional de capacidade.
 
-**Estado atual:** a fundação do projeto (spec `0001-project-foundation`) está implementada — `/web` (front-end) e `/src` (back-end) existem de verdade, com CI e hooks de pre-commit rodando. As specs `0001`–`0039` estão implementadas e mescladas na `main`; o adaptador real de pagamento (Stripe, spec `0039`, ADR 0040 `proposto`) está implementado no código, mas **sem evidência em sandbox** (roteiro pendente em `QA.md`, aguarda a conta Stripe de Bruno) e **desligado em produção** até Bruno decidir ligá-lo; sem isso a assinatura do organizador fica desligada (`Billing:Provider=None`).
+**Estado atual:** a fundação do projeto (spec `0001-project-foundation`) está implementada — `/web` (front-end) e `/src` (back-end) existem de verdade, com CI e hooks de pre-commit rodando. As specs `0001`–`0039` estão implementadas e mescladas na `main`; o adaptador real de pagamento (Stripe, spec `0039`, ADR 0040 aceito, Bruno Silva, 2026-12-18) está implementado no código, mas **sem evidência em sandbox** (roteiro pendente em `QA.md`, aguarda a conta Stripe de Bruno) e **desligado em produção** até Bruno decidir ligá-lo; sem isso a assinatura do organizador fica desligada (`Billing:Provider=None`).
 
 ## Leia antes de trabalhar
 

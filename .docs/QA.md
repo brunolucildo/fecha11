@@ -3,7 +3,7 @@
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo (gates-alvo); o CI real (`.github/workflows/ci.yml`) é a fonte de verdade de execução.
 > **Status:** parcialmente implementado — gates 1–6 rodam em CI (`.github/workflows/ci.yml`); gate 7 (arquitetura) ainda não; gate 8 (E2E Playwright) roda localmente
-> **Última revisão aprovada por:** Bruno Silva em 2026-12-04 · sincronização de status em 2026-12-13 (specs 0001–0029), ainda sem revisão formal de Bruno
+> **Última revisão aprovada por:** Bruno Silva em 2026-12-04 · sincronização de status em 2026-12-18 (specs 0001–0039), ainda sem revisão formal de Bruno
 
 ## Estado atual do baseline
 
@@ -61,9 +61,9 @@ Adaptado ao tipo de projeto (app web responsivo + PWA — todos os itens abaixo 
 ## Dívidas de QA conhecidas
 
 - Gate 7 (verificação de arquitetura via NetArchTest) ainda não existe — não entra no CI até ser implementado.
-- 4 avisos `NU1902`/`NU1903` no restore do back-end (`System.Security.Cryptography.Pkcs` 9.0.0, vulnerabilidade conhecida em dependência transitiva) — não bloqueante, registrado desde a Fatia 2.
+- Avisos `NU1902`/`NU1903` no restore do back-end — não bloqueantes. Os do `System.Security.Cryptography.Pkcs` 9.0.0 (registrados desde a Fatia 2) **saíram**: o `Api.csproj` referencia a 10.0.15. Em 2026-12-18 o `dotnet restore Fecha11.slnx` ainda emite outros 9 avisos: `Newtonsoft.Json` 11.0.1 (transitiva, Notifications/Subscriptions, `NU1903`), `Microsoft.Bcl.Cryptography` 10.0.2 (`NU1903`), `Microsoft.AspNetCore.Identity.EntityFrameworkCore` 10.0.0 (`NU1902`) e `Microsoft.Extensions.Identity.Core` 10.0.0 (`NU1902`/`NU1903`).
 - `ListMatchesUseCase.cs` (~L305) calcula `(page - 1) * pageSize` em `int`: com `page` próximo de `int.MaxValue` estoura, gera offset negativo e `500` no Postgres. Pré-existente (0008); a 0011 corrigiu o mesmo problema só em `ListReservationsUseCase`.
-- `dotnet format Fecha11.slnx --verify-no-changes` aponta 5 erros `WHITESPACE` em `src/Api/Program.cs:172-176`, **pré-existentes na `main`** (confirmado em worktree limpo, ambiente local); não introduzidos pela spec 0009.
+- `dotnet format Fecha11.slnx --verify-no-changes` aponta 5 erros `WHITESPACE` em `src/Api/Program.cs:191-195` (eram 172-176; a linha andou com edições posteriores), **pré-existentes na `main`** (confirmado em worktree limpo, ambiente local; reconfirmado em 2026-12-18 com `dotnet format --verify-no-changes`); não introduzidos pela spec 0009.
 - Flake do E2E `confirmar-email` ("link inválido") sob execução repetida/paralela da suíte completa, em specs que passam pelo fluxo de confirmação (match-creation, match-discovery-filters, match-listing, register); todos passam isolados. Em dev (`next dev`, StrictMode) o `useEffect` de `confirmar-email` dispara `POST confirm-email` duas vezes (a 1ª abortada pelo cleanup, confirmado por contagem de requisições em 5 rodadas; a 2ª deu 200 em todas). A corrida em que a 2ª chamada recebe "inválido" depois de a 1ª já ter consumido o token é a explicação provável, mas **não foi reproduzida** nessas rodadas. Ocorre também em specs sequenciais (`--workers=1`), inclusive no E2E `match-post-auth-redirect` (spec 0009); só em dev, não em produção. Pré-existente da spec 0002, reproduzido na `main` limpa. Sugestão: guarda por `useRef` no efeito.
 - 2 testes de `MatchListingTests` falham no banco `fecha11_dev` quando há muitas partidas futuras residuais de execuções antigas; passam em banco vazio. Pré-existente, não é regressão da 0009.
 - **Observação do ambiente local (spec 0038), não do CI:** em bancos locais com centenas de partidas antigas (`fecha11_dev`, ~470 partidas) há falhas pré-existentes de listagem, porque os dados semeados pelos testes não caem na primeira página: 7 testes de back-end de listagem (mesmo grupo da dívida de `MatchListingTests` acima) e os E2E `web/e2e/interactive-map.spec.ts:163` e `web/e2e/public-explore.spec.ts:224`. Em banco de teste vazio e dedicado passam. Não são regressão da 0038.
@@ -170,7 +170,7 @@ Cobertura (detalhe em `TESTING.md`): back-end `Matches/MatchOccurrenceEditCancel
 **Dívidas e limites desta spec:**
 
 - **Override por ocorrência (preço, aprovação, local, nome, idade) não existe:** editar uma data isolada só muda início, fim, capacidade e mínimo; o resto só "toda a série" (B1 opção A, ADR 0017). Spec futura, exige migration.
-- **Notificação aos afetados por edição/cancelamento:** entregue pela spec 0018 (in-app; ver "Testes da spec 0018" abaixo): cancelar partida/ocorrência/série notifica `Confirmed`/`Pending`; editar notifica só quando `description`/`additionalInstructions` mudam (P-3). Continua sem e-mail (0019).
+- **Notificação aos afetados por edição/cancelamento:** entregue pela spec 0018 (in-app; ver "Testes da spec 0018" abaixo): cancelar partida/ocorrência/série notifica `Confirmed`/`Pending`; editar notifica só quando `description`/`additionalInstructions` mudam (P-3). O e-mail foi entregue depois pela spec 0019 (inclusive para `WaitlistInvited`; só chat, mensagem direta e falha de pagamento da assinatura não enviam e-mail).
 - **"Ficou de fora" só na resposta** (P-8): a lista não é persistida; fechar a tela a perde.
 - **Edição de data isolada sem checagem contra as irmãs:** é possível sobrepor ou reordenar datas da mesma partida.
 - **`concurrent-modification` sem teste determinístico:** a corrida endereço/coordenadas (A3) só tem o caminho de código; não há teste que a provoque.
@@ -366,8 +366,8 @@ Cobertura (detalhe em `TESTING.md`): back-end em `src/Tests/Fecha11.Api.Tests/Me
 - **Dívidas e limites desta spec:**
   - **Falha pré-existente, não relacionada:** `push-notifications.spec.ts:263` falha também fora desta mudança.
   - **Lote único estoura o limite de taxa:** as falhas de rodar vários arquivos juntos só ocorrem no mesmo processo da API (limite de sessão em Development, `429`); isoladas passam.
-  - **Capturas** 390×844 e 1280×800 conferidas à mão (script avulso fora do repositório): nome longo ocupa duas linhas, com reticências ao fim ("ORGANIZADOR DE…") por causa da fonte de exibição.
-  - **Estatísticas, Medalhas e Avaliações recebidas** seguem em `/perfil`, abaixo do menu; o link "Completar perfil" do detalhe da partida segue em `/perfil` (sugestão: `/perfil/dados`).
+  - **Capturas** 390×844 e 1280×800 conferidas à mão (script avulso fora do repositório): nome longo ocupa duas linhas, com reticências ao fim ("ORGANIZADOR DE…") por causa da fonte de exibição; **aceito por Bruno em 2026-12-18** (truncado com reticências).
+  - **Decidido por Bruno em 2026-12-18:** Estatísticas, Medalhas e Avaliações recebidas permanecem em `/perfil`, abaixo do menu; o link "Completar perfil" do detalhe da partida aponta para `/perfil/dados`.
 
 ## Template de evidência
 

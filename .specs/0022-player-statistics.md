@@ -4,7 +4,7 @@
 > Use `create-spec` para criar, `refine-spec` para auditar e `implement-me` para executar.
 > ⚠ **Escopo proposto nesta quebra, não confirmado por Bruno** — o PRD não detalha "estatísticas de jogador"; veja a seção 11.
 
-- **Status:** implementada (plano `.plans/0022-player-statistics-plan.md`)
+- **Status:** concluída (plano `.plans/0022-player-statistics-plan.md`)
 - **Slug:** player-statistics
 - **Data:** 2026-12-05
 - **Atualizado em:** 2026-12-05
@@ -30,23 +30,23 @@
 
 ## 3. Necessidade de negócio
 
-| Item | Descrição |
-|---|---|
-| Usuário/papel afetado | Qualquer usuário |
+| Item                     | Descrição                                                                                               |
+| ------------------------ | ------------------------------------------------------------------------------------------------------- |
+| Usuário/papel afetado    | Qualquer usuário                                                                                        |
 | Decisão ou ação que muda | Usuário vê seu próprio engajamento consolidado; outros veem um retrato básico de um organizador/jogador |
-| Resultado esperado | Números corretos, derivados só de reservas confirmadas |
-| Métrica de sucesso | Engajamento com a tela de estatísticas |
+| Resultado esperado       | Números corretos, derivados só de reservas confirmadas                                                  |
+| Métrica de sucesso       | Engajamento com a tela de estatísticas                                                                  |
 
 ## 4. Requisitos
 
-| ID | Requisito | Prioridade | Critério de aceite |
-|---|---|---|---|
-| R1 | Total de partidas jogadas | Must | Given reservas confirmadas do usuário com ocorrência já encerrada **e não cancelada**, Then a contagem total aparece corretamente. Uma ocorrência cancelada nunca conta como "jogada", mesmo que sua data já tenha passado |
-| R2 | Partidas por categoria/nível | Must | Given o mesmo histórico, Then a contagem é quebrada por categoria esportiva e por nível de competição |
-| R3 | Partidas organizadas | Must | Given partidas criadas pelo usuário com ao menos uma ocorrência encerrada **e não cancelada**, Then a contagem aparece. Uma partida cancelada antes de ocorrer nunca conta como "organizada" |
-| R4 | Sequência de partidas consecutivas | Should | Given o histórico do usuário, Then a maior sequência de partidas em ocorrências consecutivas (sem falha) é calculada |
-| R5 | Estatísticas de outro usuário | Must | Given o perfil de outro usuário, Then só contagens agregadas aparecem (nunca a lista específica de partidas ou dados de outros participantes) |
-| R6 | Zero histórico | Must | Given um usuário sem nenhuma partida confirmada ainda, Then a tela mostra zeros/estado inicial, não erro |
+| ID  | Requisito                          | Prioridade | Critério de aceite                                                                                                                                                                                                         |
+| --- | ---------------------------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R1  | Total de partidas jogadas          | Must       | Given reservas confirmadas do usuário com ocorrência já encerrada **e não cancelada**, Then a contagem total aparece corretamente. Uma ocorrência cancelada nunca conta como "jogada", mesmo que sua data já tenha passado |
+| R2  | Partidas por categoria/nível       | Must       | Given o mesmo histórico, Then a contagem é quebrada por categoria esportiva e por nível de competição                                                                                                                      |
+| R3  | Partidas organizadas               | Must       | Given partidas criadas pelo usuário com ao menos uma ocorrência encerrada **e não cancelada**, Then a contagem aparece. Uma partida cancelada antes de ocorrer nunca conta como "organizada"                               |
+| R4  | Sequência de partidas consecutivas | Should     | Given o histórico do usuário, Then a maior sequência de partidas em ocorrências consecutivas (sem falha) é calculada                                                                                                       |
+| R5  | Estatísticas de outro usuário      | Must       | Given o perfil de outro usuário, Then só contagens agregadas aparecem (nunca a lista específica de partidas ou dados de outros participantes)                                                                              |
+| R6  | Zero histórico                     | Must       | Given um usuário sem nenhuma partida confirmada ainda, Then a tela mostra zeros/estado inicial, não erro                                                                                                                   |
 
 ## 5. Fluxos e estados
 
@@ -77,10 +77,10 @@
 
 ## 9. Riscos e dependências
 
-| Tipo | Descrição | Mitigação |
-|---|---|---|
-| Dependência | Depende de `0010`/`0011`/`0012` (histórico de reservas já existir) | Ordem do mapa já garante isso |
-| Risco | Consulta agregada pode ficar cara com volume real | Escala pequena no MVP (premissa de `ARCHITECTURE.md`); revisitar se necessário |
+| Tipo        | Descrição                                                          | Mitigação                                                                      |
+| ----------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
+| Dependência | Depende de `0010`/`0011`/`0012` (histórico de reservas já existir) | Ordem do mapa já garante isso                                                  |
+| Risco       | Consulta agregada pode ficar cara com volume real                  | Escala pequena no MVP (premissa de `ARCHITECTURE.md`); revisitar se necessário |
 
 ## 10. Resultado
 
@@ -92,14 +92,14 @@ Como validar que a spec foi atendida:
 
 ## 11. Perguntas abertas e premissas
 
-| Pergunta/Premissa | Impacto | Bloqueante? | Quem decide |
-|---|---|---|---|
-| **Escopo inteiro desta spec é proposta, não confirmação de Bruno** | Alto — é definição de produto | Não | Bruno |
+| Pergunta/Premissa                                                  | Impacto                       | Bloqueante? | Quem decide |
+| ------------------------------------------------------------------ | ----------------------------- | ----------- | ----------- |
+| **Escopo inteiro desta spec é proposta, não confirmação de Bruno** | Alto — é definição de produto | Não         | Bruno       |
 
 ## 12. Refinamento
 
-| Data | O que mudou | Motivo |
-|---|---|---|
-| 2026-12-05 | Spec criada via `breakdown-specs` (modo lote) | Terceira spec do épico `p2-future` |
-| 2026-12-12 | Decisões de Bruno na implementação: leitura por id aberta a qualquer usuário verificado (R5); sequência por série, data cancelada ignorada (R4); cada encontro conta como um jogo, `organized` conta partidas | Quiz da execução; ver ADR 0026 |
-| 2026-12-05 | R1 e R3 reescritos para excluir ocorrências/partidas canceladas da contagem | Gap real: "ocorrência já encerrada" incluiria, sem essa exclusão, partidas canceladas cuja data simplesmente já passou |
+| Data       | O que mudou                                                                                                                                                                                                   | Motivo                                                                                                                 |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-05 | Spec criada via `breakdown-specs` (modo lote)                                                                                                                                                                 | Terceira spec do épico `p2-future`                                                                                     |
+| 2026-12-12 | Decisões de Bruno na implementação: leitura por id aberta a qualquer usuário verificado (R5); sequência por série, data cancelada ignorada (R4); cada encontro conta como um jogo, `organized` conta partidas | Quiz da execução; ver ADR 0026                                                                                         |
+| 2026-12-05 | R1 e R3 reescritos para excluir ocorrências/partidas canceladas da contagem                                                                                                                                   | Gap real: "ocorrência já encerrada" incluiria, sem essa exclusão, partidas canceladas cuja data simplesmente já passou |
