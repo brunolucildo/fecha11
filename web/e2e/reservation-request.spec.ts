@@ -14,7 +14,7 @@ import {
  * Cobre: automático com vaga (confirma, faixa, rua/CEP); manual (pendente,
  * sem endereço completo); lotada automática ("Time completo", desabilitado);
  * fora da faixa de idade (422 com a faixa); sem data de nascimento com faixa
- * (422 com link para /perfil); DOIS usuários em contextos de browser separados
+ * (422 com link para /perfil/dados); DOIS usuários em contextos de browser separados
  * disputando a última vaga (exatamente um confirmado; o outro vê o aviso de
  * time completo; conferido pela API e, depois, no banco).
  *
@@ -438,7 +438,7 @@ test.describe("pedido de vaga — recusas", () => {
     await context.close();
   });
 
-  test("sem data de nascimento com faixa de idade: orienta completar o perfil e o link leva a /perfil", async ({
+  test("sem data de nascimento com faixa de idade: orienta completar o perfil e o link leva a /perfil/dados", async ({
     browser,
   }) => {
     const user = await createVerifiedUser(
@@ -459,7 +459,13 @@ test.describe("pedido de vaga — recusas", () => {
     const link = page.getByTestId("match-details-reserve-feedback-link");
     await expect(link).toHaveText("Completar perfil");
     await link.click();
-    await expect(page).toHaveURL("/perfil", { timeout: 15_000 });
+    await expect(page).toHaveURL("/perfil/dados", { timeout: 15_000 });
+    // /perfil/dados mostra o formulário só depois da leitura do perfil ("Carregando…").
+    const form = page.getByTestId("perfil-dados-form");
+    await expect(form).toBeVisible({ timeout: 15_000 });
+    const birthDate = page.getByTestId("perfil-dados-birthdate-input");
+    await birthDate.fill("1990-05-20");
+    await expect(birthDate).toHaveValue("1990-05-20");
 
     await context.close();
   });

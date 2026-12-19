@@ -8,7 +8,7 @@ Toda spec parte de `_template.md` (criado na Fase 4 do fluxo Spec Driven) e é g
 
 ## Índice
 
-As specs 0001–0039 estão implementadas e mescladas na `main` (na 0036, R3 e R4 passaram para a 0037). Mapas de épico: [P0](../.plans/p0-core-mvp-breakdown.md), [P1](../.plans/p1-mvp-completion-breakdown.md), [P2](../.plans/p2-future-breakdown.md). A spec 0039 (adaptador Stripe) está implementada no código; a evidência em sandbox (R9) aguarda a conta Stripe e a assinatura segue desligada em produção.
+As specs 0001–0039 estão implementadas e mescladas na `main` (na 0036, R3 e R4 passaram para a 0037). **Evidência dos critérios de aceite:** a evidência de cada spec concluída vive no plano correspondente (`.plans/NNNN-*-plan.md`, seção "Critério de pronto"); os checkboxes de critérios de aceite das specs antigas (anteriores à 0036) **não foram marcados retroativamente**. Mapas de épico: [P0](../.plans/p0-core-mvp-breakdown.md), [P1](../.plans/p1-mvp-completion-breakdown.md), [P2](../.plans/p2-future-breakdown.md). A spec 0039 (adaptador Stripe) está implementada no código; a evidência em sandbox (R9) aguarda a conta Stripe e a assinatura segue desligada em produção.
 
 | #    | Spec                                                                                                            | Plano                                                                      |
 | ---- | --------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |

@@ -3,7 +3,7 @@
 > Spec executável. Preencha todas as seções; `TODO` é lacuna, não requisito.
 > Use `create-spec` para criar, `refine-spec` para auditar e `implement-me` para executar.
 
-- **Status:** implementada (mesclada)
+- **Status:** concluída (mesclada)
 - **Slug:** friend-groups-match-integration
 - **Data:** 2026-12-05
 - **Atualizado em:** 2026-12-05
@@ -28,22 +28,22 @@ O valor real de "turma fixa de amigos" é poder convidar todo mundo de uma vez, 
 
 ## 3. Necessidade de negócio
 
-| Item | Descrição |
-|---|---|
-| Usuário/papel afetado | Organizador (convida o grupo); membros do grupo (descobrem partidas da turma) |
-| Decisão ou ação que muda | Organizador não precisa convidar pessoa por pessoa |
-| Resultado esperado | Grupo convidado de uma vez; partidas da turma em destaque |
-| Métrica de sucesso | % de partidas criadas com convite de grupo |
+| Item                     | Descrição                                                                     |
+| ------------------------ | ----------------------------------------------------------------------------- |
+| Usuário/papel afetado    | Organizador (convida o grupo); membros do grupo (descobrem partidas da turma) |
+| Decisão ou ação que muda | Organizador não precisa convidar pessoa por pessoa                            |
+| Resultado esperado       | Grupo convidado de uma vez; partidas da turma em destaque                     |
+| Métrica de sucesso       | % de partidas criadas com convite de grupo                                    |
 
 ## 4. Requisitos
 
-| ID | Requisito | Prioridade | Critério de aceite |
-|---|---|---|---|
-| R1 | Convidar grupo ao criar partida | Must | Given um grupo do organizador, When ele seleciona o grupo ao criar a partida, Then cada membro recebe uma solicitação de reserva automática (pendente ou confirmada, conforme o modo de aprovação da partida — reaproveitando `0010`) |
-| R2 | Convite de grupo respeita capacidade | Must | Given um grupo maior que a capacidade restante da partida, When convidar, Then os membros que excedem a capacidade (em modo automático) são recusados individualmente, sem travar o convite dos demais |
-| R3 | Convite de grupo respeita elegibilidade | Must | Given um membro do grupo fora da faixa etária da partida, When convidar o grupo, Then esse membro específico é recusado, os demais seguem normalmente |
-| R4 | Filtro "partidas da minha turma" | Must | Given grupos dos quais o usuário é membro, When aplicar esse filtro em `0008`, Then só aparecem partidas organizadas por outros membros desses grupos |
-| R5 | Convite de grupo só pelo organizador | Must | Given um usuário que não é o organizador da partida, When tentar convidar um grupo para ela, Then é recusado |
+| ID  | Requisito                               | Prioridade | Critério de aceite                                                                                                                                                                                                                    |
+| --- | --------------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R1  | Convidar grupo ao criar partida         | Must       | Given um grupo do organizador, When ele seleciona o grupo ao criar a partida, Then cada membro recebe uma solicitação de reserva automática (pendente ou confirmada, conforme o modo de aprovação da partida — reaproveitando `0010`) |
+| R2  | Convite de grupo respeita capacidade    | Must       | Given um grupo maior que a capacidade restante da partida, When convidar, Then os membros que excedem a capacidade (em modo automático) são recusados individualmente, sem travar o convite dos demais                                |
+| R3  | Convite de grupo respeita elegibilidade | Must       | Given um membro do grupo fora da faixa etária da partida, When convidar o grupo, Then esse membro específico é recusado, os demais seguem normalmente                                                                                 |
+| R4  | Filtro "partidas da minha turma"        | Must       | Given grupos dos quais o usuário é membro, When aplicar esse filtro em `0008`, Then só aparecem partidas organizadas por outros membros desses grupos                                                                                 |
+| R5  | Convite de grupo só pelo organizador    | Must       | Given um usuário que não é o organizador da partida, When tentar convidar um grupo para ela, Then é recusado                                                                                                                          |
 
 ## 5. Fluxos e estados
 
@@ -74,10 +74,10 @@ O valor real de "turma fixa de amigos" é poder convidar todo mundo de uma vez, 
 
 ## 9. Riscos e dependências
 
-| Tipo | Descrição | Mitigação |
-|---|---|---|
-| Dependência | Depende de `0024` (grupos existirem), `0006` (criação de partida) e `0008` (descoberta/filtros) | Ordem do mapa já garante isso |
-| Risco | Reaproveitar a trava de capacidade de `0010` para múltiplos convites simultâneos (todo o grupo de uma vez) é uma variação do mesmo risco de concorrência já tratado lá | Processar os convites do grupo sequencialmente dentro da mesma trava transacional, não em paralelo descontrolado |
+| Tipo        | Descrição                                                                                                                                                              | Mitigação                                                                                                        |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Dependência | Depende de `0024` (grupos existirem), `0006` (criação de partida) e `0008` (descoberta/filtros)                                                                        | Ordem do mapa já garante isso                                                                                    |
+| Risco       | Reaproveitar a trava de capacidade de `0010` para múltiplos convites simultâneos (todo o grupo de uma vez) é uma variação do mesmo risco de concorrência já tratado lá | Processar os convites do grupo sequencialmente dentro da mesma trava transacional, não em paralelo descontrolado |
 
 ## 10. Resultado
 
@@ -89,13 +89,13 @@ Como validar que a spec foi atendida:
 
 ## 11. Perguntas abertas e premissas
 
-| Pergunta/Premissa | Impacto | Bloqueante? | Quem decide |
-|---|---|---|---|
-| Convite de grupo em modo de aprovação manual cria reservas pendentes para todos, ou só avisa o organizador para aprovar depois (premissa: cria pendentes, como qualquer solicitação) | Baixo | Não | Bruno |
+| Pergunta/Premissa                                                                                                                                                                    | Impacto | Bloqueante? | Quem decide |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------- | ----------- | ----------- |
+| Convite de grupo em modo de aprovação manual cria reservas pendentes para todos, ou só avisa o organizador para aprovar depois (premissa: cria pendentes, como qualquer solicitação) | Baixo   | Não         | Bruno       |
 
 ## 12. Refinamento
 
-| Data | O que mudou | Motivo |
-|---|---|---|
-| 2026-12-05 | Spec criada via `breakdown-specs` (modo lote) | Sexta spec do épico `p2-future` |
-| 2026-12-05 | Auditada via `refine-spec`; sem achados que exigissem mudança | Checklist já estava satisfeito |
+| Data       | O que mudou                                                   | Motivo                          |
+| ---------- | ------------------------------------------------------------- | ------------------------------- |
+| 2026-12-05 | Spec criada via `breakdown-specs` (modo lote)                 | Sexta spec do épico `p2-future` |
+| 2026-12-05 | Auditada via `refine-spec`; sem achados que exigissem mudança | Checklist já estava satisfeito  |

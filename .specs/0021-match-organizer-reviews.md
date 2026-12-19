@@ -4,7 +4,7 @@
 > Use `create-spec` para criar, `refine-spec` para auditar e `implement-me` para executar.
 > Escopo confirmado por Bruno em 2026-12-12 (reputação só como agregado na partida; comentário privado), ver seções 11 e 12.
 
-- **Status:** implementada (plano `.plans/0021-match-organizer-reviews-plan.md`)
+- **Status:** concluída (plano `.plans/0021-match-organizer-reviews-plan.md`)
 - **Slug:** match-organizer-reviews
 - **Data:** 2026-12-05
 - **Atualizado em:** 2026-12-05
@@ -31,25 +31,25 @@
 
 ## 3. Necessidade de negócio
 
-| Item | Descrição |
-|---|---|
-| Usuário/papel afetado | Participante que jogou; organizador sendo avaliado |
+| Item                     | Descrição                                                                                      |
+| ------------------------ | ---------------------------------------------------------------------------------------------- |
+| Usuário/papel afetado    | Participante que jogou; organizador sendo avaliado                                             |
 | Decisão ou ação que muda | Outros usuários decidem participar de uma partida de um organizador com base na reputação dele |
-| Resultado esperado | Nota agregada confiável, baseada só em quem de fato participou |
-| Métrica de sucesso | % de ocorrências encerradas que recebem ao menos uma avaliação |
+| Resultado esperado       | Nota agregada confiável, baseada só em quem de fato participou                                 |
+| Métrica de sucesso       | % de ocorrências encerradas que recebem ao menos uma avaliação                                 |
 
 ## 4. Requisitos
 
-| ID | Requisito | Prioridade | Critério de aceite |
-|---|---|---|---|
-| R1 | Avaliar após a ocorrência terminar | Must | Given uma reserva confirmada numa ocorrência já encerrada, When o participante avalia, Then a nota (1–5) e o comentário opcional são salvos |
-| R2 | Só quem participou avalia, exceto o próprio organizador | Must | Given um usuário sem reserva confirmada na ocorrência, When tentar avaliar, Then é recusado. Given o próprio organizador (que também tem uma reserva confirmada automática, `0010` R12), When ele tenta avaliar a própria partida, Then é recusado — ele não pode avaliar a si mesmo |
-| R3 | Uma avaliação por participante por ocorrência | Must | Given uma avaliação já existente do mesmo usuário na mesma ocorrência, When tentar avaliar de novo, Then atualiza a existente, não cria uma segunda |
-| R4 | Nota agregada do organizador | Must | Given avaliações existentes de um organizador, Then a média e o total aparecem nos cards e detalhes das partidas dele, e o organizador vê as avaliações recebidas em `/perfil` |
-| R5 | Editar dentro da janela | Should | Given uma avaliação enviada há menos de 7 dias, When o autor edita, Then a mudança é aplicada; depois disso, não |
-| R6 | Avaliação antes do término | Must | Given uma ocorrência que ainda não terminou, When tentar avaliar, Then é recusado |
-| R7 | Comentário privado | Must | Given uma avaliação com comentário, Then só o organizador avaliado (sem o nome do autor) e o próprio autor o leem; a nota entra na média pública |
-| R8 | Ocorrência cancelada não é avaliável | Should | Given uma ocorrência ou partida cancelada, When tentar avaliar ou editar, Then é recusado; avaliações já feitas continuam na média |
+| ID  | Requisito                                               | Prioridade | Critério de aceite                                                                                                                                                                                                                                                                   |
+| --- | ------------------------------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| R1  | Avaliar após a ocorrência terminar                      | Must       | Given uma reserva confirmada numa ocorrência já encerrada, When o participante avalia, Then a nota (1–5) e o comentário opcional são salvos                                                                                                                                          |
+| R2  | Só quem participou avalia, exceto o próprio organizador | Must       | Given um usuário sem reserva confirmada na ocorrência, When tentar avaliar, Then é recusado. Given o próprio organizador (que também tem uma reserva confirmada automática, `0010` R12), When ele tenta avaliar a própria partida, Then é recusado — ele não pode avaliar a si mesmo |
+| R3  | Uma avaliação por participante por ocorrência           | Must       | Given uma avaliação já existente do mesmo usuário na mesma ocorrência, When tentar avaliar de novo, Then atualiza a existente, não cria uma segunda                                                                                                                                  |
+| R4  | Nota agregada do organizador                            | Must       | Given avaliações existentes de um organizador, Then a média e o total aparecem nos cards e detalhes das partidas dele, e o organizador vê as avaliações recebidas em `/perfil`                                                                                                       |
+| R5  | Editar dentro da janela                                 | Should     | Given uma avaliação enviada há menos de 7 dias, When o autor edita, Then a mudança é aplicada; depois disso, não                                                                                                                                                                     |
+| R6  | Avaliação antes do término                              | Must       | Given uma ocorrência que ainda não terminou, When tentar avaliar, Then é recusado                                                                                                                                                                                                    |
+| R7  | Comentário privado                                      | Must       | Given uma avaliação com comentário, Then só o organizador avaliado (sem o nome do autor) e o próprio autor o leem; a nota entra na média pública                                                                                                                                     |
+| R8  | Ocorrência cancelada não é avaliável                    | Should     | Given uma ocorrência ou partida cancelada, When tentar avaliar ou editar, Then é recusado; avaliações já feitas continuam na média                                                                                                                                                   |
 
 ## 5. Fluxos e estados
 
@@ -83,10 +83,10 @@
 
 ## 9. Riscos e dependências
 
-| Tipo | Descrição | Mitigação |
-|---|---|---|
-| Dependência | Depende de `0010`/`0011` (saber quem tem reserva confirmada) e `0006` (organizador existir) | Ordem do mapa já garante isso |
-| Risco | Comentário de texto livre pode conter conteúdo abusivo | Reaproveitar `UserReport`/moderação (`DATA.md`) para denunciar uma avaliação, se necessário — fora do escopo implementar agora, mas o modelo de dados não impede adicionar depois |
+| Tipo        | Descrição                                                                                   | Mitigação                                                                                                                                                                         |
+| ----------- | ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dependência | Depende de `0010`/`0011` (saber quem tem reserva confirmada) e `0006` (organizador existir) | Ordem do mapa já garante isso                                                                                                                                                     |
+| Risco       | Comentário de texto livre pode conter conteúdo abusivo                                      | Reaproveitar `UserReport`/moderação (`DATA.md`) para denunciar uma avaliação, se necessário — fora do escopo implementar agora, mas o modelo de dados não impede adicionar depois |
 
 ## 10. Resultado
 
@@ -98,15 +98,15 @@ Como validar que a spec foi atendida:
 
 ## 11. Perguntas abertas e premissas
 
-| Pergunta/Premissa | Impacto | Bloqueante? | Quem decide |
-|---|---|---|---|
-| Escopo (reviews só de partida/organizador, sem peer review) | Alto | Confirmado por Bruno em 2026-12-12 (junto com: sem perfil público; comentário privado) | Bruno |
-| Janela de edição de 7 dias (premissa) | Baixo | Não | Bruno |
+| Pergunta/Premissa                                           | Impacto | Bloqueante?                                                                            | Quem decide |
+| ----------------------------------------------------------- | ------- | -------------------------------------------------------------------------------------- | ----------- |
+| Escopo (reviews só de partida/organizador, sem peer review) | Alto    | Confirmado por Bruno em 2026-12-12 (junto com: sem perfil público; comentário privado) | Bruno       |
+| Janela de edição de 7 dias (premissa)                       | Baixo   | Não                                                                                    | Bruno       |
 
 ## 12. Refinamento
 
-| Data | O que mudou | Motivo |
-|---|---|---|
-| 2026-12-05 | Spec criada via `breakdown-specs` (modo lote) | Segunda spec do épico `p2-future` |
-| 2026-12-05 | R2 reescrito para impedir o organizador de se autoavaliar | Gap real: o organizador também tem reserva confirmada (`0010` R12), então "só quem participou avalia" permitiria auto-avaliação sem essa exclusão explícita |
-| 2026-12-12 | R4 e AC de vazio falam da partida e de `/perfil`; rota pública por organizador trocada por `GET /me/reviews/received`; R7 (comentário privado) e R8 (cancelada) acrescentados; aviso de escopo não confirmado removido; rotas seguem a convenção `/matches/{id}/occurrences/{occurrenceId}` | Decisões do Bruno (quiz, implement-me) e revisão do Advisor (A1, A3) |
+| Data       | O que mudou                                                                                                                                                                                                                                                                                 | Motivo                                                                                                                                                      |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-05 | Spec criada via `breakdown-specs` (modo lote)                                                                                                                                                                                                                                               | Segunda spec do épico `p2-future`                                                                                                                           |
+| 2026-12-05 | R2 reescrito para impedir o organizador de se autoavaliar                                                                                                                                                                                                                                   | Gap real: o organizador também tem reserva confirmada (`0010` R12), então "só quem participou avalia" permitiria auto-avaliação sem essa exclusão explícita |
+| 2026-12-12 | R4 e AC de vazio falam da partida e de `/perfil`; rota pública por organizador trocada por `GET /me/reviews/received`; R7 (comentário privado) e R8 (cancelada) acrescentados; aviso de escopo não confirmado removido; rotas seguem a convenção `/matches/{id}/occurrences/{occurrenceId}` | Decisões do Bruno (quiz, implement-me) e revisão do Advisor (A1, A3)                                                                                        |

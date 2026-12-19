@@ -3,7 +3,7 @@
 > Spec executável. Preencha todas as seções; `TODO` é lacuna, não requisito.
 > Use `create-spec` para criar, `refine-spec` para auditar e `implement-me` para executar.
 
-- **Status:** implementada (mesclada)
+- **Status:** concluída (mesclada)
 - **Slug:** match-group-chat
 - **Data:** 2026-12-05
 - **Atualizado em:** 2026-12-05
@@ -31,24 +31,24 @@
 
 ## 3. Necessidade de negócio
 
-| Item | Descrição |
-|---|---|
-| Usuário/papel afetado | Organizador e participantes confirmados de uma ocorrência |
+| Item                     | Descrição                                                           |
+| ------------------------ | ------------------------------------------------------------------- |
+| Usuário/papel afetado    | Organizador e participantes confirmados de uma ocorrência           |
 | Decisão ou ação que muda | Combinados do dia ficam num lugar só, dentro do contexto da partida |
-| Resultado esperado | Mensagem entregue só a quem está confirmado naquela ocorrência |
-| Métrica de sucesso | % de ocorrências com ao menos uma mensagem trocada |
+| Resultado esperado       | Mensagem entregue só a quem está confirmado naquela ocorrência      |
+| Métrica de sucesso       | % de ocorrências com ao menos uma mensagem trocada                  |
 
 ## 4. Requisitos
 
-| ID | Requisito | Prioridade | Critério de aceite |
-|---|---|---|---|
-| R1 | Enviar mensagem | Must | Given um participante confirmado (ou o organizador) de uma ocorrência, When envia uma mensagem de texto, Then ela aparece no chat para todos os outros membros atuais |
-| R2 | Ler histórico | Must | Given um membro atual do chat, When abre a ocorrência, Then vê o histórico de mensagens já trocadas |
-| R3 | Isolamento por ocorrência | Must | Given um usuário sem reserva confirmada na ocorrência **e que não é o organizador dela**, Then ele não vê nem envia mensagens nesse chat |
-| R4 | Entrada automática | Must | Given uma reserva confirmada (nova ou vinda de aprovação/lista de espera), Then o usuário ganha acesso ao chat imediatamente |
-| R5 | Saída automática (participantes, não o organizador) | Must | Given uma reserva cancelada/removida de um participante que **não** é o organizador, Then ele perde acesso ao chat daquela ocorrência (mas o histórico de mensagens já enviadas por ele permanece visível aos demais) |
-| R9 | Organizador sempre tem acesso | Must | Given o organizador da ocorrência, Then ele sempre tem acesso ao chat, mesmo que cancele sua própria reserva automática (`0011` R6/R7) — acesso de organizador não depende do estado da própria reserva, só da identidade de organizador da partida |
-| R6 | Validação de tamanho/conteúdo | Must | Given uma mensagem vazia ou maior que o limite (premissa: 2000 caracteres), When tentar enviar, Then é recusada |
+| ID  | Requisito                                           | Prioridade | Critério de aceite                                                                                                                                                                                                                                  |
+| --- | --------------------------------------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R1  | Enviar mensagem                                     | Must       | Given um participante confirmado (ou o organizador) de uma ocorrência, When envia uma mensagem de texto, Then ela aparece no chat para todos os outros membros atuais                                                                               |
+| R2  | Ler histórico                                       | Must       | Given um membro atual do chat, When abre a ocorrência, Then vê o histórico de mensagens já trocadas                                                                                                                                                 |
+| R3  | Isolamento por ocorrência                           | Must       | Given um usuário sem reserva confirmada na ocorrência **e que não é o organizador dela**, Then ele não vê nem envia mensagens nesse chat                                                                                                            |
+| R4  | Entrada automática                                  | Must       | Given uma reserva confirmada (nova ou vinda de aprovação/lista de espera), Then o usuário ganha acesso ao chat imediatamente                                                                                                                        |
+| R5  | Saída automática (participantes, não o organizador) | Must       | Given uma reserva cancelada/removida de um participante que **não** é o organizador, Then ele perde acesso ao chat daquela ocorrência (mas o histórico de mensagens já enviadas por ele permanece visível aos demais)                               |
+| R9  | Organizador sempre tem acesso                       | Must       | Given o organizador da ocorrência, Then ele sempre tem acesso ao chat, mesmo que cancele sua própria reserva automática (`0011` R6/R7) — acesso de organizador não depende do estado da própria reserva, só da identidade de organizador da partida |
+| R6  | Validação de tamanho/conteúdo                       | Must       | Given uma mensagem vazia ou maior que o limite (premissa: 2000 caracteres), When tentar enviar, Then é recusada                                                                                                                                     |
 
 ## 5. Fluxos e estados
 
@@ -82,10 +82,10 @@
 
 ## 9. Riscos e dependências
 
-| Tipo | Descrição | Mitigação |
-|---|---|---|
-| Dependência | Depende de `0006` (ocorrência existir) e `0010`/`0011` (estado de reserva confirmada) | Ordem do mapa já garante isso |
-| Risco | Conteúdo de mensagem pode incluir dado pessoal trocado voluntariamente entre participantes (ex.: telefone) | Isso é escolha do próprio usuário ao compartilhar; não é a mesma categoria de PII de `SECURITY.md` (que trata de dados do perfil expostos pela plataforma sem escolha do usuário) — registrar essa distinção no `SECURITY.md` ao implementar |
+| Tipo        | Descrição                                                                                                  | Mitigação                                                                                                                                                                                                                                    |
+| ----------- | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dependência | Depende de `0006` (ocorrência existir) e `0010`/`0011` (estado de reserva confirmada)                      | Ordem do mapa já garante isso                                                                                                                                                                                                                |
+| Risco       | Conteúdo de mensagem pode incluir dado pessoal trocado voluntariamente entre participantes (ex.: telefone) | Isso é escolha do próprio usuário ao compartilhar; não é a mesma categoria de PII de `SECURITY.md` (que trata de dados do perfil expostos pela plataforma sem escolha do usuário) — registrar essa distinção no `SECURITY.md` ao implementar |
 
 ## 10. Resultado
 
@@ -97,14 +97,14 @@ Como validar que a spec foi atendida:
 
 ## 11. Perguntas abertas e premissas
 
-| Pergunta/Premissa | Impacto | Bloqueante? | Quem decide |
-|---|---|---|---|
-| Limite de caracteres por mensagem (premissa: 2000) | Baixo | Não | Bruno |
-| Mensagens em tempo real (websocket) ou só ao recarregar/abrir a tela (premissa: igual a `0018`, polling/recarregar, sem websocket nesta spec) | Médio — afeta a sensação de "chat de verdade", não a corretude | Não | Bruno |
+| Pergunta/Premissa                                                                                                                             | Impacto                                                        | Bloqueante? | Quem decide |
+| --------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- | ----------- | ----------- |
+| Limite de caracteres por mensagem (premissa: 2000)                                                                                            | Baixo                                                          | Não         | Bruno       |
+| Mensagens em tempo real (websocket) ou só ao recarregar/abrir a tela (premissa: igual a `0018`, polling/recarregar, sem websocket nesta spec) | Médio — afeta a sensação de "chat de verdade", não a corretude | Não         | Bruno       |
 
 ## 12. Refinamento
 
-| Data | O que mudou | Motivo |
-|---|---|---|
-| 2026-12-05 | Spec criada via `breakdown-specs` (modo lote) | Sétima spec do épico `p2-future` |
+| Data       | O que mudou                                                                              | Motivo                                                                                                                                                                  |
+| ---------- | ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-05 | Spec criada via `breakdown-specs` (modo lote)                                            | Sétima spec do épico `p2-future`                                                                                                                                        |
 | 2026-12-05 | Adicionado R9: organizador sempre tem acesso ao chat, mesmo cancelando a própria reserva | Gap real: o acesso baseado só em `MatchReservation` confirmada faria o organizador perder acesso ao próprio chat ao cancelar sua participação (permitida por `0011` R7) |

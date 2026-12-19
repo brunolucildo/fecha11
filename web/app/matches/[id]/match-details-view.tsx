@@ -364,7 +364,7 @@ function buildReservationErrorFeedback(
         tone: "error",
         message:
           "Essa partida tem faixa de idade. Informe sua data de nascimento no perfil para pedir vaga.",
-        link: { href: "/perfil", label: "Completar perfil" },
+        link: { href: "/perfil/dados", label: "Completar perfil" },
       };
     default:
       return { tone: "error", message: GENERIC_RESERVATION_ERROR };
@@ -444,7 +444,7 @@ function buildJoinWaitlistErrorFeedback(
         tone: "error",
         message:
           "Essa partida tem faixa de idade. Informe sua data de nascimento no perfil para entrar na lista de espera.",
-        link: { href: "/perfil", label: "Completar perfil" },
+        link: { href: "/perfil/dados", label: "Completar perfil" },
       };
     default:
       return { tone: "error", message: GENERIC_JOIN_WAITLIST_ERROR };

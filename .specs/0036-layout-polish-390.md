@@ -62,7 +62,7 @@ Uma verificação visual das telas novas (specs 0033 e 0034) em 390×844 e 1280�
 - [x] Given o painel de pedidos em 390 px, When o inspeciono, Then "Mensagem" tem alvo de toque de pelo menos 44 px e aparência de botão.
 - [x] Given 3 abas em 390 px, When abro o painel, Then há indício de mais abas e a terceira é alcançável, inclusive por teclado.
 - [x] Given o detalhe da partida, When rolo até o fim em 390 px e 1280 px, Then nenhum conteúdo fica coberto pelas barras fixas (não reproduzido: folga de 47 px em 390 e 31 px em 1280, sem mudança).
-- [ ] `npm run lint`, `tsc` e `vitest` verdes; E2E das telas afetadas verdes; capturas de viewport anexadas ao relatório.
+- [x] `npm run lint`, `tsc` e `vitest` verdes; E2E das telas afetadas verdes; capturas de viewport anexadas ao relatório.
 
 ## 7. O que fazer
 

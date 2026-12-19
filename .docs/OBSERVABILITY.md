@@ -2,22 +2,22 @@
 
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo.
-> **Status:** parcialmente implementado — logs estruturados existem; APM/traces e demais itens A DEFINIR continuam alvo
-> **Última revisão aprovada por:** Bruno Silva em 2026-12-04 · sincronização de status em 2026-12-13 (specs 0001–0029), ainda sem revisão formal de Bruno
+> **Status:** parcialmente implementado — logs via `Microsoft.Extensions.Logging` (console) existem, sem Serilog; APM/traces e demais itens A DEFINIR continuam alvo
+> **Última revisão aprovada por:** Bruno Silva em 2026-12-04 · sincronização de status em 2026-12-18 (specs 0001–0039), ainda sem revisão formal de Bruno
 
 ## Os três sinais e o caminho de cada um
 
-| Sinal    | Ferramenta                                       | Caminho                                                                              |
-| -------- | ------------------------------------------------ | ------------------------------------------------------------------------------------ |
-| Logs     | Serilog, estruturado, saída para console/arquivo | Render e Vercel expõem logs nativos da plataforma; sem agregador externo pago no MVP |
-| Métricas | Nenhuma ferramenta de APM paga no MVP            | ⚠ A DEFINIR: revisitar se o orçamento mudar ou o tráfego crescer — dono: Bruno       |
-| Traces   | Nenhuma ferramenta dedicada no MVP               | ⚠ A DEFINIR: mesma condição acima — dono: Bruno                                      |
+| Sinal    | Ferramenta                                                                                                                                      | Caminho                                                                              |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Logs     | `Microsoft.Extensions.Logging` (console; níveis em `appsettings`); **sem Serilog nem sink de arquivo**; Serilog/campos estruturados ⚠ A DEFINIR | Render e Vercel expõem logs nativos da plataforma; sem agregador externo pago no MVP |
+| Métricas | Nenhuma ferramenta de APM paga no MVP                                                                                                           | ⚠ A DEFINIR: revisitar se o orçamento mudar ou o tráfego crescer — dono: Bruno       |
+| Traces   | Nenhuma ferramenta dedicada no MVP                                                                                                              | ⚠ A DEFINIR: mesma condição acima — dono: Bruno                                      |
 
 Decisão explícita (rodada de qualidade/operação, 2026-12-04): sem ferramenta de APM paga agora, dado o orçamento zero. Logging estruturado é o sinal prioritário no MVP.
 
 ## Convenções de nomes e labels
 
-⚠ A DEFINIR: convenção exata de campos estruturados do Serilog (ex.: `UserId`, `MatchId`, `OccurrenceId`, `CorrelationId`) — impacto: baixo, não bloqueante — dono: Bruno, a confirmar na spec de fundação do projeto. Recomendação a aplicar quando a spec chegar: todo log de uma operação de domínio carrega o identificador da entidade envolvida, nunca dado pessoal (ver abaixo).
+⚠ A DEFINIR: adoção do Serilog (hoje inexistente no código) e convenção exata de campos estruturados (ex.: `UserId`, `MatchId`, `OccurrenceId`, `CorrelationId`) — impacto: baixo, não bloqueante — dono: Bruno, a confirmar na spec de fundação do projeto. Recomendação a aplicar quando a spec chegar: todo log de uma operação de domínio carrega o identificador da entidade envolvida, nunca dado pessoal (ver abaixo).
 
 ## O que nunca é logado
 
@@ -50,10 +50,10 @@ Nenhum alerta ou dashboard automatizado no MVP (decorre de "sem meta formal de S
 
 ## Decisões e premissas
 
-| Item                                  | Estado                                         | Origem                                   | Impacto                            | Dono (se pendente) |
-| ------------------------------------- | ---------------------------------------------- | ---------------------------------------- | ---------------------------------- | ------------------ |
-| Serilog, sem APM pago no MVP          | decidido                                       | Rodada de qualidade/operação, 2026-12-04 | Define a instrumentação disponível | —                  |
-| O que nunca é logado                  | decidido                                       | Rodada de qualidade/operação, 2026-12-04 | Regra de todo o código que loga    | —                  |
-| Convenção de campos estruturados      | A DEFINIR                                      | Não decidido, não bloqueante             | Baixo                              | Bruno              |
-| Teste automatizado de observabilidade | A DEFINIR                                      | Não decidido, não bloqueante             | Baixo                              | Bruno              |
-| Alertas/dashboards                    | Fora do MVP (consequência de "sem SLA formal") | Rodada de qualidade/operação, 2026-12-04 | Revisitar com tráfego real         | Bruno              |
+| Item                                                                                              | Estado                                         | Origem                                   | Impacto                            | Dono (se pendente) |
+| ------------------------------------------------------------------------------------------------- | ---------------------------------------------- | ---------------------------------------- | ---------------------------------- | ------------------ |
+| Serilog (alvo, **não implementado**; hoje só `Microsoft.Extensions.Logging`), sem APM pago no MVP | decidido                                       | Rodada de qualidade/operação, 2026-12-04 | Define a instrumentação disponível | —                  |
+| O que nunca é logado                                                                              | decidido                                       | Rodada de qualidade/operação, 2026-12-04 | Regra de todo o código que loga    | —                  |
+| Convenção de campos estruturados                                                                  | A DEFINIR                                      | Não decidido, não bloqueante             | Baixo                              | Bruno              |
+| Teste automatizado de observabilidade                                                             | A DEFINIR                                      | Não decidido, não bloqueante             | Baixo                              | Bruno              |
+| Alertas/dashboards                                                                                | Fora do MVP (consequência de "sem SLA formal") | Rodada de qualidade/operação, 2026-12-04 | Revisitar com tráfego real         | Bruno              |

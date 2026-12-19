@@ -3,7 +3,7 @@
 > Spec executável. Preencha todas as seções; `TODO` é lacuna, não requisito.
 > Use `create-spec` para criar, `refine-spec` para auditar e `implement-me` para executar.
 
-- **Status:** implementada (mesclada)
+- **Status:** concluída (mesclada)
 - **Slug:** match-payment-tracking
 - **Data:** 2026-12-05
 - **Atualizado em:** 2026-12-05
@@ -29,24 +29,24 @@
 
 ## 3. Necessidade de negócio
 
-| Item | Descrição |
-|---|---|
-| Usuário/papel afetado | Organizador (controla); participante (vê o próprio status) |
+| Item                     | Descrição                                                                    |
+| ------------------------ | ---------------------------------------------------------------------------- |
+| Usuário/papel afetado    | Organizador (controla); participante (vê o próprio status)                   |
 | Decisão ou ação que muda | Organizador não precisa de planilha/caderno à parte para saber quem já pagou |
-| Resultado esperado | Status de pagamento por participante, por ocorrência |
-| Métrica de sucesso | % de ocorrências pagas com status atualizado pelo organizador |
+| Resultado esperado       | Status de pagamento por participante, por ocorrência                         |
+| Métrica de sucesso       | % de ocorrências pagas com status atualizado pelo organizador                |
 
 ## 4. Requisitos
 
-| ID | Requisito | Prioridade | Critério de aceite |
-|---|---|---|---|
-| R1 | Marcar participante como pago | Must | Given um participante confirmado numa ocorrência, When o organizador marca como "pago", Then o status é salvo |
-| R2 | Marcar como pendente (reverter) | Must | Given um participante marcado como pago por engano, When o organizador reverte para "pendente", Then o status volta |
-| R3 | Participante vê o próprio status | Must | Given uma reserva confirmada, When o participante abre a partida, Then vê se está marcado como pago ou pendente |
-| R4 | Resumo do organizador | Must | Given uma ocorrência com participantes confirmados, Then o organizador vê quantos pagaram e quantos faltam |
-| R5 | Só o organizador marca | Must | Given um usuário que não é o organizador, When tentar marcar o status de outro, Then é recusado |
-| R6 | Novo participante começa pendente | Must | Given uma reserva recém-confirmada, Then o status de pagamento inicial é "pendente" |
-| R7 | Status sobrevive ao cancelamento | Must | Given um participante marcado como pago que depois cancela a própria reserva (ou é removido, `0011`), Then o status de pagamento registrado não é apagado nem revertido automaticamente — fica como registro histórico; qualquer acerto (ex.: devolução combinada fora do app) é responsabilidade do organizador, não automatizado por esta spec |
+| ID  | Requisito                         | Prioridade | Critério de aceite                                                                                                                                                                                                                                                                                                                               |
+| --- | --------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| R1  | Marcar participante como pago     | Must       | Given um participante confirmado numa ocorrência, When o organizador marca como "pago", Then o status é salvo                                                                                                                                                                                                                                    |
+| R2  | Marcar como pendente (reverter)   | Must       | Given um participante marcado como pago por engano, When o organizador reverte para "pendente", Then o status volta                                                                                                                                                                                                                              |
+| R3  | Participante vê o próprio status  | Must       | Given uma reserva confirmada, When o participante abre a partida, Then vê se está marcado como pago ou pendente                                                                                                                                                                                                                                  |
+| R4  | Resumo do organizador             | Must       | Given uma ocorrência com participantes confirmados, Then o organizador vê quantos pagaram e quantos faltam                                                                                                                                                                                                                                       |
+| R5  | Só o organizador marca            | Must       | Given um usuário que não é o organizador, When tentar marcar o status de outro, Then é recusado                                                                                                                                                                                                                                                  |
+| R6  | Novo participante começa pendente | Must       | Given uma reserva recém-confirmada, Then o status de pagamento inicial é "pendente"                                                                                                                                                                                                                                                              |
+| R7  | Status sobrevive ao cancelamento  | Must       | Given um participante marcado como pago que depois cancela a própria reserva (ou é removido, `0011`), Then o status de pagamento registrado não é apagado nem revertido automaticamente — fica como registro histórico; qualquer acerto (ex.: devolução combinada fora do app) é responsabilidade do organizador, não automatizado por esta spec |
 
 ## 5. Fluxos e estados
 
@@ -78,10 +78,10 @@
 
 ## 9. Riscos e dependências
 
-| Tipo | Descrição | Mitigação |
-|---|---|---|
-| Dependência | Depende de `0006` (preço da partida existir) e `0011` (reservas confirmadas existirem) | Ordem do mapa já garante isso |
-| Risco | Usuário pode confundir este controle manual com um pagamento real processado pelo app | Deixar explícito na UI que o pagamento acontece fora do app; o Fecha11 só registra o status informado pelo organizador |
+| Tipo        | Descrição                                                                              | Mitigação                                                                                                              |
+| ----------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Dependência | Depende de `0006` (preço da partida existir) e `0011` (reservas confirmadas existirem) | Ordem do mapa já garante isso                                                                                          |
+| Risco       | Usuário pode confundir este controle manual com um pagamento real processado pelo app  | Deixar explícito na UI que o pagamento acontece fora do app; o Fecha11 só registra o status informado pelo organizador |
 
 ## 10. Resultado
 
@@ -93,14 +93,14 @@ Como validar que a spec foi atendida:
 
 ## 11. Perguntas abertas e premissas
 
-| Pergunta/Premissa | Impacto | Bloqueante? | Quem decide |
-|---|---|---|---|
-| Texto exato de aviso de "pagamento fora do app" na UI | Baixo | Não | Bruno |
+| Pergunta/Premissa                                     | Impacto | Bloqueante? | Quem decide |
+| ----------------------------------------------------- | ------- | ----------- | ----------- |
+| Texto exato de aviso de "pagamento fora do app" na UI | Baixo   | Não         | Bruno       |
 
 ## 12. Refinamento
 
-| Data | O que mudou | Motivo |
-|---|---|---|
-| 2026-12-05 | Spec criada via `breakdown-specs` (modo lote) | Nona spec do épico `p2-future` |
-| 2026-12-12 | Decisões de Bruno: partida gratuita e reserva do organizador sem controle; resumo com valor a receber (pendentes × preço); só `Confirmed`, permitido após o jogo e bloqueado em cancelada; sem notificação ao participante | Quiz da execução (`implement-me`), ver `.plans/0028-match-payment-tracking-plan.md` |
-| 2026-12-05 | Adicionado R7: status de pagamento sobrevive ao cancelamento/remoção da reserva | Gap real: não estava claro se o status era apagado/revertido quando a reserva mudava de estado depois de marcada |
+| Data       | O que mudou                                                                                                                                                                                                                | Motivo                                                                                                           |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| 2026-12-05 | Spec criada via `breakdown-specs` (modo lote)                                                                                                                                                                              | Nona spec do épico `p2-future`                                                                                   |
+| 2026-12-12 | Decisões de Bruno: partida gratuita e reserva do organizador sem controle; resumo com valor a receber (pendentes × preço); só `Confirmed`, permitido após o jogo e bloqueado em cancelada; sem notificação ao participante | Quiz da execução (`implement-me`), ver `.plans/0028-match-payment-tracking-plan.md`                              |
+| 2026-12-05 | Adicionado R7: status de pagamento sobrevive ao cancelamento/remoção da reserva                                                                                                                                            | Gap real: não estava claro se o status era apagado/revertido quando a reserva mudava de estado depois de marcada |

@@ -4,7 +4,7 @@
 > Use `create-spec` para criar, `refine-spec` para auditar e `implement-me` para executar.
 > ⚠ Introduz, pela primeira vez, um **limite de partidas simultâneas** para quem não assina — ver seção 11.
 
-- **Status:** implementada (PR #40 mesclado em 2026-12-13; checkout real do gateway fica para a spec do adaptador Stripe)
+- **Status:** concluída (PR #40 mesclado em 2026-12-13; checkout real do gateway fica para a spec do adaptador Stripe)
 - **Slug:** organizer-subscription-plans
 - **Data:** 2026-12-05
 - **Atualizado em:** 2026-12-05
@@ -33,24 +33,24 @@
 
 ## 3. Necessidade de negócio
 
-| Item | Descrição |
-|---|---|
-| Usuário/papel afetado | Organizador |
-| Decisão ou ação que muda | Organizador frequente paga para remover o limite e ganhar visibilidade |
-| Resultado esperado | Cobrança recorrente funcionando; benefícios aplicados enquanto a assinatura está ativa |
-| Métrica de sucesso | Nº de assinantes ativos; receita recorrente |
+| Item                     | Descrição                                                                              |
+| ------------------------ | -------------------------------------------------------------------------------------- |
+| Usuário/papel afetado    | Organizador                                                                            |
+| Decisão ou ação que muda | Organizador frequente paga para remover o limite e ganhar visibilidade                 |
+| Resultado esperado       | Cobrança recorrente funcionando; benefícios aplicados enquanto a assinatura está ativa |
+| Métrica de sucesso       | Nº de assinantes ativos; receita recorrente                                            |
 
 ## 4. Requisitos
 
-| ID | Requisito | Prioridade | Critério de aceite |
-|---|---|---|---|
-| R1 | Limite para não assinante, por série/partida (não por ocorrência) | Must | Given um organizador sem assinatura ativa com 3 **partidas** (`Match`) ativas (com ao menos uma ocorrência futura não cancelada), When tentar criar a 4ª, Then é recusado com uma mensagem oferecendo a assinatura. **Uma série recorrente inteira (`0013`) conta como 1 partida para este limite, não como N ocorrências** — do contrário, criar uma única série semanal de 8 ocorrências já estouraria o limite sozinha |
-| R2 | Assinante sem limite | Must | Given um organizador com assinatura ativa, Then ele pode criar partidas sem o limite de R1 |
-| R3 | Assinar | Must | Given um organizador elegível, When ele assina (fluxo de cobrança do gateway), Then a assinatura fica ativa e os benefícios se aplicam imediatamente |
-| R4 | Destaque na busca | Must | Given partidas de um organizador assinante, When elas aparecem em `0008`, Then são priorizadas na ordenação, com uma indicação visual de que são destacadas |
-| R5 | Cancelar assinatura | Must | Given uma assinatura ativa, When o organizador cancela, Then ela permanece ativa até o fim do período já pago, depois volta ao plano gratuito (limite de R1 volta a valer para criações futuras; partidas já existentes acima do limite não são afetadas) |
-| R6 | Falha de cobrança | Must | Given uma tentativa de cobrança recusada, When o gateway esgota as tentativas de retry dele, Then a assinatura é marcada como inativa e o organizador é avisado, sem exclusão de dados |
-| R7 | Transparência do destaque | Must | Given um resultado de busca com partida destacada, Then há uma indicação visual de que ela está destacada (não é um resultado orgânico disfarçado) |
+| ID  | Requisito                                                         | Prioridade | Critério de aceite                                                                                                                                                                                                                                                                                                                                                                                                        |
+| --- | ----------------------------------------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R1  | Limite para não assinante, por série/partida (não por ocorrência) | Must       | Given um organizador sem assinatura ativa com 3 **partidas** (`Match`) ativas (com ao menos uma ocorrência futura não cancelada), When tentar criar a 4ª, Then é recusado com uma mensagem oferecendo a assinatura. **Uma série recorrente inteira (`0013`) conta como 1 partida para este limite, não como N ocorrências** — do contrário, criar uma única série semanal de 8 ocorrências já estouraria o limite sozinha |
+| R2  | Assinante sem limite                                              | Must       | Given um organizador com assinatura ativa, Then ele pode criar partidas sem o limite de R1                                                                                                                                                                                                                                                                                                                                |
+| R3  | Assinar                                                           | Must       | Given um organizador elegível, When ele assina (fluxo de cobrança do gateway), Then a assinatura fica ativa e os benefícios se aplicam imediatamente                                                                                                                                                                                                                                                                      |
+| R4  | Destaque na busca                                                 | Must       | Given partidas de um organizador assinante, When elas aparecem em `0008`, Then são priorizadas na ordenação, com uma indicação visual de que são destacadas                                                                                                                                                                                                                                                               |
+| R5  | Cancelar assinatura                                               | Must       | Given uma assinatura ativa, When o organizador cancela, Then ela permanece ativa até o fim do período já pago, depois volta ao plano gratuito (limite de R1 volta a valer para criações futuras; partidas já existentes acima do limite não são afetadas)                                                                                                                                                                 |
+| R6  | Falha de cobrança                                                 | Must       | Given uma tentativa de cobrança recusada, When o gateway esgota as tentativas de retry dele, Then a assinatura é marcada como inativa e o organizador é avisado, sem exclusão de dados                                                                                                                                                                                                                                    |
+| R7  | Transparência do destaque                                         | Must       | Given um resultado de busca com partida destacada, Then há uma indicação visual de que ela está destacada (não é um resultado orgânico disfarçado)                                                                                                                                                                                                                                                                        |
 
 ## 5. Fluxos e estados
 
@@ -88,12 +88,12 @@
 
 ## 9. Riscos e dependências
 
-| Tipo | Descrição | Mitigação |
-|---|---|---|
-| Dependência | Depende de `0006` (criação de partida, para aplicar o limite) e `0008` (busca, para o destaque) | Ordem do mapa já garante isso |
-| Risco | Introduzir um limite retroativo poderia travar organizadores que já têm mais de 3 partidas ativas hoje | O limite só se aplica a **novas criações**; partidas já existentes acima do limite continuam ativas normalmente |
-| Dependência | O limite de R1 precisa entender séries recorrentes (`0013`) como 1 unidade, não N ocorrências — sem isso, o limite seria inutilizável para quem usa recorrência | Contar por `Match` (série), não por `MatchOccurrence`, ao avaliar o limite |
-| Risco | Depender de webhook de gateway externo para o estado da assinatura | Reconciliar periodicamente (job) o status local com o status real do gateway, não confiar só no webhook chegar |
+| Tipo        | Descrição                                                                                                                                                       | Mitigação                                                                                                       |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Dependência | Depende de `0006` (criação de partida, para aplicar o limite) e `0008` (busca, para o destaque)                                                                 | Ordem do mapa já garante isso                                                                                   |
+| Risco       | Introduzir um limite retroativo poderia travar organizadores que já têm mais de 3 partidas ativas hoje                                                          | O limite só se aplica a **novas criações**; partidas já existentes acima do limite continuam ativas normalmente |
+| Dependência | O limite de R1 precisa entender séries recorrentes (`0013`) como 1 unidade, não N ocorrências — sem isso, o limite seria inutilizável para quem usa recorrência | Contar por `Match` (série), não por `MatchOccurrence`, ao avaliar o limite                                      |
+| Risco       | Depender de webhook de gateway externo para o estado da assinatura                                                                                              | Reconciliar periodicamente (job) o status local com o status real do gateway, não confiar só no webhook chegar  |
 
 ## 10. Resultado
 
@@ -105,16 +105,16 @@ Como validar que a spec foi atendida:
 
 ## 11. Perguntas abertas e premissas
 
-| Pergunta/Premissa | Impacto | Bloqueante? | Quem decide |
-|---|---|---|---|
-| **Limite de 3 partidas simultâneas para não assinante — número proposto nesta quebra, não confirmado por Bruno** | Médio — afeta todo organizador gratuito existente de `0006` em diante | Não, mas marcado com destaque — Bruno deve confirmar ou ajustar o número antes de `implement-me` | Bruno |
-| Valor e periodicidade da assinatura (premissa: mensal, valor A DEFINIR) | Alto para o negócio, baixo para a arquitetura (é só um valor no gateway) | Não | Bruno |
-| Gateway de cobrança (premissa: Stripe Billing) | Médio | Não | Bruno |
+| Pergunta/Premissa                                                                                                | Impacto                                                                  | Bloqueante?                                                                                      | Quem decide |
+| ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ | ----------- |
+| **Limite de 3 partidas simultâneas para não assinante — número proposto nesta quebra, não confirmado por Bruno** | Médio — afeta todo organizador gratuito existente de `0006` em diante    | Não, mas marcado com destaque — Bruno deve confirmar ou ajustar o número antes de `implement-me` | Bruno       |
+| Valor e periodicidade da assinatura (premissa: mensal, valor A DEFINIR)                                          | Alto para o negócio, baixo para a arquitetura (é só um valor no gateway) | Não                                                                                              | Bruno       |
+| Gateway de cobrança (premissa: Stripe Billing)                                                                   | Médio                                                                    | Não                                                                                              | Bruno       |
 
 ## 12. Refinamento
 
-| Data | O que mudou | Motivo |
-|---|---|---|
-| 2026-12-05 | Spec criada via `breakdown-specs` (modo lote) | Décima e última spec do épico `p2-future` |
-| 2026-12-13 | Decisões de Bruno: gateway por porta + fake (adaptador Stripe em spec seguinte); limite 3 confirmado; preço configurável; destaque = assinante primeiro dentro da ordenação, com selo; **assinatura desligada em produção até haver meio real de pagar** (R1–R7 só valem com provedor ligado; evidência de checkout sandbox real adiada); série de assinante destaca todas as ocorrências; reativar antes do fim do período → 409 | Quiz da execução (`implement-me`), ver `.plans/0029-organizer-subscription-plans-plan.md` |
-| 2026-12-05 | R1 reescrito para contar por partida/série (`Match`), não por ocorrência (`MatchOccurrence`); adicionada dependência explícita de `0013` | Gap crítico: sem essa distinção, uma única série recorrente de `0013` estouraria o limite sozinha, tornando a assinatura quase obrigatória para qualquer uso de recorrência |
+| Data       | O que mudou                                                                                                                                                                                                                                                                                                                                                                                                                       | Motivo                                                                                                                                                                      |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-05 | Spec criada via `breakdown-specs` (modo lote)                                                                                                                                                                                                                                                                                                                                                                                     | Décima e última spec do épico `p2-future`                                                                                                                                   |
+| 2026-12-13 | Decisões de Bruno: gateway por porta + fake (adaptador Stripe em spec seguinte); limite 3 confirmado; preço configurável; destaque = assinante primeiro dentro da ordenação, com selo; **assinatura desligada em produção até haver meio real de pagar** (R1–R7 só valem com provedor ligado; evidência de checkout sandbox real adiada); série de assinante destaca todas as ocorrências; reativar antes do fim do período → 409 | Quiz da execução (`implement-me`), ver `.plans/0029-organizer-subscription-plans-plan.md`                                                                                   |
+| 2026-12-05 | R1 reescrito para contar por partida/série (`Match`), não por ocorrência (`MatchOccurrence`); adicionada dependência explícita de `0013`                                                                                                                                                                                                                                                                                          | Gap crítico: sem essa distinção, uma única série recorrente de `0013` estouraria o limite sozinha, tornando a assinatura quase obrigatória para qualquer uso de recorrência |

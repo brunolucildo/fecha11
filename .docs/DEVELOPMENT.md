@@ -2,8 +2,8 @@
 
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo.
-> **Status:** implementado — specs `0001`–`0029` mescladas na `main` (assinatura do organizador desligada em produção até existir adaptador real de pagamento)
-> **Última revisão aprovada por:** Bruno Silva em 2026-12-04 · sincronização de status em 2026-12-13 (specs 0001–0029), ainda sem revisão formal de Bruno
+> **Status:** implementado — specs `0001`–`0039` mescladas na `main` (assinatura do organizador desligada em produção (`Billing:Provider=None`; o adaptador Stripe da spec `0039` está implementado, sem evidência em sandbox))
+> **Última revisão aprovada por:** Bruno Silva em 2026-12-04 · sincronização de status em 2026-12-18 (specs 0001–0039), ainda sem revisão formal de Bruno
 
 ## Princípios
 
@@ -17,22 +17,24 @@
 
 Dentro de cada módulo (`src/Modules/<Módulo>`):
 
-| Camada | Contém | Depende de |
-|---|---|---|
-| Domain | Entidades, value objects, regras de negócio puras | Nada |
-| Application | Casos de uso, interfaces que Infrastructure implementa | Domain |
-| Infrastructure | EF Core, repositórios, integrações externas | Application, Domain |
-| Presentation/API | Controllers, DTOs de entrada/saída, validação de request | Application |
+| Camada           | Contém                                                   | Depende de          |
+| ---------------- | -------------------------------------------------------- | ------------------- |
+| Domain           | Entidades, value objects, regras de negócio puras        | Nada                |
+| Application      | Casos de uso, interfaces que Infrastructure implementa   | Domain              |
+| Infrastructure   | EF Core, repositórios, integrações externas              | Application, Domain |
+| Presentation/API | Controllers, DTOs de entrada/saída, validação de request | Application         |
 
 Nomeação: identificadores de código (classes, namespaces, rotas) em **inglês** (decidido). Ex.: `MatchOccurrence`, `ReservationService`, `/api/v1/matches/{id}/reservations`.
 
 ## Convenções por linguagem/framework
 
 **Back-end (C#/ASP.NET Core):**
+
 - Analisadores padrão do .NET (sugestão aprovada); `dotnet format` roda no pre-commit.
 - DTOs de entrada/saída não reaproveitam entidades de domínio diretamente.
 
 **Front-end (Next.js/TypeScript):**
+
 - ESLint + Prettier (sugestão aprovada); rodam via Husky + lint-staged no pre-commit.
 - npm como gerenciador de pacotes, sem ferramenta de monorepo (Nx/Turborepo) — escolha do responsável, mesmo sendo pnpm a sugestão inicial.
 - Componentes shadcn/ui como base do design system (ver `DESIGN_SYSTEM.md`).
@@ -40,7 +42,7 @@ Nomeação: identificadores de código (classes, namespaces, rotas) em **inglês
 ## Tratamento de erros, logs e observabilidade no código
 
 - Erros de API seguem o formato **Problem Details (RFC 7807)** (sugestão aprovada).
-- Logging estruturado com **Serilog** (console/arquivo); sem ferramenta de APM paga no MVP.
+- Logging com `Microsoft.Extensions.Logging` (console; níveis em `appsettings`); sem Serilog nem sink de arquivo (Serilog/campos estruturados ⚠ A DEFINIR); sem ferramenta de APM paga no MVP.
 - **Nunca logar:** senha, token de sessão, endereço completo, data de nascimento completa, telefone (decidido). Ver `OBSERVABILITY.md` para o detalhamento dos sinais.
 
 ## Dados: migrations e acesso
@@ -92,11 +94,11 @@ Uma fatia de implementação está pronta quando:
 
 ## Decisões e premissas
 
-| Item | Estado | Origem | Impacto | Dono (se pendente) |
-|---|---|---|---|---|
-| Camadas por módulo, nomeação em inglês | decidido | Rodada de arquitetura, 2026-12-04 | Estrutura de todo o código | — |
-| npm sem monorepo tool | decidido (divergiu da sugestão de pnpm) | Rodada de stack remanescente, 2026-12-04 | Gerenciador de pacotes do front-end | — |
-| Convenções de API (REST/v1, Problem Details, kebab-case) | sugestão aprovada | Rodada de fechamento de arquitetura, 2026-12-04 | Contrato de toda a API | — |
-| WCAG AA | decidido | Rodada de UI/marca, 2026-12-04 | Define checklist de acessibilidade em QA.md | — |
-| Tema escuro obrigatório no MVP | decidido (divergiu da sugestão de tema único) | Rodada de UI/marca, 2026-12-04 | Dobra o escopo de tokens de design desde o início | — |
-| Local onde a camada Presentation/API mora (por módulo, `Fecha11.Api` como host fino) | decidido | Fatia 2 da spec `0001-project-foundation`, ADR 0007 | Estrutura física de todo o back-end | — |
+| Item                                                                                 | Estado                                        | Origem                                              | Impacto                                           | Dono (se pendente) |
+| ------------------------------------------------------------------------------------ | --------------------------------------------- | --------------------------------------------------- | ------------------------------------------------- | ------------------ |
+| Camadas por módulo, nomeação em inglês                                               | decidido                                      | Rodada de arquitetura, 2026-12-04                   | Estrutura de todo o código                        | —                  |
+| npm sem monorepo tool                                                                | decidido (divergiu da sugestão de pnpm)       | Rodada de stack remanescente, 2026-12-04            | Gerenciador de pacotes do front-end               | —                  |
+| Convenções de API (REST/v1, Problem Details, kebab-case)                             | sugestão aprovada                             | Rodada de fechamento de arquitetura, 2026-12-04     | Contrato de toda a API                            | —                  |
+| WCAG AA                                                                              | decidido                                      | Rodada de UI/marca, 2026-12-04                      | Define checklist de acessibilidade em QA.md       | —                  |
+| Tema escuro obrigatório no MVP                                                       | decidido (divergiu da sugestão de tema único) | Rodada de UI/marca, 2026-12-04                      | Dobra o escopo de tokens de design desde o início | —                  |
+| Local onde a camada Presentation/API mora (por módulo, `Fecha11.Api` como host fino) | decidido                                      | Fatia 2 da spec `0001-project-foundation`, ADR 0007 | Estrutura física de todo o back-end               | —                  |

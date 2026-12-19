@@ -435,7 +435,7 @@ describe("entrar na lista de espera", () => {
     ).toHaveTextContent("Data cancelada");
   });
 
-  it("422 birth-date-required: mostra o aviso com link 'Completar perfil' (/perfil)", async () => {
+  it("422 birth-date-required: mostra o aviso com link 'Completar perfil' (/perfil/dados)", async () => {
     reply("GET details", details({ minAge: 18, maxAge: 45 }));
     reply("POST join", fail("birth-date-required", 422));
 
@@ -448,7 +448,7 @@ describe("entrar na lista de espera", () => {
     expect(feedback).toBeInTheDocument();
     expect(
       screen.getByTestId("match-details-reserve-feedback-link"),
-    ).toHaveAttribute("href", "/perfil");
+    ).toHaveAttribute("href", "/perfil/dados");
     expect(
       screen.getByTestId("match-details-reserve-feedback-link"),
     ).toHaveTextContent("Completar perfil");

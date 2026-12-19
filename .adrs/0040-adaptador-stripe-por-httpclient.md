@@ -1,6 +1,6 @@
 # 0040 — Adaptador Stripe da assinatura do organizador: HttpClient direto, Checkout hospedado e versão da API fixa
 
-- **Status:** proposto
+- **Status:** aceito (Bruno Silva, 2026-12-18)
 - **Data:** 2026-12-18
 
 ## Contexto

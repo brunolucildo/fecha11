@@ -2,8 +2,8 @@
 
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo.
-> **Status:** implementado — specs `0001`–`0029` mescladas na `main` (assinatura do organizador desligada em produção até existir adaptador real de pagamento); pirâmide com xUnit (integração com Postgres), Vitest e Playwright
-> **Última revisão aprovada por:** Bruno Silva em 2026-12-04 · sincronização de status em 2026-12-13 (specs 0001–0029), ainda sem revisão formal de Bruno
+> **Status:** implementado — specs `0001`–`0039` mescladas na `main` (assinatura do organizador desligada em produção (`Billing:Provider=None`; o adaptador Stripe da spec `0039` está implementado, sem evidência em sandbox)); pirâmide com xUnit (integração com Postgres), Vitest e Playwright
+> **Última revisão aprovada por:** Bruno Silva em 2026-12-04 · sincronização de status em 2026-12-18 (specs 0001–0039), ainda sem revisão formal de Bruno
 
 ## Princípio
 
@@ -17,7 +17,7 @@ Quanto mais alto o teste (unitário → integração → E2E), mais componentes 
 | Integração (back)          | xUnit + banco real/containerizado | Concorrência de capacidade (duas aprovações simultâneas não consomem a mesma última vaga), persistência correta, contrato entre módulos | Obrigatório para reservas, capacidade, waitlist, aprovação        |
 | Unitário (front)           | Vitest                            | Componentes e lógica de UI isolados                                                                                                     | Recomendado, sem meta de cobertura rígida                         |
 | E2E                        | Playwright                        | Jornadas críticas de ponta a ponta (cadastro → login → descoberta → reserva → aprovação)                                                | Obrigatório nas jornadas críticas; não é exigido cobrir cada tela |
-| Verificação de arquitetura | NetArchTest                       | Regra de dependência entre módulos (só contratos públicos)                                                                              | Obrigatório, roda junto com os testes de back-end                 |
+| Verificação de arquitetura | NetArchTest                       | Regra de dependência entre módulos (só contratos públicos) — **alvo, não implementado** (gate 7 de `QA.md` é A DEFINIR)                 | Obrigatório quando existir, roda junto com os testes de back-end  |
 
 **Sem meta percentual de cobertura** (decidido) — o critério é "toda regra de negócio crítica tem teste", não um número.
 
