@@ -2,14 +2,14 @@
 
 > **Público:** qualquer agente de código ou pessoa que vá trabalhar neste repositório.
 > **Fonte de verdade:** este arquivo é o índice; o conteúdo detalhado vive nos demais arquivos de `.docs/`.
-> **Status:** implementado — specs `0001`–`0035` e `0038` mescladas na `main` (`0036` implementada na branch `feat/0036-layout-polish-390`; `0037` implementada na branch `feat/0037-profile-menu-implementation`, aguardando PR); spec `0039` (adaptador Stripe) implementada na branch `feat/0039-stripe-billing-adapter`; o que falta está em `ROADMAP.md` e nas pendências do `README.md` raiz (evidência do Stripe em sandbox, gate de arquitetura, A DEFINIR dos docs)
+> **Status:** implementado — specs `0001`–`0039` mescladas na `main` (a `0039`, adaptador Stripe, implementada e mesclada, mas sem evidência em sandbox e desligada em produção); o que falta está em `ROADMAP.md` e nas pendências do `README.md` raiz (evidência do Stripe em sandbox, gate de arquitetura, A DEFINIR dos docs)
 > **Última revisão aprovada por:** Bruno Silva em 2026-12-06 (sincronização de status após a implementação da spec 0001) · sincronização de status em 2026-12-18 (specs 0001–0039), ainda sem revisão formal de Bruno
 
 ## O que é o projeto
 
 Fecha11 é uma plataforma que conecta pessoas que querem jogar futebol amador com partidas próximas que têm vaga. Qualquer usuário com e-mail verificado pode organizar ou participar de partidas (futsal, society, campo), com aprovação manual ou automática de reservas e controle transacional de capacidade.
 
-**Estado atual:** a fundação do projeto (spec `0001-project-foundation`) está implementada — `/web` (front-end) e `/src` (back-end) existem de verdade, com CI e hooks de pre-commit rodando. As specs `0001`–`0035` e `0038` estão implementadas e mescladas na `main`; a `0036` está implementada na branch `feat/0036-layout-polish-390` e a `0037` na branch `feat/0037-profile-menu-implementation` (aguardando PR); o adaptador real de pagamento (Stripe, spec `0039`, ADR 0040 `proposto`) está implementado no código, mas **sem evidência em sandbox** (roteiro pendente em `QA.md`, aguarda a conta Stripe de Bruno) e **desligado em produção** até Bruno decidir ligá-lo; sem isso a assinatura do organizador fica desligada (`Billing:Provider=None`).
+**Estado atual:** a fundação do projeto (spec `0001-project-foundation`) está implementada — `/web` (front-end) e `/src` (back-end) existem de verdade, com CI e hooks de pre-commit rodando. As specs `0001`–`0039` estão implementadas e mescladas na `main`; o adaptador real de pagamento (Stripe, spec `0039`, ADR 0040 `proposto`) está implementado no código, mas **sem evidência em sandbox** (roteiro pendente em `QA.md`, aguarda a conta Stripe de Bruno) e **desligado em produção** até Bruno decidir ligá-lo; sem isso a assinatura do organizador fica desligada (`Billing:Provider=None`).
 
 ## Leia antes de trabalhar
 
