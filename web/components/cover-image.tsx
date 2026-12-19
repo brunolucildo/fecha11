@@ -4,7 +4,7 @@ import type { ComponentProps } from "react";
 /**
  * `next/image` para capas de partida. A capa própria vem de uma URL pública do
  * Supabase Storage (absoluta, já redimensionada e com cache longo no próprio
- * bucket) e a do Google, de uma URL temporária: nenhuma passa pelo otimizador do
+ * bucket): ela não passa pelo otimizador do
  * Next (`unoptimized`), o que também evita cadastrar hosts em `remotePatterns`.
  * O fallback da marca (`/brand/...`) continua otimizado normalmente.
  */

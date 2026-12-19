@@ -4,10 +4,9 @@
 # fazer sentido. Reaproveitado e expandido na Fatia 5 (hook de pre-commit),
 # não é retrabalho.
 #
-# Propositalmente não fixa `end_of_line`: os arquivos existentes já usam CRLF
-# (ambiente de desenvolvimento Windows) e fixar a regra aqui arriscaria
-# divergência com o checkout do GitHub Actions (runner Linux) sem necessidade,
-# já que `dotnet format --verify-no-changes` passa sem essa regra.
+# Fixa `end_of_line = lf`, igual ao `.gitattributes` (`* text=auto eol=lf`): sem
+# isso, `dotnet format` no Windows assume CRLF e acusa WHITESPACE em comentários
+# dentro de cadeias fluentes, mesmo com o conteúdo commitado correto (LF).
 #
 # Também não fixa `charset` globalmente: as migrations geradas pelo
 # `dotnet ef migrations add` saem em UTF-8 com BOM (padrão do codegen do EF
@@ -17,6 +16,7 @@ root = true
 
 [*]
 indent_style = space
+end_of_line = lf
 indent_size = 4
 insert_final_newline = true
 trim_trailing_whitespace = true

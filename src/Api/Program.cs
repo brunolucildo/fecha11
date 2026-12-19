@@ -277,9 +277,8 @@ else
 // usa o geocodificador real do Google — o fake devolve sempre a mesma
 // coordenada, então todas as partidas locais ficariam à mesma distância.
 // Exige `GOOGLE_MAPS_API_KEY` (fail-closed, como fora de Development), gasta
-// cota da Geocoding API e só afeta o geocodificador: a foto do local
-// continua fake em Development. Fora de Development o valor é ignorado
-// (sempre Google). Os testes de integração rodam em Development sem essa
+// cota da Geocoding API e só afeta o geocodificador. Fora de Development o
+// valor é ignorado (sempre Google). Os testes de integração rodam em Development sem essa
 // chave de configuração, então seguem no fake.
 var useGoogleGeocoder = !builder.Environment.IsDevelopment();
 if (builder.Environment.IsDevelopment()
