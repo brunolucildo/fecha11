@@ -276,4 +276,59 @@ describe("ProfilePhotoSection", () => {
     await waitFor(() => expect(onChange).toHaveBeenCalledWith(NEW_PHOTO));
     expect(apiFetchMock).toHaveBeenCalledTimes(1);
   });
+
+  describe("hideTitle / labelledBy (spec 0037, fatia 3)", () => {
+    it("com hideTitle não renderiza o <h2> e aponta aria-labelledby para o id informado", () => {
+      render(
+        <>
+          <h1 id="titulo-da-tela">Foto de perfil</h1>
+          <ProfilePhotoSection
+            name="Maria Souza"
+            photoUrl={null}
+            onChange={vi.fn()}
+            hideTitle
+            labelledBy="titulo-da-tela"
+          />
+        </>,
+      );
+      expect(document.querySelector("h2")).toBeNull();
+      const section = screen.getByTestId("perfil-foto-section");
+      expect(section).toHaveAttribute("aria-labelledby", "titulo-da-tela");
+      expect(section).toHaveAccessibleName("Foto de perfil");
+    });
+
+    it("sem hideTitle mantém o <h2> e aria-labelledby=perfil-foto-title", () => {
+      setup();
+      const heading = screen.getByRole("heading", {
+        level: 2,
+        name: "Foto de perfil",
+      });
+      expect(heading).toHaveAttribute("id", "perfil-foto-title");
+      expect(screen.getByTestId("perfil-foto-section")).toHaveAttribute(
+        "aria-labelledby",
+        "perfil-foto-title",
+      );
+    });
+
+    it("com hideTitle o restante da seção continua igual (aviso, avatar e botões)", () => {
+      render(
+        <ProfilePhotoSection
+          name="Maria Souza"
+          photoUrl={PHOTO}
+          onChange={vi.fn()}
+          hideTitle
+          labelledBy="titulo-da-tela"
+        />,
+      );
+      expect(screen.getByTestId("perfil-foto-aviso")).toBeInTheDocument();
+      expect(screen.getByTestId("perfil-foto-avatar")).toHaveAttribute(
+        "src",
+        PHOTO,
+      );
+      expect(screen.getByTestId("perfil-foto-trocar")).toHaveTextContent(
+        "Trocar foto",
+      );
+      expect(screen.getByTestId("perfil-foto-remover")).toBeInTheDocument();
+    });
+  });
 });

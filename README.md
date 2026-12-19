@@ -6,7 +6,7 @@ Plataforma para descobrir, organizar e participar de partidas de futebol amador 
 
 ## Status
 
-As specs `0001`–`0034` estão implementadas e mescladas na `main` (fundação, cadastro/login, perfil, criação/listagem/detalhe de partidas, reservas e lista de espera, recorrência, imagens, mapa interativo, notificações in-app/e-mail/push, avaliações, estatísticas, conquistas, grupos de amigos, chat da partida, mensagens diretas, controle de pagamento e assinatura do organizador). As specs `0035` e `0038` estão em PR; `0036` e `0037` ainda não foram implementadas. A spec `0039` (adaptador Stripe) está implementada na branch `feat/0039-stripe-billing-adapter`. Índice completo em [`.specs/README.md`](.specs/README.md).
+As specs `0001`–`0034` estão implementadas e mescladas na `main` (fundação, cadastro/login, perfil, criação/listagem/detalhe de partidas, reservas e lista de espera, recorrência, imagens, mapa interativo, notificações in-app/e-mail/push, avaliações, estatísticas, conquistas, grupos de amigos, chat da partida, mensagens diretas, controle de pagamento e assinatura do organizador). As specs `0035` e `0038` estão em PR; `0036` e `0037` estão implementadas em branches próprias (`feat/0036-layout-polish-390`, `feat/0037-profile-menu-implementation`), aguardando PR. A spec `0039` (adaptador Stripe) está implementada na branch `feat/0039-stripe-billing-adapter`. Índice completo em [`.specs/README.md`](.specs/README.md).
 
 Atenção: a **assinatura do organizador fica desligada em produção** (`Billing:Provider=None`) até Bruno decidir ligá-la: o adaptador Stripe (spec `0039`) já está no código, mas ainda sem evidência em sandbox (roteiro em [`.docs/QA.md`](.docs/QA.md), aguarda a conta Stripe). Ver [`.docs/INFRASTRUCTURE.md`](.docs/INFRASTRUCTURE.md).
 

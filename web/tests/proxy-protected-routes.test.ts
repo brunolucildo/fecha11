@@ -103,3 +103,44 @@ describe("proxy: /assinatura (spec 0029)", () => {
     );
   });
 });
+
+/**
+ * Spec 0037 (Fatia 5, R7): as telas de subrota do perfil (`/perfil/foto`,
+ * `/perfil/dados`, `/perfil/preferencias`) são protegidas pelo prefixo
+ * `/perfil`. Anônimo vai para o login com o caminho completo, codificado no
+ * `redirect`; com o cookie de refresh, a requisição segue.
+ */
+describe("proxy: subrotas do perfil (spec 0037)", () => {
+  const SUBROUTES = ["/perfil/foto", "/perfil/dados", "/perfil/preferencias"];
+
+  it("o matcher cobre /perfil e as subrotas", () => {
+    expect(config.matcher).toEqual(
+      expect.arrayContaining(["/perfil", "/perfil/:path*"]),
+    );
+  });
+
+  it.each(SUBROUTES)(
+    "anônimo em %s é redirecionado para /login?redirect=<rota codificada>",
+    (path) => {
+      const response = proxy(new NextRequest(`http://localhost:3000${path}`));
+      const location = response.headers.get("location");
+      expect(location).not.toBeNull();
+
+      const target = new URL(location as string);
+      expect(target.pathname).toBe("/login");
+      expect(target.searchParams.get("redirect")).toBe(path);
+      expect(target.search).toBe(`?redirect=${encodeURIComponent(path)}`);
+    },
+  );
+
+  it.each(SUBROUTES)(
+    "autenticado (cookie fecha11_refresh presente) passa em %s, sem redirect",
+    (path) => {
+      const request = new NextRequest(`http://localhost:3000${path}`, {
+        headers: { cookie: "fecha11_refresh=token-de-teste" },
+      });
+      const response = proxy(request);
+      expect(response.headers.get("location")).toBeNull();
+    },
+  );
+});

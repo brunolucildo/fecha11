@@ -358,6 +358,17 @@ Cobertura (detalhe em `TESTING.md`): back-end em `src/Tests/Fecha11.Api.Tests/Me
   - **Não coberto por teste automatizado:** o `X-Forwarded-For` forjado direto no Render (depende da topologia, ver `SECURITY.md`) e o aspecto visual do convite do mapa.
 - **Verificação manual (conferida por Bruno em 2026-12-18):** janela anônima em `/explorar`, em 390×844 e 1280×800: lista, filtros, GPS, endereço digitado, convite no lugar do mapa, clique numa partida leva ao login e volta ao detalhe, `Entrar`/`Criar conta`/`Explorar` na navegação.
 
+## Testes da spec 0037 (menu do perfil com uma tela por seção)
+
+- **Arquivos:** só front-end. Vitest: `web/tests/profile-menu.test.tsx` (menu agrupado, testids, Assinatura condicional), `perfil-dados.test.tsx`, `perfil-preferencias.test.tsx`, `perfil-foto.test.tsx` (subtelas: `h1`, Voltar antes do `h1`, redirecionamento de anônimo, "Carregando…", erro de leitura), `perfil.test.tsx`, `app-nav.test.tsx` e `proxy-protected-routes.test.ts` (+ rotas). Playwright: `web/e2e/profile-menu.spec.ts` (novo) e os ajustes em `profile-preferences`, `profile-photo` e `global-navigation`.
+- **Comandos (em `/web`):** `npm run lint`, `npx tsc --noEmit`, `npm run build`, `npm run test` (Vitest completo) e o Playwright **arquivo a arquivo**: `npx playwright test e2e/profile-menu.spec.ts`, depois `profile-photo`, `profile-preferences`, `password-recovery` e `global-navigation`, cada um num comando próprio. Rodar o lote inteiro num só processo da API estoura o limite de taxa de sessão em Development (`429`) e gera falhas que passam isoladas.
+- **Resultado (2026-12-18):** Vitest 92 arquivos / 1292 testes verdes; lint, `tsc` e build ok; Playwright isolados verdes: `profile-menu` 9 testes (8 em celular e 1 em desktop), `profile-photo` 4/4, `profile-preferences` 7/7, `global-navigation` 27/27, `reservation-request` 6/6. Evidência por fatia em `.plans/0037-profile-menu-sections-plan.md`.
+- **Dívidas e limites desta spec:**
+  - **Falha pré-existente, não relacionada:** `push-notifications.spec.ts:263` falha também fora desta mudança.
+  - **Lote único estoura o limite de taxa:** as falhas de rodar vários arquivos juntos só ocorrem no mesmo processo da API (limite de sessão em Development, `429`); isoladas passam.
+  - **Capturas** 390×844 e 1280×800 conferidas à mão (script avulso fora do repositório): nome longo ocupa duas linhas, com reticências ao fim ("ORGANIZADOR DE…") por causa da fonte de exibição.
+  - **Estatísticas, Medalhas e Avaliações recebidas** seguem em `/perfil`, abaixo do menu; o link "Completar perfil" do detalhe da partida segue em `/perfil` (sugestão: `/perfil/dados`).
+
 ## Template de evidência
 
 ```markdown

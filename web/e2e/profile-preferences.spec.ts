@@ -19,6 +19,7 @@ const PASSWORD = "Senha@123";
 const NEW_PHONE = "11977776666";
 const NEW_STREET = "Avenida Paulista, 1000";
 const NEW_CITY = "São Paulo";
+const NEW_CITY_ALT = "Campinas";
 const NEW_STATE = "SP";
 const NEW_ZIP = "01310100";
 const NEW_BIRTH_DATE = "1990-05-10";
@@ -71,11 +72,23 @@ async function loginViaUi(page: Page, email: string, password: string) {
   await expect(page).toHaveURL("/perfil", { timeout: 15_000 });
 }
 
-async function waitForPerfilLoaded(page: Page) {
+/** Espera o formulário de Dados pessoais em /perfil/dados (leitura concluída). */
+async function waitForDadosLoaded(page: Page) {
   await expect(page.getByTestId("perfil-dados-form")).toBeVisible({
     timeout: 15_000,
   });
+}
+
+/** Espera o formulário de Preferências esportivas em /perfil/preferencias (leitura concluída). */
+async function waitForPreferenciasLoaded(page: Page) {
   await expect(page.getByTestId("perfil-preferencias-form")).toBeVisible({
+    timeout: 15_000,
+  });
+}
+
+/** Espera o cabeçalho de /perfil (nome de exibição, leitura concluída). */
+async function waitForPerfilLoaded(page: Page) {
+  await expect(page.getByTestId("perfil-display-name")).toBeVisible({
     timeout: 15_000,
   });
 }
@@ -97,7 +110,8 @@ test.describe("perfil — dados pessoais e preferências", () => {
     page,
   }) => {
     await loginViaUi(page, accountEmail, PASSWORD);
-    await waitForPerfilLoaded(page);
+    await page.goto("/perfil/dados");
+    await waitForDadosLoaded(page);
 
     await page.getByTestId("perfil-dados-birthdate-input").fill(NEW_BIRTH_DATE);
     await page.getByTestId("perfil-dados-phone-input").fill(NEW_PHONE);
@@ -112,7 +126,7 @@ test.describe("perfil — dados pessoais e preferências", () => {
     });
 
     await page.reload();
-    await waitForPerfilLoaded(page);
+    await waitForDadosLoaded(page);
 
     await expect(page.getByTestId("perfil-dados-birthdate-input")).toHaveValue(
       NEW_BIRTH_DATE,
@@ -138,7 +152,8 @@ test.describe("perfil — dados pessoais e preferências", () => {
     page,
   }) => {
     await loginViaUi(page, accountEmail, PASSWORD);
-    await waitForPerfilLoaded(page);
+    await page.goto("/perfil/preferencias");
+    await waitForPreferenciasLoaded(page);
 
     await expect(
       page.getByTestId("preferencias-sport-futsal"),
@@ -156,7 +171,7 @@ test.describe("perfil — dados pessoais e preferências", () => {
     });
 
     await page.reload();
-    await waitForPerfilLoaded(page);
+    await waitForPreferenciasLoaded(page);
 
     await expect(page.getByTestId("preferencias-sport-futsal")).toBeChecked();
     await expect(
@@ -171,7 +186,8 @@ test.describe("perfil — dados pessoais e preferências", () => {
     page,
   }) => {
     await loginViaUi(page, accountEmail, PASSWORD);
-    await waitForPerfilLoaded(page);
+    await page.goto("/perfil/dados");
+    await waitForDadosLoaded(page);
 
     await page.getByTestId("perfil-dados-zipcode-input").fill(INVALID_ZIP);
     await page.getByTestId("perfil-dados-save").click();
@@ -186,7 +202,7 @@ test.describe("perfil — dados pessoais e preferências", () => {
 
     // Após recarregar, volta o CEP válido salvo pelo primeiro teste.
     await page.reload();
-    await waitForPerfilLoaded(page);
+    await waitForDadosLoaded(page);
 
     await expect(page.getByTestId("perfil-dados-zipcode-input")).toHaveValue(
       "01310-100",
@@ -194,5 +210,78 @@ test.describe("perfil — dados pessoais e preferências", () => {
     await expect(
       page.getByTestId("perfil-dados-zipcode-input"),
     ).not.toHaveValue(INVALID_ZIP);
+  });
+
+  test("de /perfil, o atalho Dados pessoais abre /perfil/dados; salvar e Voltar levam de volta a /perfil", async ({
+    page,
+  }) => {
+    await loginViaUi(page, accountEmail, PASSWORD);
+    await waitForPerfilLoaded(page);
+
+    await page.getByTestId("perfil-dados-link").click();
+    await expect(page).toHaveURL("/perfil/dados", { timeout: 15_000 });
+    await waitForDadosLoaded(page);
+
+    // Troca a cidade para habilitar Salvar (o valor salvo até aqui é outro).
+    await page.getByTestId("perfil-dados-city-input").fill(NEW_CITY_ALT);
+    await page.getByTestId("perfil-dados-save").click();
+    await expect(page.getByTestId("perfil-dados-status")).toBeVisible({
+      timeout: 15_000,
+    });
+
+    await page.getByTestId("perfil-voltar-link").click();
+    await expect(page).toHaveURL("/perfil", { timeout: 15_000 });
+    await waitForPerfilLoaded(page);
+  });
+
+  test("de /perfil, o atalho Preferências esportivas abre /perfil/preferencias; salvar e Voltar levam de volta a /perfil", async ({
+    page,
+  }) => {
+    await loginViaUi(page, accountEmail, PASSWORD);
+    await waitForPerfilLoaded(page);
+
+    await page.getByTestId("perfil-preferencias-link").click();
+    await expect(page).toHaveURL("/perfil/preferencias", { timeout: 15_000 });
+    await waitForPreferenciasLoaded(page);
+
+    // Alterna Campo para habilitar Salvar (a alteração fica salva no banco).
+    await page.getByTestId("preferencias-sport-campo").click();
+    await page.getByTestId("perfil-preferencias-save").click();
+    await expect(page.getByTestId("perfil-preferencias-status")).toBeVisible({
+      timeout: 15_000,
+    });
+
+    await page.getByTestId("perfil-voltar-link").click();
+    await expect(page).toHaveURL("/perfil", { timeout: 15_000 });
+    await waitForPerfilLoaded(page);
+  });
+
+  test("sem sessão, abrir /perfil/preferencias cai no login com redirect para a própria rota", async ({
+    browser,
+  }) => {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    await page.goto("/perfil/preferencias");
+
+    await expect(page).toHaveURL(
+      /\/login\?redirect=%2Fperfil%2Fpreferencias$/,
+      {
+        timeout: 15_000,
+      },
+    );
+    await context.close();
+  });
+
+  test("sem sessão, abrir /perfil/dados cai no login com redirect para a própria rota", async ({
+    browser,
+  }) => {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    await page.goto("/perfil/dados");
+
+    await expect(page).toHaveURL(/\/login\?redirect=%2Fperfil%2Fdados$/, {
+      timeout: 15_000,
+    });
+    await context.close();
   });
 });

@@ -309,8 +309,11 @@ test.describe("celular 390x844", () => {
     await expect(page.getByTestId("nav-bottom")).toBeVisible({
       timeout: 15_000,
     });
-    // Página carregada (o formulário de preferências só existe depois da leitura).
-    await expect(page.getByTestId("perfil-preferencias-form")).toBeVisible({
+    // Página carregada: o cabeçalho (nome de exibição) só aparece depois da
+    // leitura do perfil. Antes (spec 0030) esperava `perfil-preferencias-form`,
+    // que saiu de /perfil com a spec 0037 (fatia 2) e agora vive em
+    // /perfil/preferencias.
+    await expect(page.getByTestId("perfil-display-name")).toBeVisible({
       timeout: 15_000,
     });
 

@@ -1,14 +1,45 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import PerfilPage from "@/app/perfil/page";
 
 const ORIGINAL_LOCATION = window.location;
 
 /**
- * Tester, Fatia 3 da `.plans/0005-user-profile-preferences-plan.md` (R1–R4).
- * Teste de componente da tela `/perfil`: seções "Dados pessoais"
- * (`GET`/`PUT /api/v1/me/profile`) e "Preferências esportivas"
- * (`GET`/`PUT /api/v1/me/preferences`), independentes entre si.
+ * Tester, Fatia 3 da `.plans/0005-user-profile-preferences-plan.md` (R1–R4),
+ * ajustado pelas Fatias 1 e 2 da `.plans/0037-profile-menu-sections-plan.md`.
+ * Teste de componente da tela `/perfil` (agora curta): cabeçalho (nome,
+ * e-mail, ID), o menu agrupado ("Minha conta" e "Atalhos") e "Sair".
+ *
+ * Removidos desta suíte por redundância total (justificativa): os casos
+ * "atalhos provisórios" de href de `perfil-dados-link`,
+ * `perfil-preferencias-link` e `perfil-foto-link`. Cada href já é verificado
+ * em `tests/profile-menu.test.tsx` ("$testId existe e aponta para $href") e
+ * no teste "os itens do menu apontam para os destinos reais" desta suíte.
+ *
+ * Saídas desta suíte, cada uma com destino:
+ * - "Dados pessoais" (fatia 1) → `tests/perfil-dados.test.tsx`.
+ * - "Preferências esportivas" (fatia 2): os testes de leitura com erro,
+ *   marcar/desmarcar categoria, salvar e 400 → `tests/perfil-preferencias.test.tsx`
+ *   (a seção agora vive em `/perfil/preferencias`).
+ *
+ * Mudanças que ficam aqui:
+ * - "Sair" e "desabilitado durante o logout": o `renderLoaded` esperava o
+ *   formulário de preferências, que não existe mais em `/perfil`; agora espera
+ *   só o cabeçalho (`perfil-display-name`), que é o que o logout usa.
+ * - "ao montar": `/perfil` faz 1 GET de perfil (cabeçalho) e NENHUM GET de
+ *   preferências; não renderiza dados nem preferências.
+ * - Itens do menu `perfil-dados-link` e `perfil-preferencias-link`: a
+ *   verificação de href fica no teste do menu (ver acima).
+ * - "GET de perfil falhando (500)" e "erro de rede": o cabeçalho cai no
+ *   fallback, e `/perfil` não mostra erro de dados nem de preferências (não há
+ *   formulário aqui, então não há erro de formulário para mostrar).
  *
  * `next/navigation` e `@/lib/auth-context` são mockados. O `fetch` global é
  * mockado com um roteador por `"<METHOD> <path>"`: `apiFetch` (de
@@ -19,26 +50,21 @@ const ORIGINAL_LOCATION = window.location;
 const EMAIL = "maria@example.com";
 const USER_ID = "11111111-2222-3333-4444-555555555555";
 
-const PHONE_ORIGINAL = "11999998888";
-const STREET_ORIGINAL = "Rua das Flores, 100";
-const ZIP_ORIGINAL = "01000000";
-const PHONE_MASKED = "(11) 99999-8888";
-const BIRTH_ORIGINAL = "1990-05-10";
-
 const PROFILE_PATH = "/api/v1/me/profile";
 const PREFERENCES_PATH = "/api/v1/me/preferences";
+const PHOTO_URL = "https://cdn.example.com/avatars/abc123.jpg";
 
 const PROFILE_DATA = {
   id: USER_ID,
   fullName: "Maria Souza",
   displayName: "Maria S.",
   photoUrl: null,
-  birthDate: BIRTH_ORIGINAL,
-  phone: PHONE_ORIGINAL,
-  addressStreet: STREET_ORIGINAL,
+  birthDate: "1990-05-10",
+  phone: "11999998888",
+  addressStreet: "Rua das Flores, 100",
   addressCity: "São Paulo",
   addressState: "SP",
-  addressZipCode: ZIP_ORIGINAL,
+  addressZipCode: "01000000",
 };
 
 const PREFERENCES_DATA = {
@@ -91,15 +117,10 @@ function callsTo(key: string) {
   });
 }
 
-function bodyOf(key: string, index = 0) {
-  const call = callsTo(key)[index];
-  return JSON.parse(String(call?.[1]?.body));
-}
-
+/** Espera o cabeçalho carregado (único conteúdo lido em `/perfil`). */
 async function renderLoaded() {
   render(<PerfilPage />);
   await screen.findByTestId("perfil-display-name");
-  await screen.findByTestId("perfil-preferencias-form");
 }
 
 describe("PerfilPage (/perfil)", () => {
@@ -113,14 +134,6 @@ describe("PerfilPage (/perfil)", () => {
     }
     handlers[`GET ${PROFILE_PATH}`] = () => jsonResponse(PROFILE_DATA);
     handlers[`GET ${PREFERENCES_PATH}`] = () => jsonResponse(PREFERENCES_DATA);
-    handlers[`PUT ${PROFILE_PATH}`] = (init) => {
-      const sent = JSON.parse(String(init?.body));
-      return jsonResponse({
-        ...PROFILE_DATA,
-        ...sent,
-        addressState: sent.addressState,
-      });
-    };
     handlers[`PUT ${PREFERENCES_PATH}`] = (init) => {
       const sent = JSON.parse(String(init?.body));
       return jsonResponse({ id: USER_ID, ...sent });
@@ -185,311 +198,299 @@ describe("PerfilPage (/perfil)", () => {
     expect(logoutMock).toHaveBeenCalledTimes(1);
   });
 
-  it("ao montar, dispara GET de perfil e de preferências e exibe os dados carregados", async () => {
+  it("ao montar, faz 1 GET de perfil (cabeçalho) e nenhum GET de preferências; exibe o cabeçalho", async () => {
     await renderLoaded();
 
     expect(callsTo(`GET ${PROFILE_PATH}`)).toHaveLength(1);
-    expect(callsTo(`GET ${PREFERENCES_PATH}`)).toHaveLength(1);
+    expect(callsTo(`GET ${PREFERENCES_PATH}`)).toHaveLength(0);
 
     expect(screen.getByTestId("perfil-display-name")).toHaveTextContent(
       "Maria S.",
     );
     expect(screen.getByTestId("perfil-email")).toHaveTextContent(EMAIL);
+  });
 
-    expect(screen.getByTestId("perfil-dados-phone-input")).toHaveValue(
-      PHONE_MASKED,
-    );
-    expect(screen.getByTestId("perfil-dados-street-input")).toHaveValue(
-      STREET_ORIGINAL,
-    );
-    expect(screen.getByTestId("perfil-dados-state-input")).toHaveValue("SP");
-    expect(screen.getByTestId("perfil-dados-birthdate-input")).toHaveValue(
-      BIRTH_ORIGINAL,
-    );
+  it("não renderiza campos de Dados pessoais nem de Preferências esportivas em /perfil", async () => {
+    await renderLoaded();
 
-    expect(screen.getByTestId("preferencias-sport-futsal")).toBeChecked();
-    expect(screen.getByTestId("preferencias-sport-society")).not.toBeChecked();
-    expect(screen.getByTestId("preferencias-level-rachao")).toBeChecked();
+    expect(screen.queryByTestId("perfil-dados-form")).not.toBeInTheDocument();
     expect(
-      screen.getByTestId("preferencias-level-recreativo"),
-    ).not.toBeChecked();
-    expect(screen.getByTestId("preferencias-weekday-monday")).toBeChecked();
+      screen.queryByTestId("perfil-dados-phone-input"),
+    ).not.toBeInTheDocument();
     expect(
-      screen.getByTestId("preferencias-weekday-tuesday"),
-    ).not.toBeChecked();
-    expect(screen.getByTestId("preferencias-time-noite")).toBeChecked();
-    expect(screen.getByTestId("preferencias-time-manha")).not.toBeChecked();
+      screen.queryByTestId("perfil-dados-street-input"),
+    ).not.toBeInTheDocument();
     expect(
-      screen.getByTestId("perfil-preferencias-max-distance-input"),
-    ).toHaveValue(10);
-    expect(screen.getByTestId("perfil-preferencias-min-age-input")).toHaveValue(
-      null,
+      screen.queryByTestId("perfil-dados-birthdate-input"),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByTestId("perfil-dados-save")).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId("perfil-preferencias-form"),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId("preferencias-sport-futsal"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("não renderiza a seção de foto em /perfil (sem perfil-foto-input nem perfil-foto-section)", async () => {
+    await renderLoaded();
+
+    expect(screen.queryByTestId("perfil-foto-input")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("perfil-foto-section")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("perfil-foto-trocar")).not.toBeInTheDocument();
+  });
+
+  it("cabeçalho mostra o avatar com a photoUrl lida (imagem, não iniciais)", async () => {
+    handlers[`GET ${PROFILE_PATH}`] = () =>
+      jsonResponse({ ...PROFILE_DATA, photoUrl: PHOTO_URL });
+
+    await renderLoaded();
+
+    expect(screen.getByTestId("perfil-header-avatar")).toHaveAttribute(
+      "src",
+      PHOTO_URL,
     );
   });
 
-  it("GET de perfil falhando (500) mostra perfil-dados-error e não trava a seção de preferências", async () => {
+  it("R9 ida e volta: ao remontar /perfil faz novo GET de perfil e exibe a foto nova", async () => {
+    let reads = 0;
+    handlers[`GET ${PROFILE_PATH}`] = () => {
+      reads += 1;
+      return jsonResponse({
+        ...PROFILE_DATA,
+        photoUrl: reads === 1 ? null : PHOTO_URL,
+      });
+    };
+
+    const first = render(<PerfilPage />);
+    await screen.findByTestId("perfil-display-name");
+    expect(
+      screen.queryByTestId("perfil-header-avatar"),
+    ).not.toBeInTheDocument();
+    first.unmount();
+
+    render(<PerfilPage />);
+    await screen.findByTestId("perfil-display-name");
+
+    expect(callsTo(`GET ${PROFILE_PATH}`)).toHaveLength(2);
+    expect(screen.getByTestId("perfil-header-avatar")).toHaveAttribute(
+      "src",
+      PHOTO_URL,
+    );
+  });
+
+  it("GET de perfil falhando (500) não mostra erro de dados nem de preferências e não lê preferências", async () => {
     handlers[`GET ${PROFILE_PATH}`] = () => jsonResponse({}, 500);
 
     render(<PerfilPage />);
 
-    expect(await screen.findByTestId("perfil-dados-error")).toBeInTheDocument();
-    expect(screen.queryByTestId("perfil-dados-form")).not.toBeInTheDocument();
-
+    await waitFor(() => expect(callsTo(`GET ${PROFILE_PATH}`)).toHaveLength(1));
     expect(
-      await screen.findByTestId("perfil-preferencias-form"),
+      await screen.findByRole("heading", { level: 1, name: "Perfil" }),
     ).toBeInTheDocument();
-    expect(screen.getByTestId("preferencias-sport-futsal")).toBeChecked();
+    expect(screen.queryByTestId("perfil-display-name")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("perfil-dados-error")).not.toBeInTheDocument();
     expect(
       screen.queryByTestId("perfil-preferencias-error"),
     ).not.toBeInTheDocument();
+    expect(callsTo(`GET ${PREFERENCES_PATH}`)).toHaveLength(0);
   });
 
-  it("erro de rede no GET de perfil mostra perfil-dados-error e preferências carregam normalmente", async () => {
+  it("erro de rede no GET de perfil não mostra erro de dados nem de preferências", async () => {
     handlers[`GET ${PROFILE_PATH}`] = () => {
       throw new TypeError("Failed to fetch");
     };
 
     render(<PerfilPage />);
 
-    expect(await screen.findByTestId("perfil-dados-error")).toBeInTheDocument();
+    await waitFor(() => expect(callsTo(`GET ${PROFILE_PATH}`)).toHaveLength(1));
     expect(
-      await screen.findByTestId("perfil-preferencias-form"),
+      await screen.findByRole("heading", { level: 1, name: "Perfil" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId("perfil-dados-error")).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId("perfil-preferencias-error"),
+    ).not.toBeInTheDocument();
+    expect(callsTo(`GET ${PREFERENCES_PATH}`)).toHaveLength(0);
+  });
+});
+
+/**
+ * Spec 0037 (Fatia 4, R1, R2, R3, R6, R9, R10): `/perfil` com o menu final.
+ * O menu isolado é coberto em `tests/profile-menu.test.tsx`; aqui fica a
+ * página inteira: o menu é um único `nav`, aparece sem esperar leitura, a
+ * assinatura segue a cobrança, o nome longo ocupa até duas linhas, e
+ * estatísticas/medalhas/avaliações continuam em `/perfil`.
+ */
+const SUBSCRIPTION_PATH = "/api/v1/me/subscription";
+
+function subscriptionBody(enabled: boolean) {
+  return {
+    enabled,
+    status: "none",
+    entitled: false,
+    cancelAtPeriodEnd: false,
+    currentPeriodEnd: null,
+    freeMatchLimit: 3,
+    planPriceLabel: null,
+  };
+}
+
+describe("PerfilPage: menu final (spec 0037, Fatia 4)", () => {
+  beforeEach(() => {
+    for (const key of Object.keys(handlers)) {
+      delete handlers[key];
+    }
+    handlers[`GET ${PROFILE_PATH}`] = () => jsonResponse(PROFILE_DATA);
+    handlers[`GET ${PREFERENCES_PATH}`] = () => jsonResponse(PREFERENCES_DATA);
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+        const key = `${init?.method ?? "GET"} ${String(url)}`;
+        const handler = handlers[key];
+        if (!handler) {
+          throw new Error(`Chamada inesperada no teste: ${key}`);
+        }
+        return handler(init);
+      }),
+    );
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("um único nav 'Menu do perfil' com dois h2: 'Minha conta' e 'Atalhos'", async () => {
+    await renderLoaded();
+
+    expect(screen.getAllByRole("navigation")).toHaveLength(1);
+    const nav = screen.getByRole("navigation", { name: "Menu do perfil" });
+    expect(
+      within(nav).getByRole("heading", { level: 2, name: "Minha conta" }),
+    ).toBeInTheDocument();
+    expect(
+      within(nav).getByRole("heading", { level: 2, name: "Atalhos" }),
     ).toBeInTheDocument();
   });
 
-  it("GET de preferências falhando mostra perfil-preferencias-error e não trava a seção de dados pessoais", async () => {
-    handlers[`GET ${PREFERENCES_PATH}`] = () => jsonResponse({}, 500);
+  it("os itens do menu apontam para os destinos reais e não se repetem", async () => {
+    handlers[`GET ${SUBSCRIPTION_PATH}`] = () =>
+      jsonResponse(subscriptionBody(true));
+    await renderLoaded();
+    await screen.findByTestId("assinatura-link");
+
+    const nav = screen.getByRole("navigation", { name: "Menu do perfil" });
+    const expected: Record<string, string> = {
+      "perfil-foto-link": "/perfil/foto",
+      "perfil-dados-link": "/perfil/dados",
+      "perfil-preferencias-link": "/perfil/preferencias",
+      "trocar-senha-link": "/perfil/senha",
+      "assinatura-link": "/assinatura",
+      "minhas-partidas-link": "/minhas-partidas",
+      "criar-partida-link": "/partidas/criar",
+      "grupos-link": "/grupos",
+      "mensagens-link": "/mensagens",
+      "explorar-link": "/explorar",
+    };
+    for (const [testId, href] of Object.entries(expected)) {
+      expect(within(nav).getByTestId(testId)).toHaveAttribute("href", href);
+    }
+    const hrefs = within(nav)
+      .getAllByRole("link")
+      .map((link) => link.getAttribute("href"));
+    expect(new Set(hrefs).size).toBe(hrefs.length);
+    expect(hrefs).toHaveLength(Object.keys(expected).length);
+  });
+
+  it("o menu aparece com o cabeçalho e a assinatura ainda pendentes para sempre", async () => {
+    handlers[`GET ${PROFILE_PATH}`] = () => new Promise<Response>(() => {});
+    handlers[`GET ${SUBSCRIPTION_PATH}`] = () =>
+      new Promise<Response>(() => {});
 
     render(<PerfilPage />);
 
     expect(
-      await screen.findByTestId("perfil-preferencias-error"),
+      await screen.findByRole("navigation", { name: "Menu do perfil" }),
     ).toBeInTheDocument();
+    expect(screen.getByTestId("perfil-foto-link")).toHaveAttribute(
+      "href",
+      "/perfil/foto",
+    );
+    expect(screen.getByTestId("explorar-link")).toBeInTheDocument();
+    expect(screen.queryByTestId("assinatura-link")).not.toBeInTheDocument();
     expect(
-      screen.queryByTestId("perfil-preferencias-form"),
-    ).not.toBeInTheDocument();
-
-    expect(await screen.findByTestId("perfil-dados-form")).toBeInTheDocument();
-    expect(screen.getByTestId("perfil-dados-phone-input")).toHaveValue(
-      PHONE_MASKED,
-    );
-    expect(screen.queryByTestId("perfil-dados-error")).not.toBeInTheDocument();
+      screen.getByRole("heading", { level: 1, name: "Perfil" }),
+    ).toBeInTheDocument();
   });
 
-  it("salvar dados pessoais envia PUT com as chaves certas (vazio vira null, UF em maiúsculas) e mostra sucesso", async () => {
+  it("com a cobrança ligada, Assinatura aparece no menu da página", async () => {
+    handlers[`GET ${SUBSCRIPTION_PATH}`] = () =>
+      jsonResponse(subscriptionBody(true));
     await renderLoaded();
 
-    fireEvent.change(screen.getByTestId("perfil-dados-phone-input"), {
-      target: { value: "11977776666" },
-    });
-    fireEvent.change(screen.getByTestId("perfil-dados-street-input"), {
-      target: { value: "" },
-    });
-    fireEvent.change(screen.getByTestId("perfil-dados-state-input"), {
-      target: { value: "rj" },
-    });
-    fireEvent.click(screen.getByTestId("perfil-dados-save"));
-
-    expect(await screen.findByTestId("perfil-dados-status")).toHaveTextContent(
-      "Dados pessoais salvos com sucesso!",
-    );
-
-    const puts = callsTo(`PUT ${PROFILE_PATH}`);
-    expect(puts).toHaveLength(1);
-    expect(puts[0][1]?.method).toBe("PUT");
-    expect(new Headers(puts[0][1]?.headers).get("Content-Type")).toBe(
-      "application/json",
-    );
-    expect(bodyOf(`PUT ${PROFILE_PATH}`)).toEqual({
-      birthDate: BIRTH_ORIGINAL,
-      phone: "11977776666",
-      addressStreet: null,
-      addressCity: "São Paulo",
-      addressState: "RJ",
-      addressZipCode: ZIP_ORIGINAL,
-    });
-  });
-
-  it("campo de data de nascimento vazio é enviado como null no PUT", async () => {
-    await renderLoaded();
-
-    fireEvent.change(screen.getByTestId("perfil-dados-birthdate-input"), {
-      target: { value: "" },
-    });
-    fireEvent.click(screen.getByTestId("perfil-dados-save"));
-
-    await screen.findByTestId("perfil-dados-status");
-    expect(bodyOf(`PUT ${PROFILE_PATH}`).birthDate).toBeNull();
-  });
-
-  it("400 com errors.Phone mostra a mensagem em perfil-dados-error e mantém o formulário com os valores digitados", async () => {
-    handlers[`PUT ${PROFILE_PATH}`] = () =>
-      jsonResponse(
-        {
-          type: "https://tools.ietf.org/html/rfc9110#section-15.5.1",
-          title: "Um ou mais erros de validação ocorreram.",
-          errors: { Phone: ["Telefone deve ter 10 ou 11 dígitos."] },
-        },
-        400,
-      );
-
-    await renderLoaded();
-
-    fireEvent.change(screen.getByTestId("perfil-dados-phone-input"), {
-      target: { value: "123" },
-    });
-    fireEvent.click(screen.getByTestId("perfil-dados-save"));
-
-    const error = await screen.findByTestId("perfil-dados-error");
-    expect(error).toHaveTextContent("Telefone deve ter 10 ou 11 dígitos.");
-
-    expect(screen.getByTestId("perfil-dados-form")).toBeInTheDocument();
-    expect(screen.getByTestId("perfil-dados-phone-input")).toHaveValue(
-      "(12) 3",
-    );
-    expect(screen.queryByTestId("perfil-dados-status")).not.toBeInTheDocument();
-  });
-
-  it("erro de rede no PUT de dados pessoais mantém os valores digitados", async () => {
-    handlers[`PUT ${PROFILE_PATH}`] = () => {
-      throw new TypeError("Failed to fetch");
-    };
-
-    await renderLoaded();
-
-    fireEvent.change(screen.getByTestId("perfil-dados-city-input"), {
-      target: { value: "Campinas" },
-    });
-    fireEvent.click(screen.getByTestId("perfil-dados-save"));
-
-    expect(await screen.findByTestId("perfil-dados-error")).toBeInTheDocument();
-    expect(screen.getByTestId("perfil-dados-city-input")).toHaveValue(
-      "Campinas",
+    expect(await screen.findByTestId("assinatura-link")).toHaveAttribute(
+      "href",
+      "/assinatura",
     );
   });
 
-  it("Cancelar em dados pessoais restaura o valor carregado sem disparar novo GET", async () => {
+  it("com a cobrança desligada, Assinatura não aparece no menu da página", async () => {
+    handlers[`GET ${SUBSCRIPTION_PATH}`] = () =>
+      jsonResponse(subscriptionBody(false));
     await renderLoaded();
 
-    const getsBefore = fetchCalls().length;
-
-    fireEvent.change(screen.getByTestId("perfil-dados-phone-input"), {
-      target: { value: "999" },
-    });
-    fireEvent.click(screen.getByTestId("perfil-dados-cancel"));
-
-    expect(screen.getByTestId("perfil-dados-phone-input")).toHaveValue(
-      PHONE_MASKED,
+    await waitFor(() =>
+      expect(callsTo(`GET ${SUBSCRIPTION_PATH}`).length).toBeGreaterThanOrEqual(
+        1,
+      ),
     );
-    expect(fetchCalls().length).toBe(getsBefore);
-    expect(callsTo(`GET ${PROFILE_PATH}`)).toHaveLength(1);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(screen.queryByTestId("assinatura-link")).not.toBeInTheDocument();
   });
 
-  it("desmarcar categoria esportiva e salvar envia PUT de preferências sem ela", async () => {
+  it("nome longo: o h1 ocupa até duas linhas (line-clamp-2) e mantém o nome", async () => {
+    handlers[`GET ${PROFILE_PATH}`] = () =>
+      jsonResponse({
+        ...PROFILE_DATA,
+        fullName: "Alexandre Organizador de Teste",
+      });
     await renderLoaded();
 
-    fireEvent.click(screen.getByTestId("preferencias-sport-futsal"));
-    expect(screen.getByTestId("preferencias-sport-futsal")).not.toBeChecked();
+    const title = screen.getByRole("heading", { level: 1 });
+    expect(title).toHaveTextContent("Alexandre Organizador de Teste");
+    expect(title).toHaveClass("line-clamp-2");
+    expect(title).toHaveClass("break-words");
+  });
 
-    fireEvent.click(screen.getByTestId("perfil-preferencias-save"));
+  it("'Detalhes da conta' existe e mostra o ID da conta; Sair continua presente", async () => {
+    await renderLoaded();
 
     expect(
-      await screen.findByTestId("perfil-preferencias-status"),
-    ).toHaveTextContent("Preferências salvas com sucesso!");
-
-    const puts = callsTo(`PUT ${PREFERENCES_PATH}`);
-    expect(puts).toHaveLength(1);
-    expect(bodyOf(`PUT ${PREFERENCES_PATH}`)).toEqual({
-      preferredSportCategories: [],
-      preferredCompetitionLevels: ["Rachao"],
-      minPreferredAge: null,
-      maxPreferredAge: null,
-      maxDistanceKm: 10,
-      availableWeekdays: ["Monday"],
-      preferredTimesOfDay: ["Noite"],
-    });
+      screen.getByText("Detalhes da conta", { selector: "summary" }),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId("perfil-id")).toHaveTextContent(USER_ID);
+    expect(screen.getByTestId("logout-button")).toHaveTextContent("Sair");
   });
 
-  it("marcar categoria esportiva e salvar envia PUT de preferências com o valor incluído", async () => {
+  it("estatísticas, medalhas e avaliações continuam em /perfil, depois do menu", async () => {
     await renderLoaded();
 
-    fireEvent.click(screen.getByTestId("preferencias-sport-society"));
-    fireEvent.click(screen.getByTestId("perfil-preferencias-save"));
+    const nav = screen.getByRole("navigation", { name: "Menu do perfil" });
+    const stats = screen.getByTestId("player-statistics");
+    const badges = screen.getByTestId("badges");
+    const reviews = screen.getByTestId("received-reviews");
 
-    await screen.findByTestId("perfil-preferencias-status");
-    expect(bodyOf(`PUT ${PREFERENCES_PATH}`).preferredSportCategories).toEqual([
-      "Futsal",
-      "Society",
-    ]);
-  });
-
-  it("400 em preferências (faixa etária invertida) mostra perfil-preferencias-error e mantém os valores", async () => {
-    handlers[`PUT ${PREFERENCES_PATH}`] = () =>
-      jsonResponse(
-        {
-          errors: {
-            MinPreferredAge: ["Idade mínima não pode ser maior que a máxima."],
-          },
-        },
-        400,
-      );
-
-    await renderLoaded();
-
-    fireEvent.change(screen.getByTestId("perfil-preferencias-min-age-input"), {
-      target: { value: "40" },
-    });
-    fireEvent.change(screen.getByTestId("perfil-preferencias-max-age-input"), {
-      target: { value: "20" },
-    });
-    fireEvent.click(screen.getByTestId("perfil-preferencias-save"));
-
+    expect(stats).toBeInTheDocument();
+    expect(badges).toBeInTheDocument();
+    expect(reviews).toBeInTheDocument();
+    // Ordem no DOM: menu antes das estatísticas, medalhas e avaliações.
     expect(
-      await screen.findByTestId("perfil-preferencias-error"),
-    ).toHaveTextContent("Idade mínima não pode ser maior que a máxima.");
-    expect(screen.getByTestId("perfil-preferencias-min-age-input")).toHaveValue(
-      40,
-    );
-    expect(screen.getByTestId("preferencias-sport-futsal")).toBeChecked();
-  });
-
-  it("não escreve PII (telefone, endereço, data) em nenhum console durante carregamento, salvamento e erro", async () => {
-    const METHODS = ["log", "info", "warn", "error", "debug"] as const;
-    const spies = METHODS.map((method) =>
-      vi.spyOn(console, method).mockImplementation(() => {}),
-    );
-
-    // Caminho com sucesso, depois um caminho de erro com o mesmo dado.
-    await renderLoaded();
-    fireEvent.change(screen.getByTestId("perfil-dados-phone-input"), {
-      target: { value: "11955554444" },
-    });
-    fireEvent.click(screen.getByTestId("perfil-dados-save"));
-    await screen.findByTestId("perfil-dados-status");
-
-    handlers[`PUT ${PROFILE_PATH}`] = () =>
-      jsonResponse({ errors: { AddressZipCode: ["CEP inválido."] } }, 400);
-    fireEvent.change(screen.getByTestId("perfil-dados-zipcode-input"), {
-      target: { value: "999" },
-    });
-    fireEvent.click(screen.getByTestId("perfil-dados-save"));
-    await screen.findByTestId("perfil-dados-error");
-
-    const pii = [
-      "11955554444",
-      "11999998888",
-      STREET_ORIGINAL,
-      BIRTH_ORIGINAL,
-      "999",
-    ];
-    const logged = spies.flatMap((spy) =>
-      spy.mock.calls.map((args) => args.map((arg) => String(arg)).join(" ")),
-    );
-
-    for (const value of pii) {
-      for (const line of logged) {
-        expect(line).not.toContain(value);
-      }
-    }
+      nav.compareDocumentPosition(stats) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      nav.compareDocumentPosition(reviews) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 });
