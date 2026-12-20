@@ -36,7 +36,7 @@ public sealed class StripeBillingGateway(
             new("mode", "subscription"),
             new("line_items[0][price]", options.PriceId),
             new("line_items[0][quantity]", "1"),
-            new("payment_method_types[0]", "card"),
+            new("allowed_payment_method_types[0]", "card"),
             new("client_reference_id", id),
             new("subscription_data[metadata][user_id]", id),
             new("locale", "pt-BR"),

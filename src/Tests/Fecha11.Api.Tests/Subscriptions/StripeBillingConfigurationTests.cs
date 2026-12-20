@@ -27,20 +27,11 @@ internal sealed class StripeConfigTestFactory(
         builder.UseSetting("JWT_SIGNING_KEY", DefaultTestJwtSigningKey);
         builder.UseSetting("GOOGLE_MAPS_API_KEY", DefaultTestGoogleMapsApiKey);
         builder.UseSetting("Billing:Provider", provider);
-        if (secretKey is not null)
-        {
-            builder.UseSetting("STRIPE_SECRET_KEY", secretKey);
-        }
-
-        if (priceId is not null)
-        {
-            builder.UseSetting("Billing:StripePriceId", priceId);
-        }
-
-        if (webhookSecret is not null)
-        {
-            builder.UseSetting("Billing:WebhookSecret", webhookSecret);
-        }
+        // Valor ausente vira vazio (e não "não definido"): senão user-secrets da máquina do dev
+        // preencheriam a chave e o teste de "configuração faltando" não falharia.
+        builder.UseSetting("STRIPE_SECRET_KEY", secretKey ?? string.Empty);
+        builder.UseSetting("Billing:StripePriceId", priceId ?? string.Empty);
+        builder.UseSetting("Billing:WebhookSecret", webhookSecret ?? string.Empty);
 
         if (planPriceLabel is not null)
         {

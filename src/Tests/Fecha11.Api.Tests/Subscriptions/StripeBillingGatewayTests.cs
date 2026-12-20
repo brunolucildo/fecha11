@@ -131,7 +131,8 @@ public sealed class StripeBillingGatewayTests
         Assert.Equal("subscription", form["mode"]);
         Assert.Equal("price_test123", form["line_items[0][price]"]);
         Assert.Equal("1", form["line_items[0][quantity]"]);
-        Assert.Equal("card", form["payment_method_types[0]"]);
+        Assert.Equal("card", form["allowed_payment_method_types[0]"]);
+        Assert.False(form.ContainsKey("payment_method_types[0]"));
         Assert.Equal(userId.ToString("D"), form["client_reference_id"]);
         Assert.Equal(userId.ToString("D"), form["subscription_data[metadata][user_id]"]);
         Assert.Equal("pt-BR", form["locale"]);

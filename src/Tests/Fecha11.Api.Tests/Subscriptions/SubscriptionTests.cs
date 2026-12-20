@@ -25,15 +25,10 @@ internal sealed class BillingTestFactory(string? provider = "Fake", string? secr
         builder.UseSetting("Hangfire:StartServer", "false");
         builder.UseSetting("JWT_SIGNING_KEY", DefaultTestJwtSigningKey);
         builder.UseSetting("GOOGLE_MAPS_API_KEY", DefaultTestGoogleMapsApiKey);
-        if (provider is not null)
-        {
-            builder.UseSetting("Billing:Provider", provider);
-        }
-
-        if (secret is not null)
-        {
-            builder.UseSetting("Billing:WebhookSecret", secret);
-        }
+        // Ausente vira None/vazio (e não "não definido"): senão user-secrets da máquina do dev
+        // (ex.: Billing:Provider=Stripe) vazariam para o host de teste.
+        builder.UseSetting("Billing:Provider", provider ?? "None");
+        builder.UseSetting("Billing:WebhookSecret", secret ?? string.Empty);
 
         builder.UseSetting("Billing:PlanPriceLabel", "R$ 0,00/mês (teste)");
         builder.UseSetting("RateLimiting:SubscriptionActions:PermitLimit", "1000");
