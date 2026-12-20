@@ -2,8 +2,7 @@ import { readErrorCode } from "@/lib/api-error";
 import { apiFetch } from "@/lib/session";
 
 /**
- * Capa da partida (spec 0015): upload próprio e remoção (a foto do Google
- * Places foi retirada, ADR 0039). Tudo por caminho relativo (rewrite `/api/v1/matches/:path*`).
+ * Capa da partida (spec 0015): upload próprio e remoção (ADR 0039). Tudo por caminho relativo (rewrite `/api/v1/matches/:path*`).
  * Sem barra de progresso: `apiFetch` usa `fetch`, que não reporta progresso de
  * upload; o botão mostra "Enviando…".
  */
